@@ -50,7 +50,7 @@ void main() {
           'philips_wiz_udp',
           'tuya_plug',
           'macos_host',
-          'omniden_mcu_node',
+          'omniden_board',
         ]),
       );
     });
