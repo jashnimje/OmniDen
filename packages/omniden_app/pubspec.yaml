@@ -1,7 +1,7 @@
 name: omniden_app
 description: "Omni Den automation studio"
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.13.0
@@ -20,6 +20,7 @@ dependencies:
   omniden_engine:
     path: ../omniden_engine
   path_provider: ^2.1.6
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
