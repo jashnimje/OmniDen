@@ -81,6 +81,10 @@ class ForegroundServiceControl implements ServiceControl {
         serviceTypes: const [ForegroundServiceTypes.connectedDevice],
         notificationTitle: 'Omni Den is running',
         notificationText: 'Flows keep running with the screen off',
+        notificationIcon: const NotificationIcon(
+          metaDataName: 'com.jashnm.omniden.SERVICE_ICON',
+          backgroundColor: Color(0xFF00F5D4),
+        ),
         notificationButtons: const [
           NotificationButton(id: stopButtonId, text: 'Stop'),
         ],
