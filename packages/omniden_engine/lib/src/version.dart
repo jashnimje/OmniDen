@@ -1,1 +1,1 @@
-const String omnidenEngineVersion = '0.7.0';
+const String omnidenEngineVersion = '0.8.0';
