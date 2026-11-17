@@ -1,7 +1,7 @@
 name: omniden_app
 description: "Omni Den automation studio"
 publish_to: 'none'
-version: 0.10.0+10
+version: 0.11.0+11
 
 environment:
   sdk: ^3.13.0
