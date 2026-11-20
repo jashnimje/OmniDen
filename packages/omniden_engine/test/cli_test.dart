@@ -10,7 +10,17 @@ void main() {
     final out = StringBuffer();
     final code = await OmniCommandRunner(out: out).run(['--version']);
     expect(code, 0);
-    expect(out.toString().trim(), 'omni $omnidenEngineVersion');
+    expect(out.toString().trim(), 'omni $omnidenVersionLabel');
+    expect(out.toString(), contains(omnidenEngineVersion));
+  });
+
+  test('the version label carries the build only in a release build', () {
+    expect(
+      omnidenVersionLabel,
+      omnidenBuild > 0
+          ? '$omnidenEngineVersion (build $omnidenBuild)'
+          : omnidenEngineVersion,
+    );
   });
 
   test('an unknown command is a usage error', () {
