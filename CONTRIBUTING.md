@@ -4,7 +4,7 @@ Thanks for helping. Read [ARCHITECTURE.md](ARCHITECTURE.md) first for where thin
 
 ## Setup
 
-You need macOS for the full set. The engine's CLI keeps secrets in the macOS keychain and refuses to start on other systems for now, while the engine tests and the app build also run on Linux.
+You need macOS for the full set. The engine's CLI keeps secrets in the macOS keychain and refuses to start on other systems for now. CI runs the tests on macOS: on Linux, about 20 serial-port, ADB-over-TLS and Tuya timing tests fail today, so Linux is not a supported engine host yet. The app itself builds on Linux.
 
 1. **Flutter 3.47.9 (stable, with Dart 3.13.7).** Install it with mise, which pins the version for this checkout:
 
@@ -13,7 +13,7 @@ You need macOS for the full set. The engine's CLI keeps secrets in the macOS key
    flutter --version
    ```
 
-   This is the version CI builds with (`FLUTTER_VERSION` in `.github/workflows/release.yml`). Use Flutter's own `dart`, so `dart` and `flutter` agree.
+   This is the version CI builds with (`FLUTTER_VERSION` in `.github/workflows/ci.yml` and `release.yml`). Use Flutter's own `dart`, so `dart` and `flutter` agree.
 
 2. **The Android SDK.** Install Android Studio, or the command-line tools, and set `ANDROID_HOME` (the tools also look in `~/Library/Android/sdk`). Accept the licences and check the setup:
 
@@ -116,6 +116,57 @@ A few other tests skip themselves where the machine cannot run them: the virtual
 ## Secrets never go in logs or tests
 
 A Tuya local key, an SSH or ADB key, a TV pairing key, a Hue username, a Home Assistant token or a Wi-Fi password never goes in a manifest, a flow, a test, a fixture, a log line, a commit or an issue. In code, secrets go through `SecretStore` and are read by key. In tests, use `InMemorySecretStore` with made-up values. The same goes for anything that identifies a real home: use made-up addresses, device ids, MAC addresses, serials and network names in fixtures, docs and screenshots. Grep your diff for key-shaped strings before you commit.
+
+## Releases
+
+Two workflows run on GitHub Actions. `ci.yml` runs the checks above on every push to `main` and every pull request. `release.yml` builds every target on a `v*` tag, or by hand from Actions, Release, Run workflow:
+
+```sh
+git tag v1.0.0-build.45 && git push origin v1.0.0-build.45
+```
+
+The version in the file names comes from `packages/omniden_app/pubspec.yaml`, so a tag only has to start with `v` and be new. A run by hand uses `dev` as the version. The build number is the commit count of the built commit (`git rev-list --count HEAD`). The version can stay the same while the build rises with every release, and the app's update check compares both. Every build job writes the build into `omnidenBuild` in `packages/omniden_engine/lib/src/version.dart`, and the Flutter builds also pass it as `--build-number`, so `omni --version` prints `omni 1.0.0 (build 45)`. A local build is build 0.
+
+A tag build makes a GitHub release with the downloads below and a `SHA256SUMS` covering all of them. The release body opens with a "Which file do I need?" table and a line `<!-- omniden-release: version=1.0.0 build=45 -->` that the app reads, then GitHub's generated notes. The tests run once, in the `test` job, and the release waits for them.
+
+| Download | What it holds | Built on |
+| --- | --- | --- |
+| `omniden-<v>-android.apk` | The Android app for arm64, which almost every phone needs. The in-app updater looks for this name | Ubuntu |
+| `omniden-<v>-ios-unsigned.ipa` | The iOS app, unsigned | macOS |
+| `omniden-<v>-macos.zip` | The macOS app, universal | macOS |
+| `omniden-<v>-windows-x64.zip` | The Windows app | Windows Server 2022 |
+| `omniden-<v>-linux-x64.tar.gz` | The Linux app | Ubuntu |
+| `omniden-<v>-hub-macos.tar.gz` | The `omni` CLI and hub, in `arm64/` and `x64/` | each macOS runner |
+| `omniden-<v>-android-extras.zip` | `apk/` (arm32 and x86_64), `play/` (the app bundle) and `tv-helper/` (the Android TV pointer helper) | Ubuntu |
+| `omniden-<v>-firmware.zip` | One folder per board: `esp32/`, `esp8266/`, `uno/`, `pico_w/` | Ubuntu |
+
+The hub archive holds two bundles rather than one universal binary. A Dart AOT executable finds its snapshot inside its own file, and `lipo` breaks that: a fat binary made from the arm64 bundle runs as a bare Dart runtime. The Linux and Windows CLI builds are compiled in CI but not released, see above.
+
+On Android, Settings, About, Check for updates asks `api.github.com` for the latest release, compares its version and build with the installed app, and installs `omniden-<v>-android.apk` after checking it against `SHA256SUMS`. Downloads follow redirects only over https to `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com`. A daily quiet check, which the person can turn off, only fills in a Settings row. Off Android, Check for updates opens the release page.
+
+The Android app bundles the firmware and the TV helper that the same run built. It is signed with the release key from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` secrets. A tag build fails without them, since an APK signed with another key cannot update an installed one. A run by hand without them is signed with the debug key. Everything else is unsigned.
+
+Off Android the app runs the engine inside itself while it is open, with its data in the app's support folder rather than `~/.omniden`. `DeviceFeatures` (`lib/state/device_features.dart`) says what the device has, and the screens hide the rest: the background service and Phone setup, the phone's own triggers and actions, NFC tags, USB boards, hub mode and shake to run a scene. The iOS and macOS bundle id is `com.jashnm.omnidenApp`, since Apple ids cannot hold an underscore. Android keeps `com.jashnm.omniden`.
+
+There is no web build. The engine reaches devices over UDP, TCP and mDNS with `dart:io` and keeps its data in SQLite through FFI, and a browser has neither.
+
+To build them on a Mac, from `packages/omniden_app`:
+
+```sh
+flutter build apk --release --split-per-abi
+flutter build appbundle --release
+flutter build ios --release --no-codesign
+flutter build macos --release
+```
+
+and the CLI, from `packages/omniden_engine`. It needs `dart build cli`, not `dart compile exe`, because the sqlite3 package has build hooks. A Mac can cross-build the Linux bundles, not the macOS x64 or Windows ones:
+
+```sh
+dart build cli -o build/omni
+dart build cli --target-os linux --target-arch arm64 -o build/omni-linux-arm64
+```
+
+The Windows and Linux apps build only on their own systems, so only CI proves them.
 
 ## Commits
 
