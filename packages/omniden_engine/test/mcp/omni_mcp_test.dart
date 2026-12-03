@@ -805,10 +805,7 @@ void _stdio() {
       final init = jsonDecode(
         await lines.first.timeout(const Duration(seconds: 60)),
       ) as Map;
-      expect(
-        ((init['result'] as Map)['serverInfo'] as Map)['name'],
-        'omniden',
-      );
+      expect(((init['result'] as Map)['serverInfo'] as Map)['name'], 'omniden');
       send({'jsonrpc': '2.0', 'method': 'notifications/initialized'});
       send({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'});
       final list = jsonDecode(

@@ -371,8 +371,7 @@ void main() {
 
     test('a failed open releases the lock', () async {
       await engine.close();
-      File('${home.path}/omniden.sqlite')
-          .writeAsStringSync('not sqlite' * 100);
+      File('${home.path}/omniden.sqlite').writeAsStringSync('not sqlite' * 100);
       Object? first;
       try {
         engine = await open();

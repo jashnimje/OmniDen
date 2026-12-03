@@ -457,9 +457,8 @@ void main() {
     test('keeps the newest 14', () async {
       final dir = Directory('${home.path}/backups')..createSync();
       for (var d = 1; d <= 20; d++) {
-        File(
-          '${dir.path}/omniden-2026-01-${d.toString().padLeft(2, '0')}.json',
-        ).writeAsStringSync('{}');
+        File('${dir.path}/omniden-2026-01-${d.toString().padLeft(2, '0')}.json')
+            .writeAsStringSync('{}');
       }
       await ok('backup.auto.set', {'now': true});
       final kept = (await ok('backup.auto.get'))['backups'] as List;

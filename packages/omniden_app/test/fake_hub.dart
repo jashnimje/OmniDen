@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:omniden_app/service/hub_connection.dart';
-import 'package:omniden_engine/omniden_engine.dart'
-    show omnidenEngineVersion;
+import 'package:omniden_engine/omniden_engine.dart' show omnidenEngineVersion;
 
 /// A hub over loopback: answers from canned results, records calls, and
 /// can drop the link or refuse to open.

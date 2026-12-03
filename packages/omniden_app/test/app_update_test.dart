@@ -26,8 +26,7 @@ Map<String, Object?> _release({
   int apkSize = 6,
 }) {
   Map<String, Object?> asset(int id, String name, int size, [String? url]) => {
-    'url':
-        'https://api.github.com/repos/jashnimje/OmniDen/releases/assets/$id',
+    'url': 'https://api.github.com/repos/jashnimje/OmniDen/releases/assets/$id',
     'id': id,
     'node_id': 'RA_$id',
     'name': name,

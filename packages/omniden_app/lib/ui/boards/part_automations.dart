@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:omniden_engine/omniden_engine.dart'
-    show clockWords, ruleIdFor;
+import 'package:omniden_engine/omniden_engine.dart' show clockWords, ruleIdFor;
 
 import '../../api/engine_calls.dart';
 import '../../api/home_location_calls.dart';

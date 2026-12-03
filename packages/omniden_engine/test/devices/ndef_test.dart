@@ -100,10 +100,7 @@ void main() {
       ]),
       'front_door',
     );
-    expect(
-      tagIdOf([uri('omniden://other/x'), uri('OMNIDEN://tag/x')]),
-      isNull,
-    );
+    expect(tagIdOf([uri('omniden://other/x'), uri('OMNIDEN://tag/x')]), isNull);
     expect(tagIdOf(const []), isNull);
     expect(tagIdFromNdef(null), isNull);
   });

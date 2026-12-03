@@ -8,8 +8,7 @@ import 'package:omniden_app/service/phone_inputs.dart';
 import 'package:omniden_app/api/engine_calls.dart' show Json;
 import 'package:omniden_app/ui/automations/automations.dart';
 import 'package:omniden_app/ui/automations/form_parts.dart' show ParamControls;
-import 'package:omniden_app/ui/devices/capability_control.dart'
-    show ParamsForm;
+import 'package:omniden_app/ui/devices/capability_control.dart' show ParamsForm;
 import 'package:omniden_app/ui/automations/phone_words.dart';
 
 import 'automations_fixtures.dart';

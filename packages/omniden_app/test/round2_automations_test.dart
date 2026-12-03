@@ -3,8 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/api/engine_calls.dart' show RunRecord;
 import 'package:omniden_app/ui/automations/automations.dart';
 import 'package:omniden_app/ui/automations/library_sheet.dart';
-import 'package:omniden_app/ui/automations/rule_editor.dart'
-    show duplicateSpec;
+import 'package:omniden_app/ui/automations/rule_editor.dart' show duplicateSpec;
 import 'package:omniden_app/ui/automations/run_words.dart';
 import 'package:omniden_app/ui/automations/scenes.dart'
     show sameSceneAction, sceneIconFor, sceneLookIcon;

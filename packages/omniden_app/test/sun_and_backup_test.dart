@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/rules/rule_spec.dart';
 import 'package:omniden_app/state/providers.dart';
-import 'package:omniden_app/ui/add/guided_steps_page.dart'
-    show GuidedStepsPage;
+import 'package:omniden_app/ui/add/guided_steps_page.dart' show GuidedStepsPage;
 import 'package:omniden_app/ui/automations/pickers.dart';
 import 'package:omniden_app/ui/automations/rule_words.dart';
 import 'package:omniden_app/ui/settings/backup_page.dart';

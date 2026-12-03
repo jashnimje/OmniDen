@@ -324,10 +324,7 @@ void main() {
       final (code, out, err) = await omni(['hub', 'install', '--dry-run']);
       expect(code, 0, reason: err);
       final agents = '${userHome.path}/Library/LaunchAgents';
-      expect(
-        out,
-        contains('Would write $agents/com.jashnm.omniden.hub.plist'),
-      );
+      expect(out, contains('Would write $agents/com.jashnm.omniden.hub.plist'));
       expect(
         out,
         contains('Would write $agents/com.jashnm.omniden.backup.plist'),
