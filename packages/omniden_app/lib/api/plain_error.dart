@@ -11,10 +11,9 @@ import 'package:omniden_engine/omniden_engine.dart' show asSentence;
 
 export 'package:omniden_engine/omniden_engine.dart' show asSentence;
 
-final _cliHint = RegExp(
-  r'[.,;:]?\s*[^.]*\bomni [a-z]+[^.]*\.?',
-  caseSensitive: false,
-);
+// The command is always lowercase, so the app's own name is never taken
+// for one.
+final _cliHint = RegExp(r'[.,;:]?\s*[^.]*\bomni [a-z]+[^.]*\.?');
 final _typeName = RegExp(r'^\s*([A-Z][A-Za-z]*(Exception|Error))\s*:\s*');
 
 /// What the app does instead of each CLI hint, by error type.
