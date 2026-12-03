@@ -1,107 +1,122 @@
-"""Builds Omni Den's launcher, adaptive, themed and notification icons from
-the logo source: the mark is cut out of its dark tile with a soft alpha, then
-every size is a high-quality downscale of that one cut-out.
+"""Builds every Omni Den icon from the den door mark: the Android launcher,
+adaptive, themed and notification icons, the iOS, macOS and Windows app icons,
+the store icon and the in-app mark.
 
-Run from the repository root with Pillow and numpy installed:
+Run from the repository root with rsvg-convert on PATH and Pillow installed:
 
-    python3 packages/omniden_app/tool/make_icons.py \
-        docs/brand/omniden-logo-source.png packages/omniden_app docs/brand
+    python3 packages/omniden_app/tool/make_icons.py
 """
 
+import json
 import pathlib
-import sys
+import subprocess
+import tempfile
 
-import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
-source = pathlib.Path(sys.argv[1])
-app = pathlib.Path(sys.argv[2])
-brand = pathlib.Path(sys.argv[3])
-res = app / "android/app/src/main/res"
+ROOT = pathlib.Path.cwd()
+APP = ROOT / "packages/omniden_app"
+BRAND = ROOT / "docs/brand"
+RES = APP / "android/app/src/main/res"
 
-BG = (13, 15, 18)  # OmniColors.background, 0xFF0D0F12
-TILE_BG = np.array([5, 8, 11], dtype=float)  # the source's tile
+PLATE, INK, LIT = "#1A1C1F", "#F3F4F1", "#4FE0C9"
+WHITE = "#FFFFFF"
+LINE = 68
 
-rgb = np.asarray(Image.open(source).convert("RGB")).astype(float)
-# Coverage from how far green rises above the tile: the mark's darkest
-# shading is far above 60, so it stays opaque, and the antialiased rim
-# fades smoothly.
-alpha = np.clip((rgb[:, :, 1] - 14.0) / 56.0, 0, 1)
-# Outside the tile (the black margin) is never the mark.
-outside = rgb.sum(axis=2) < 8
-alpha[outside] = 0
-# Undo the blend with the tile so the rim keeps the mark's colour.
-safe = np.maximum(alpha, 1e-3)[..., None]
-colour = np.clip((rgb - (1 - alpha[..., None]) * TILE_BG) / safe, 0, 255)
-rgba = np.dstack([colour, alpha * 255]).astype(np.uint8)
-mark = Image.fromarray(rgba)
-
-ys, xs = np.where(alpha > 0.05)
-box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
-mark = mark.crop(box)
-cx = (box[2] - box[0]) / 2
-cy = (box[3] - box[1]) / 2
-a = np.asarray(mark)[:, :, 3] > 5
-yy, xx = np.nonzero(a)
-radius = float(np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2).max())
-print("mark", mark.size, "radius", round(radius, 1))
+# The den door on its 1024 grid, without the plate. The glyph's box is
+# x 162 to 862 and y 198 to 818, so its centre is (512, 508).
+CENTRE = (512, 508)
+HALF_DIAGONAL = 467
 
 
-def mark_on(size, mark_radius, background=None, tint=None):
-    """The mark centred on a size x size canvas, scaled so its farthest
-    pixel is mark_radius from the centre. Supersampled 4x for clean edges."""
-    big = size * 4
-    scale = mark_radius * 4 / radius
-    m = mark.resize((round(mark.width * scale), round(mark.height * scale)), Image.LANCZOS)
-    if tint is not None:
-        solid = Image.new("RGBA", m.size, tint + (255,))
-        solid.putalpha(m.getchannel("A"))
-        m = solid
-    canvas = Image.new(
-        "RGBA", (big, big), (0, 0, 0, 0) if background is None else background + (255,)
-    )
-    canvas.alpha_composite(m, ((big - m.width) // 2, (big - m.height) // 2))
-    return canvas.resize((size, size), Image.LANCZOS)
-
-
-def rounded_tile(size, mark_radius):
-    """The legacy launcher icon: the mark on a rounded dark square."""
-    big = size * 4
-    tile = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    inset = round(big * 0.04)
-    ImageDraw.Draw(tile).rounded_rectangle(
-        (inset, inset, big - inset, big - inset), radius=round(big * 0.22), fill=BG + (255,)
-    )
-    m = mark_on(size, mark_radius).resize((big, big), Image.LANCZOS)
-    tile.alpha_composite(m)
-    return tile.resize((size, size), Image.LANCZOS)
-
-
-densities = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
-for name, f in densities.items():
-    folder = res / f"mipmap-{name}"
-    folder.mkdir(parents=True, exist_ok=True)
-    launcher = round(48 * f)
-    rounded_tile(launcher, launcher * 0.33).save(folder / "ic_launcher.png", optimize=True)
-    # Adaptive layers are 108dp; launchers keep a 66dp circle, so the mark's
-    # farthest point sits at 30dp from the centre.
-    layer = round(108 * f)
-    mark_on(layer, 30 * f).save(folder / "ic_launcher_foreground.png", optimize=True)
-    mark_on(layer, 30 * f, tint=(255, 255, 255)).save(
-        folder / "ic_launcher_monochrome.png", optimize=True
-    )
-    # Status bar icons are 24dp, white on transparent, drawn to 22dp.
-    note = round(24 * f)
-    folder_d = res / f"drawable-{name}"
-    folder_d.mkdir(parents=True, exist_ok=True)
-    mark_on(note, 11 * f, tint=(255, 255, 255)).save(
-        folder_d / "ic_notification.png", optimize=True
+def glyph(ink: str, lit: str) -> str:
+    stroke = f'fill="none" stroke="{ink}" stroke-width="{LINE}" stroke-linejoin="round"'
+    return (
+        f'<path d="M196 488 L512 232 L828 488" {stroke} stroke-linecap="round"/>'
+        f'<path d="M292 410 V784 H732 V410" {stroke}/>'
+        f'<path d="M432 750 V580 A80 80 0 0 1 592 580 V750 Z" fill="{lit}"/>'
     )
 
-brand.mkdir(parents=True, exist_ok=True)
-rounded_tile(512, 512 * 0.33).save(brand / "play-store-icon-512.png", optimize=True)
-mark_on(1024, 470).save(brand / "omniden-mark-1024.png", optimize=True)
-assets = app / "assets/brand"
-assets.mkdir(parents=True, exist_ok=True)
-mark_on(512, 235).save(assets / "omniden_mark.png", optimize=True)
+
+def svg(body: str, view: tuple[float, float, float, float], plate: str | None, rx: float) -> str:
+    x, y, w, h = view
+    back = ""
+    if plate is not None:
+        back = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{plate}"/>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}">{back}{body}</svg>'
+
+
+def around_glyph(radius_share: float) -> tuple[float, float, float, float]:
+    """A square view centred on the glyph, where the glyph's farthest corner
+    is radius_share of the side away from the centre."""
+    side = HALF_DIAGONAL / radius_share
+    return (CENTRE[0] - side / 2, CENTRE[1] - side / 2, side, side)
+
+
+def render(source: str, size: int, out: pathlib.Path) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".svg", delete=False) as f:
+        f.write(source)
+    subprocess.run(
+        ["rsvg-convert", "-w", str(size), "-h", str(size), f.name, "-o", str(out)], check=True
+    )
+    pathlib.Path(f.name).unlink()
+
+
+colour = glyph(INK, LIT)
+white = glyph(WHITE, WHITE)
+tile = svg(colour, (0, 0, 1024, 1024), PLATE, 232)
+full_bleed = svg(colour, (0, 0, 1024, 1024), PLATE, 0)
+
+# The mark the docs and the design doc show.
+BRAND.mkdir(parents=True, exist_ok=True)
+(BRAND / "omniden-mark.svg").write_text(tile + "\n")
+render(tile, 1024, BRAND / "omniden-mark-1024.png")
+render(tile, 512, BRAND / "play-store-icon-512.png")
+
+# Android. Adaptive layers are 108dp and launchers keep a 66dp circle, so the
+# glyph's farthest corner sits 30dp from the centre. Notification icons are
+# 24dp, white on transparent, drawn to 22dp.
+for name, f in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
+    mipmap = RES / f"mipmap-{name}"
+    render(tile, round(48 * f), mipmap / "ic_launcher.png")
+    render(
+        svg(colour, around_glyph(30 / 108), None, 0),
+        round(108 * f),
+        mipmap / "ic_launcher_foreground.png",
+    )
+    render(
+        svg(white, around_glyph(30 / 108), None, 0),
+        round(108 * f),
+        mipmap / "ic_launcher_monochrome.png",
+    )
+    render(
+        svg(white, around_glyph(11 / 24), None, 0),
+        round(24 * f),
+        RES / f"drawable-{name}/ic_notification.png",
+    )
+
+# iOS applies its own mask and wants no transparency.
+ios = APP / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
+for image in json.loads((ios / "Contents.json").read_text())["images"]:
+    points = float(image["size"].split("x")[0])
+    render(full_bleed, round(points * int(image["scale"][0])), ios / image["filename"])
+
+# macOS icons sit on a 824 tile inside the 1024 canvas.
+mac_tile = svg(colour, (0, 0, 1024, 1024), PLATE, 232).replace(
+    'viewBox="0 0 1024 1024"', 'viewBox="-100 -100 1224 1224"'
+)
+mac = APP / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
+for size in (16, 32, 64, 128, 256, 512, 1024):
+    render(mac_tile, size, mac / f"app_icon_{size}.png")
+
+# Windows takes one .ico holding every size.
+with tempfile.TemporaryDirectory() as scratch:
+    big = pathlib.Path(scratch) / "icon.png"
+    render(tile, 256, big)
+    ico = APP / "windows/runner/resources/app_icon.ico"
+    Image.open(big).save(ico, sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
+
+# The mark the app draws in its own screens.
+render(svg(colour, around_glyph(0.46), None, 0), 512, APP / "assets/brand/omniden_mark.png")
 print("done")
