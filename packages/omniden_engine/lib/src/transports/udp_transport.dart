@@ -33,12 +33,16 @@ class TransportTimeoutException implements Exception {
 /// The same socket sends commands, receives replies and receives pushed
 /// state, so no call binds a throwaway socket.
 class UdpTransport {
-  UdpTransport._(this._socket, this._tap) {
-    _socket.broadcastEnabled = true;
-    _socket.listen(
+  UdpTransport._(this._socket, this._tap, this._bind) {
+    _attach(_socket);
+  }
+
+  void _attach(RawDatagramSocket socket) {
+    socket.broadcastEnabled = true;
+    socket.listen(
       (event) {
         if (event != RawSocketEvent.read) return;
-        final datagram = _socket.receive();
+        final datagram = socket.receive();
         if (datagram == null) return;
         final received = UdpDatagram(
           datagram.address,
@@ -62,18 +66,25 @@ class UdpTransport {
     );
   }
 
-  /// Binds on all IPv4 interfaces. Port 0 picks a free port.
-  static Future<UdpTransport> bind({int port = 0, PacketTap? tap}) async {
-    final socket = await RawDatagramSocket.bind(
-      InternetAddress.anyIPv4,
-      port,
-      reuseAddress: true,
-    );
-    return UdpTransport._(socket, tap);
+  /// Binds on all IPv4 interfaces. Port 0 picks a free port. [binder]
+  /// replaces the real bind in tests.
+  static Future<UdpTransport> bind({
+    int port = 0,
+    PacketTap? tap,
+    Future<RawDatagramSocket> Function(int port)? binder,
+  }) async {
+    final bind = binder ?? _bindAnyIPv4;
+    return UdpTransport._(await bind(port), tap, bind);
   }
 
-  final RawDatagramSocket _socket;
+  static Future<RawDatagramSocket> _bindAnyIPv4(int port) =>
+      RawDatagramSocket.bind(InternetAddress.anyIPv4, port, reuseAddress: true);
+
+  RawDatagramSocket _socket;
   final PacketTap? _tap;
+  final Future<RawDatagramSocket> Function(int port) _bind;
+  Future<void>? _renewing;
+  bool _closed = false;
   final _incoming = StreamController<UdpDatagram>.broadcast();
 
   int get localPort => _socket.port;
@@ -83,7 +94,8 @@ class UdpTransport {
   void send(InternetAddress address, int port, List<int> bytes) {
     final sent = _socket.send(bytes, address, port);
     if (sent != bytes.length) {
-      throw SocketException(
+      if (sent == 0 && bytes.isNotEmpty) unawaited(_renew());
+      throw UdpNotSentException(
         'sent $sent of ${bytes.length} bytes to ${address.address}:$port',
       );
     }
@@ -96,6 +108,47 @@ class UdpTransport {
       ),
     );
   }
+
+  /// Sends [bytes] as [send] does, and when nothing went out, renews the
+  /// socket once and sends again.
+  Future<void> sendWhenReady(
+    InternetAddress address,
+    int port,
+    List<int> bytes,
+  ) async {
+    try {
+      send(address, port, bytes);
+    } on UdpNotSentException {
+      await _renew();
+      send(address, port, bytes);
+    }
+  }
+
+  /// A socket opened before the system let the app reach the local
+  /// network (Android asks for it during onboarding) sends nothing for its
+  /// whole life. This swaps in a fresh one on the same port.
+  Future<void> _renew() => _renewing ??= () async {
+    try {
+      if (_closed) return;
+      final old = _socket;
+      final port = old.port;
+      old.close();
+      RawDatagramSocket fresh;
+      try {
+        fresh = await _bind(port);
+      } on SocketException {
+        fresh = await _bind(0);
+      }
+      if (_closed) {
+        fresh.close();
+        return;
+      }
+      _socket = fresh;
+      _attach(fresh);
+    } finally {
+      _renewing = null;
+    }
+  }();
 
   /// Sends [bytes] and waits for the first datagram back from the same
   /// address and port that [accept] (when given) agrees is the reply.
@@ -119,7 +172,7 @@ class UdpTransport {
     });
     try {
       for (var attempt = 0; attempt <= retries; attempt++) {
-        send(address, port, bytes);
+        await sendWhenReady(address, port, bytes);
         try {
           return await reply.future.timeout(timeout);
         } on TimeoutException {
@@ -135,9 +188,15 @@ class UdpTransport {
   }
 
   void close() {
+    _closed = true;
     _socket.close();
     _incoming.close();
   }
+}
+
+/// A UDP send the system did not take, or took only part of.
+class UdpNotSentException extends SocketException {
+  const UdpNotSentException(super.message);
 }
 
 /// The Wake-on-LAN magic packet: six 0xFF bytes, then the MAC 16 times.
