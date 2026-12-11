@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "id": "omniden_presence",
+  "name": "Omni Den presence node (Wi-Fi + BLE)",
+  "category": "sensor",
+  "icon": "sensor",
+  "transport": { "type": "http", "port": 80 },
+  "discovery": [
+    {
+      "method": "mdns",
+      "service": "_http._tcp",
+      "instancePrefix": "omniden-presence",
+      "idInstance": true
+    }
+  ],
+  "statePush": {},
+  "statePoll": {
+    "intervalSeconds": 30,
+    "command": { "path": "/status" }
+  },
+  "reliability": { "timeoutMs": 2500, "retries": 1 },
+  "capabilities": [
+    {
+      "id": "occupied",
+      "type": "sensor",
+      "label": "Occupied",
+      "stateJsonPath": "$.occupied"
+    },
+    {
+      "id": "alarm",
+      "type": "sensor",
+      "label": "Intruder alarm",
+      "stateJsonPath": "$.alarm"
+    },
+    {
+      "id": "mode",
+      "type": "sensor",
+      "label": "Mode",
+      "values": ["AUTO_PRESENCE", "ARMED_AWAY"],
+      "stateJsonPath": "$.mode"
+    },
+    {
+      "id": "arm",
+      "type": "action",
+      "label": "Arm away",
+      "command": { "method": "POST", "path": "/arm" }
+    },
+    {
+      "id": "disarm",
+      "type": "action",
+      "label": "Disarm",
+      "command": { "method": "POST", "path": "/disarm" }
+    },
+    {
+      "id": "home",
+      "type": "action",
+      "label": "Mark home",
+      "command": { "method": "POST", "path": "/home" }
+    },
+    {
+      "id": "motion_occupied",
+      "type": "event",
+      "label": "Motion occupied"
+    },
+    {
+      "id": "room_empty",
+      "type": "event",
+      "label": "Room empty"
+    },
+    {
+      "id": "auto_home",
+      "type": "event",
+      "label": "Auto-home triggered"
+    },
+    {
+      "id": "intruder_alert",
+      "type": "event",
+      "label": "Intruder alert"
+    }
+  ]
+}

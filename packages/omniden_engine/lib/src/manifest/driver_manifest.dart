@@ -405,6 +405,7 @@ class DriverManifest {
           issues.add('$path.service', 'must be a service type like _hue._tcp');
         }
         issues.optionalString(config, 'idTxt', path);
+        issues.optionalString(config, 'instancePrefix', path);
         final idInstance = config['idInstance'];
         if (idInstance != null && idInstance is! bool) {
           issues.add('$path.idInstance', 'must be true or false');

@@ -192,6 +192,9 @@ class DeviceService {
     if (isWizPilot(manifest) && reply.sent != null) {
       state = wizStateAfter(state, reply.sent!);
     }
+    if (manifest.id == 'omniden_presence' && reply.json != null) {
+      state = {...state, ..._readBack(manifest, reply.json!)};
+    }
     final updated = current.copyWith(state: state, lastSeen: _clock());
     await _save(updated, by: by);
     return InvokeResult(updated, reply);

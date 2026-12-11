@@ -222,14 +222,15 @@ class DeviceDiscovery {
                 (instances) => [
                   for (final (driver, spec) in users)
                     for (final s in instances)
-                      (
-                        driver.id,
-                        _fromMdns(
-                          s,
-                          spec.config['idTxt'] as String?,
-                          spec.config['idInstance'] == true,
+                      if (_matchesMdnsSpec(s, spec))
+                        (
+                          driver.id,
+                          _fromMdns(
+                            s,
+                            spec.config['idTxt'] as String?,
+                            spec.config['idInstance'] == true,
+                          ),
                         ),
-                      ),
                 ],
               ),
         );
@@ -351,6 +352,16 @@ class DeviceDiscovery {
     reply: s.broadcast.json,
     method: tuyaBroadcastMethod,
   );
+
+  static bool _matchesMdnsSpec(MdnsService s, DiscoverySpec spec) {
+    final prefix = spec.config['instancePrefix'];
+    if (prefix is String && prefix.isNotEmpty) {
+      if (!s.instance.toLowerCase().startsWith(prefix.toLowerCase())) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   /// The stable id is the TXT value [idTxt] names, or the instance label
   /// when [idInstance] (a board registers under its node name, a Shelly

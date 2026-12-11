@@ -10,6 +10,7 @@ import 'engine_core.dart';
 import 'things_runtime.dart';
 import '../devices/board.dart';
 import '../devices/device.dart';
+import '../devices/presence_push.dart';
 import '../devices/wiz_push.dart';
 import '../manifest/driver_manifest.dart';
 import '../storage/database.dart';
@@ -151,6 +152,7 @@ class HubRuntime {
   final _polls = <String, Timer>{};
   UdpTransport? _helloSocket;
   WizPushManager? _wizPush;
+  PresencePushManager? _presencePush;
 
   bool get running => _running;
 
@@ -182,7 +184,13 @@ class HubRuntime {
         await listen(boardHelloPort, () => _listenForHellos(boardHelloPort));
       }
       _running = true;
-      for (final d in await DriftDeviceStore(_core.db).all()) {
+      final allDevices = await DriftDeviceStore(_core.db).all();
+      final presence = _presencePush = PresencePushManager(
+        devices: _core.devices,
+        onEvent: (id, key, payload) => _core.raiseEvent(id, key, payload),
+      );
+      unawaited(presence.watch(allDevices));
+      for (final d in allDevices) {
         startLive(d);
       }
       _core.flows.startTimers();
@@ -218,6 +226,9 @@ class HubRuntime {
     final push = _wizPush;
     _wizPush = null;
     await push?.stop();
+    final presence = _presencePush;
+    _presencePush = null;
+    await presence?.stop();
   }
 
   /// Stops the hub's timers and sockets as the engine closes.
@@ -230,6 +241,7 @@ class HubRuntime {
     }
     _helloSocket?.close();
     await _wizPush?.stop();
+    await _presencePush?.stop();
   }
 
   /// Starts what keeps a device's state live in the hub: board setup, the
@@ -248,6 +260,9 @@ class HubRuntime {
     }
     if (d.driverId == 'philips_wiz_udp' && d.stableId != null) {
       _track(_wizPush?.add(d) ?? Future.value());
+    }
+    if (d.driverId == presenceDriverId) {
+      _track(_presencePush?.add(d) ?? Future.value());
     }
     _polls.remove(d.id)?.cancel();
     final poll = tvPoll;
@@ -321,6 +336,7 @@ class HubRuntime {
     _polls.remove(id)?.cancel();
     _core.mqtt.unwatch(id);
     _wizPush?.remove(id);
+    _presencePush?.remove(id);
   }
 
   /// Listens for the hello every Omni Den board on Wi-Fi broadcasts.

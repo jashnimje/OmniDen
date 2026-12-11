@@ -185,6 +185,7 @@ class NotifyBridge(context: Context) : FlutterForegroundTaskLifecycleListener {
 
     private fun post(channel: String, id: Int, title: String, body: String?, link: String?, open: String?) {
         val (name, importance) = when (channel) {
+            SECURITY -> "Security alerts" to NotificationManager.IMPORTANCE_HIGH
             PROBLEMS -> "Problems" to NotificationManager.IMPORTANCE_HIGH
             ALERTS -> "Device alerts" to NotificationManager.IMPORTANCE_DEFAULT
             BACKUPS -> "Backups" to NotificationManager.IMPORTANCE_DEFAULT
@@ -219,6 +220,7 @@ class NotifyBridge(context: Context) : FlutterForegroundTaskLifecycleListener {
     companion object {
         const val CHANNEL = "omniden/notify"
         const val AUTOMATIONS = "automations"
+        const val SECURITY = "security_alerts"
         const val PROBLEMS = "problems"
         const val ALERTS = "alerts"
         const val BACKUPS = "backups"

@@ -60,6 +60,7 @@ class MainActivity : FlutterActivity() {
         updates = AppUpdateBridge(this, messenger)
         uf2 = Uf2DriveBridge(this, messenger)
         WifiScanBridge(this, messenger)
+        BleAdvertiserBridge.attachChannel(this, messenger)
         backupFolder = BackupFolderBridge(this).also { it.attach(messenger, this) }
         takeTag(intent)?.let { tag ->
             launchReading = true
@@ -111,6 +112,7 @@ class MainActivity : FlutterActivity() {
                 "localNetwork" -> askForLocalNetwork(result)
                 "lastLocation" -> result.success(lastLocation())
                 "bluetooth" -> askForBluetooth(result)
+                "bluetoothAdvertise" -> askForBluetoothAdvertise(result)
                 "phoneState" -> askFor(Manifest.permission.READ_PHONE_STATE, PHONE_STATE_REQUEST, result)
                 "calendar" -> askFor(Manifest.permission.READ_CALENDAR, CALENDAR_REQUEST, result)
                 "dndAccess" -> openSettings(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), result)
@@ -131,6 +133,7 @@ class MainActivity : FlutterActivity() {
                         "notificationAccess" to NotificationManagerCompat.getEnabledListenerPackages(this)
                             .contains(packageName),
                         "bluetooth" to bluetoothAllowed(),
+                        "bluetoothAdvertise" to BleAdvertiserBridge.advertiseAllowed(this),
                         "bluetoothNeeded" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
                         "phoneState" to granted(Manifest.permission.READ_PHONE_STATE),
                         "calendar" to granted(Manifest.permission.READ_CALENDAR),
@@ -214,6 +217,14 @@ class MainActivity : FlutterActivity() {
     private fun askForBluetooth(result: MethodChannel.Result) {
         if (bluetoothAllowed()) return result.success(true)
         ask(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), BLUETOOTH_REQUEST, result)
+    }
+
+    private fun askForBluetoothAdvertise(result: MethodChannel.Result) {
+        if (BleAdvertiserBridge.advertiseAllowed(this)) {
+            BleAdvertiserBridge.sync(this)
+            return result.success(true)
+        }
+        ask(arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE), BLUETOOTH_ADVERTISE_REQUEST, result)
     }
 
     /** Names on widgets, tiles and shortcuts follow renames made in the app. */
@@ -426,6 +437,11 @@ class MainActivity : FlutterActivity() {
                 LOCATION_REQUEST -> granted(Manifest.permission.ACCESS_FINE_LOCATION)
                 LOCATION_ALWAYS_REQUEST -> locationAlways()
                 BLUETOOTH_REQUEST -> bluetoothAllowed()
+                BLUETOOTH_ADVERTISE_REQUEST -> {
+                    val allowed = BleAdvertiserBridge.advertiseAllowed(this)
+                    if (allowed) BleAdvertiserBridge.sync(this)
+                    allowed
+                }
                 PHONE_STATE_REQUEST -> granted(Manifest.permission.READ_PHONE_STATE)
                 CALENDAR_REQUEST -> granted(Manifest.permission.READ_CALENDAR)
                 else -> granted(LOCAL_NETWORK)
@@ -449,6 +465,7 @@ class MainActivity : FlutterActivity() {
         private const val BLUETOOTH_REQUEST = 7105
         private const val PHONE_STATE_REQUEST = 7106
         private const val CALENDAR_REQUEST = 7107
+        private const val BLUETOOTH_ADVERTISE_REQUEST = 7108
         private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     }
 }

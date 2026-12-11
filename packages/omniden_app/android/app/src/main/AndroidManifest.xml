@@ -50,6 +50,7 @@
          the connect broadcasts only with this, asked for when the person
          picks that trigger. Older phones need the install-time one. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- The BLE scanner (Maker tools). Asked for when the scanner opens.
          Not marked neverForLocation, because Android then hides beacons

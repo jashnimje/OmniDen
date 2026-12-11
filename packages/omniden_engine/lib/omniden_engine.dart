@@ -69,6 +69,7 @@ export 'src/devices/discovery/tuya_broadcast.dart';
 export 'src/devices/http_channel.dart';
 export 'src/devices/mqtt_channel.dart';
 export 'src/devices/nfc/ndef.dart';
+export 'src/devices/presence_push.dart';
 export 'src/devices/serial_channel.dart';
 export 'src/api/serial_commands.dart' show DescribedSerialPorts, SerialCommands;
 export 'src/devices/serial_lines.dart';

@@ -263,6 +263,13 @@ String stateLine(DeviceView d, {DateTime? now}) {
         _ => '',
       };
     case DeviceKind.simple:
+      if (d.driver == 'omniden_presence') {
+        if (d.state['alarm'] == true) return 'Intruder alarm';
+        if (d.state['mode'] == 'ARMED_AWAY') return 'Armed away';
+        if (d.state['occupied'] == true) return 'Occupied';
+        if (d.state['occupied'] == false) return 'Empty';
+        return 'Not read yet';
+      }
       if (d.hasPower) {
         final on = powerOf(d);
         if (on == null) return 'Not read yet';

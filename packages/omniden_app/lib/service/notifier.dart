@@ -94,6 +94,9 @@ const askChannel = 'questions';
 /// what automations say.
 const alertsChannel = 'alerts';
 
+/// High-importance intruder alerts from presence nodes.
+const securityAlertsChannel = 'security_alerts';
+
 /// Android shows at most three actions on a notification.
 const maxAskActions = 3;
 
@@ -381,6 +384,18 @@ class AutomationNotifier {
           body: e['body'] as String?,
           link: flow == null ? null : automationLink('$flow'),
         );
+      case 'thing.event':
+        if (e['key'] == 'intruder_alert') {
+          final thing = '${e['thing'] ?? ''}'.trim();
+          if (thing.isEmpty) return;
+          await _post(
+            channel: securityAlertsChannel,
+            id: 'intruder/$thing'.hashCode & 0x7fffffff,
+            title: 'Intruder alert!',
+            body: 'Motion detected while armed on $thing.',
+            link: 'omniden://open${DeviceLink(thing).location}',
+          );
+        }
       case 'run.finished':
         final flow = '${e['flow']}';
         if (e['outcome'] != 'failed') {

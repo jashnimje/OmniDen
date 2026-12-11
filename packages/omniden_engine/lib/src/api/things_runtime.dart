@@ -2,6 +2,7 @@ import 'api_error.dart';
 import 'engine_core.dart';
 import '../dag/conditions.dart';
 import '../devices/device.dart';
+import '../devices/presence_push.dart' show presenceDriverId;
 import '../storage/database.dart';
 import '../zones/zones.dart';
 
@@ -454,13 +455,16 @@ class ThingsRuntime {
     final (presence, person) = await _presenceFor(phoneId);
     // The Wi-Fi globals are the household phone's, as with one phone.
     if (person == null) {
+      final wasHomeWifi = _core.flows.globals['HomeWifiConnected'] == true;
       final homes = _core.flows.globals['HomeSsids'];
+      final nowHomeWifi =
+          (ssid != null && homes is List && homes.contains(ssid)) ||
+          _placeWifi(ssid, bssid);
       await _core.flows.setGlobal('WifiSsid', ssid);
-      await _core.flows.setGlobal(
-        'HomeWifiConnected',
-        ssid != null && homes is List && homes.contains(ssid) ||
-            _placeWifi(ssid, bssid),
-      );
+      await _core.flows.setGlobal('HomeWifiConnected', nowHomeWifi);
+      if (!wasHomeWifi && nowHomeWifi) {
+        _core.track(_notifyPresenceHome());
+      }
     }
     _core.emit({
       'event': 'wifi.changed',
@@ -472,6 +476,16 @@ class ThingsRuntime {
     presence.lastWifi = (ssid: ssid, bssid: bssid, at: at);
     _source = 'wifi';
     await _apply(presence.tracker.wifi(ssid, bssid, at), presence, person);
+  }
+
+  Future<void> _notifyPresenceHome() async {
+    for (final d in await _ofDriver(presenceDriverId)) {
+      try {
+        await _core.devices.invoke(d.id, 'home', const {}, allowPairing: false);
+      } on Object {
+        // Node unreachable right now; ignore so Wi-Fi update never fails.
+      }
+    }
   }
 
   /// One BLE reading from a phone's scan, the household phone's when

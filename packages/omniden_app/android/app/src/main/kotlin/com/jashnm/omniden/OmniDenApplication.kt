@@ -25,6 +25,7 @@ class OmniDenApplication : Application() {
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(NotifyBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(UsbSerialBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(BluetoothSerialBridge(this))
+        FlutterForegroundTaskPlugin.addTaskLifecycleListener(BleAdvertiserBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(PhoneActionsBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(PowerBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(BackupFolderBridge(this))

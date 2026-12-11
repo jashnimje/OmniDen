@@ -40,6 +40,10 @@ class Permissions {
   Future<bool> askForLocalNetwork() async =>
       await _invoke<bool>('localNetwork') ?? false;
 
+  /// Asks for Android 12+ Bluetooth advertising permission for walk-up BLE
+  /// Auto-Home.
+  Future<bool> askForBluetoothAdvertise() => call('bluetoothAdvertise');
+
   /// `{location, locationAlways, localNetwork, localNetworkNeeded,
   /// usageAccess, notificationAccess, bluetooth, bluetoothNeeded,
   /// phoneState, calendar, dndAccess, fullScreen, locationOn, exactAlarms,

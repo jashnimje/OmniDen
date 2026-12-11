@@ -23,6 +23,7 @@ class PhoneAccessState {
     this.usageAccess,
     this.notificationAccess,
     this.bluetooth,
+    this.bluetoothAdvertise,
     this.bluetoothNeeded = false,
   });
 
@@ -55,6 +56,9 @@ class PhoneAccessState {
   /// Bluetooth connect, for "A Bluetooth device connects" triggers.
   final bool? bluetooth;
 
+  /// Bluetooth advertise, for walk-up BLE Auto-Home beacons.
+  final bool? bluetoothAdvertise;
+
   /// Whether this Android asks for Bluetooth connect at all (12 on).
   final bool bluetoothNeeded;
 
@@ -74,6 +78,9 @@ abstract interface class TriggerAccess {
 
   /// "A Bluetooth device connects": the Bluetooth connect permission.
   Future<bool> askBluetooth();
+
+  /// Walk-up BLE Auto-Home beacon: the Bluetooth advertise permission.
+  Future<bool> askBluetoothAdvertise();
 
   /// Opens the picker for the three Quick Settings tiles.
   Future<bool> pickTiles();
@@ -96,6 +103,10 @@ class AndroidTriggerAccess implements TriggerAccess {
 
   @override
   Future<bool> askBluetooth() => permissions.call('bluetooth');
+
+  @override
+  Future<bool> askBluetoothAdvertise() =>
+      permissions.askForBluetoothAdvertise();
 
   @override
   Future<bool> pickTiles() => permissions.call('pickTiles');
@@ -162,6 +173,7 @@ class AndroidPhoneAccess implements PhoneAccess {
       usageAccess: status?['usageAccess'] as bool?,
       notificationAccess: status?['notificationAccess'] as bool?,
       bluetooth: status?['bluetooth'] as bool?,
+      bluetoothAdvertise: status?['bluetoothAdvertise'] as bool?,
       bluetoothNeeded: status?['bluetoothNeeded'] == true,
     );
   }
@@ -364,6 +376,23 @@ class _PhoneAccessPageState extends ConsumerState<PhoneAccessPage> {
           (a) => a.askBluetooth(),
           'Without it Omni Den cannot tell when a Bluetooth device '
           'connects. You can allow it in the system settings.',
+        ),
+      ),
+    if (state.bluetoothAdvertise != null)
+      PermissionRow(
+        key: const ValueKey('permission-bluetooth-advertise'),
+        id: 'bluetooth-advertise',
+        icon: OmniIcons.bluetooth,
+        title: 'Walk-up BLE Auto-Home',
+        why:
+            'Lets Omni Den advertise a private BLE beacon in the background '
+            'so armed presence nodes disarm automatically as you walk up.',
+        granted: state.bluetoothAdvertise,
+        needed: state.bluetoothNeeded,
+        onGrant: () => _askTrigger(
+          (a) => a.askBluetoothAdvertise(),
+          'Without it Omni Den cannot broadcast the walk-up Auto-Home '
+          'beacon. You can allow Nearby devices in the system settings.',
         ),
       ),
     if (state.usageAccess != null) ...[
