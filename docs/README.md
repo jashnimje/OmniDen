@@ -10,7 +10,7 @@ Start with the four files at the repo root: [README.md](../README.md) for what O
 ## Feature designs
 
 - [design/houses-design.md](design/houses-design.md) - several homes in one engine, each with its own things, rooms and automations, sharing the people and phones.
-- [design/hub-design.md](design/hub-design.md) - a Mac mini as the always-on hub, with phones as clients over SSH.
+- [design/hub-design.md](design/hub-design.md) - a computer at home as the always-on hub, with phones as clients over SSH.
 - [design/phone-control-design.md](design/phone-control-design.md) - controlling a second Android phone over Wireless debugging, the way the TV is controlled.
 - [design/flow-diagram-design.md](design/flow-diagram-design.md) - the automation diagram: a rule drawn as a decision graph that can be edited and that lights up with a run.
 - [design/home-mesh-design.md](design/home-mesh-design.md) - deferred: a standby device that takes over when the hub goes quiet.

@@ -1,6 +1,6 @@
 // Omni Den node protocol v2 core (docs/engine-design.md, "Universal board runtime").
 //
-// Plain C++ with no Arduino headers, no STL and no heap, so the same code runs
+// Plain C++ with no board core headers, no STL and no heap, so the same code runs
 // on an Uno with 2 KB of RAM, on ESP32, ESP8266 and Pico W, and natively on a
 // desktop as the virtual board the engine tests talk to.
 #ifndef OMNI_CORE_H

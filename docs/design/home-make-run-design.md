@@ -200,12 +200,12 @@ It sends a text or rings a phone from an automation, which makes it the one part
 
 ## Brand
 
-The review used the impeccable skill (critique, audit, typeset and colorize, with its native Android guidance) and Anthropic's frontend-design skill. Every contrast figure below was computed, not estimated.
+The review used two design-review skills: one for critique, audit, typesetting and colour, with native Android guidance, and one for frontend design. Every contrast figure below was computed, not estimated.
 
 ### The name
 
 [Approved] 2026-12-03: **Omni Den**. A den is the room you live in and the room you tinker in, so one name covers home control, automations, boards, lessons and the hub, all in your own space on your own network.
-- **Checks:** omniden.app, omniden.dev and omniden.io are unregistered and omniden.com is for sale. No app on either store and no live trademark uses the name. On the Mac, "Omni" also belongs to the Omni Group's apps.
+- **Checks:** omniden.app, omniden.dev and omniden.io are unregistered and omniden.com is for sale. No app on either store and no live trademark uses the name. On macOS, "Omni" is also the name of a long-standing family of desktop apps.
 - **Always two words** in display text. "Omniden" as one word reads as the OMNI DENT dental marks. `omniden` appears only in domains and ids, and `OmniDen` only in bundle and folder names.
 - **The CLI is `omni`.**
 
@@ -215,7 +215,7 @@ The review used the impeccable skill (critique, audit, typeset and colorize, wit
 | Omni House | OmniHome, a smart-home app, is on both stores; only .dev is free; too generic to trademark | [Rejected] |
 | OmniStead | No apps, no repos, .app and .dev free; "stead" is uncommon and gets misspelled | [Rejected] |
 | Maker Home | Domains free, but a descriptive phrase cannot be trademarked | [Rejected] |
-| OmniHome, OmniNest, OmniSwitch, OmniHearth | A smart-home app, Google's Nest mark, Alcatel switches and the Hearth display mark | [Rejected] |
+| OmniHome, OmniNest, OmniSwitch, OmniHearth | A smart-home app, a large company's thermostat mark, a telecom maker's switches and a display brand | [Rejected] |
 | Housemade, Pinhouse, Bothy, Hob, Hearthpin, Bellpull, Pullcord, Bellwire, Tripcord | Either taken or they do not say "the whole home" | [Rejected] |
 
 ### Positioning, values and voice

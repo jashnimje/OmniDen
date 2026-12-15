@@ -2,7 +2,7 @@
 
 > Status: active, version 1.0.0. What works today, what still has to be proven on real hardware, and what is planned. The design behind each item is [engine-design.md](engine-design.md).
 
-Android is the only app target. The Mac runs the `omni` CLI for development and, optionally, the always-on hub.
+Android is the only app target. A macOS computer runs the `omni` CLI for development and, optionally, the always-on hub.
 
 ## What works today
 
@@ -15,29 +15,31 @@ Android is the only app target. The Mac runs the `omni` CLI for development and,
 - **Network tools.** A network scanner with each device's name, address, maker (on a computer and the hub) and open ports, which remembers what it has seen and can tell you when a new device joins. Ping and a port check for any device, Wake-on-LAN for any saved computer with an automation step for it, and watching a device so rules start when it stops answering. A speed test with history, on tap or on a schedule. A Wi-Fi channel view with the quietest channel, on Android and a computer.
 - **The TV control centre.** Remote, apps, settings, files, a console and the screen for Android TV, and the same for a second Android phone.
 - **Boards.** One firmware for ESP32, ESP8266, Pico W and Uno, pins named at runtime, IR, 433 MHz RF and NFC readers, and flashing from the phone's USB for ESP32, ESP8266 and Uno.
-- **The hub and agents.** `omni hub` on a Mac mini with phones as clients over SSH, and `omni mcp` for AI agents at the access level the user picks, with approval for anything high risk.
+- **Lessons.** The Foundations track (8 lessons) and the Uno and Nano track (20), built into the engine. Each has seven sections, a circuit the simulator runs, a sketch with its compiled program, two or three exercises with answers, and a quiz. `omni learn` lists, shows, wires, flashes and checks them, in the simulator or on the board, and keeps progress in the engine database and in backups. Six Uno lessons wait for a part model (the motion sensor, a transistor, the relay module, the Bluetooth module and the shift register), so their checks run on the board only. In the app, Make shows the next lesson with Continue and each track with its progress. A lesson page has the seven sections in order: the parts marked had or missing, the wiring lit one run at a time on the breadboard and the schematic, the sketch coloured with its key lines marked and an editor whose code runs on the offline interpreter, the simulator with Check, Install on board (not on iOS), the exercises with a hint, a check of the learner's own code and the answer, and the quiz.
+- **The hub and agents.** `omni hub` on a computer at home with phones as clients over SSH, and `omni mcp` for AI agents at the access level the user picks, with approval for anything high risk.
 - **The app.** The design system in [DESIGN.md](../DESIGN.md), light and dark themes, text up to 200 %, and a foreground service that keeps automations running with the screen off.
 
 ## Waiting on real hardware
 
 These are built and pass against loopback fakes, the native virtual board or the emulator, but have not run on the real thing:
 
+- Every lesson's check on a real Uno: `omni learn verify --board` reading the serial port, and flashing a lesson from the phone.
 - A physical board: a pin round trip over USB and Wi-Fi, an IR send a receiver decodes, an RC522 or PN532 reading real tags, and flashing from the phone.
 - An LG or Samsung TV, a Hue bridge, Home Assistant, an MQTT broker (rules, publish and the topic browser), Roku and Sonos.
 - GPS areas firing on a phone with the screen off, and on iOS at all. The backup folder picker and a copy with the screen off. A security alarm notification and a real siren plug. A webhook called from another device on a private network.
 - The network scanner on a real home network: names from mDNS and NetBIOS, makers from the hub's ARP table, a new device alert from the hub's own scans, Wake-on-LAN waking a real computer, and the Wi-Fi channel list on a real phone.
 - Tuya protocol 3.4 and 3.5 on a real device, and energy figures from a real plug.
 - On a phone: NFC reading and writing, the calendar, alarms, headphones, Do Not Disturb, a Wi-Fi leave and return with the phone in a pocket, and a full day of battery use.
-- The hub on a real Mac mini with launchd, Remote Login and a phone pairing on the LAN.
+- The hub on a real macOS computer, started at login, with its SSH server on and a phone pairing on the LAN.
 - A Wireless debugging phone on the LAN, and TV address healing and volume through an HDMI-CEC soundbar.
 
 ## Planned
 
 - **Presence.** BLE scanning on the phone with scan filters, and presence from a hub (a phone on the LAN, a computer idle or locked).
 - **Editing.** A canvas editor for raw flow graphs, run errors worded with step names, variables picked from the ones automations use, and typed setup fields with help text.
-- **More devices.** Hue groups, scenes and push, Home Assistant push over its WebSocket, Google Cast, Matter through a sidecar, ESPHome's native API, IR learning, Wake-on-LAN and SSDP discovery for LG and Samsung TVs, and a Windows host over SSH.
+- **More devices.** Hue groups, scenes and push, Home Assistant push over its WebSocket, Cast, Matter through a sidecar, ESPHome's native API, IR learning, Wake-on-LAN and SSDP discovery for LG and Samsung TVs, and a Windows host over SSH.
 - **Boards.** Pico W flashing from the phone, over-the-air updates for ESP32 and Pico W once their security design is done, and custom sketches compiled on a computer and flashed from the phone.
-- **The CLI and hub on Linux**, such as a Raspberry Pi, with its own secret store and a systemd unit.
+- **The CLI and hub on Linux and Windows**, such as a small single-board computer, with their own secret stores and a system service that starts the hub.
 - **Agents.** An architect in the app that shows a diff for approval before it saves, device state as MCP resources, and JSON Schemas for driver manifests and flows.
 - **Accounts and sync**, deferred: sign-in, an encrypted change log in the user's own cloud drive, and a rule for which device runs an automation when several see the trigger.
 - **Clean-up.** The `flow.*`, `link.*` and `zone.*` command names move to `automation.*` and `place` names one release after the app stops calling them.

@@ -17,8 +17,8 @@ Omni Den is a local-first home automation app, made for Android and built for iO
 - **Automations three ways.** A one-line link ("this button toggles that lamp"), a rule (when, only if, then) built as stacked blocks or as a diagram, or a raw flow graph. Scenes run several actions in one tap. Test runs, a run log and "why did it not run" show what happened.
 - **A TV control centre** for Android TV: remote, apps, settings, files, a console and a screen view.
 - **One firmware for every board** (ESP32, ESP8266, Pico W, Uno). Pins are named and given a job at runtime, IR, 433 MHz RF and NFC readers are set up from the app, and a board on the phone's USB is flashed from the app.
-- **Several homes** in one app, each with its own devices and automations, and an optional Mac mini hub that runs everything while phones come and go.
-- **AI agents through MCP.** `omni mcp` gives Claude and other MCP clients the same commands the app uses, at the access level you choose. What an agent writes waits for your approval when it is high risk.
+- **Several homes** in one app, each with its own devices and automations, and an optional hub, a computer at home, that runs everything while phones come and go.
+- **AI agents through MCP.** `omni mcp` gives AI agents and other MCP clients the same commands the app uses, at the access level you choose. What an agent writes waits for your approval when it is high risk.
 - **A CLI for everything.** Every action in the app is also an `omni` command.
 
 ## Download
@@ -26,11 +26,11 @@ Omni Den is a local-first home automation app, made for Android and built for iO
 Each [release](https://github.com/jashnimje/OmniDen/releases/latest) opens with a "Which file do I need?" table. Most people need one file:
 
 - **Android:** `omniden-<version>-android.apk`. Open it to install. After that, Omni Den updates itself from Settings, About, Check for updates, and checks once a day unless you turn that off.
-- **Mac:** `omniden-<version>-macos.zip`. Right-click Omni Den and pick Open the first time, since it is unsigned.
+- **macOS:** `omniden-<version>-macos.zip`. Right-click Omni Den and pick Open the first time, since it is unsigned.
 - **Windows:** `omniden-<version>-windows-x64.zip`. At the SmartScreen prompt pick More info, then Run anyway.
 - **Linux:** `omniden-<version>-linux-x64.tar.gz`.
 - **iPhone:** `omniden-<version>-ios-unsigned.ipa`, for sideloading.
-- **The Mac hub and `omni` CLI:** `omniden-<version>-hub-macos.tar.gz`, with `arm64/` and `x64/` builds.
+- **The macOS hub and `omni` CLI:** `omniden-<version>-hub-macos.tar.gz`, with `arm64/` and `x64/` builds.
 
 Other Android builds, the Play bundle and the Android TV helper are in `android-extras.zip`, and the board firmware in `firmware.zip`. `SHA256SUMS` covers every file.
 
@@ -43,7 +43,7 @@ Other Android builds, the Play bundle and the Android TV helper are in `android-
    dart pub get
    ```
 
-3. Run the CLI on a Mac, from `packages/omniden_engine`. It keeps its data in `~/.omniden` (or `$OMNIDEN_HOME`) and its secrets in the macOS keychain:
+3. Run the CLI on macOS, from `packages/omniden_engine`. It keeps its data in `~/.omniden` (or `$OMNIDEN_HOME`) and its secrets in the macOS keychain:
 
    ```sh
    dart run omniden_engine:omni --help
@@ -75,7 +75,7 @@ The engine's own README, [packages/omniden_engine/README.md](packages/omniden_en
 - `packages/omniden_engine/` - the pure Dart engine with all the logic, the `omni` CLI (`bin/omni.dart`) and the MCP server.
 - `packages/omniden_app/` - the Flutter app. On Android it runs the engine in a foreground service, and on iOS and the desktop inside the app while it is open. It holds no logic of its own.
 - `drivers/` - the built-in driver manifests, embedded into the engine at build time.
-- `firmware/omniden_node/` - the one Arduino sketch for every board, with a native virtual board for tests.
+- `firmware/omniden_node/` - the one sketch for every board, with a native virtual board for tests.
 - `tv_helper/` - a small Android TV app that draws a mouse pointer, installed on the TV by the app.
 - `tool/` - repo scripts, such as `link_build_dirs.sh`.
 - `docs/` - the engine design, the roadmap, the feature designs, the UI specs and the screenshots.
@@ -89,4 +89,4 @@ The engine's own README, [packages/omniden_engine/README.md](packages/omniden_en
 
 ## Status
 
-Version 1.0.0, in active development by one person. Android is the main app target, and the Mac runs the CLI and the optional hub. The app runs from release builds on an Android 17 phone and the Android 17 emulator, and the macOS app and the iOS simulator open to Home with the engine running. On real hardware so far: WiZ bulbs and an Android TV over ADB. Every other driver, and the firmware's board protocol, is proven against loopback fakes and the native virtual board, not yet against the real device. BLE scanning for presence, the graph canvas editor and accounts with sync are not built. [docs/ROADMAP.md](docs/ROADMAP.md) tracks each item and what has been proven. Releases are on GitHub, under the MIT licence.
+Version 1.0.0, in active development by one person. Android is the main app target, and a macOS computer runs the CLI and the optional hub. The app runs from release builds on an Android 17 phone and the Android 17 emulator, and the macOS app and the iOS simulator open to Home with the engine running. On real hardware so far: WiZ bulbs and an Android TV over ADB. Every other driver, and the firmware's board protocol, is proven against loopback fakes and the native virtual board, not yet against the real device. BLE scanning for presence, the graph canvas editor and accounts with sync are not built. [docs/ROADMAP.md](docs/ROADMAP.md) tracks each item and what has been proven. Releases are on GitHub, under the MIT licence.

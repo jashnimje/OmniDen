@@ -24,7 +24,7 @@ You need macOS for the full set. The engine's CLI keeps secrets in the macOS key
 
    The app builds with Java 17 and `minSdk` 26 (`packages/omniden_app/android/app/build.gradle.kts`). For a device to test on, create an emulator in Android Studio's Device Manager, or attach a phone with USB debugging on.
 
-3. **Build output outside a synced folder.** If the checkout sits in a folder that syncs to the cloud (OneDrive, iCloud, Dropbox), run this once from the repo root:
+3. **Build output outside a synced folder.** If the checkout sits in a folder that syncs to a cloud drive, run this once from the repo root:
 
    ```sh
    tool/link_build_dirs.sh
@@ -66,6 +66,7 @@ In `packages/omniden_engine`:
 dart analyze
 dart format --output=none --set-exit-if-changed lib test tool bin
 dart run tool/embed_drivers.dart --check
+dart run tool/embed_lessons.dart --check
 dart test
 ```
 
@@ -81,6 +82,7 @@ Some changes need one more step:
 
 - **A driver in `drivers/`**: run `dart run tool/embed_drivers.dart` in `packages/omniden_engine` to regenerate `lib/src/manifest/built_in_drivers.g.dart`. The `--check` above and a test in `test/manifest/driver_registry_test.dart` fail until you do.
 - **The database schema in `lib/src/storage/database.dart`**: run `dart run build_runner build --delete-conflicting-outputs` in `packages/omniden_engine`, and add a migration for the new schema version.
+- **A lesson in `lessons/`**: follow [lessons/FORMAT.md](lessons/FORMAT.md). In `packages/omniden_engine`, run `dart run tool/lesson_hex.dart` to compile its sketch and exercise answers (it needs arduino-cli with `arduino:avr` 1.8.8), `dart run tool/lesson_check.dart --only <folder>` to validate it and run every check in the simulator, then `dart run tool/embed_lessons.dart`. CI compiles every lesson again and fails on a stale `.hex`.
 - **The hub templates in `packages/omniden_engine/tool/hub/`**: run `dart run tool/hub/embed_templates.dart`, and check it with `--check`.
 - **The firmware**: run `firmware/omniden_node/check.sh`. It runs the native core tests, the virtual board and `arduino-cli compile` for every board.
 
@@ -119,7 +121,7 @@ A Tuya local key, an SSH or ADB key, a TV pairing key, a Hue username, a Home As
 
 ## Releases
 
-Two workflows run on GitHub Actions. `ci.yml` runs the checks above on every push to `main` and every pull request. `release.yml` builds every target on a `v*` tag, or by hand from Actions, Release, Run workflow:
+Two CI workflows run from `.github/workflows/`. `ci.yml` runs the checks above on every push to `main` and every pull request. `release.yml` builds every target on a `v*` tag, or by hand from Actions, Release, Run workflow:
 
 ```sh
 git tag v1.0.0-build.45 && git push origin v1.0.0-build.45
@@ -127,18 +129,18 @@ git tag v1.0.0-build.45 && git push origin v1.0.0-build.45
 
 The version in the file names comes from `packages/omniden_app/pubspec.yaml`, so a tag only has to start with `v` and be new. A run by hand uses `dev` as the version. The build number is the commit count of the built commit (`git rev-list --count HEAD`). The version can stay the same while the build rises with every release, and the app's update check compares both. Every build job writes the build into `omnidenBuild` in `packages/omniden_engine/lib/src/version.dart`, and the Flutter builds also pass it as `--build-number`, so `omni --version` prints `omni 1.0.0 (build 45)`. A local build is build 0.
 
-A tag build makes a GitHub release with the downloads below and a `SHA256SUMS` covering all of them. The release body opens with a "Which file do I need?" table and a line `<!-- omniden-release: version=1.0.0 build=45 -->` that the app reads, then GitHub's generated notes. The tests run once, in the `test` job, and the release waits for them.
+A tag build makes a release on the repository host with the downloads below and a `SHA256SUMS` covering all of them. The release body opens with a "Which file do I need?" table and a line `<!-- omniden-release: version=1.0.0 build=45 -->` that the app reads, then the host's generated notes. The tests run once, in the `test` job, and the release waits for them.
 
 | Download | What it holds | Built on |
 | --- | --- | --- |
-| `omniden-<v>-android.apk` | The Android app for arm64, which almost every phone needs. The in-app updater looks for this name | Ubuntu |
+| `omniden-<v>-android.apk` | The Android app for arm64, which almost every phone needs. The in-app updater looks for this name | Linux |
 | `omniden-<v>-ios-unsigned.ipa` | The iOS app, unsigned | macOS |
 | `omniden-<v>-macos.zip` | The macOS app, universal | macOS |
 | `omniden-<v>-windows-x64.zip` | The Windows app | Windows Server 2022 |
-| `omniden-<v>-linux-x64.tar.gz` | The Linux app | Ubuntu |
+| `omniden-<v>-linux-x64.tar.gz` | The Linux app | Linux |
 | `omniden-<v>-hub-macos.tar.gz` | The `omni` CLI and hub, in `arm64/` and `x64/` | each macOS runner |
-| `omniden-<v>-android-extras.zip` | `apk/` (arm32 and x86_64), `play/` (the app bundle) and `tv-helper/` (the Android TV pointer helper) | Ubuntu |
-| `omniden-<v>-firmware.zip` | One folder per board: `esp32/`, `esp8266/`, `uno/`, `pico_w/` | Ubuntu |
+| `omniden-<v>-android-extras.zip` | `apk/` (arm32 and x86_64), `play/` (the app bundle) and `tv-helper/` (the Android TV pointer helper) | Linux |
+| `omniden-<v>-firmware.zip` | One folder per board: `esp32/`, `esp8266/`, `uno/`, `pico_w/` | Linux |
 
 The hub archive holds two bundles rather than one universal binary. A Dart AOT executable finds its snapshot inside its own file, and `lipo` breaks that: a fat binary made from the arm64 bundle runs as a bare Dart runtime. The Linux and Windows CLI builds are compiled in CI but not released, see above.
 
@@ -150,7 +152,7 @@ Off Android the app runs the engine inside itself while it is open, with its dat
 
 There is no web build. The engine reaches devices over UDP, TCP and mDNS with `dart:io` and keeps its data in SQLite through FFI, and a browser has neither.
 
-To build them on a Mac, from `packages/omniden_app`:
+To build them on macOS, from `packages/omniden_app`:
 
 ```sh
 flutter build apk --release --split-per-abi
@@ -159,7 +161,9 @@ flutter build ios --release --no-codesign
 flutter build macos --release
 ```
 
-and the CLI, from `packages/omniden_engine`. It needs `dart build cli`, not `dart compile exe`, because the sqlite3 package has build hooks. A Mac can cross-build the Linux bundles, not the macOS x64 or Windows ones:
+Measure an APK from a fresh build. Gradle updates the APK in `build/app/outputs/` in place, so a profile or debug APK built over the last one keeps the space of every file it replaced: one built over and over here reached 199 MB holding 144 MB of files. Delete `build/app/outputs/flutter-apk` (or run `flutter clean`) first, and compare `zipinfo -t` totals rather than the file size. The release workflow builds from a clean checkout.
+
+and the CLI, from `packages/omniden_engine`. It needs `dart build cli`, not `dart compile exe`, because the sqlite3 package has build hooks. macOS can cross-build the Linux bundles, not the macOS x64 or Windows ones:
 
 ```sh
 dart build cli -o build/omni

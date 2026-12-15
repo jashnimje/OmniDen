@@ -12,7 +12,7 @@ Omni Den controls an Android TV over ADB: screen, recording, apps, files, system
 2. List its apps, open, stop, back up, and (as the user) install and uninstall them, and manage their permissions.
 3. Browse its storage, and download and upload files both ways.
 4. Read its system state, and read and change its settings through the same catalog the TV uses.
-5. Works both ways between two phones, and from the Mac mini hub.
+5. Works both ways between two phones, and from the hub computer.
 6. The other phone's owner agrees on their own screen, and can revoke it there.
 7. Nothing new listens on either phone, and no home-made authentication.
 

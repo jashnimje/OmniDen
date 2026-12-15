@@ -32,7 +32,7 @@ People have more than one home: a main home and a cottage. Today Omni Den has on
 ## How it works
 
 - **Each item belongs to one house.** Every thing, room, automation, scene, link, variable, timer and mode carries a `house` id. People and phones belong to no house and show everywhere. Place things belong to their house, which is how the phone knows where it is.
-- **The house in view is a setting of each client,** not of the engine. A phone shows one house, while a CLI on another Mac can look at another. Commands that list or create take `house`. When it is left out, they use the house in view.
+- **The house in view is a setting of each client,** not of the engine. A phone shows one house, while a CLI on another computer can look at another. Commands that list or create take `house`. When it is left out, they use the house in view.
 - **Isolation is enforced at save.** An automation, scene or link that names a thing from another house is refused, with plain words. A device moved to another house turns off the automations that used it, the same way removing it does.
 - **Switching by arrival.** When the phone's presence puts its person at a place of house X, the app switches to X and says "Now showing Cottage". A manual switch sticks until the next arrival somewhere.
 - **Per-house settings.** Home location, sunrise and sunset, weather, house mode and its follow-presence switch, sun-following lights, away lighting, energy price and alerts are kept per house. Day stats count per house.

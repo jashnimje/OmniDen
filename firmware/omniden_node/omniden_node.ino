@@ -1042,7 +1042,7 @@ static bool playTone(int pin, uint16_t hz) {
 }
 #elif defined(ARDUINO_ARCH_AVR)
 // Timer2 in CTC mode, its compare interrupt toggling the pin through its
-// PINx register, so any PWM pin can play a tone. Arduino's tone() does the
+// PINx register, so any PWM pin can play a tone. The core's tone() does the
 // same, but costs 730 bytes of flash and 19 of RAM the Uno does not have;
 // this costs 3 bytes of RAM. Timer2 is also the PWM of pins 3 and 11, which
 // stops while a tone plays, and the IR carrier on pin 3.
@@ -1054,7 +1054,7 @@ ISR(TIMER2_COMPA_vect) { *toneToggle = toneMask; }
 static void stopTimerTone() {
   if (!toneToggle) return;
   TIMSK2 &= (uint8_t)~_BV(OCIE2A);
-  // Back as Arduino's init() leaves it: phase correct PWM at clock / 64.
+  // Back as the core's init() leaves it: phase correct PWM at clock / 64.
   TCCR2A = _BV(WGM20);
   TCCR2B = _BV(CS22);
   // PORTx is two registers above PINx on the ATmega328P (B, C and D).
@@ -1329,7 +1329,7 @@ class BoardHal : public omni::Hal {
     for (int i = 0; i < SERVO_SLOTS; i++) n += servoPins[i] >= 0;
     return n;
   }
-  // Servo.detach leaves Timer1 set up for servos; put back what Arduino's
+  // Servo.detach leaves Timer1 set up for servos; put back what the core's
   // init() sets, so analogWrite on 9 and 10 works again.
   static void restoreTimer1() {
     TIMSK1 &= ~_BV(OCIE1A);

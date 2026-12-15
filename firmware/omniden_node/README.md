@@ -1,6 +1,6 @@
 # Omni Den node firmware
 
-One Arduino sketch for ESP32, ESP32-S3, ESP8266 (the ESP-01 included), Raspberry Pi Pico W and Arduino Uno. It speaks protocol v2 (`docs/engine-design.md`, "Universal board runtime"): every usable pin is offered with its capabilities, and the app decides at runtime what each pin does. You never edit or reflash it to add a button, relay, servo or sensor.
+One sketch for ESP32, ESP32-S3, ESP8266 (the ESP-01 included), Pico W and Uno. It speaks protocol v2 (`docs/engine-design.md`, "Universal board runtime"): every usable pin is offered with its capabilities, and the app decides at runtime what each pin does. You never edit or reflash it to add a button, relay, servo or sensor.
 
 ## Flash
 
@@ -23,10 +23,10 @@ Then compile and upload for your board:
 
 | Board | FQBN |
 | --- | --- |
-| Arduino Uno | `arduino:avr:uno` |
-| Arduino Nano (ATmega328P) | `arduino:avr:nano` |
+| Uno | `arduino:avr:uno` |
+| Nano (ATmega328P) | `arduino:avr:nano` |
 | ESP8266 (NodeMCU, Wemos D1 mini) | `esp8266:esp8266:nodemcuv2` |
-| Raspberry Pi Pico W | `rp2040:rp2040:rpipicow:flash=2097152_1048576` |
+| Pico W | `rp2040:rp2040:rpipicow:flash=2097152_1048576` |
 | ESP32 dev board (classic ESP32) | `esp32:esp32:esp32` |
 | ESP32-S3 N16R8 (16 MB flash, 8 MB octal PSRAM) | `esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=app3M_fat9M_16MB` |
 | ESP-01 and ESP-01S (1 MB) | `esp8266:esp8266:generic:eesz=1M` |
@@ -213,7 +213,7 @@ Both ack at once and play in the loop: the core times every note on one timeline
 
 On the ESP32 and S3, `ledcAttach` puts every pin with the same frequency and resolution on one LEDC timer, and `ledcWriteTone` retunes the pin's timer, so a tone through it would retune every other PWM pin with it. The board attaches the tone pin again at the tone's frequency and 10 bits, which no PWM (8 bits) or servo (14 bits) pin shares, so it gets a timer of its own, and puts it back on the PWM timer when the tone stops. The S3 has 4 timers and 8 channels; PWM, servos and a tone take 3 timers. `no timer is free for a tone` comes back when none is left.
 
-The Uno plays single tones only: `pin.melody` answers `this board plays single tones only`. Arduino's `tone()` would cost 730 bytes of flash and 19 of RAM, so the board drives Timer2 itself in 3 bytes of RAM. While a tone plays, PWM on 3 and 11 stops, so a tone is refused with `a tone takes the PWM of pins 3 and 11` while either is in PWM mode, and PWM on them is refused while a tone plays. An IR send stops a tone first.
+The Uno plays single tones only: `pin.melody` answers `this board plays single tones only`. The core's `tone()` would cost 730 bytes of flash and 19 of RAM, so the board drives Timer2 itself in 3 bytes of RAM. While a tone plays, PWM on 3 and 11 stops, so a tone is refused with `a tone takes the PWM of pins 3 and 11` while either is in PWM mode, and PWM on them is refused while a tone plays. An IR send stops a tone first.
 
 Whether a real buzzer sounds right on each board is unproven until it is tested on hardware. The timing and the commands are covered by the core tests, and the virtual board reports each tone as `sim.tone`.
 

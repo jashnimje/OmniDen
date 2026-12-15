@@ -7,7 +7,7 @@
 - A person who has never seen Omni Den can control a device, see who is home and build an automation without help.
 - Daily use (tap a light, run a scene, glance at what is on) takes one tap from the home screen.
 - Power features (the TV console, raw settings, packets, drivers) are one level down and never clutter daily screens.
-- Everything the app does goes through the engine's core API, so the CLI and Claude can do the same.
+- Everything the app does goes through the engine's core API, so the CLI and AI agents can do the same.
 
 ## Navigation
 
@@ -16,7 +16,7 @@ Four tabs in a bottom navigation bar, each keeping its own back stack:
 1. **Home**: overview, scenes, favourites, rooms. A search button opens search and commands.
 2. **Automations**: every rule and link, written as sentences.
 3. **Devices**: every thing, by room or by type, each opening its device page.
-4. **Settings**: places and people, rooms, tags, scenes, background running, permissions, hubs, Claude, developer tools.
+4. **Settings**: places and people, rooms, tags, scenes, background running, permissions, hubs, agents, developer tools.
 
 The Add button (a floating button on Home and Devices) opens the add flow from anywhere. A notification tap opens what it names (a failed run opens its run, an approval request opens the review).
 
@@ -134,7 +134,7 @@ A live header on every tab: the app in front with its playing state, a volume sl
 
 - **Home**: places and people, rooms, NFC tags, scenes.
 - **This phone**: background running (on or off, battery optimisation state, with a fix button), permissions (location, nearby devices and local network, NFC, notifications, each with its state and a grant button), hubs.
-- **Claude and agents**: automations waiting for approval.
+- **Agents**: automations waiting for approval.
 - **Advanced**: Developer, About.
 
 ### 7.2 Places and people

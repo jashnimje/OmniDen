@@ -11,7 +11,7 @@ flowchart LR
   drivers["drivers/, JSON driver manifests"]
   engine["packages/omniden_engine, pure Dart engine, omni CLI, MCP server"]
   app["packages/omniden_app, Flutter Android app"]
-  firmware["firmware/omniden_node, one Arduino sketch for every board"]
+  firmware["firmware/omniden_node, one sketch for every board"]
   tvhelper["tv_helper/, Android TV pointer helper APK"]
   boards["Boards: ESP32, ESP8266, Pico W, Uno"]
   tv["Android TV"]
@@ -128,7 +128,7 @@ The words a rule is read in come from one place, `SentenceContext` in `api/autom
 
 ### The hub
 
-`omni hub` keeps one engine running on a Mac and serves its control socket, `<home>/omni.sock`, a Unix socket with mode 0600 (`api/local_server.dart`). While it runs, other `omni` commands, `omni watch` and `omni mcp` send their commands through it (`api/local_client.dart`), and phones reach it over SSH with a forced `omni hub attach --phone NAME` command and a second socket, `omni-phone.sock`, whose sessions `api/hub_phone_session.dart` restricts. `api/hub_runtime.dart` starts and stops the listeners, polls and timers, and `cli/hub_cli.dart` installs the launchd agents and manages phone keys. The design is [docs/design/hub-design.md](docs/design/hub-design.md).
+`omni hub` keeps one engine running on a computer at home and serves its control socket, `<home>/omni.sock`, a Unix socket with mode 0600 (`api/local_server.dart`). While it runs, other `omni` commands, `omni watch` and `omni mcp` send their commands through it (`api/local_client.dart`), and phones reach it over SSH with a forced `omni hub attach --phone NAME` command and a second socket, `omni-phone.sock`, whose sessions `api/hub_phone_session.dart` restricts. `api/hub_runtime.dart` starts and stops the listeners, polls and timers, and `cli/hub_cli.dart` installs the launchd agents and manages phone keys. The design is [docs/design/hub-design.md](docs/design/hub-design.md).
 
 ## App layers
 
@@ -254,7 +254,7 @@ Time, sun and interval triggers start from timers in `FlowEngine` instead of an 
 
 ```mermaid
 sequenceDiagram
-  participant Agent as Claude (MCP client)
+  participant Agent as AI agent (MCP client)
   participant Mcp as omni mcp
   participant Hub as omni hub (omni.sock)
   participant Eng as OmniEngine
@@ -277,7 +277,7 @@ With no hub running, `omni mcp` opens the engine itself and holds the database l
 
 ```mermaid
 flowchart LR
-  subgraph mac["Mac: $OMNIDEN_HOME, default ~/.omniden"]
+  subgraph mac["Computer: $OMNIDEN_HOME, default ~/.omniden"]
     db["omniden.sqlite and its .lock"]
     json["home.json, agent.json, timers.json, suggestions.json, energy.json, stats.json, cli_house.json"]
     backups["backups/ (0700, files 0600)"]
@@ -297,7 +297,7 @@ flowchart LR
 - **The JSON files** beside it hold the home location, mode and alerts (`home.json`), the agent access level (`agent.json`), timers, dismissed suggestions, energy totals and day stats. Each other house keeps its own keys under `houses.<id>` in `home.json` and in files named with its id.
 - **Backups.** `config.export` writes the whole home as one JSON file without secrets, and `config.import` restores it inside one transaction. While the hub runs, the engine writes one a day into `backups/`. Restored automations come back untrusted.
 - **On the phone** the app data is excluded from cloud backup and device transfer (`allowBackup="false"` and data extraction rules), so the database and the secrets stay on the phone.
-- **Secrets** are per device under a key such as the Tuya `localKey`, the Hue `username`, a TV's issued key or the Home Assistant `token`, plus the engine's ADB key and the SSH host key pins. On the Mac they are written to the keychain on stdin, so they never show in `ps`.
+- **Secrets** are per device under a key such as the Tuya `localKey`, the Hue `username`, a TV's issued key or the Home Assistant `token`, plus the engine's ADB key and the SSH host key pins. On macOS they are written to the keychain on stdin, so they never show in `ps`.
 
 ## Security model
 
