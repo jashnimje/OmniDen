@@ -186,6 +186,8 @@ void main() {
     expect(lastInvoke(engine)['capability'], 'effect');
     expect(lastInvoke(engine)['params'], {'value': 9});
 
+    await tester.ensureVisible(find.byKey(const ValueKey('wled-palette')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('wled-palette')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('wled-palette-1')));

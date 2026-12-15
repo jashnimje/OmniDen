@@ -8,6 +8,7 @@ import '../../api/engine_calls.dart';
 import '../../api/rule_calls.dart';
 import '../../state/hub_mode.dart' show hubLinkProvider;
 import '../../state/providers.dart';
+import '../../state/removal.dart';
 import '../design/design.dart';
 import '../help/screen_help.dart';
 import '../home/suggestion_card.dart' show suggestionsProvider;
@@ -138,7 +139,9 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
       ],
       // The switch shows even with nothing saved, so Scenes can always be
       // found here.
-      filters: _filters(),
+      filters: OmniWidth.of(context).twoPanes
+          ? null
+          : OmniFlow(children: _filters()),
       state: OmniLoad.of(
         async,
         onRetry: () => ref.read(automationsProvider.notifier).retry(),
@@ -149,44 +152,52 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
             : 'Omni Den did not answer, so the automations cannot show. It '
                   'may still be starting. Try again in a moment.',
       ),
-      body: (context, padding) => _list(all, padding),
+      body: (context, padding) => !OmniWidth.of(context).twoPanes
+          ? _list(all, padding)
+          : OmniTwoPanes(
+              list: _list(all, padding.copyWith(left: 0, right: 0)),
+              placeholder: const OmniEmptyState(
+                icon: OmniIcons.automations,
+                title: 'Choose an automation',
+                message: 'It opens here, beside the list.',
+              ),
+            ),
     );
   }
 
-  /// The search field (while searching) and All, Rules and Scenes, pinned
-  /// above the list.
-  Widget _filters() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (_searching)
-        Padding(
-          padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-          child: TextField(
-            key: const ValueKey('automations-query'),
-            controller: _query,
-            autofocus: _query.text.isEmpty,
-            decoration: const InputDecoration(
-              hintText: 'Search, or type off, link or needs you',
-              prefixIcon: Icon(OmniIcons.search),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-      OmniSegmented<AutomationFilter>(
-        key: const ValueKey('automation-filters'),
-        segments: const [
-          OmniSegment(AutomationFilter.all, 'All'),
-          OmniSegment(AutomationFilter.rules, 'Rules'),
-          OmniSegment(AutomationFilter.scenes, 'Scenes'),
-        ],
-        selected: _filter,
-        onChanged: (f) => setState(() => _filter = f),
+  /// The search field (while searching) and All, Rules and Scenes: pinned
+  /// above the list, or at its top beside a detail pane.
+  List<Widget> _filters() => [
+    if (_searching)
+      OmniSearchField(
+        fieldKey: const ValueKey('automations-query'),
+        controller: _query,
+        autofocus: _query.text.isEmpty,
+        hint: 'Search, or type off, link or needs you',
+        onChanged: (_) => setState(() {}),
       ),
-    ],
-  );
+    OmniSegmented<AutomationFilter>(
+      key: const ValueKey('automation-filters'),
+      segments: const [
+        OmniSegment(AutomationFilter.all, 'All'),
+        OmniSegment(AutomationFilter.rules, 'Rules'),
+        OmniSegment(AutomationFilter.scenes, 'Scenes'),
+      ],
+      selected: _filter,
+      onChanged: (f) => setState(() => _filter = f),
+    ),
+  ];
 
-  Widget _list(List<AutomationSummary> all, EdgeInsets padding) {
+  /// The list, built under its own context so on a wide window what a
+  /// card opens shows beside it (OmniTwoPanes).
+  Widget _list(List<AutomationSummary> all, EdgeInsets padding) =>
+      Builder(builder: (context) => _listIn(context, all, padding));
+
+  Widget _listIn(
+    BuildContext context,
+    List<AutomationSummary> all,
+    EdgeInsets padding,
+  ) {
     final waiting = [
       for (final a in all)
         if (a.needsApproval && !a.isScene) a,
@@ -205,13 +216,14 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
       child: ListView(
         key: const ValueKey('automations-list'),
         padding: padding,
-        children: [
+        children: omniFlow(context, [
+          if (OmniWidth.of(context).twoPanes) ..._filters(),
           if (waiting.length == 1)
             OmniBanner.warning(
               'An agent made "${waiting.single.name}". Review before it can run.',
               key: const ValueKey('needs-review'),
               actionLabel: 'Review',
-              onAction: () => _push(ReviewPage(id: waiting.single.id)),
+              onAction: () => _push(context, ReviewPage(id: waiting.single.id)),
             )
           else if (waiting.length > 1)
             OmniBanner.warning(
@@ -269,58 +281,144 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
                 },
                 compact: true,
               ),
-          _grid(context, shown),
-          if (plain) ...[
-            const SizedBox(height: OmniSpace.md),
-            const _HelpersSection(),
-            const _SavedValuesSection(),
-            const _IdeasSection(),
-            const _RemovedSection(),
-          ],
-        ],
+          if (shown.isNotEmpty) OmniSection(children: [_grid(context, shown)]),
+          // The ways to find more, a section of their own under the cards.
+          if (plain)
+            OmniSection(
+              children: [
+                _helpers(),
+                _savedValues(context),
+                _ideas(),
+                _removed(context),
+              ],
+            ),
+        ]),
       ),
     );
   }
 
   /// [shown] as two columns of cards, or one from 130% text, where a
-  /// card's name would not fit half the width.
+  /// card's name would not fit half the width, or beside a detail pane.
+  /// The cards of a row take one height, their content at the top.
   Widget _grid(BuildContext context, List<AutomationSummary> shown) {
-    final columns = MediaQuery.textScalerOf(context).scale(10) > 13 ? 1 : 2;
+    final columns =
+        MediaQuery.textScalerOf(context).scale(10) > 13 ||
+            OmniWidth.of(context).twoPanes
+        ? 1
+        : 2;
+    final gap = OmniGap.grid(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < shown.length; i += columns)
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.md),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var c = 0; c < columns; c++) ...[
-                    if (c > 0) const SizedBox(width: OmniSpace.md),
-                    Expanded(
-                      child: i + c < shown.length
-                          ? _card(shown[i + c])
-                          : const SizedBox(),
-                    ),
-                  ],
+        for (var i = 0; i < shown.length; i += columns) ...[
+          if (i > 0) SizedBox(height: gap),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var c = 0; c < columns; c++) ...[
+                  if (c > 0) SizedBox(width: gap),
+                  Expanded(
+                    child: i + c < shown.length
+                        ? _card(context, shown[i + c])
+                        : const SizedBox(),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
+        ],
       ],
     );
   }
 
-  Widget _card(AutomationSummary a) {
+  Widget _card(BuildContext context, AutomationSummary a) {
     final open = a.isScene && !a.needsApproval
         ? () => openSceneEditor(context, id: a.id)
-        : () => _push(AutomationPage(id: a.id, summary: a));
-    final card = AutomationCard(automation: a, onOpen: open);
+        : () => _push(context, AutomationPage(id: a.id, summary: a));
+    final card = AutomationCard(
+      automation: a,
+      onOpen: open,
+      onLongPress: () => _hold(context, a, open),
+    );
     return a.isScene ? card : _swipeable(a, card);
   }
 
-  Future<void> _push(Widget page) =>
+  /// A hold on a card, as on a Home tile: its quick control (on or off, or
+  /// Run for a scene), Open and Remove, each also on its page.
+  Future<void> _hold(
+    BuildContext context,
+    AutomationSummary a,
+    VoidCallback open,
+  ) => showOmniSheet<void>(
+    context,
+    builder: (sheet) {
+      void then(VoidCallback act) {
+        Navigator.of(sheet).pop();
+        act();
+      }
+
+      final on = a.enabled && !a.needsApproval;
+      return SheetTemplate(
+        key: ValueKey('hold-${a.id}'),
+        title: a.name,
+        subtitle: _AutomationCardState.whenLine(a),
+        children: (_) => [
+          OmniListGroup(
+            children: [
+              if (a.isScene && !a.needsApproval)
+                OmniListRow(
+                  key: ValueKey('hold-run-${a.id}'),
+                  icon: OmniIcons.play,
+                  title: 'Run it now',
+                  onTap: () => then(() => runScene(ref, a.id, a.name)),
+                )
+              else if (!a.isScene && !a.needsApproval)
+                OmniListRow(
+                  key: ValueKey('hold-toggle-${a.id}'),
+                  icon: OmniIcons.power,
+                  title: on ? 'Turn it off' : 'Turn it on',
+                  onTap: () => then(() => _setEnabled(a, !on)),
+                ),
+              OmniListRow(
+                key: ValueKey('hold-open-${a.id}'),
+                icon: a.isScene ? OmniIcons.edit : OmniIcons.automations,
+                title: a.isScene && !a.needsApproval ? 'Edit' : 'Open',
+                chevron: true,
+                onTap: () => then(open),
+              ),
+              OmniListRow(
+                key: ValueKey('hold-remove-${a.id}'),
+                icon: OmniIcons.delete,
+                title: 'Remove',
+                subtitle:
+                    'You can undo it, or put it back from Recently '
+                    'removed',
+                divider: false,
+                onTap: () =>
+                    then(() => a.isScene ? _removeScene(a) : _remove(a)),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
+
+  /// Removes the scene [a] at once, with Undo.
+  Future<void> _removeScene(AutomationSummary a) {
+    final automations = ref.read(automationsProvider.notifier);
+    return removeWithUndo(
+      ref,
+      command: EngineCalls.sceneRemove,
+      args: {'id': a.id},
+      what: a.name,
+      after: automations.refresh,
+      orUndo: (command: RuleCalls.unremove, args: {'id': a.id}),
+    );
+  }
+
+  Future<void> _push(BuildContext context, Widget page) =>
       Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
 
   /// [card] with its swipes: right turns it off or on, left removes it.
@@ -413,6 +511,78 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     );
   }
 
+  /// Home helpers, collapsed: Follow the sun and away lighting, the ready
+  /// made automations that need only a switch.
+  Widget _helpers() => const OmniDisclosure(
+    key: ValueKey('automations-helpers'),
+    icon: OmniIcons.sun,
+    title: 'Home helpers',
+    summary: 'Follow the sun, away lighting',
+    storageId: 'automations-helpers',
+    children: [HomeHelperRows()],
+  );
+
+  /// Saved values, collapsed: what automations remember between runs.
+  Widget _savedValues(BuildContext context) => OmniDisclosure(
+    key: const ValueKey('automations-saved-values'),
+    icon: OmniIcons.level,
+    title: 'Saved values',
+    summary: 'What automations remember',
+    storageId: 'automations-saved-values',
+    children: [
+      OmniListRow(
+        key: const ValueKey('automations-variables'),
+        icon: OmniIcons.level,
+        title: 'See and change them',
+        subtitle: 'Such as whether you are away. To see, change or clear',
+        chevron: true,
+        divider: false,
+        onTap: () => _push(context, const VariablesPage()),
+      ),
+    ],
+  );
+
+  /// Ideas for you, collapsed: the suggestions from habits and the
+  /// templates.
+  Widget _ideas() {
+    // Home loads the suggestions when the app opens, so this list only
+    // shows what is loaded and starts no read of its own.
+    final suggestions = ref.watch(suggestionsProvider.exists)
+        ? ref.watch(suggestionsProvider).value ?? const []
+        : const [];
+    final n = suggestions.length;
+    return OmniDisclosure(
+      key: const ValueKey('automations-ideas'),
+      icon: OmniIcons.star,
+      title: 'Ideas for you',
+      summary: n == 0
+          ? 'Templates to start from'
+          : '$n ${n == 1 ? 'automation' : 'automations'} you could add',
+      storageId: 'automations-ideas',
+      children: const [AutomationHelpers()],
+    );
+  }
+
+  /// Recently removed, collapsed: a way to put one back.
+  Widget _removed(BuildContext context) => OmniDisclosure(
+    key: const ValueKey('automations-removed'),
+    icon: OmniIcons.delete,
+    title: 'Recently removed',
+    summary: 'Put back one you removed',
+    storageId: 'automations-removed',
+    children: [
+      OmniListRow(
+        key: const ValueKey('automations-removed-open'),
+        icon: OmniIcons.retry,
+        title: 'See what was removed',
+        subtitle: 'Put one back as it was',
+        chevron: true,
+        divider: false,
+        onTap: () => openRecentlyRemoved(context),
+      ),
+    ],
+  );
+
   /// Shows a swiped row again. A dismissed row must leave the tree for a
   /// frame first, so it comes back as a new row.
   Future<void> _show(String id) async {
@@ -494,7 +664,7 @@ class _SwipeBackground extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: color, size: 20),
+        Icon(icon, color: color, size: OmniIconSize.control),
         const SizedBox(width: OmniSpace.sm),
         Flexible(
           child: Text(label, style: OmniText.bodyStrong.copyWith(color: color)),
@@ -509,10 +679,18 @@ class _SwipeBackground extends StatelessWidget {
 /// it needs you, why. A tap opens it. A scene's card has Run instead of a
 /// state, since a scene runs when you ask.
 class AutomationCard extends ConsumerStatefulWidget {
-  const AutomationCard({super.key, required this.automation, this.onOpen});
+  const AutomationCard({
+    super.key,
+    required this.automation,
+    this.onOpen,
+    this.onLongPress,
+  });
 
   final AutomationSummary automation;
   final VoidCallback? onOpen;
+
+  /// A hold: the card's quick actions, as a Home tile's.
+  final VoidCallback? onLongPress;
 
   @override
   ConsumerState<AutomationCard> createState() => _AutomationCardState();
@@ -590,6 +768,7 @@ class _AutomationCardState extends ConsumerState<AutomationCard> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onOpen,
+        onLongPress: widget.onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(OmniSpace.lg),
           child: Column(
@@ -642,13 +821,13 @@ class _AutomationCardState extends ConsumerState<AutomationCard> {
                   child: Text(
                     'Last run failed${last.error == null ? '' : ': ${last.error}'}',
                     key: ValueKey('last-failed-${a.id}'),
-                    style: small.copyWith(fontWeight: FontWeight.w600),
+                    style: OmniText.label.copyWith(color: ink),
                   ),
                 ),
                 TextButton.icon(
                   key: ValueKey('retry-${a.id}'),
                   onPressed: _retrying ? null : _retry,
-                  icon: const Icon(OmniIcons.retry, size: 18),
+                  icon: const Icon(OmniIcons.retry, size: OmniIconSize.control),
                   label: const Text('Retry'),
                   style: TextButton.styleFrom(
                     foregroundColor: ink,
@@ -656,7 +835,6 @@ class _AutomationCardState extends ConsumerState<AutomationCard> {
                     padding: const EdgeInsets.symmetric(
                       horizontal: OmniSpace.xs,
                     ),
-                    textStyle: OmniText.label,
                   ),
                 ),
               ],
@@ -704,10 +882,7 @@ class _StateBadge extends StatelessWidget {
     final text = Text(
       label,
       key: ValueKey('enable-label-${a.id}'),
-      style: OmniText.labelMedium.copyWith(
-        color: ink,
-        fontWeight: FontWeight.w700,
-      ),
+      style: OmniText.labelMedium.copyWith(color: ink),
     );
     return Semantics(
       container: true,
@@ -770,10 +945,10 @@ class _SwitchTrack extends StatelessWidget {
       duration: reduce ? Duration.zero : const Duration(milliseconds: 150),
       width: 40,
       height: 24,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(OmniSpace.xs),
       decoration: BoxDecoration(
         color: on ? ink : ink.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(OmniShape.full),
         border: Border.all(color: ink, width: 1.5),
       ),
       child: AnimatedAlign(
@@ -810,103 +985,6 @@ class _RunButton extends ConsumerWidget {
       onPressed: () => runScene(ref, scene.id, scene.name),
     ),
   );
-}
-
-/// Home helpers, collapsed: Follow the sun and away lighting, the ready
-/// made automations that need only a switch.
-class _HelpersSection extends StatelessWidget {
-  const _HelpersSection();
-
-  @override
-  Widget build(BuildContext context) => const OmniDisclosure(
-    key: ValueKey('automations-helpers'),
-    icon: OmniIcons.sun,
-    title: 'Home helpers',
-    summary: 'Follow the sun, away lighting',
-    storageId: 'automations-helpers',
-    children: [HomeHelperRows()],
-  );
-}
-
-/// Saved values, collapsed: what automations remember between runs.
-class _SavedValuesSection extends StatelessWidget {
-  const _SavedValuesSection();
-
-  @override
-  Widget build(BuildContext context) => OmniDisclosure(
-    key: const ValueKey('automations-saved-values'),
-    icon: OmniIcons.level,
-    title: 'Saved values',
-    summary: 'What automations remember',
-    storageId: 'automations-saved-values',
-    children: [
-      OmniListRow(
-        key: const ValueKey('automations-variables'),
-        icon: OmniIcons.level,
-        title: 'See and change them',
-        subtitle: 'Such as whether you are away. To see, change or clear',
-        subtitleLines: 2,
-        chevron: true,
-        divider: false,
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const VariablesPage())),
-      ),
-    ],
-  );
-}
-
-/// Ideas for you, collapsed: the suggestions from habits and the
-/// templates.
-class _IdeasSection extends ConsumerWidget {
-  const _IdeasSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Home loads the suggestions when the app opens, so this list only
-    // shows what is loaded and starts no read of its own.
-    final suggestions = ref.watch(suggestionsProvider.exists)
-        ? ref.watch(suggestionsProvider).value ?? const []
-        : const [];
-    final n = suggestions.length;
-    return OmniDisclosure(
-      key: const ValueKey('automations-ideas'),
-      icon: OmniIcons.star,
-      title: 'Ideas for you',
-      summary: n == 0
-          ? 'Templates to start from'
-          : '$n ${n == 1 ? 'automation' : 'automations'} you could add',
-      storageId: 'automations-ideas',
-      children: const [AutomationHelpers()],
-    );
-  }
-}
-
-/// Recently removed, collapsed: a way to put one back.
-class _RemovedSection extends StatelessWidget {
-  const _RemovedSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return OmniDisclosure(
-      key: const ValueKey('automations-removed'),
-      icon: OmniIcons.delete,
-      title: 'Recently removed',
-      summary: 'Put back one you removed',
-      storageId: 'automations-removed',
-      children: [
-        OmniListRow(
-          key: const ValueKey('automations-removed-open'),
-          icon: OmniIcons.retry,
-          title: 'See what was removed',
-          subtitle: 'Put one back as it was',
-          chevron: true,
-          divider: false,
-          onTap: () => openRecentlyRemoved(context),
-        ),
-      ],
-    );
-  }
 }
 
 /// Whether this phone runs its own home and its hub is off, so no

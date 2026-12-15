@@ -5,43 +5,26 @@ import '../../api/house_calls.dart';
 import '../../state/house_providers.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
-import 'home_screen.dart' show RoomDevicesPage;
+import 'home_screen.dart' show RoomDevicesPage, TileGrid;
 
-/// One tile per room with lights, in a row: a tap opens the room, the icon
-/// turns every light in it on or off, and a long press sets one
-/// brightness for them all.
+/// One tile per room with lights, on Home's grid with the device tiles:
+/// a tap opens the room, the icon turns every light in it on or off, and
+/// a long press sets one brightness for them all.
 class RoomTileRow extends ConsumerWidget {
   const RoomTileRow({super.key});
-
-  static const tileWidth = 156.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rooms = ref.watch(roomLightsProvider).value ?? const <RoomLights>[];
     if (rooms.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return OmniSection(
+      title: 'Rooms',
       children: [
-        const OmniSectionHeader('Rooms'),
-        SingleChildScrollView(
+        OmniTileGrid(
           key: const ValueKey('room-tiles'),
-          scrollDirection: Axis.horizontal,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, room) in rooms.indexed) ...[
-                  if (i > 0) const SizedBox(width: OmniSpace.md),
-                  SizedBox(
-                    width: tileWidth,
-                    child: RoomTile(room: room),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          columns: TileGrid.columnsOf(context),
+          children: [for (final room in rooms) RoomTile(room: room)],
         ),
-        const SizedBox(height: OmniSpace.sm),
       ],
     );
   }

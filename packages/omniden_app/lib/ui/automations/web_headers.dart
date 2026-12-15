@@ -159,32 +159,30 @@ class _WebHeadersEditorState extends ConsumerState<WebHeadersEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => OmniFlow(
     key: const ValueKey('http-headers'),
-    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SizedBox(height: OmniSpace.sm),
-      Semantics(
-        header: true,
-        child: const Text('Headers', style: OmniText.bodyStrong),
-      ),
+      const OmniSectionHeader('Headers'),
       Text(
         'Keys, tokens and passwords go in a secret, which stays on this '
         'phone. A key typed into a header such as Authorization is refused.',
         style: OmniText.captionOf(context),
       ),
-      for (final (i, r) in _c.rows.indexed) _row(i, r),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OmniButton.ghost(
-          key: const ValueKey('http-header-add'),
-          label: 'Add a header',
-          icon: OmniIcons.add,
-          expand: false,
-          onPressed: () {
-            _c.add();
-            setState(() {});
-          },
+      for (final (i, r) in _c.rows.indexed)
+        OmniBlock.item(key: ObjectKey(r), child: _row(i, r)),
+      OmniBlock.item(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OmniButton.ghost(
+            key: const ValueKey('http-header-add'),
+            label: 'Add a header',
+            icon: OmniIcons.add,
+            expand: false,
+            onPressed: () {
+              _c.add();
+              setState(() {});
+            },
+          ),
         ),
       ),
     ],
@@ -192,142 +190,128 @@ class _WebHeadersEditorState extends ConsumerState<WebHeadersEditor> {
 
   Widget _row(int i, WebHeaderRow r) {
     final shown = _shown.contains(r);
-    return Padding(
-      key: ObjectKey(r),
-      padding: const EdgeInsets.only(top: OmniSpace.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: ValueKey('http-header-name-$i'),
-                  controller: r.name,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Header name',
-                    hintText: 'X-Api-Key',
-                  ),
-                  onChanged: (_) {
-                    setState(() {});
-                    _c.changed();
-                  },
-                ),
-              ),
-              OmniIconAction(
-                key: ValueKey('http-header-remove-$i'),
-                icon: OmniIcons.delete,
-                label: 'Remove header ${r.name.text.trim()}',
-                onPressed: () {
-                  _shown.remove(r);
-                  _saving.remove(r);
-                  _c.removeAt(i);
+    return OmniFlow(
+      children: [
+        Row(
+          // The remove button lines up with the field, under its label.
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: OmniTextField(
+                label: 'Header name',
+                hint: 'X-Api-Key',
+                fieldKey: ValueKey('http-header-name-$i'),
+                controller: r.name,
+                autocorrect: false,
+                onChanged: (_) {
                   setState(() {});
+                  _c.changed();
                 },
               ),
-            ],
-          ),
-          const SizedBox(height: OmniSpace.xs),
-          OmniSegmented<bool>(
-            key: ValueKey('http-header-kind-$i'),
-            segments: const [
-              OmniSegment(false, 'Typed'),
-              OmniSegment(true, 'From a secret'),
-            ],
-            selected: r.fromSecret,
-            onChanged: (secret) {
-              setState(() {
-                r.fromSecret = secret;
-                if (secret && r.secretName.text.trim().isEmpty) {
-                  r.secretName.text = secretNameFor(r.name.text);
-                  r.saved = false;
-                }
-              });
+            ),
+            OmniIconAction(
+              key: ValueKey('http-header-remove-$i'),
+              icon: OmniIcons.delete,
+              label: 'Remove header ${r.name.text.trim()}',
+              onPressed: () {
+                _shown.remove(r);
+                _saving.remove(r);
+                _c.removeAt(i);
+                setState(() {});
+              },
+            ),
+          ],
+        ),
+        OmniSegmented<bool>(
+          key: ValueKey('http-header-kind-$i'),
+          segments: const [
+            OmniSegment(false, 'Typed'),
+            OmniSegment(true, 'From a secret'),
+          ],
+          selected: r.fromSecret,
+          onChanged: (secret) {
+            setState(() {
+              r.fromSecret = secret;
+              if (secret && r.secretName.text.trim().isEmpty) {
+                r.secretName.text = secretNameFor(r.name.text);
+                r.saved = false;
+              }
+            });
+            _c.changed();
+          },
+        ),
+        if (!r.fromSecret)
+          OmniTextField(
+            label: 'Value',
+            hint: 'application/json',
+            fieldKey: ValueKey('http-header-value-$i'),
+            controller: r.value,
+            onChanged: (_) => _c.changed(),
+          )
+        else ...[
+          OmniTextField(
+            label: 'Secret name',
+            helper: 'Other web requests can use the same secret.',
+            fieldKey: ValueKey('http-header-secret-name-$i'),
+            controller: r.secretName,
+            autocorrect: false,
+            onChanged: (_) {
+              setState(() => r.saved = false);
               _c.changed();
             },
           ),
-          const SizedBox(height: OmniSpace.xs),
-          if (!r.fromSecret)
-            TextField(
-              key: ValueKey('http-header-value-$i'),
-              controller: r.value,
-              decoration: const InputDecoration(
-                labelText: 'Value',
-                hintText: 'application/json',
-              ),
-              onChanged: (_) => _c.changed(),
-            )
-          else ...[
-            TextField(
-              key: ValueKey('http-header-secret-name-$i'),
-              controller: r.secretName,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Secret name',
-                helperText: 'Other web requests can use the same secret.',
-              ),
-              onChanged: (_) {
-                setState(() => r.saved = false);
-                _c.changed();
-              },
+          OmniTextField(
+            label: r.saved
+                ? 'New value (leave empty to keep the saved one)'
+                : 'Secret value',
+            fieldKey: ValueKey('http-header-secret-value-$i'),
+            controller: r.secretValue,
+            kind: shown ? OmniFieldKind.text : OmniFieldKind.secret,
+            autocorrect: false,
+            enableSuggestions: false,
+            keyboardType: TextInputType.visiblePassword,
+            action: OmniIconAction(
+              icon: shown
+                  ? Symbols.visibility_off_rounded
+                  : Symbols.visibility_rounded,
+              label: shown ? 'Hide the secret' : 'Show the secret',
+              onPressed: () =>
+                  setState(() => shown ? _shown.remove(r) : _shown.add(r)),
             ),
-            const SizedBox(height: OmniSpace.xs),
-            TextField(
-              key: ValueKey('http-header-secret-value-$i'),
-              controller: r.secretValue,
-              obscureText: !shown,
-              autocorrect: false,
-              enableSuggestions: false,
-              keyboardType: TextInputType.visiblePassword,
-              decoration: InputDecoration(
-                labelText: r.saved
-                    ? 'New value (leave empty to keep the saved one)'
-                    : 'Secret value',
-                suffixIcon: OmniIconAction(
-                  icon: shown
-                      ? Symbols.visibility_off_rounded
-                      : Symbols.visibility_rounded,
-                  label: shown ? 'Hide the secret' : 'Show the secret',
-                  onPressed: () =>
-                      setState(() => shown ? _shown.remove(r) : _shown.add(r)),
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    r.saved
-                        ? 'Saved on this phone as ${r.secretName.text.trim()}'
-                        : 'Not saved yet',
-                    key: ValueKey('http-header-secret-state-$i'),
-                    style: OmniText.caption.copyWith(
-                      color: r.saved
-                          ? OmniPalette.of(context).muted
-                          : OmniPalette.of(context).warn,
-                    ),
+            onChanged: (_) => setState(() {}),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  r.saved
+                      ? 'Saved on this phone as ${r.secretName.text.trim()}'
+                      : 'Not saved yet',
+                  key: ValueKey('http-header-secret-state-$i'),
+                  style: OmniText.caption.copyWith(
+                    color: r.saved
+                        ? OmniPalette.of(context).muted
+                        : OmniPalette.of(context).warn,
                   ),
                 ),
-                TextButton(
-                  key: ValueKey('http-header-secret-save-$i'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(OmniSpace.target, OmniSpace.target),
-                  ),
-                  onPressed:
-                      _saving.contains(r) ||
-                          r.secretValue.text.isEmpty ||
-                          r.secretName.text.trim().isEmpty
-                      ? null
-                      : () => _save(r),
-                  child: const Text('Save secret'),
+              ),
+              TextButton(
+                key: ValueKey('http-header-secret-save-$i'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(OmniTarget.min, OmniTarget.min),
                 ),
-              ],
-            ),
-          ],
+                onPressed:
+                    _saving.contains(r) ||
+                        r.secretValue.text.isEmpty ||
+                        r.secretName.text.trim().isEmpty
+                    ? null
+                    : () => _save(r),
+                child: const Text('Save secret'),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }

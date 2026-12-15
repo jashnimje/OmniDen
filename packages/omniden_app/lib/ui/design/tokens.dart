@@ -27,7 +27,11 @@ abstract final class OmniColors {
   static const sheet = OmniSurface.low;
   static const line = Color(0xFF2A313B);
   static const text = Color(0xFFE8ECF1);
-  static const muted = Color(0xFF8B95A3);
+  static const muted = Color(0xFF959FAD);
+
+  /// The edge of a field, a ghost button, the segmented track and a
+  /// switch that is off: 3:1 or more on the page and on a card.
+  static const outline = Color(0xFF717B8A);
 
   static const accent = Color(0xFF00F5D4);
   static const accentInk = Color(0xFF00382F);
@@ -87,6 +91,7 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     this.highest = OmniSurface.highest,
     this.text = OmniColors.text,
     this.muted = OmniColors.muted,
+    this.outline = OmniColors.outline,
     this.sliderFill = OmniColors.sliderFill,
     this.onSliderFill = OmniColors.text,
     this.trigger = OmniColors.trigger,
@@ -145,6 +150,7 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     line: Color(0xFFC5CFCC),
     text: Color(0xFF161D1C),
     muted: Color(0xFF3F4947),
+    outline: Color(0xFF727E7C),
     sliderFill: Color(0xFFA5F2E3),
     onSliderFill: Color(0xFF00201C),
     trigger: Color(0xFF6E3F00),
@@ -190,6 +196,14 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
 
   /// Secondary text (a subtitle, a summary) and quiet icons.
   final Color muted;
+
+  /// The edge that says a thing is a control: a field, a ghost button,
+  /// the segmented track, a switch that is off. 3:1 or more on the page
+  /// and on a card.
+  final Color outline;
+
+  /// Dividers and decorative edges only: [line].
+  Color get outlineVariant => line;
 
   /// A slider's flat fill, and the text that sits on it.
   final Color sliderFill;
@@ -271,6 +285,7 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     Color? line,
     Color? text,
     Color? muted,
+    Color? outline,
     Color? sliderFill,
     Color? onSliderFill,
     Color? trigger,
@@ -309,6 +324,7 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     line: line ?? this.line,
     text: text ?? this.text,
     muted: muted ?? this.muted,
+    outline: outline ?? this.outline,
     sliderFill: sliderFill ?? this.sliderFill,
     onSliderFill: onSliderFill ?? this.onSliderFill,
     trigger: trigger ?? this.trigger,
@@ -353,6 +369,7 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
       line: mix(line, other.line),
       text: mix(text, other.text),
       muted: mix(muted, other.muted),
+      outline: mix(outline, other.outline),
       sliderFill: mix(sliderFill, other.sliderFill),
       onSliderFill: mix(onSliderFill, other.onSliderFill),
       trigger: mix(trigger, other.trigger),
@@ -390,6 +407,10 @@ abstract final class LightWhite {
   /// The warmth slider's fill, warm to cool. [mired] runs the other way.
   static const kelvin = LinearGradient(colors: [warm, cool]);
   static const mired = LinearGradient(colors: [cool, warm]);
+
+  /// The colour a light reports as red, green and blue, 0 to 255 each:
+  /// the light's own, so it is the same in either theme.
+  static Color reported(int r, int g, int b) => Color.fromARGB(255, r, g, b);
 }
 
 /// The seven fixed colours an automation or scene card can wear
@@ -397,7 +418,8 @@ abstract final class LightWhite {
 /// in both themes, so a card's name and summary are always [onCard].
 abstract final class OmniCardColors {
   static const violet = Color(0xFF5B45C9);
-  static const orange = Color(0xFFA8430C);
+  static const orange = Color(0xFFC2410C);
+  static const yellow = Color(0xFF8F6A00);
   static const teal = Color(0xFF00706A);
   static const blue = Color(0xFF1E58C2);
   static const pink = Color(0xFFA1235A);
@@ -408,7 +430,7 @@ abstract final class OmniCardColors {
   static const onCard = Color(0xFFFFFFFF);
 
   /// In picker order.
-  static const all = [violet, orange, teal, blue, pink, green, slate];
+  static const all = [violet, orange, yellow, teal, blue, pink, green, slate];
 }
 
 /// The WCAG contrast ratio of two colours, 1 to 21.
@@ -563,29 +585,144 @@ const omniSystemBarsLight = SystemUiOverlayStyle(
 SystemUiOverlayStyle omniSystemBarsOf(BuildContext context) =>
     OmniPalette.of(context).isDark ? omniSystemBars : omniSystemBarsLight;
 
-/// The 4 dp grid, with 8 as the main step (docs/ui/design-v2.md,
-/// Spacing). Screen margins are 16 on a compact phone.
+/// The 4 dp grid, with 8 as the main step (docs/design/ui-system-design.md,
+/// Spacing scale). Components read these steps; screens read the roles
+/// built on them ([OmniGap], [OmniInset]), so a change to a role reaches
+/// every screen.
 abstract final class OmniSpace {
+  static const none = 0.0;
   static const xs = 4.0;
   static const sm = 8.0;
   static const md = 12.0;
-  static const screen = 16.0;
   static const lg = 16.0;
   static const xl = 24.0;
-  static const xxl = 40.0;
+  static const xxl = 32.0;
+  static const xxxl = 48.0;
+
+  /// A compact phone's page margin.
+  @Deprecated('Use OmniInset.page(context), which grows with the width')
+  static const screen = 16.0;
 
   /// The smallest touch target.
-  static const target = 48.0;
+  @Deprecated('Use OmniTarget.min')
+  static const target = OmniTarget.min;
 
   /// The target of a primary control: power, a D-pad key, a scene's Run,
   /// Save.
-  static const targetLarge = 56.0;
+  @Deprecated('Use OmniTarget.primary')
+  static const targetLarge = OmniTarget.primary;
 
   /// A one-line list row and a two-line one (title and subtitle).
   static const row = 56.0;
   static const rowTwoLine = 72.0;
 
-  static const screenPadding = EdgeInsets.symmetric(horizontal: screen);
+  @Deprecated('Use OmniInset.pagePadding(context)')
+  static const screenPadding = EdgeInsets.symmetric(horizontal: lg);
+}
+
+/// The space between two blocks, by what the two are. Components carry
+/// no outside margin: the template, or an [OmniSection], places these.
+abstract final class OmniGap {
+  /// Title to subtitle, field to helper text, label to value.
+  static const text = OmniSpace.xs;
+
+  /// Icon to label inside a button or chip, chip to chip, button to
+  /// button in a bar.
+  static const inline = OmniSpace.sm;
+
+  /// Card to card and tile to tile in a stack or grid on a phone.
+  static const item = OmniSpace.md;
+
+  /// Field to field in a form, control row to control row in a card.
+  static const field = OmniSpace.lg;
+
+  /// A section header to its first item.
+  static const header = OmniSpace.sm;
+
+  /// The end of one section to the next section header, and the hero to
+  /// the first section.
+  static const section = OmniSpace.xxl;
+
+  /// The page title (or pinned filters) to the first block.
+  static const pageTop = OmniSpace.sm;
+
+  /// The gutter of a grid: 12 on a phone, wider on a wider window.
+  static double grid(BuildContext context) => OmniWidth.of(context).gutter;
+}
+
+/// The space inside a block.
+abstract final class OmniInset {
+  /// The left and right page margin: 16, 24 or 32 by the width class.
+  static double page(BuildContext context) => OmniWidth.of(context).margin;
+
+  /// [page] on both sides.
+  static EdgeInsets pagePadding(BuildContext context) =>
+      EdgeInsets.symmetric(horizontal: page(context));
+
+  /// Inside a card, hero, banner, disclosure body and sheet body.
+  static const card = EdgeInsets.all(OmniSpace.lg);
+
+  /// Inside a row of a grouped card. A row in a plain collection has no
+  /// side inset, so its text lines up with the page margin.
+  static const row = EdgeInsets.symmetric(
+    horizontal: OmniSpace.lg,
+    vertical: OmniSpace.sm,
+  );
+
+  /// Inside a chip and a segment.
+  static const chip = EdgeInsets.symmetric(
+    horizontal: OmniSpace.md,
+    vertical: OmniSpace.sm,
+  );
+
+  /// Inside a button.
+  static const button = EdgeInsets.symmetric(
+    horizontal: OmniSpace.xl,
+    vertical: OmniSpace.lg,
+  );
+}
+
+/// The six icon sizes. A glyph that draws small inside its box (play or
+/// pause) is sized by its box, not by its font size.
+abstract final class OmniIconSize {
+  /// Inside a caption or a status line.
+  static const inline = 16.0;
+
+  /// Inside a button, chip, segment or field.
+  static const control = 20.0;
+
+  /// Rows, header actions, remote keys, the navigation bar.
+  static const standard = 24.0;
+
+  /// The icon box of rows, tiles and disclosures, and its glyph.
+  static const box = 40.0;
+  static const boxGlyph = 24.0;
+
+  /// Empty states and centred heroes.
+  static const feature = 48.0;
+
+  /// The hero power button, and its glyph.
+  static const power = 72.0;
+  static const powerGlyph = 32.0;
+}
+
+/// Touch targets: everything tappable is at least [min], with its hit
+/// area grown when what it draws is smaller.
+abstract final class OmniTarget {
+  static const min = 48.0;
+
+  /// Primary buttons, scene run buttons, remote keys, sliders.
+  static const primary = 56.0;
+
+  /// Each arrow of the D-pad, and its OK.
+  static const dpad = 64.0;
+  static const dpadOk = 100.0;
+
+  /// The hero power button.
+  static const power = 72.0;
+
+  /// The least space between two separate targets.
+  static const spacing = 8.0;
 }
 
 /// Space a screen leaves for the system bars and floating buttons, from
@@ -642,128 +779,187 @@ abstract final class OmniRadii {
   static const chip = OmniShape.full;
 }
 
-/// The Material 3 type scale (docs/ui/design-v2.md, Type). Body text is
-/// 16, subtitles and summaries in front are 14, and 12 is only for
-/// navigation labels and tags on cards. Page titles open at 32 and shrink
-/// to 22 as the page scrolls. Numbers use tabular figures.
+/// The type roles (docs/design/ui-system-design.md, Type scale). Every
+/// role has a line height, so two-line rows and paragraphs space evenly.
+/// Nothing in front goes below 14; 12 is only for navigation labels and
+/// tags on cards. Figures are tabular on any role with `.tabular`.
 ///
 /// The styles carry no colour: text takes it from the theme
 /// ([OmniPalette.text] through the theme's text styles), which is what
 /// lets a light theme work. A style that needs another colour sets it
 /// with `copyWith(color: OmniPalette.of(context).muted)`, or reads
 /// [captionOf].
+///
+/// Two names keep their old size while their callers move: [body] is
+/// still 16 (it becomes the 14 role, today [bodyMedium], once every
+/// caller reads [bodyLarge]) and [mono] is still the 12 log face (it
+/// becomes the 14 code face once logs read [monoSmall]).
 abstract final class OmniText {
   static const _tabular = [FontFeature.tabularFigures()];
 
-  static const displaySmall = TextStyle(
+  /// Large readings: a timer, a thermostat.
+  static const display = TextStyle(
     fontSize: 36,
+    height: 44 / 36,
     fontWeight: FontWeight.w500,
-    height: 1.2,
     fontFeatures: _tabular,
   );
-  static const headlineLarge = TextStyle(
+
+  /// The open page title.
+  static const headline = TextStyle(
     fontSize: 32,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-  );
-  static const headlineMedium = TextStyle(
-    fontSize: 28,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-  );
-  static const headlineSmall = TextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-  );
-  static const titleLarge = TextStyle(
-    fontSize: 22,
-    fontWeight: FontWeight.w600,
-    height: 1.25,
-  );
-  static const titleMedium = TextStyle(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-  );
-  static const titleSmall = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-  );
-  static const labelMedium = TextStyle(
-    fontSize: 12,
+    height: 40 / 32,
     fontWeight: FontWeight.w600,
   );
 
-  /// The open size of a page's title, on tab roots and pushed pages alike.
-  static const largeTitle = headlineLarge;
-  static const screenTitle = titleLarge;
-  static const pageTitle = titleLarge;
-
-  /// The state card's reading ("On · 60%") and a tile's main reading (a
-  /// temperature, the app on a TV).
+  /// The hero's state ("On · 60%") and a tile's main reading.
   static const reading = TextStyle(
     fontSize: 28,
+    height: 36 / 28,
     fontWeight: FontWeight.w600,
-    height: 1.2,
     fontFeatures: _tabular,
   );
-  static const heroTitle = reading;
 
-  /// The header above a group of rows or tiles.
-  static const section = TextStyle(fontSize: 18, fontWeight: FontWeight.w600);
+  /// The collapsed page title, a sheet's and a dialog's title.
+  static const title = TextStyle(
+    fontSize: 22,
+    height: 28 / 22,
+    fontWeight: FontWeight.w600,
+  );
 
-  /// An automation card's name: 18 so a two-word name fits one line on a
-  /// 184 dp card at 100 % and wraps cleanly at 200 %.
-  static const cardTitle = TextStyle(
+  /// A section header, a card's and a tile's name.
+  static const heading = TextStyle(
     fontSize: 18,
+    height: 24 / 18,
     fontWeight: FontWeight.w600,
-    height: 1.25,
-  );
-
-  /// Body Large, the size of every row title and paragraph.
-  static const body = TextStyle(fontSize: 16);
-
-  /// Dense lists inside a section (Activity, Developer details).
-  static const bodySmall = TextStyle(fontSize: 14);
-  static const bodyStrong = TextStyle(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-  );
-  static const label = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
-
-  /// A button's label.
-  static const button = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
-
-  /// A subtitle or summary in front: Body Medium, 14. Set its colour, or
-  /// read [captionOf] for the theme's muted grey.
-  static const caption = TextStyle(fontSize: 14);
-
-  /// [caption] in the current theme's muted colour.
-  static TextStyle captionOf(BuildContext context) =>
-      caption.copyWith(color: OmniPalette.of(context).muted);
-
-  /// A navigation label.
-  static const navLabel = TextStyle(fontSize: 12);
-  static const number = TextStyle(fontSize: 14, fontFeatures: _tabular);
-
-  /// A tag on a card and a block's WHEN / ONLY IF / THEN heading.
-  static const blockHeading = TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.8,
-  );
-  static const mono = TextStyle(
-    fontFamily: 'monospace',
-    fontSize: 12,
-    height: 1.6,
   );
 
   /// The words of a rule step in an editor block: 18 on a 28 line.
   static const step = TextStyle(
     fontSize: 18,
-    fontWeight: FontWeight.w500,
     height: 28 / 18,
+    fontWeight: FontWeight.w500,
   );
+
+  /// Row titles and paragraphs.
+  static const bodyLarge = TextStyle(fontSize: 16, height: 24 / 16);
+
+  /// Emphasis in a paragraph.
+  static const bodyStrong = TextStyle(
+    fontSize: 16,
+    height: 24 / 16,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// A button's label.
+  static const button = TextStyle(
+    fontSize: 16,
+    height: 24 / 16,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Subtitles, summaries, helper text and captions: the 14 body role.
+  static const bodyMedium = TextStyle(fontSize: 14, height: 20 / 14);
+
+  /// Chips, segments and small actions.
+  static const label = TextStyle(
+    fontSize: 14,
+    height: 20 / 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Navigation labels and tags on cards.
+  static const labelSmall = TextStyle(
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Terminal and code, 14 on 20. It takes the name [mono] once the
+  /// 12 log face has moved to [monoSmall], as [bodyMedium] does for body.
+  static const monoMedium = TextStyle(
+    fontFamily: 'monospace',
+    fontFamilyFallback: ['Menlo', 'Consolas', 'Roboto Mono', 'Courier'],
+    fontSize: 14,
+    height: 20 / 14,
+  );
+
+  /// Packet logs and consoles.
+  static const monoSmall = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 12,
+    height: 16 / 12,
+  );
+
+  /// [bodyMedium] in the current theme's muted colour.
+  static TextStyle captionOf(BuildContext context) =>
+      bodyMedium.copyWith(color: OmniPalette.of(context).muted);
+
+  @Deprecated('Use OmniText.display')
+  static const displaySmall = display;
+  @Deprecated('Use OmniText.headline')
+  static const headlineLarge = headline;
+  @Deprecated('Use OmniText.headline')
+  static const largeTitle = headline;
+  @Deprecated('Use OmniText.reading')
+  static const headlineMedium = reading;
+  @Deprecated('Use OmniText.title or OmniText.reading; 24 is not a role')
+  static const headlineSmall = TextStyle(
+    fontSize: 24,
+    height: 32 / 24,
+    fontWeight: FontWeight.w600,
+  );
+  @Deprecated('Use OmniText.title')
+  static const titleLarge = title;
+  @Deprecated('Use OmniText.title')
+  static const screenTitle = title;
+  @Deprecated('Use OmniText.title')
+  static const pageTitle = title;
+  @Deprecated('Use OmniText.reading')
+  static const heroTitle = reading;
+  @Deprecated('Use OmniText.heading')
+  static const section = heading;
+  @Deprecated('Use OmniText.heading')
+  static const cardTitle = heading;
+  @Deprecated('Use OmniText.bodyStrong')
+  static const titleMedium = bodyStrong;
+  @Deprecated('Use OmniText.label')
+  static const titleSmall = label;
+  @Deprecated('Use OmniText.bodyLarge; body becomes the 14 role')
+  static const body = bodyLarge;
+  @Deprecated('Use OmniText.bodyMedium')
+  static const bodySmall = bodyMedium;
+  @Deprecated('Use OmniText.bodyMedium')
+  static const caption = bodyMedium;
+  @Deprecated('Use OmniText.bodyMedium.tabular')
+  static const number = TextStyle(
+    fontSize: 14,
+    height: 20 / 14,
+    fontFeatures: _tabular,
+  );
+  @Deprecated('Use OmniText.labelSmall')
+  static const labelMedium = labelSmall;
+  @Deprecated('Use OmniText.labelSmall')
+  static const navLabel = labelSmall;
+  @Deprecated('Use OmniText.labelSmall with 0.8 letter spacing')
+  static const blockHeading = TextStyle(
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.8,
+  );
+  @Deprecated('Use OmniText.monoSmall; mono becomes the 14 code face')
+  static const mono = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 12,
+    height: 1.6,
+  );
+}
+
+/// Tabular figures on any type role: `OmniText.bodyMedium.tabular`.
+extension OmniTabular on TextStyle {
+  TextStyle get tabular =>
+      copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }
 
 /// A spring from Material 3 Expressive, as a [curve] and the [duration]
@@ -813,16 +1009,36 @@ class _SpringCurve extends Curve {
   double transformInternal(double t) => _sim.x(t * _seconds);
 }
 
-/// State changes and sheets take 150 to 250 ms, moves between screens use
-/// the emphasized easing, and spatial motion (a tile pressed, a tab
-/// arriving) uses springs. Nothing animates when the system asks for
-/// reduced motion.
+/// Durations by job, so a sheet takes the same time on every page.
+/// Spatial motion (a tile pressed, a tab arriving) uses springs. Nothing
+/// animates when the system asks for reduced motion: read every duration
+/// through [of].
 abstract final class OmniMotion {
-  static const fast = Duration(milliseconds: 150);
-  static const standard = Duration(milliseconds: 200);
-  static const slow = Duration(milliseconds: 250);
-  static const medium = Duration(milliseconds: 300);
-  static const long = Duration(milliseconds: 400);
+  /// Colour, opacity, a switch, a ripple fading.
+  static const state = Duration(milliseconds: 150);
+
+  /// A disclosure opening, a row growing.
+  static const expand = Duration(milliseconds: 200);
+
+  /// A banner, a snackbar, a chip appearing.
+  static const enter = Duration(milliseconds: 250);
+
+  /// Sheets and dialogs.
+  static const sheet = Duration(milliseconds: 300);
+
+  /// Moving between pages.
+  static const page = Duration(milliseconds: 400);
+
+  @Deprecated('Use OmniMotion.state')
+  static const fast = state;
+  @Deprecated('Use OmniMotion.expand')
+  static const standard = expand;
+  @Deprecated('Use OmniMotion.enter')
+  static const slow = enter;
+  @Deprecated('Use OmniMotion.sheet')
+  static const medium = sheet;
+  @Deprecated('Use OmniMotion.page')
+  static const long = page;
   static const curve = Curves.easeInOutCubic;
 
   /// Something arriving on screen, and something leaving it.
@@ -842,33 +1058,79 @@ abstract final class OmniMotion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   /// [d], or zero under reduced motion.
-  static Duration of(BuildContext context, [Duration d = standard]) =>
+  static Duration of(BuildContext context, [Duration d = expand]) =>
       reduced(context) ? Duration.zero : d;
 }
 
-/// Window size classes: compact phones under 600, medium (a foldable, a
-/// small tablet) under 840, expanded above.
+/// Window size classes, the one place width decisions are made: compact
+/// phones under 600, medium (a foldable, a small tablet) under 840,
+/// expanded under 1200, large above. The page margin, the content
+/// widths, the grid gutter, the tile columns and two panes all read it.
 enum OmniWidth {
   compact,
   medium,
-  expanded;
+  expanded,
+  large;
 
   static const mediumFrom = 600.0;
   static const expandedFrom = 840.0;
+  static const largeFrom = 1200.0;
 
   static OmniWidth forWidth(double width) => width < mediumFrom
       ? compact
       : width < expandedFrom
       ? medium
-      : expanded;
+      : width < largeFrom
+      ? expanded
+      : large;
 
   static OmniWidth of(BuildContext context) =>
       forWidth(MediaQuery.sizeOf(context).width);
+
+  /// The left and right page margin.
+  double get margin => switch (this) {
+    compact => OmniSpace.lg,
+    medium => OmniSpace.xl,
+    expanded || large => OmniSpace.xxl,
+  };
+
+  /// The widest a list, detail, form, settings page or sheet grows:
+  /// lines past about 80 characters are hard to read.
+  double get readingWidth => switch (this) {
+    compact => double.infinity,
+    medium => 640,
+    expanded || large => 720,
+  };
+
+  /// The widest a dashboard (Home, Make) grows.
+  double get dashboardWidth => switch (this) {
+    compact || medium => double.infinity,
+    expanded => 1040,
+    large => 1200,
+  };
+
+  /// The gutter of a grid.
+  double get gutter => switch (this) {
+    compact => OmniSpace.md,
+    medium || expanded => OmniSpace.lg,
+    large => OmniSpace.xl,
+  };
 
   /// How many tiles a Home row holds.
   int get tileColumns => switch (this) {
     compact => 2,
     medium => 3,
     expanded => 4,
+    large => 6,
   };
+
+  /// Devices, Automations and Settings show a list beside its detail.
+  bool get twoPanes => this == expanded || this == large;
+
+  /// The list's width when [twoPanes]; the detail fills the rest up to
+  /// [readingWidth].
+  double get listPaneWidth => this == large ? 400 : 360;
+
+  /// A sheet's width: the window on a phone, centred above it.
+  double get sheetWidth => this == compact ? double.infinity : 640;
 }

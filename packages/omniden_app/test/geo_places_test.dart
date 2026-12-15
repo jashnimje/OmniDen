@@ -237,10 +237,17 @@ void main() {
       expect(find.byKey(const ValueKey('geo-problem')), findsOneWidget);
     });
 
-    testWidgets('a saved area can be removed, keeping the Wi-Fi', (
-      tester,
-    ) async {
-      final engine = _engine(geo: true);
+    testWidgets('a saved area comes off at once, keeping the Wi-Fi, and '
+        'Undo puts it back', (tester) async {
+      final engine = _engine(geo: true)
+        ..answers['zone.area.remove'] = {
+          'ok': true,
+          'removed': true,
+          'undo': {
+            'command': 'removed.restore',
+            'args': {'kind': 'area', 'id': 'home'},
+          },
+        };
       await pumpScreen(
         tester,
         engine,
@@ -249,11 +256,16 @@ void main() {
       );
       await tester.tap(find.text('Remove the area'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('confirm')));
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
+      // The engine takes the circle off and keeps the place's Wi-Fi.
+      expect(engine.callsOf('zone.area.remove').single.$2, {'id': 'home'});
+      expect(_saved(engine), isEmpty);
+      await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      final zone = _saved(engine).single;
-      expect(zone.containsKey('geo'), isFalse);
-      expect(zone['wifi'], isNotNull);
+      expect(engine.callsOf('removed.restore').single.$2, {
+        'kind': 'area',
+        'id': 'home',
+      });
     });
 
     testWidgets('a desktop says areas are for phones and offers no fix', (

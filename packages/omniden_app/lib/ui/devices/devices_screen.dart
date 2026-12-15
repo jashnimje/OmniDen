@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
+import '../home/quick_sheet.dart' show showQuickSheet;
 import '../../state/clock.dart';
 import '../../state/providers.dart';
 import '../add/add_page.dart';
@@ -32,16 +33,21 @@ final devicesViewProvider = NotifierProvider<DevicesViewNotifier, DevicesView>(
 /// Whether a device needs the user: offline (the muted dot every screen
 /// uses for offline), or waiting to be paired.
 StatusKind? statusOf(DeviceView d) {
-  if (!d.online) return StatusKind.offline;
-  if (d.json['paired'] == false) return StatusKind.warning;
+  if (!listedOnline(d)) return StatusKind.offline;
+  if (d.json['paired'] == false || tvNeedsPairing(d)) {
+    return StatusKind.warning;
+  }
   if (d.json.containsKey('online')) return StatusKind.online;
   return null;
 }
 
-bool hasProblem(DeviceView d) {
-  final s = statusOf(d);
-  return s == StatusKind.offline || s == StatusKind.warning;
-}
+/// Whether [d] is in Needs a look: a device that counts as not answering
+/// (one set to stay quiet does not), or one that needs pairing.
+bool hasProblem(DeviceView d) => switch (statusOf(d)) {
+  StatusKind.offline => countsAsNotAnswering(d),
+  StatusKind.warning => true,
+  _ => false,
+};
 
 /// The things Devices lists: everything except people and places, which
 /// live in Settings, Places and people.
@@ -118,6 +124,14 @@ int byOrderThenName(DeviceView a, DeviceView b) {
   return order != 0
       ? order
       : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+}
+
+/// Home's favourites in the order set in the favourites sheet, then the
+/// user's order, then by name.
+int byFavouriteOrder(DeviceView a, DeviceView b) {
+  const last = 1 << 20;
+  final order = (a.favouriteOrder ?? last).compareTo(b.favouriteOrder ?? last);
+  return order != 0 ? order : byOrderThenName(a, b);
 }
 
 /// The heading of the devices in no room, on Home and on Devices.
@@ -221,35 +235,38 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final rooms = ref.watch(roomsProvider).value ?? const [];
     final listed = devices.value == null ? null : listedDevices(devices.value!);
     final problems = listed?.where(hasProblem).length ?? 0;
-    final twoPanes = OmniWidth.of(context) == OmniWidth.expanded;
+    final twoPanes = OmniWidth.of(context).twoPanes;
     final query = _search.text;
     // Beside a detail pane, or on a screen too short to keep them pinned
     // (a phone on its side), the view and the search scroll with the list.
     final inlineFilters =
         twoPanes || MediaQuery.sizeOf(context).height < shortScreen;
-    final filters = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OmniSegmented<DevicesView>(
-          key: const ValueKey('devices-view'),
-          segments: [
-            const OmniSegment(DevicesView.byRoom, 'By room'),
-            const OmniSegment(DevicesView.byType, 'By type'),
-            OmniSegment(
-              DevicesView.problems,
-              'Needs a look',
-              count: problems == 0 ? null : problems,
-            ),
-          ],
-          selected: view,
-          onChanged: ref.read(devicesViewProvider.notifier).show,
+    final viewSwitch = OmniSegmented<DevicesView>(
+      key: const ValueKey('devices-view'),
+      segments: [
+        const OmniSegment(DevicesView.byRoom, 'By room'),
+        const OmniSegment(DevicesView.byType, 'By type'),
+        OmniSegment(
+          DevicesView.problems,
+          'Needs a look',
+          count: problems == 0 ? null : problems,
         ),
-        if (listed != null && listed.isNotEmpty)
-          _SearchField(controller: _search),
       ],
+      selected: view,
+      onChanged: ref.read(devicesViewProvider.notifier).show,
     );
+    final filters = [
+      viewSwitch,
+      if (listed != null && listed.isNotEmpty)
+        OmniSearchField(
+          fieldKey: const ValueKey('devices-filter'),
+          clearKey: const ValueKey('devices-filter-clear'),
+          controller: _search,
+          hint: 'Find a device',
+        ),
+    ];
     Widget list(EdgeInsets padding) => _DeviceList(
-      header: inlineFilters ? filters : null,
+      header: inlineFilters ? filters : const [],
       devices: [
         for (final d in listed!)
           if (matchesQuery(d, query, drivers)) d,
@@ -278,7 +295,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           ),
       ],
       house: const HouseSwitcher(),
-      filters: inlineFilters ? null : filters,
+      filters: inlineFilters ? null : OmniFlow(children: filters),
       state: OmniLoad.of(
         devices,
         isEmpty: (_) => listed?.isEmpty ?? false,
@@ -299,104 +316,26 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       ),
       body: (context, padding) => !twoPanes
           ? list(padding)
-          : Padding(
-              padding: EdgeInsets.only(
-                left: padding.left,
-                right: padding.right,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 360,
-                    child: list(padding.copyWith(left: 0, right: 0)),
-                  ),
-                  const SizedBox(width: OmniSpace.lg),
-                  Expanded(
-                    child: _DetailPane(
-                      key: ValueKey('devices-detail-$_selected'),
-                      id: _selected,
-                    ),
-                  ),
-                ],
+          : OmniTwoPanes(
+              list: list(padding.copyWith(left: 0, right: 0)),
+              detailKey: ValueKey('devices-detail-$_selected'),
+              detailName: _selected == null
+                  ? null
+                  : DeviceLink(_selected!).location,
+              detail: _selected == null ? null : DeviceRoute(id: _selected!),
+              placeholder: const OmniEmptyState(
+                icon: OmniIcons.devices,
+                title: 'Choose a device',
+                message: 'Its controls and history show here.',
               ),
             ),
     );
   }
 }
 
-/// Filters the list as you type.
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.controller});
-
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-    child: TextField(
-      key: const ValueKey('devices-filter'),
-      controller: controller,
-      textInputAction: TextInputAction.search,
-      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-      decoration: InputDecoration(
-        hintText: 'Find a device',
-        prefixIcon: Icon(
-          OmniIcons.search,
-          color: OmniPalette.of(context).muted,
-        ),
-        isDense: true,
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : OmniIconAction(
-                key: const ValueKey('devices-filter-clear'),
-                icon: OmniIcons.close,
-                label: 'Clear search',
-                onPressed: controller.clear,
-              ),
-      ),
-    ),
-  );
-}
-
-/// The right pane of a wide Devices: the chosen device's page, with its
-/// own back stack, or a prompt to choose one.
-class _DetailPane extends StatelessWidget {
-  const _DetailPane({super.key, required this.id});
-
-  final String? id;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = OmniPalette.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(OmniRadii.card),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.background,
-          border: Border.all(color: palette.line),
-          borderRadius: BorderRadius.circular(OmniRadii.card),
-        ),
-        child: id == null
-            ? const OmniEmptyState(
-                icon: OmniIcons.devices,
-                title: 'Choose a device',
-                message: 'Its controls and history show here.',
-              )
-            : Navigator(
-                onGenerateRoute: (settings) => MaterialPageRoute<void>(
-                  settings: RouteSettings(name: DeviceLink(id!).location),
-                  builder: (_) => DeviceRoute(id: id!),
-                ),
-              ),
-      ),
-    );
-  }
-}
-
 class _DeviceList extends ConsumerWidget {
   const _DeviceList({
-    this.header,
+    this.header = const [],
     required this.devices,
     required this.query,
     required this.view,
@@ -408,7 +347,7 @@ class _DeviceList extends ConsumerWidget {
   });
 
   /// The view and the search, when they scroll with the list.
-  final Widget? header;
+  final List<Widget> header;
   final List<DeviceView> devices;
   final String query;
 
@@ -439,7 +378,16 @@ class _DeviceList extends ConsumerWidget {
       FocusManager.instance.primaryFocus?.unfocus();
       onOpen == null ? openDevice(context, d.id) : onOpen!(d.id);
     },
+    // The same hold as a Home tile: quick controls, favourite, room,
+    // rename and remove.
+    onLongPress: () => showQuickSheet(context, d.id),
   );
+
+  /// [devices] as one plain collection: many things of one kind.
+  Widget _rows(BuildContext context, WidgetRef ref, List<DeviceView> devices) =>
+      OmniListGroup.collection(
+        children: [for (final d in devices) _row(context, ref, d)],
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -450,13 +398,14 @@ class _DeviceList extends ConsumerWidget {
     final keepAll = view != DevicesView.byType;
     final offline = keepAll
         ? const <DeviceView>[]
-        : (devices.where((d) => !d.online).toList()..sort(byOrderThenName));
+        : (devices.where((d) => !listedOnline(d)).toList()
+            ..sort(byOrderThenName));
     final groups = groupDevices(
       keepAll
           ? devices
           : [
               for (final d in devices)
-                if (d.online) d,
+                if (listedOnline(d)) d,
             ],
       view,
       rooms,
@@ -467,8 +416,8 @@ class _DeviceList extends ConsumerWidget {
       child: ListView(
         key: const ValueKey('devices-list'),
         padding: padding,
-        children: [
-          ?header,
+        children: omniFlow(context, [
+          ...header,
           if (groups.isEmpty && offline.isEmpty)
             query.trim().isNotEmpty
                 ? OmniEmptyState(
@@ -483,33 +432,36 @@ class _DeviceList extends ConsumerWidget {
                     message: 'Every device is answering.',
                     compact: true,
                   ),
-          for (final g in groups) ...[
-            if (g.title == nfcTagsGroup && view == DevicesView.byType)
-              OmniSectionHeader(
-                g.title,
-                actionLabel: 'All tags',
-                onAction: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const TagsPage()),
-                ),
-              )
-            else
-              OmniSectionHeader(g.title, trailingText: '${g.devices.length}'),
-            for (final d in g.devices) _row(context, ref, d),
-          ],
-          if (offline.length == 1) ...[
-            const OmniSectionHeader('Not answering', trailingText: '1'),
-            _row(context, ref, offline.single),
-          ] else if (offline.length > 1) ...[
-            const SizedBox(height: OmniSpace.md),
+          for (final g in groups)
+            g.title == nfcTagsGroup && view == DevicesView.byType
+                ? OmniSection(
+                    title: g.title,
+                    actionLabel: 'All tags',
+                    onAction: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const TagsPage()),
+                    ),
+                    children: [_rows(context, ref, g.devices)],
+                  )
+                : OmniSection(
+                    title: g.title,
+                    count: '${g.devices.length}',
+                    children: [_rows(context, ref, g.devices)],
+                  ),
+          if (offline.length == 1)
+            OmniSection(
+              title: 'Not answering',
+              count: '1',
+              children: [_rows(context, ref, offline)],
+            )
+          else if (offline.length > 1)
             OmniDisclosure(
               key: const ValueKey('devices-not-answering'),
               icon: AreaIcons.offline,
               title: 'Not answering',
               summary: '${offline.length} devices',
-              children: [for (final d in offline) _row(context, ref, d)],
+              children: [_rows(context, ref, offline)],
             ),
-          ],
-        ],
+        ]),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../rules/rule_spec.dart' show wordValue;
 import '../../state/providers.dart';
+import '../../state/removal.dart';
 import '../automations/form_parts.dart';
 import '../automations/rule_words.dart' show valueText;
 import '../design/design.dart';
@@ -114,21 +115,17 @@ class _VariablesPageState extends ConsumerState<VariablesPage> {
     await _load();
   }
 
+  /// Clears [name] at once. Undo gives it its value back.
   Future<void> _remove(String name) async {
-    final ok = await confirm(
-      context,
-      title: 'Clear \$$name?',
-      body: 'Automations that check it see no value until one sets it again.',
-      action: 'Clear',
-      destructive: true,
+    await removeWithUndo(
+      ref,
+      command: VarCalls.remove,
+      args: {'name': name},
+      what: '\$$name',
+      after: () async {
+        if (mounted) await _load();
+      },
     );
-    if (!ok || !mounted) return;
-    final r = await ref.read(engineClientProvider).call(VarCalls.remove, {
-      'name': name,
-    });
-    if (!mounted) return;
-    if (r['ok'] != true) showMessage(errorMessage(r));
-    await _load();
   }
 
   @override
@@ -169,7 +166,6 @@ class _VariablesPageState extends ConsumerState<VariablesPage> {
           'stuck, or clear it.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.md),
         if (own.isEmpty && system.isEmpty)
           const OmniEmptyState(
             key: ValueKey('vars-empty'),
@@ -185,30 +181,41 @@ class _VariablesPageState extends ConsumerState<VariablesPage> {
             message: _howToAdd,
             compact: true,
           ),
-        for (final n in own)
-          OmniListRow(
-            key: ValueKey('var-$n'),
-            icon: OmniIcons.level,
-            title: '\$$n',
-            subtitle: valueText(vars![n]),
-            onTap: () => _edit(name: n, value: vars[n]),
-            trailing: OmniIconAction(
-              key: ValueKey('var-clear-$n'),
-              icon: OmniIcons.delete,
-              label: 'Clear \$$n',
-              onPressed: () => _remove(n),
-            ),
+        OmniListGroup.collection(
+          children: [
+            for (final n in own)
+              OmniListRow(
+                key: ValueKey('var-$n'),
+                icon: OmniIcons.level,
+                title: '\$$n',
+                subtitle: valueText(vars![n]),
+                onTap: () => _edit(name: n, value: vars[n]),
+                trailing: OmniIconAction(
+                  key: ValueKey('var-clear-$n'),
+                  icon: OmniIcons.delete,
+                  label: 'Clear \$$n',
+                  onPressed: () => _remove(n),
+                ),
+              ),
+          ],
+        ),
+        if (system.isNotEmpty)
+          OmniSection(
+            title: 'Set by Omni Den',
+            children: [
+              OmniListGroup.collection(
+                children: [
+                  for (final n in system)
+                    OmniListRow(
+                      key: ValueKey('var-$n'),
+                      icon: OmniIcons.info,
+                      title: '\$$n',
+                      subtitle: valueText(vars![n]),
+                    ),
+                ],
+              ),
+            ],
           ),
-        if (system.isNotEmpty) ...[
-          const OmniSectionHeader('Set by Omni Den'),
-          for (final n in system)
-            OmniListRow(
-              key: ValueKey('var-$n'),
-              icon: OmniIcons.info,
-              title: '\$$n',
-              subtitle: valueText(vars![n]),
-            ),
-        ],
       ],
     );
   }

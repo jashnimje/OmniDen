@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../api/engine_client.dart';
 import '../startup.dart';
+import 'apple_widgets.dart';
 import 'place_geofences.dart';
 
 /// iOS and the desktop have no background service, so the engine runs in
@@ -20,8 +21,13 @@ Future<Started> openInAppEngine() async {
     tap: PacketTap(),
   );
   if (Platform.isIOS) iosGeofences = PlaceGeofences(started.client)..start();
+  appleWidgets = AppleWidgets.startOnApple(started.client);
   return started;
 }
 
 /// The iOS app's geofences, kept for the app's life. Null elsewhere.
 PlaceGeofences? iosGeofences;
+
+/// The Favourites widgets on iOS and macOS, kept for the app's life. Null
+/// elsewhere.
+AppleWidgets? appleWidgets;

@@ -60,53 +60,58 @@ class HomeActivitySection extends ConsumerWidget {
     final events = homeEvents(summaries, devices);
     final hour12 = ref.watch(hour12Provider);
     final muted = OmniPalette.of(context).muted;
-    return OmniDisclosure(
-      key: const ValueKey('home-activity'),
-      storageId: 'home-activity',
-      icon: OmniIcons.history,
-      title: 'Activity',
-      summary: switch (events.length) {
-        0 => 'Nothing yet today',
-        1 => '1 thing happened today',
-        final n => '$n things happened today',
-      },
+    // Through a flow, so the disclosure keeps no margin of its own.
+    return OmniFlow(
       children: [
-        if (events.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: OmniSpace.md),
-            child: Text(
-              'What runs and changes today shows here.',
-              style: OmniText.captionOf(context),
-            ),
-          ),
-        for (final (i, e) in events.take(shown).indexed)
-          OmniListRow(
-            key: ValueKey('home-activity-$i'),
-            title: e.words,
-            value: when(e.at, hour12: hour12),
-            valueColor: muted,
-            divider: true,
-          ),
-        OmniListRow(
-          key: const ValueKey('home-activity-logbook'),
+        OmniDisclosure(
+          key: const ValueKey('home-activity'),
+          storageId: 'home-activity',
           icon: OmniIcons.history,
-          title: 'See everything',
-          subtitle: 'The logbook: every change, run and arrival',
-          chevron: true,
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const LogbookPage())),
-        ),
-        OmniListRow(
-          key: const ValueKey('home-activity-week'),
-          icon: OmniIcons.automations,
-          title: 'Your week',
-          subtitle: 'What ran this week, and your achievements',
-          chevron: true,
-          divider: false,
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const YourHomePage())),
+          title: 'Activity',
+          summary: switch (events.length) {
+            0 => 'Nothing yet today',
+            1 => '1 thing happened today',
+            final n => '$n things happened today',
+          },
+          children: [
+            if (events.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: OmniGap.item),
+                child: Text(
+                  'What runs and changes today shows here.',
+                  style: OmniText.captionOf(context),
+                ),
+              ),
+            for (final (i, e) in events.take(shown).indexed)
+              OmniListRow(
+                key: ValueKey('home-activity-$i'),
+                title: e.words,
+                value: when(e.at, hour12: hour12),
+                valueColor: muted,
+                divider: true,
+              ),
+            OmniListRow(
+              key: const ValueKey('home-activity-logbook'),
+              icon: OmniIcons.history,
+              title: 'See everything',
+              subtitle: 'The logbook: every change, run and arrival',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const LogbookPage()),
+              ),
+            ),
+            OmniListRow(
+              key: const ValueKey('home-activity-week'),
+              icon: OmniIcons.automations,
+              title: 'Your week',
+              subtitle: 'What ran this week, and your achievements',
+              chevron: true,
+              divider: false,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const YourHomePage()),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -123,25 +128,23 @@ class HomeIdeasSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ideas = ref.watch(suggestionsProvider).value ?? const [];
     if (ideas.isEmpty) return const SizedBox.shrink();
-    return OmniCard(
+    return OmniListGroup(
       key: const ValueKey('home-ideas'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: OmniSpace.md,
-        vertical: OmniSpace.xs,
-      ),
-      child: OmniListRow(
-        key: const ValueKey('home-ideas-open'),
-        icon: OmniIcons.autoAwesome,
-        title: 'Ideas for you',
-        subtitle: ideas.length == 1
-            ? '1 automation you could add'
-            : '${ideas.length} automations you could add',
-        chevron: true,
-        divider: false,
-        onTap: () => ref
-            .read(shellControllerProvider)
-            .open(const ScreenLink(AppScreen.ideas)),
-      ),
+      children: [
+        OmniListRow(
+          key: const ValueKey('home-ideas-open'),
+          icon: OmniIcons.autoAwesome,
+          title: 'Ideas for you',
+          subtitle: ideas.length == 1
+              ? '1 automation you could add'
+              : '${ideas.length} automations you could add',
+          chevron: true,
+          divider: false,
+          onTap: () => ref
+              .read(shellControllerProvider)
+              .open(const ScreenLink(AppScreen.ideas)),
+        ),
+      ],
     );
   }
 }

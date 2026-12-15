@@ -8,6 +8,11 @@ import 'engine_calls.dart' show Json;
 abstract final class TvCalls {
   static const driver = 'android_tv_adb';
 
+  /// An Android TV added by the code it shows, driven over its remote
+  /// protocol. It has no ADB until network debugging is turned on and
+  /// `remote.adb` moves it to [driver].
+  static const remoteDriver = 'android_tv_remote';
+
   /// Another Android phone over ADB. It takes every `tv.*` call too, which
   /// the engine also answers under its `android.*` name.
   static const phoneDriver = 'android_phone_adb';
@@ -79,7 +84,13 @@ abstract final class TvCalls {
   static const maxText = 500;
   static const maxRepeat = 20;
 
-  static bool isTv(Json device) => device['driver'] == driver;
+  /// Any Android TV, reached over ADB, over its remote protocol, or both.
+  static bool isTv(Json device) =>
+      device['driver'] == driver || device['driver'] == remoteDriver;
+
+  /// Whether the TV takes ADB, which files, mirroring, the console and the
+  /// other tools need.
+  static bool takesAdb(Json device) => device['driver'] == driver;
 
   static bool isPhone(Json device) => device['driver'] == phoneDriver;
 
@@ -211,6 +222,14 @@ abstract final class TvCalls {
   static Json appsArgs(String id, AppFilter filter) => {
     'id': id,
     'filter': filter.name,
+  };
+
+  /// Every app the TV can open, system ones too (a TV ships most of its
+  /// apps), for the remote's app row.
+  static Json launchableArgs(String id) => {
+    'id': id,
+    'filter': AppFilter.all.name,
+    'launchableOnly': true,
   };
 
   static List<TvApp> appsOf(Json result) => [
@@ -706,6 +725,80 @@ List<TvPermission> permissionsOf(Json result) => [
         runtime: p['runtime'] == true,
       ),
 ];
+
+/// Every `remote.*` call: the remote protocol an Android TV pairs with by
+/// the code it shows, which needs no developer mode. On a TV over ADB the
+/// engine sends each one the TV's best way: over the remote when it is
+/// paired as a second route, else over ADB.
+abstract final class RemoteCalls {
+  static const state = 'remote.state';
+  static const key = 'remote.key';
+  static const text = 'remote.text';
+  static const apps = 'remote.apps';
+  static const launch = 'remote.launch';
+  static const power = 'remote.power';
+
+  /// Pairs the remote of a TV over ADB with the code the TV shows, as a
+  /// second route. A TV added by its code pairs with `device.pair`.
+  static const pair = 'remote.pair';
+
+  /// Gives a TV added by its code ADB too, once network debugging is on.
+  /// The TV asks someone in front of it to allow the key.
+  static const adb = 'remote.adb';
+
+  /// Whether the device's remote is paired: true or false for an Android
+  /// TV, null when the engine did not say.
+  static bool? pairedOf(Json device) => switch (device['remote']) {
+    {'paired': final bool paired} => paired,
+    _ => null,
+  };
+
+  /// The TV answered but no longer trusts this phone.
+  static bool lostOf(Json device) => switch (device['remote']) {
+    {'lost': true} => true,
+    _ => false,
+  };
+
+  /// A key by the name `remote.key` takes, from the engine's key catalog.
+  static Json keyArgs(String id, String key, {bool longPress = false}) => {
+    'id': id,
+    'key': key,
+    if (longPress) 'longPress': true,
+  };
+
+  static Json textArgs(String id, String text, {bool enter = false}) => {
+    'id': id,
+    'text': text.length > TvCalls.maxText
+        ? text.substring(0, TvCalls.maxText)
+        : text,
+    if (enter) 'enter': true,
+  };
+
+  static Json launchArgs(String id, String app) => {'id': id, 'app': app};
+
+  static Json powerArgs(String id, {required bool on}) => {'id': id, 'on': on};
+
+  /// `{id}` makes the TV show its code, `{id, code}` answers it.
+  static Json pairArgs(String id, {String? code}) => {'id': id, 'code': ?code};
+
+  /// The apps `remote.apps` lists, as `{id, name}`: every app over ADB, the
+  /// ones seen on screen over the remote, which lists none of its own.
+  static List<({String package, String? label})> appsOf(Json result) => [
+    for (final a in result['apps'] as List? ?? const [])
+      if (a is Map && a['id'] is String)
+        (
+          package: a['id'] as String,
+          label: a['name'] == a['id'] ? null : a['name'] as String?,
+        ),
+  ];
+
+  /// Whether a failure means the TV must be paired again: it was never
+  /// paired, it no longer trusts this phone, or another identity answers.
+  static bool needsPairing(Json result) => switch (result['error']) {
+    {'type': 'needs_user' || 'certificate_mismatch'} => true,
+    _ => false,
+  };
+}
 
 /// The pointer helper's calls, with their argument shapes.
 abstract final class TvPointerCalls {

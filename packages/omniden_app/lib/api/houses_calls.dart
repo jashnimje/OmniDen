@@ -81,6 +81,8 @@ abstract final class HousesCalls {
     'energy.price.set',
     'alerts.get',
     'alerts.set',
+    // Recently removed of the house in view.
+    'removed.list',
     'weather.add',
     'weather.refresh',
   };

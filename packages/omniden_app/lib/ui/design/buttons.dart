@@ -55,21 +55,23 @@ class OmniButton extends StatelessWidget {
   static final _shape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(OmniRadii.button),
   );
-  static const _size = Size(OmniSpace.targetLarge, OmniSpace.targetLarge);
-  static const _padding = EdgeInsets.symmetric(
-    horizontal: OmniSpace.xl,
-    vertical: OmniSpace.md,
-  );
+  static const _size = Size(OmniTarget.primary, OmniTarget.primary);
+  static const _padding = OmniInset.button;
 
   @override
   Widget build(BuildContext context) {
     final text = Text(label);
     final palette = OmniPalette.of(context);
+    // In the theme's typeface, as every other text: a button's own style
+    // would otherwise name none.
+    final face = OmniText.button.copyWith(
+      fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
+    );
     final filled = kind == OmniButtonKind.primary;
     final button = switch (kind) {
       OmniButtonKind.primary || OmniButtonKind.destructive => FilledButton.icon(
         onPressed: onPressed,
-        icon: icon == null ? null : Icon(icon, size: 20),
+        icon: icon == null ? null : Icon(icon, size: OmniIconSize.control),
         label: text,
         style: FilledButton.styleFrom(
           backgroundColor: filled ? palette.accent : palette.bad,
@@ -79,12 +81,12 @@ class OmniButton extends StatelessWidget {
           minimumSize: _size,
           padding: _padding,
           shape: _shape,
-          textStyle: OmniText.button,
+          textStyle: face,
         ),
       ),
       OmniButtonKind.ghost || OmniButtonKind.danger => OutlinedButton.icon(
         onPressed: onPressed,
-        icon: icon == null ? null : Icon(icon, size: 20),
+        icon: icon == null ? null : Icon(icon, size: OmniIconSize.control),
         label: text,
         style: OutlinedButton.styleFrom(
           foregroundColor: kind == OmniButtonKind.danger
@@ -93,12 +95,12 @@ class OmniButton extends StatelessWidget {
           side: BorderSide(
             color: kind == OmniButtonKind.danger
                 ? palette.badLine
-                : palette.line,
+                : palette.outline,
           ),
           minimumSize: _size,
           padding: _padding,
           shape: _shape,
-          textStyle: OmniText.button,
+          textStyle: face,
         ),
       ),
     };
@@ -162,8 +164,8 @@ class OmniIconAction extends StatelessWidget {
       tooltip: label,
       isSelected: selected,
       constraints: const BoxConstraints(
-        minWidth: OmniSpace.target,
-        minHeight: OmniSpace.target,
+        minWidth: OmniTarget.min,
+        minHeight: OmniTarget.min,
       ),
       icon: glyph,
     );
@@ -185,8 +187,8 @@ class OmniTapTarget extends StatelessWidget {
     excludeFromSemantics: true,
     child: ConstrainedBox(
       constraints: const BoxConstraints(
-        minWidth: OmniSpace.target,
-        minHeight: OmniSpace.target,
+        minWidth: OmniTarget.min,
+        minHeight: OmniTarget.min,
       ),
       child: Center(widthFactor: 1, heightFactor: 1, child: child),
     ),

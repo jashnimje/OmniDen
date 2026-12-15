@@ -49,10 +49,16 @@ class StatusDot extends StatelessWidget {
 }
 
 /// A list row: a 40 dp icon box (or any [leading]), a 16 title with an
-/// optional 14 subtitle, and on the right a [value] in the accent, a
-/// status [dot], a [trailing] widget or a chevron. A one-line row is at
-/// least 56 dp and a two-line row 72, and both grow with the text size.
-/// Rows are divided by a line.
+/// optional 14 subtitle of up to [subtitleLines] lines (one more at large
+/// text), and on the right a [value] in the accent, a status [dot], a
+/// [trailing] widget or a chevron. A one-line row is at least 56 dp and a
+/// two-line row 72, and both grow with the text size. Its text shares the
+/// left edge of the page's other content, and the divider under it starts
+/// at the text. Selected, it takes the soft accent behind it, and nothing in
+/// the row moves.
+///
+/// Inside an [OmniListGroup] the group decides the divider (never after
+/// the last row) and, in a grouped card, the 16 dp side inset.
 class OmniListRow extends StatelessWidget {
   const OmniListRow({
     super.key,
@@ -71,7 +77,7 @@ class OmniListRow extends StatelessWidget {
     this.iconBackground,
     this.iconForeground,
     this.semanticLabel,
-    this.subtitleLines = 1,
+    this.subtitleLines = 2,
     this.selected = false,
     this.enabled = true,
   });
@@ -97,9 +103,12 @@ class OmniListRow extends StatelessWidget {
 
   /// Read out instead of the title, subtitle and value.
   final String? semanticLabel;
+
+  /// How many lines the subtitle takes before it is cut: two, so the end
+  /// of a line ("since 3 Dec 4:05") is not the part that is lost.
   final int subtitleLines;
 
-  /// The row shown beside the list (two panes on a wide screen).
+  /// The row picked or shown beside the list (two panes on a wide screen).
   final bool selected;
 
   /// False draws the row muted and tells a screen reader it is unavailable.
@@ -108,32 +117,35 @@ class OmniListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = OmniPalette.of(context);
+    final slot = _GroupSlot.of(context);
+    final grouped = slot?.grouped ?? false;
+    final showDivider = slot == null ? divider : !slot.last;
+    final fg = selected ? palette.onAccentSoft : palette.text;
+    final large = MediaQuery.textScalerOf(context).scale(10) >= 13;
     final right = <Widget>[
       if (value != null)
         Text(
           value!,
-          style: OmniText.number.copyWith(color: valueColor ?? palette.accent),
+          style: OmniText.bodyMedium.tabular.copyWith(
+            color: valueColor ?? (selected ? fg : palette.accent),
+          ),
         ),
       if (dot != null) StatusDot(dot!),
       ?trailing,
       if (chevron && value == null && trailing == null)
-        Icon(OmniIcons.chevron, color: palette.muted, size: 24),
+        Icon(
+          OmniIcons.chevron,
+          color: selected ? fg : palette.muted,
+          size: OmniIconSize.standard,
+        ),
     ];
-    final row = Container(
+    final hasLeading = leading != null || icon != null;
+    final side = grouped ? OmniSpace.lg : 0.0;
+    final content = Container(
       constraints: BoxConstraints(
         minHeight: subtitle == null ? OmniSpace.row : OmniSpace.rowTwoLine,
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 2,
-        vertical: OmniSpace.sm,
-      ),
-      decoration: BoxDecoration(
-        color: selected ? palette.accentSoft : null,
-        borderRadius: selected ? BorderRadius.circular(OmniRadii.field) : null,
-        border: divider && !selected
-            ? Border(bottom: BorderSide(color: palette.line))
-            : null,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: side, vertical: OmniSpace.sm),
       child: Row(
         children: [
           if (leading != null)
@@ -141,12 +153,11 @@ class OmniListRow extends StatelessWidget {
           else if (icon != null)
             OmniIconBox(
               icon: icon!,
-              size: 40,
+              size: OmniIconSize.box,
               background: iconBackground,
               foreground: iconForeground,
             ),
-          if (leading != null || icon != null)
-            const SizedBox(width: OmniSpace.md),
+          if (hasLeading) const SizedBox(width: OmniGap.item),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,26 +165,68 @@ class OmniListRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: OmniText.body.copyWith(
-                    color: enabled ? palette.text : palette.muted,
+                  style: OmniText.bodyLarge.copyWith(
+                    color: enabled ? fg : palette.muted,
                   ),
                 ),
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    // Large text wraps rather than cutting off the end.
-                    maxLines: MediaQuery.textScalerOf(context).scale(10) >= 13
-                        ? subtitleLines * 3
+                    // Large text takes a line more rather than cutting off
+                    // the end.
+                    maxLines: large
+                        ? (subtitleLines + 1).clamp(3, 99)
                         : subtitleLines,
                     overflow: TextOverflow.ellipsis,
-                    style: OmniText.caption.copyWith(color: palette.muted),
+                    style: OmniText.bodyMedium.copyWith(
+                      color: selected ? fg : palette.muted,
+                    ),
                   ),
               ],
             ),
           ),
-          for (final w in right) ...[const SizedBox(width: OmniSpace.sm), w],
+          for (final w in right) ...[const SizedBox(width: OmniGap.inline), w],
         ],
       ),
+    );
+    final rows = showDivider
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              content,
+              Divider(
+                height: 1,
+                thickness: 1,
+                // Kept as space when selected, so the row keeps its height.
+                color: selected ? Colors.transparent : palette.outlineVariant,
+                // Starts at the text, so the icons read as one column.
+                indent:
+                    side + (hasLeading ? OmniIconSize.box + OmniGap.item : 0),
+              ),
+            ],
+          )
+        : content;
+    // The highlight is painted behind the row, 8 dp out into the page margin
+    // in a plain list, so selecting a row never moves its content.
+    final bleed = grouped ? 0.0 : OmniSpace.sm;
+    final row = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -bleed,
+          right: -bleed,
+          top: 0,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? palette.accentSoft : null,
+              borderRadius: BorderRadius.circular(OmniRadii.field),
+            ),
+          ),
+        ),
+        rows,
+      ],
     );
     final tappable = onTap != null || onLongPress != null;
     return Semantics(
@@ -190,4 +243,118 @@ class OmniListRow extends StatelessWidget {
           : row,
     );
   }
+}
+
+/// A setting that applies at once: an [OmniListRow] with a switch on the
+/// right, where a tap anywhere on the row toggles it. [status] is a line
+/// under the title that says the state in words.
+class OmniSwitchRow extends StatelessWidget {
+  const OmniSwitchRow({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.icon,
+    this.switchKey,
+    this.subtitleLines = 2,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final bool value;
+
+  /// As [OmniListRow.subtitleLines].
+  final int subtitleLines;
+
+  /// Null shows the row off.
+  final ValueChanged<bool>? onChanged;
+
+  /// The switch's key, for tests.
+  final Key? switchKey;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: OmniListRow(
+      title: title,
+      subtitle: subtitle,
+      subtitleLines: subtitleLines,
+      icon: icon,
+      enabled: onChanged != null,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      trailing: Switch(key: switchKey, value: value, onChanged: onChanged),
+    ),
+  );
+}
+
+/// How an [OmniListGroup] draws its rows.
+enum OmniListGroupStyle {
+  /// Related settings in one card, rows 16 dp in from its edge.
+  grouped,
+
+  /// Many things of one kind (devices, apps, packets) as plain rows whose
+  /// text lines up with the page margin.
+  collection,
+}
+
+/// A run of rows: in one card for related settings ([grouped]), or plain
+/// for a long list of one kind ([collection]). Rows are divided from the
+/// one below, never after the last.
+class OmniListGroup extends StatelessWidget {
+  const OmniListGroup({
+    super.key,
+    required this.children,
+    this.style = OmniListGroupStyle.grouped,
+  });
+
+  const OmniListGroup.collection({super.key, required this.children})
+    : style = OmniListGroupStyle.collection;
+
+  final List<Widget> children;
+  final OmniListGroupStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = style == OmniListGroupStyle.grouped;
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, row) in children.indexed)
+          _GroupSlot(
+            grouped: grouped,
+            last: i == children.length - 1,
+            child: row,
+          ),
+      ],
+    );
+    if (!grouped) return rows;
+    final radius = BorderRadius.circular(OmniRadii.card);
+    return Material(
+      color: OmniPalette.of(context).card,
+      shape: RoundedRectangleBorder(borderRadius: radius),
+      clipBehavior: Clip.antiAlias,
+      child: rows,
+    );
+  }
+}
+
+/// Where a row sits in its [OmniListGroup].
+class _GroupSlot extends InheritedWidget {
+  const _GroupSlot({
+    required this.grouped,
+    required this.last,
+    required super.child,
+  });
+
+  final bool grouped;
+  final bool last;
+
+  static _GroupSlot? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GroupSlot>();
+
+  @override
+  bool updateShouldNotify(_GroupSlot old) =>
+      old.grouped != grouped || old.last != last;
 }

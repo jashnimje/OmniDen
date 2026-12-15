@@ -169,15 +169,11 @@ class _LibraryState extends State<_Library> {
       return SheetTemplate(
         title: widget.title,
         // Stays in view while the list scrolls under it.
-        pinned: TextField(
-          key: const ValueKey('picker-search'),
-          // The list shows first. The keyboard comes up when the field is
-          // tapped.
-          autofocus: false,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            prefixIcon: const Icon(OmniIcons.search),
-          ),
+        // The list shows first. The keyboard comes up when the field is
+        // tapped.
+        pinned: OmniSearchField(
+          fieldKey: const ValueKey('picker-search'),
+          hint: widget.hint,
           onChanged: _search,
         ),
         children: (context) => [
@@ -248,7 +244,7 @@ class _LibraryState extends State<_Library> {
                     ? Icon(
                         OmniIcons.warning,
                         color: OmniPalette.of(context).warn,
-                        size: 20,
+                        size: OmniIconSize.control,
                         semanticLabel: 'High risk',
                       )
                     : c.quick.isEmpty || searching

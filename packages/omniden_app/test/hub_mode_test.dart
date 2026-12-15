@@ -22,9 +22,9 @@ import 'fake_engine.dart';
 import 'fake_hub.dart';
 
 const _settings = HubSettings(
-  host: 'mac-mini.local',
+  host: 'den.local',
   user: 'jade',
-  phone: 'jade_pixel',
+  phone: 'jade_phone',
 );
 
 void main() {
@@ -59,14 +59,14 @@ void main() {
 
   group('the phone key', () {
     test('is an ed25519 pair the SSH client reads, named for the phone', () {
-      final key = HubKey.generate('jade_pixel');
+      final key = HubKey.generate('jade_phone');
       final pairs = SSHKeyPair.fromPem(key.privatePem);
       expect(pairs.single.type, 'ssh-ed25519');
       expect(key.publicLine, startsWith('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5'));
-      expect(key.publicLine, endsWith(' omniden-jade_pixel'));
+      expect(key.publicLine, endsWith(' omniden-jade_phone'));
       expect(
-        hubAllowLine('jade_pixel', key),
-        "omni hub allow jade_pixel '${key.publicKey}'",
+        hubAllowLine('jade_phone', key),
+        "omni hub allow jade_phone '${key.publicKey}'",
       );
     });
 
@@ -79,7 +79,7 @@ void main() {
     });
 
     test('phone names are made safe for the hub', () {
-      expect(hubPhoneName(' Jade Pixel 8! '), 'jade_pixel_8');
+      expect(hubPhoneName(' Jade Phone 8! '), 'jade_phone_8');
       expect(hubPhoneName('***'), '');
       expect(hubPhoneName('8 Pro'), 'pro');
     });
@@ -96,9 +96,9 @@ void main() {
       await client.call('device.list');
       expect(hub.callsOf('phone.wifi').single.$2, {
         'ssid': 'Home',
-        'phone': 'jade_pixel',
+        'phone': 'jade_phone',
       });
-      expect(hub.callsOf('nfc.scanned').single.$2['phone'], 'jade_pixel');
+      expect(hub.callsOf('nfc.scanned').single.$2['phone'], 'jade_phone');
       expect(hub.callsOf('device.list').single.$2.containsKey('phone'), false);
     });
 
@@ -137,7 +137,7 @@ void main() {
         'phone, since it would refuse the id', () async {
       hub.answers['device.get'] = {
         'ok': false,
-        'error': {'type': 'not_found', 'message': 'no jade_pixel'},
+        'error': {'type': 'not_found', 'message': 'no jade_phone'},
       };
       await client.start();
       await client.call('phone.wifi', {'ssid': 'Home'});
@@ -315,7 +315,7 @@ void main() {
       hub.answers['device.get'] = {
         'ok': true,
         'device': {
-          'id': 'jade_pixel',
+          'id': 'jade_phone',
           'driver': 'phone',
           'settings': {'person': 'sam'},
         },
@@ -367,10 +367,7 @@ void main() {
               .having((e) => e.message, 'message', contains('Set the hub up')),
         ),
       );
-      expect(
-        await secrets.read(HostKeyPins.keyFor('mac-mini.local', 22)),
-        isNull,
-      );
+      expect(await secrets.read(HostKeyPins.keyFor('den.local', 22)), isNull);
       await session.close();
     });
 
@@ -418,7 +415,7 @@ void main() {
       await store.setMode(HomeMode.hub);
       await store.save(_settings);
       expect(await store.mode(), HomeMode.hub);
-      expect((await store.settings())?.address, 'jade@mac-mini.local');
+      expect((await store.settings())?.address, 'jade@den.local');
     });
 
     test(

@@ -13,10 +13,11 @@ import '../design/design.dart';
 import '../devices/device_text.dart';
 import '../home/home_data.dart';
 import '../shell/shell.dart';
+import 'components_page.dart';
 import 'inspector.dart';
 import 'settings_screen.dart' show engineStatusProvider;
 
-enum DeveloperTab { packets, runs, drivers, engine }
+enum DeveloperTab { packets, runs, drivers, engine, components }
 
 /// The newest runs of every automation.
 final runLogProvider = FutureProvider<List<RunRecord>>((ref) async {
@@ -25,42 +26,60 @@ final runLogProvider = FutureProvider<List<RunRecord>>((ref) async {
 });
 
 /// 7.3: Packets (filterable), the run log, the drivers (built in and the
-/// user's, with register from a file) and the engine's status.
+/// user's, with register from a file), the engine's status, and the
+/// catalogue of design components.
 class DeveloperScreen extends StatefulWidget {
-  const DeveloperScreen({super.key, this.filter});
+  const DeveloperScreen({
+    super.key,
+    this.filter,
+    this.tab = DeveloperTab.packets,
+  });
 
   /// Opens Packets filtered to this text (a device's address).
   final String? filter;
+
+  /// The tab it opens on.
+  final DeveloperTab tab;
 
   @override
   State<DeveloperScreen> createState() => _DeveloperScreenState();
 }
 
 class _DeveloperScreenState extends State<DeveloperScreen> {
-  var _tab = DeveloperTab.packets;
+  late var _tab = widget.tab;
 
   @override
   Widget build(BuildContext context) => ListPage.custom(
     title: 'Developer',
-    filters: OmniSegmented<DeveloperTab>(
+    // Five views: a chip row, since a segmented control takes four, in
+    // lines so every view shows.
+    filters: OmniChipRow.wraps(
       key: const ValueKey('developer-tabs'),
-      segments: const [
-        OmniSegment(DeveloperTab.packets, 'Packets'),
-        OmniSegment(DeveloperTab.runs, 'Run log'),
-        OmniSegment(DeveloperTab.drivers, 'Drivers'),
-        OmniSegment(DeveloperTab.engine, 'Engine'),
+      children: [
+        for (final (t, label) in const [
+          (DeveloperTab.packets, 'Packets'),
+          (DeveloperTab.runs, 'Run log'),
+          (DeveloperTab.drivers, 'Drivers'),
+          (DeveloperTab.engine, 'Engine'),
+          (DeveloperTab.components, 'Components'),
+        ])
+          OmniFilterChip(
+            key: ValueKey('developer-tab-${t.name}'),
+            label: label,
+            selected: _tab == t,
+            onTap: () => setState(() => _tab = t),
+          ),
       ],
-      selected: _tab,
-      onChanged: (t) => setState(() => _tab = t),
     ),
     body: (context, padding) => switch (_tab) {
       DeveloperTab.packets => Padding(
-        padding: OmniSpace.screenPadding,
+        padding: OmniInset.pagePadding(context),
         child: Inspector(filter: widget.filter),
       ),
       DeveloperTab.runs => _RunLog(padding: padding),
       DeveloperTab.drivers => _Drivers(padding: padding),
       DeveloperTab.engine => _Engine(padding: padding),
+      DeveloperTab.components => ComponentsCatalogue(padding: padding),
     },
   );
 }
@@ -95,28 +114,32 @@ class _RunLog extends ConsumerWidget {
       key: const ValueKey('run-log'),
       padding: padding,
       children: [
-        for (final r in runs)
-          OmniListRow(
-            key: ValueKey('run-${r.id}'),
-            leading: Icon(
-              r.ok ? AreaIcons.ok : AreaIcons.failed,
-              color: r.ok ? accent : OmniPalette.of(context).bad,
-              semanticLabel: r.ok ? 'Worked' : 'Failed',
-            ),
-            title: names[r.automationId] ?? r.automationId,
-            subtitle: [
-              when(r.startedAt, hour12: ref.watch(hour12Provider)),
-              '${r.steps.length} step${r.steps.length == 1 ? '' : 's'}',
-              if (r.duration case final d?)
-                '${(d.inMilliseconds / 1000).toStringAsFixed(1)} s',
-              if (!r.ok && r.reason != null) r.reason!,
-              if (r.dryRun) 'test',
-            ].join(' · '),
-            chevron: true,
-            onTap: () => ref
-                .read(shellControllerProvider)
-                .open(RunLink(r.automationId, r.id)),
-          ),
+        OmniListGroup.collection(
+          children: [
+            for (final r in runs)
+              OmniListRow(
+                key: ValueKey('run-${r.id}'),
+                leading: Icon(
+                  r.ok ? AreaIcons.ok : AreaIcons.failed,
+                  color: r.ok ? accent : OmniPalette.of(context).bad,
+                  semanticLabel: r.ok ? 'Worked' : 'Failed',
+                ),
+                title: names[r.automationId] ?? r.automationId,
+                subtitle: [
+                  when(r.startedAt, hour12: ref.watch(hour12Provider)),
+                  '${r.steps.length} step${r.steps.length == 1 ? '' : 's'}',
+                  if (r.duration case final d?)
+                    '${(d.inMilliseconds / 1000).toStringAsFixed(1)} s',
+                  if (!r.ok && r.reason != null) r.reason!,
+                  if (r.dryRun) 'test',
+                ].join(' · '),
+                chevron: true,
+                onTap: () => ref
+                    .read(shellControllerProvider)
+                    .open(RunLink(r.automationId, r.id)),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -160,27 +183,30 @@ class _Drivers extends ConsumerWidget {
     return ListView(
       key: const ValueKey('drivers-list'),
       padding: padding,
-      children: [
+      children: omniFlow(context, [
         OmniButton.ghost(
           key: const ValueKey('driver-register'),
           label: 'Register a driver from a file',
           icon: OmniIcons.add,
           onPressed: () => _register(ref),
         ),
-        const SizedBox(height: OmniSpace.sm),
-        for (final d in drivers)
-          OmniListRow(
-            key: ValueKey('driver-${d['id']}'),
-            icon: OmniIcons.forCategory(d['category'] as String?),
-            title: shortDriverName(d, '${d['id']}'),
-            subtitle: [
-              if (d['builtIn'] == true) 'built in' else 'added by you',
-              '${d['transport']}',
-              if (d['highRisk'] == true) 'runs commands, asks first',
-            ].join(' · '),
-            dot: d['highRisk'] == true ? StatusKind.warning : null,
-          ),
-      ],
+        OmniListGroup.collection(
+          children: [
+            for (final d in drivers)
+              OmniListRow(
+                key: ValueKey('driver-${d['id']}'),
+                icon: OmniIcons.forCategory(d['category'] as String?),
+                title: shortDriverName(d, '${d['id']}'),
+                subtitle: [
+                  if (d['builtIn'] == true) 'Built in' else 'Added by you',
+                  '${d['transport']}',
+                  if (d['highRisk'] == true) 'runs commands, asks first',
+                ].join(' · '),
+                dot: d['highRisk'] == true ? StatusKind.warning : null,
+              ),
+          ],
+        ),
+      ]),
     );
   }
 }
@@ -213,32 +239,38 @@ class _Engine extends ConsumerWidget {
         key: const ValueKey('engine-status'),
         padding: padding,
         children: [
-          OmniListRow(
-            title: 'Hub',
-            value: s['hubRunning'] == true ? 'running' : 'stopped',
-            valueColor: s['hubRunning'] == true
-                ? accent
-                : OmniPalette.of(context).warn,
+          OmniListGroup(
+            children: [
+              OmniListRow(
+                title: 'Hub',
+                value: s['hubRunning'] == true ? 'running' : 'stopped',
+                valueColor: s['hubRunning'] == true
+                    ? accent
+                    : OmniPalette.of(context).warn,
+              ),
+              if (hubError != null)
+                OmniListRow(
+                  title: 'Hub start',
+                  subtitle: hubError,
+                  subtitleLines: 3,
+                ),
+              OmniListRow(title: 'Automations loaded', value: '$flows'),
+              OmniListRow(
+                title: 'Load issues',
+                value: '${issues.length}',
+                valueColor: issues.isEmpty
+                    ? accent
+                    : OmniPalette.of(context).warn,
+              ),
+              for (final i in issues)
+                OmniListRow(
+                  icon: OmniIcons.warning,
+                  title: '${i['kind'] ?? 'record'} ${i['id'] ?? ''}',
+                  subtitle: '${i['error'] ?? i['message'] ?? ''}',
+                  subtitleLines: 3,
+                ),
+            ],
           ),
-          if (hubError != null)
-            OmniListRow(
-              title: 'Hub start',
-              subtitle: hubError,
-              subtitleLines: 3,
-            ),
-          OmniListRow(title: 'Automations loaded', value: '$flows'),
-          OmniListRow(
-            title: 'Load issues',
-            value: '${issues.length}',
-            valueColor: issues.isEmpty ? accent : OmniPalette.of(context).warn,
-          ),
-          for (final i in issues)
-            OmniListRow(
-              icon: OmniIcons.warning,
-              title: '${i['kind'] ?? 'record'} ${i['id'] ?? ''}',
-              subtitle: '${i['error'] ?? i['message'] ?? ''}',
-              subtitleLines: 3,
-            ),
         ],
       ),
     );

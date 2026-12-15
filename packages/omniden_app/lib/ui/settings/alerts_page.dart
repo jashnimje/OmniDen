@@ -63,79 +63,95 @@ class AlertsPage extends ConsumerWidget {
     return FormPage.instant(
       title: 'Alerts and modes',
       children: (context) => [
-        const OmniSectionHeader('Alerts'),
-        OmniListRow(
-          key: const ValueKey('alert-offline'),
-          icon: OmniIcons.wifi,
-          title: 'A device stops answering',
-          subtitle:
-              'after 10 minutes, and again when it answers. Never while '
-              'this phone is away from the house',
-          trailing: Switch(
-            value: alerts?.offline ?? false,
-            onChanged: alerts == null
-                ? null
-                : (on) => _call(ref, (api) => api.setAlerts(offline: on)),
-          ),
-        ),
-        OmniListRow(
-          key: const ValueKey('alert-battery'),
-          icon: Icons.battery_alert_rounded,
-          title: 'A battery runs low',
-          subtitle: 'a sensor or this phone under 15%',
-          trailing: Switch(
-            value: alerts?.battery ?? true,
-            onChanged: alerts == null
-                ? null
-                : (on) => _call(ref, (api) => api.setAlerts(battery: on)),
-          ),
-        ),
-        Padding(
-          key: const ValueKey('running-notice-hint'),
-          padding: EdgeInsets.symmetric(vertical: OmniSpace.xs),
-          child: Text(runningNoticeHint, style: OmniText.captionOf(context)),
-        ),
-        if (modes != null) ...[
-          const OmniSectionHeader('House modes'),
-          OmniListRow(
-            key: const ValueKey('mode-follow'),
-            icon: OmniIcons.person,
-            title: 'The mode follows who is home',
-            subtitle: 'Away when everyone leaves, Home when someone is back',
-            trailing: Switch(
-              value: modes.followPresence,
-              onChanged: (on) => _call(ref, (api) => api.followPresence(on)),
+        OmniSection(
+          title: 'Alerts',
+          children: [
+            OmniListGroup(
+              children: [
+                OmniSwitchRow(
+                  key: const ValueKey('alert-offline'),
+                  icon: OmniIcons.wifi,
+                  title: 'A device stops answering',
+                  subtitle:
+                      'After 10 minutes, and again when it answers. Never '
+                      'while this phone is away from the house',
+                  subtitleLines: 3,
+                  value: alerts?.offline ?? false,
+                  onChanged: alerts == null
+                      ? null
+                      : (on) => _call(ref, (api) => api.setAlerts(offline: on)),
+                ),
+                OmniSwitchRow(
+                  key: const ValueKey('alert-battery'),
+                  icon: Icons.battery_alert_rounded,
+                  title: 'A battery runs low',
+                  subtitle: 'A sensor or this phone under 15%',
+                  value: alerts?.battery ?? true,
+                  onChanged: alerts == null
+                      ? null
+                      : (on) => _call(ref, (api) => api.setAlerts(battery: on)),
+                ),
+              ],
             ),
-          ),
-          for (final m in modes.modes)
-            OmniListRow(
-              key: ValueKey('mode-row-${m.id}'),
-              icon: modeIcon(m.id),
-              title: m.name,
-              subtitle: m.builtIn ? 'built in' : null,
-              trailing: m.builtIn
-                  ? null
-                  : OmniIconAction(
-                      key: ValueKey('mode-remove-${m.id}'),
-                      icon: OmniIcons.delete,
-                      label: 'Remove ${m.name}',
-                      onPressed: () => _call(
-                        ref,
-                        (api) => api.setModes([
-                          for (final c in modes.custom)
-                            if (c != m.name) c,
-                        ]),
-                      ),
+            Text(
+              runningNoticeHint,
+              key: const ValueKey('running-notice-hint'),
+              style: OmniText.captionOf(context),
+            ),
+          ],
+        ),
+        if (modes != null)
+          OmniSection(
+            title: 'House modes',
+            children: [
+              OmniListGroup(
+                children: [
+                  OmniSwitchRow(
+                    key: const ValueKey('mode-follow'),
+                    icon: OmniIcons.person,
+                    title: 'The mode follows who is home',
+                    subtitle:
+                        'Away when everyone leaves, Home when someone is back',
+                    value: modes.followPresence,
+                    onChanged: (on) =>
+                        _call(ref, (api) => api.followPresence(on)),
+                  ),
+                ],
+              ),
+              OmniListGroup(
+                children: [
+                  for (final m in modes.modes)
+                    OmniListRow(
+                      key: ValueKey('mode-row-${m.id}'),
+                      icon: modeIcon(m.id),
+                      title: m.name,
+                      subtitle: m.builtIn ? 'Built in' : null,
+                      trailing: m.builtIn
+                          ? null
+                          : OmniIconAction(
+                              key: ValueKey('mode-remove-${m.id}'),
+                              icon: OmniIcons.delete,
+                              label: 'Remove ${m.name}',
+                              onPressed: () => _call(
+                                ref,
+                                (api) => api.setModes([
+                                  for (final c in modes.custom)
+                                    if (c != m.name) c,
+                                ]),
+                              ),
+                            ),
                     ),
-            ),
-          OmniListRow(
-            key: const ValueKey('mode-add'),
-            icon: OmniIcons.add,
-            title: 'Add a mode',
-            subtitle: 'like Guests or Movie night',
-            onTap: () => _addMode(context, ref, modes),
+                  OmniListRow(
+                    key: const ValueKey('mode-add'),
+                    icon: OmniIcons.add,
+                    title: 'Add a mode',
+                    subtitle: 'Like Guests or Movie night',
+                    onTap: () => _addMode(context, ref, modes),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
       ],
     );
   }
@@ -149,7 +165,7 @@ class AlertsPage extends ConsumerWidget {
       context,
       title: 'Add a mode',
       label: 'Mode name',
-      hint: 'like Guests or Movie night',
+      hint: 'Like Guests or Movie night',
       action: 'Add',
       maxLength: 40,
     );

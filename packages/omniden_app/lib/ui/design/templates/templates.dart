@@ -1,4 +1,4 @@
-/// The eight page templates. A screen picks one and fills its slots; it
+/// The nine page templates. A screen picks one and fills its slots; it
 /// never builds its own scaffold, header, loading, empty or error widget.
 /// Usage and the migration checklist are in ../README.md.
 library;
@@ -12,3 +12,4 @@ export 'picker_sheet.dart';
 export 'sheet_template.dart';
 export 'step_flow.dart';
 export 'tab_page.dart';
+export 'tool_page.dart';

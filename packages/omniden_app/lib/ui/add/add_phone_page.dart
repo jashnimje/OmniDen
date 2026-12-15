@@ -337,7 +337,6 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
               _error = null;
             }),
           ),
-          const SizedBox(height: OmniSpace.lg),
           if (wireless) ..._wireless() else ..._classicWhy(),
         ],
         2 when wireless => _pairing(),
@@ -348,13 +347,16 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
   }
 
   List<Widget> _wireless() => [
-    for (final (i, step) in phoneSetupSteps.indexed)
-      Padding(
-        key: ValueKey('phone-step-$i'),
-        padding: const EdgeInsets.only(bottom: OmniSpace.xs),
-        child: Text('${i + 1}. $step', style: OmniText.body),
-      ),
-    const SizedBox(height: OmniSpace.sm),
+    OmniListGroup(
+      children: [
+        for (final (i, step) in phoneSetupSteps.indexed)
+          OmniListRow(
+            key: ValueKey('phone-step-$i'),
+            leading: _StepNumber(i + 1),
+            title: step,
+          ),
+      ],
+    ),
     Text(
       'Wireless debugging turns off when that phone restarts, so its owner '
       'turns it on again, and can turn it off there at any time.',
@@ -373,26 +375,30 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
         'Looking for phones with Wireless debugging on…',
       )
     else if (_found case final found? when found.isNotEmpty)
-      for (final (i, p) in found.indexed)
-        OmniListRow(
-          key: ValueKey('phone-found-$i'),
-          icon: OmniIcons.phone,
-          title: p.name,
-          subtitle: [
-            p.host,
-            if (p.knownAs != null)
-              'added already'
-            else if (p.pairingPort == null)
-              'open Pair device with pairing code on it'
-            else
-              'ready to pair',
-          ].join(' · '),
-          selected: _picked == p,
-          trailing: _picked == p
-              ? Icon(OmniIcons.check, color: OmniPalette.of(context).accent)
-              : null,
-          onTap: p.pairingPort == null ? null : () => _pick(p),
-        )
+      OmniListGroup(
+        children: [
+          for (final (i, p) in found.indexed)
+            OmniListRow(
+              key: ValueKey('phone-found-$i'),
+              icon: OmniIcons.phone,
+              title: p.name,
+              subtitle: [
+                p.host,
+                if (p.knownAs != null)
+                  'added already'
+                else if (p.pairingPort == null)
+                  'open Pair device with pairing code on it'
+                else
+                  'ready to pair',
+              ].join(' · '),
+              selected: _picked == p,
+              trailing: _picked == p
+                  ? Icon(OmniIcons.check, color: OmniPalette.of(context).accent)
+                  : null,
+              onTap: p.pairingPort == null ? null : () => _pick(p),
+            ),
+        ],
+      )
     else
       OmniEmptyState(
         key: const ValueKey('phone-none'),
@@ -413,38 +419,32 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
       onPressed: _looking ? null : _look,
     ),
     const OmniSectionHeader('From Pair device with pairing code'),
-    TextField(
-      key: const ValueKey('phone-host'),
+    OmniTextField(
+      label: 'IP address',
+      hint: '192.168.1.20',
+      fieldKey: const ValueKey('phone-host'),
       controller: _host,
       keyboardType: TextInputType.url,
-      decoration: const InputDecoration(
-        labelText: 'IP address, such as 192.168.1.20',
-      ),
+      autocorrect: false,
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('phone-pair-port'),
+    OmniTextField(
+      label: 'Port, the number after the colon',
+      fieldKey: const ValueKey('phone-pair-port'),
       controller: _pairPort,
+      kind: OmniFieldKind.number,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: const InputDecoration(
-        labelText: 'Port, the number after the colon',
-      ),
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('phone-code'),
+    OmniTextField(
+      label: 'Six-digit pairing code',
+      fieldKey: const ValueKey('phone-code'),
       controller: _code,
+      kind: OmniFieldKind.secret,
       keyboardType: TextInputType.number,
-      obscureText: true,
       enableSuggestions: false,
       autocorrect: false,
       maxLength: 6,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: const InputDecoration(
-        labelText: 'Six-digit pairing code',
-        counterText: '',
-      ),
       onSubmitted: (_) => _busy ? null : _pair(),
     ),
   ];
@@ -455,13 +455,12 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
       'address and port. It is not the pairing port.',
       style: OmniText.body,
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('phone-connect-port'),
+    OmniTextField(
+      label: 'Port',
+      fieldKey: const ValueKey('phone-connect-port'),
       controller: _connectPort,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: const InputDecoration(labelText: 'Port'),
     ),
   ];
 
@@ -475,21 +474,45 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
   ];
 
   List<Widget> _classic() => [
-    TextField(
-      key: const ValueKey('phone-classic-host'),
+    OmniTextField(
+      label: 'IP address',
+      hint: '192.168.1.20',
+      fieldKey: const ValueKey('phone-classic-host'),
       controller: _classicHost,
       keyboardType: TextInputType.url,
-      decoration: const InputDecoration(
-        labelText: 'IP address, such as 192.168.1.20',
-      ),
+      autocorrect: false,
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('phone-classic-port'),
+    OmniTextField(
+      label: 'Port',
+      fieldKey: const ValueKey('phone-classic-port'),
       controller: _classicPort,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: const InputDecoration(labelText: 'Port'),
     ),
   ];
+}
+
+/// A step's number in the icon box's place, so a numbered list keeps the
+/// rows' left edge.
+class _StepNumber extends StatelessWidget {
+  const _StepNumber(this.n);
+
+  final int n;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OmniPalette.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        width: OmniIconSize.box,
+        height: OmniIconSize.box,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: palette.raised,
+          borderRadius: BorderRadius.circular(OmniRadii.iconBox),
+        ),
+        child: Text('$n', style: OmniText.label.copyWith(color: palette.text)),
+      ),
+    );
+  }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Favourites widget in the light theme: the app's background, card,
+     accent container, text and muted roles. -->
+<resources>
+    <color name="widget_surface">#F2F5FAF8</color>
+    <color name="widget_card">#E3EAE8</color>
+    <color name="widget_on">#A5F2E3</color>
+    <color name="widget_text">#161D1C</color>
+    <color name="widget_muted">#3F4947</color>
+    <color name="widget_text_on">#00201C</color>
+    <color name="widget_muted_on">#00201C</color>
+</resources>

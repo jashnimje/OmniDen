@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
+import '../../api/removed_calls.dart';
+import '../../state/removal.dart';
 import '../../state/clock.dart';
 import '../../state/device_features.dart';
 import '../../state/providers.dart';
 import '../add/room_field.dart';
+import '../devices/device_alerts.dart' show DeviceAlertRow;
 import '../design/design.dart';
 import 'usb_board.dart';
 import 'add_pin_page.dart';
@@ -110,24 +113,16 @@ class _BoardPageState extends ConsumerState<BoardPage> {
       ),
     );
     if (remove != true || !mounted) return;
-    final ok = await confirm(
-      context,
-      title: 'Remove ${pin.label}?',
-      body:
-          'Automations that use it stop working, and the board stops using '
-          'GPIO ${pin.pin}. You can add it again later.',
-      action: 'Remove',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    final saved = await saveBoardPins(
+    // At once: the engine keeps the pin, so Undo puts it back and the
+    // automations that use it work again.
+    final devices = ref.read(devicesProvider.notifier);
+    await removeWithUndo(
       ref,
-      widget.id,
-      NamedPin.rawOf(device)..remove(pin.name),
+      command: RemovedCalls.pinRemove,
+      args: {'id': widget.id, 'pin': pin.name},
+      what: pin.label,
+      after: devices.refresh,
     );
-    if (saved.value case final s? when mounted) {
-      setState(() => _warnings = s.warnings);
-    }
   }
 
   Future<void> _more(Json device) async {
@@ -217,8 +212,7 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     // own, reports and sleeps again.
     final asleep = device['asleep'] == true;
     final wakesAt = DateTime.tryParse('${device['wakesAt']}');
-    final online =
-        asleep || (device['online'] != false && (info?.live ?? !failed));
+    final problem = !asleep && (failed || info?.live == false);
     final pins = NamedPin.ofDevice(device);
     final state = DeviceView(device).state;
     return RefreshIndicator(
@@ -235,183 +229,254 @@ class _BoardPageState extends ConsumerState<BoardPage> {
           ),
         ],
         // The board's state is a line inside the hero, there from the
-        // first frame, so nothing below moves when the board answers.
-        hero: OmniHeroCard(
-          key: const ValueKey('board-hero'),
-          tone: online ? HeroTone.accent : HeroTone.problem,
-          title:
-              '${boardTypeLabel(info?.board)} · ${asleep
-                  ? 'asleep'
-                  : _info == null
-                  ? 'reading'
-                  : online
-                  ? 'online'
-                  : 'not answering'}',
-          subtitle: [
-            ?info?.node ?? device['stableId'] as String?,
-            ?device['host'] as String?,
-          ].join(' · '),
-          child: _StatusLine(
-            key: ValueKey(
-              asleep
-                  ? 'board-asleep'
-                  : info == null && !failed
-                  ? 'board-reading'
-                  : failed
-                  ? 'board-offline'
-                  : !info!.live
-                  ? 'board-stale'
-                  : 'board-answering',
-            ),
-            tone: online ? HeroTone.accent : HeroTone.problem,
-            text: asleep
-                ? 'Asleep to save its battery. It wakes'
-                      '${wakesAt == null ? '' : ' at ${timeOfDayText(ref.watch(hour12Provider), wakesAt.toLocal())}'}'
-                      ', reports and sleeps again'
-                : info == null && !failed
-                ? 'Asking the board what it runs'
-                : failed
-                ? 'Check it has power and is on the same Wi-Fi'
-                : !info!.live
-                ? 'Showing what it said'
-                      '${info.seenAt == null ? '' : ' at ${timeOfDayText(ref.watch(hour12Provider), info.seenAt!)}'}'
-                : 'Running Omni Den'
-                      '${info.firmware == null ? '' : ', firmware ${info.firmware}'}',
-            action: asleep
-                ? null
-                : info == null && !failed
-                ? 'Reading'
-                : failed || !info!.live
-                ? 'Try again'
-                : 'Read again',
-            onRetry: asleep || (info == null && !failed) ? null : _describe,
-          ),
-        ),
+        // first frame, so nothing below moves when the board answers. A
+        // board that does not answer is the one problem shape instead.
+        hero: problem
+            ? OmniProblem(
+                key: ValueKey(failed ? 'board-offline' : 'board-stale'),
+                title: '${boardTypeLabel(info?.board)} · not answering',
+                cause: [
+                  if (!failed)
+                    'Showing what it said'
+                        '${info!.seenAt == null ? '' : ' at ${timeOfDayText(ref.watch(hour12Provider), info.seenAt!)}'}.',
+                  'Check it has power and is on the same Wi-Fi',
+                ].join(' '),
+                actionKey: const ValueKey('board-retry'),
+                actionLabel: 'Try again',
+                busyLabel: 'Asking it',
+                onAction: _describe,
+                fixes: [
+                  if (ref.watch(deviceFeaturesProvider).usbBoards)
+                    OmniListRow(
+                      key: const ValueKey('board-fix-usb'),
+                      icon: OmniIcons.wifi,
+                      title: 'Set its Wi-Fi over USB',
+                      subtitle: 'Plug it into this phone',
+                      chevron: true,
+                      onTap: () => showUsbBoardSheet(
+                        context,
+                        node: device['stableId'] as String?,
+                      ),
+                    ),
+                ],
+              )
+            : OmniHeroCard(
+                key: const ValueKey('board-hero'),
+                title:
+                    '${boardTypeLabel(info?.board)} · ${asleep
+                        ? 'asleep'
+                        : info == null
+                        ? 'reading'
+                        : 'online'}',
+                child: _StatusLine(
+                  key: ValueKey(
+                    asleep
+                        ? 'board-asleep'
+                        : info == null
+                        ? 'board-reading'
+                        : 'board-answering',
+                  ),
+                  text: asleep
+                      ? 'Asleep to save its battery. It wakes'
+                            '${wakesAt == null ? '' : ' at ${timeOfDayText(ref.watch(hour12Provider), wakesAt.toLocal())}'}'
+                            ', reports and sleeps again'
+                      : info == null
+                      ? 'Asking the board what it runs'
+                      : 'Running Omni Den'
+                            '${info.firmware == null ? '' : ', firmware ${info.firmware}'}',
+                  action: asleep
+                      ? null
+                      : info == null
+                      ? 'Reading'
+                      : 'Read again',
+                  onRetry: asleep || info == null ? null : _describe,
+                ),
+              ),
         children: (context) => [
           for (final w in _warnings)
             OmniBanner.warning(w, key: ValueKey('pin-warning-$w')),
           // With no pins the empty state carries the one Add button.
-          OmniSectionHeader(
-            'Parts',
+          OmniSection(
+            title: 'Parts',
             actionLabel: pins.isEmpty ? null : 'Add',
             onAction: pins.isEmpty ? null : _addPin,
+            children: [
+              if (pins.isEmpty)
+                OmniEmptyState(
+                  key: const ValueKey('pins-empty'),
+                  icon: OmniIcons.board,
+                  title: 'Nothing wired yet',
+                  message:
+                      'Add the button, relay or sensor you wired to it, and '
+                      'it shows up here and in automations.',
+                  padding: const EdgeInsets.symmetric(vertical: OmniSpace.lg),
+                  action: OmniButton.ghost(
+                    key: const ValueKey('board-add-part'),
+                    label: 'Add a sensor or button',
+                    icon: OmniIcons.add,
+                    onPressed: _addPin,
+                  ),
+                )
+              else
+                OmniListGroup.collection(
+                  children: [
+                    for (final p in pins)
+                      OmniListRow(
+                        key: ValueKey('pin-${p.name}'),
+                        icon: p.icon,
+                        title: p.label,
+                        subtitle: p.description,
+                        value: p.valueIn(state),
+                        valueColor: p.valueIn(state) == '-'
+                            ? OmniPalette.of(context).muted
+                            : null,
+                        trailing: p.mode == 'out'
+                            ? Semantics(
+                                label: p.label,
+                                child: Switch(
+                                  key: ValueKey('pin-switch-${p.name}'),
+                                  value: state[p.name] == true,
+                                  onChanged: (v) => ref
+                                      .read(engineApiProvider)
+                                      .invoke(widget.id, p.name, {'value': v}),
+                                ),
+                              )
+                            : null,
+                        onTap: () => _pinSheet(device, p),
+                      ),
+                  ],
+                ),
+            ],
           ),
-          if (pins.isEmpty)
-            OmniEmptyState(
-              key: const ValueKey('pins-empty'),
-              icon: OmniIcons.board,
-              title: 'Nothing wired yet',
-              message:
-                  'Add the button, relay or sensor you wired to it, and it '
-                  'shows up here and in automations.',
-              padding: const EdgeInsets.symmetric(vertical: OmniSpace.lg),
-              action: OmniButton.ghost(
-                key: const ValueKey('board-add-part'),
-                label: 'Add a sensor or button',
-                icon: OmniIcons.add,
-                onPressed: _addPin,
-              ),
-            )
-          else
-            for (final p in pins)
-              OmniListRow(
-                key: ValueKey('pin-${p.name}'),
-                icon: p.icon,
-                title: p.label,
-                subtitle: p.description,
-                value: p.valueIn(state),
-                valueColor: p.valueIn(state) == '-'
-                    ? OmniPalette.of(context).muted
-                    : null,
-                trailing: p.mode == 'out'
-                    ? Semantics(
-                        label: p.label,
-                        child: Switch(
-                          key: ValueKey('pin-switch-${p.name}'),
-                          value: state[p.name] == true,
-                          onChanged: (v) => ref.read(engineApiProvider).invoke(
-                            widget.id,
-                            p.name,
-                            {'value': v},
-                          ),
+          OmniSection(
+            title: 'For this board',
+            children: [
+              OmniListGroup.collection(
+                children: [
+                  OmniListRow(
+                    key: const ValueKey('board-pinout'),
+                    icon: Symbols.memory_rounded,
+                    title: 'Pinout',
+                    subtitle: switch (boardMapFor(info?.board)) {
+                      final map? =>
+                        'Every pin of the ${map.name}, seen from above',
+                      null => 'Find your board among the pinouts',
+                    },
+                    chevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => switch (boardMapFor(info?.board)) {
+                          final map? => PinoutPage(map: map),
+                          null => const PinoutsPage(),
+                        },
+                      ),
+                    ),
+                  ),
+                  OmniListRow(
+                    key: const ValueKey('board-terminal'),
+                    icon: OmniIcons.terminal,
+                    title: 'Serial terminal',
+                    subtitle: 'What it prints, with it plugged in over USB',
+                    chevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SerialPortsPage(
+                          board: '${device['name'] ?? widget.id}',
                         ),
-                      )
-                    : null,
-                onTap: () => _pinSheet(device, p),
+                      ),
+                    ),
+                  ),
+                  OmniListRow(
+                    key: const ValueKey('board-samples'),
+                    icon: Symbols.code_rounded,
+                    title: 'Sample programs',
+                    subtitle: 'Programs to try on it, with their wiring',
+                    chevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SamplesPage(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-          const OmniSectionHeader('For this board'),
-          OmniListRow(
-            key: const ValueKey('board-pinout'),
-            icon: Symbols.memory_rounded,
-            title: 'Pinout',
-            subtitle: switch (boardMapFor(info?.board)) {
-              final map? => 'Every pin of the ${map.name}, seen from above',
-              null => 'Find your board among the pinouts',
-            },
-            chevron: true,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => switch (boardMapFor(info?.board)) {
-                  final map? => PinoutPage(map: map),
-                  null => const PinoutsPage(),
-                },
-              ),
-            ),
+            ],
           ),
-          OmniListRow(
-            key: const ValueKey('board-terminal'),
-            icon: OmniIcons.terminal,
-            title: 'Serial terminal',
-            subtitle: 'What it prints, with it plugged in over USB',
-            chevron: true,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    SerialPortsPage(board: '${device['name'] ?? widget.id}'),
-              ),
+          if (_readings(state) case final readings when readings.isNotEmpty)
+            OmniSection(
+              title: 'Readings',
+              children: [
+                OmniListGroup.collection(
+                  children: [
+                    for (final (key, label, value) in readings)
+                      OmniListRow(
+                        key: ValueKey('reading-$key'),
+                        icon: OmniIcons.board,
+                        title: label,
+                        value: value,
+                      ),
+                  ],
+                ),
+              ],
             ),
-          ),
-          OmniListRow(
-            key: const ValueKey('board-samples'),
-            icon: Symbols.code_rounded,
-            title: 'Sample programs',
-            subtitle: 'Programs to try on it, with their wiring',
-            chevron: true,
-            divider: false,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SamplesPage()),
+          if (info != null && info.periphTypes.isNotEmpty)
+            OmniSection(
+              title: 'Extras',
+              children: [
+                OmniListGroup.collection(
+                  children: [
+                    for (final type in _extraTypes(info))
+                      OmniListRow(
+                        key: ValueKey('extra-$type'),
+                        icon: BoardExtras.icon(type),
+                        title: BoardExtras.title(type),
+                        subtitle: _extraLine(info, type),
+                        chevron: true,
+                        onTap: () async {
+                          final changed = await SheetTemplate.show<bool>(
+                            context,
+                            builder: (_) => ExtraSheet(
+                              boardId: widget.id,
+                              type: type,
+                              info: info,
+                            ),
+                          );
+                          if (changed == true && mounted) {
+                            unawaited(_describe());
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ),
+        ],
+        sections: (context) => [
+          OmniDisclosure(
+            key: const ValueKey('board-more-settings'),
+            storageId: 'board-more-settings-${widget.id}',
+            icon: OmniIcons.settings,
+            title: 'More settings',
+            summary: 'Its address on the network',
+            children: [
+              DeviceAlertRow(device: DeviceView(device)),
+              if (device['host'] case final String host)
+                OmniListRow(
+                  key: const ValueKey('board-address'),
+                  icon: OmniIcons.wifi,
+                  title: 'Address',
+                  value: host,
+                ),
+              if (info?.node ?? device['stableId'] case final String node)
+                OmniListRow(
+                  key: const ValueKey('board-node'),
+                  icon: OmniIcons.board,
+                  title: 'Board name on the network',
+                  value: node,
+                  divider: false,
+                ),
+            ],
           ),
-          if (_readings(state) case final readings
-              when readings.isNotEmpty) ...[
-            const OmniSectionHeader('Readings'),
-            for (final (key, label, value) in readings)
-              OmniListRow(
-                key: ValueKey('reading-$key'),
-                icon: OmniIcons.board,
-                title: label,
-                value: value,
-              ),
-          ],
-          if (info != null && info.periphTypes.isNotEmpty) ...[
-            const OmniSectionHeader('Extras'),
-            for (final type in _extraTypes(info))
-              OmniListRow(
-                key: ValueKey('extra-$type'),
-                icon: BoardExtras.icon(type),
-                title: BoardExtras.title(type),
-                subtitle: _extraLine(info, type),
-                chevron: true,
-                onTap: () async {
-                  final changed = await SheetTemplate.show<bool>(
-                    context,
-                    builder: (_) =>
-                        ExtraSheet(boardId: widget.id, type: type, info: info),
-                  );
-                  if (changed == true && mounted) unawaited(_describe());
-                },
-              ),
-          ],
         ],
       ),
     );
@@ -481,40 +546,36 @@ class _BoardPageState extends ConsumerState<BoardPage> {
   }
 }
 
-/// The board's state in the hero: what it runs, or why it is not
-/// answering, with the button that asks it again. The button is there
-/// from the first frame and the words keep two lines, so the page holds
-/// its place when the board's answer comes in.
+/// The board's state in the hero: what it runs, or that it is reading,
+/// with the button that asks it again. The button is there from the first
+/// frame and the words keep two lines, so the page holds its place when
+/// the board's answer comes in.
 class _StatusLine extends StatelessWidget {
   const _StatusLine({
     super.key,
     required this.text,
-    required this.tone,
     required this.action,
     this.onRetry,
   });
 
   final String text;
-  final HeroTone tone;
 
-  /// The button's word: Try again, Read again, or Reading while it asks.
+  /// The button's word: Read again, or Reading while it asks.
   final String? action;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final palette = OmniPalette.of(context);
-    final colour = tone == HeroTone.problem
-        ? palette.bad
-        : palette.onAccentSoft;
-    final style = OmniText.caption.copyWith(color: colour);
+    final style = OmniText.bodyMedium.copyWith(
+      color: OmniPalette.of(context).onAccentSoft,
+    );
     final twoLines =
         MediaQuery.textScalerOf(context).scale(style.fontSize!) *
         (style.height ?? 1.43) *
         2;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: twoLines > OmniSpace.target ? twoLines : OmniSpace.target,
+        minHeight: twoLines > OmniTarget.min ? twoLines : OmniTarget.min,
       ),
       child: Row(
         children: [

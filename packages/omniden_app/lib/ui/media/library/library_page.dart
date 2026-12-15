@@ -6,6 +6,8 @@ import '../../../api/media_calls.dart';
 import '../../../state/providers.dart'
     show engineClientProvider, errorMessage, showMessage;
 import '../../design/design.dart';
+import '../../devices/device_sections.dart'
+    show DeviceMenu, liveDevice, removeDevice;
 import '../media_icons.dart';
 import '../now_playing_card.dart';
 import 'library_calls.dart';
@@ -251,7 +253,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       height: 40,
       color: palette.raised,
       alignment: Alignment.center,
-      child: Icon(_icon(item), color: palette.muted, size: 22),
+      child: Icon(
+        _icon(item),
+        color: palette.muted,
+        size: OmniIconSize.boxGlyph,
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(OmniRadii.iconBox),
@@ -314,26 +320,23 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       child: ListPage(
         key: const ValueKey('library-page'),
         title: widget.name ?? 'Library',
-        search: TextField(
-          key: const ValueKey('library-search'),
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onSubmitted: _searchFor,
-          decoration: InputDecoration(
-            prefixIcon: Icon(
-              OmniIcons.search,
-              color: OmniPalette.of(context).muted,
+        actions: [
+          if (liveDevice(ref, widget.id) case final device?)
+            DeviceMenu(
+              device: device,
+              onRemove: () => removeDevice(context, ref, device),
             ),
-            hintText: 'Search ${_brand ?? 'the library'}',
-            suffixIcon: _query == null
-                ? null
-                : IconButton(
-                    key: const ValueKey('library-search-clear'),
-                    icon: const Icon(OmniIcons.close),
-                    tooltip: 'Clear the search',
-                    onPressed: _clearSearch,
-                  ),
-          ),
+        ],
+        search: OmniSearchField(
+          fieldKey: const ValueKey('library-search'),
+          clearKey: const ValueKey('library-search-clear'),
+          controller: _search,
+          onSubmitted: _searchFor,
+          // Clearing the field goes back to the folder the search left.
+          onChanged: (text) {
+            if (text.isEmpty && _query != null) _clearSearch();
+          },
+          hint: 'Search ${_brand ?? 'the library'}',
         ),
         state: OmniLoad.flags(
           loading: items == null && _error == null,
@@ -341,36 +344,51 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           onRetry: _load,
         ),
         children: (context) => [
-          const OmniSectionHeader('Play on'),
-          OmniListRow(
-            key: const ValueKey('library-player'),
-            icon: OmniIcons.tv,
-            title: _playerName ?? 'Choose a player',
-            subtitle: players == null
-                ? null
-                : players.isEmpty
-                ? 'No player is open. Open ${_brand ?? 'the app'} on a TV or '
-                      'phone'
-                : _player == null
-                ? '${players.length} players open'
-                : _playerWords(players.firstWhere((p) => p.id == _player)),
-            chevron: true,
-            onTap: _choosePlayer,
+          OmniSection(
+            title: 'Play on',
+            children: [
+              OmniListGroup(
+                children: [
+                  OmniListRow(
+                    key: const ValueKey('library-player'),
+                    icon: OmniIcons.tv,
+                    title: _playerName ?? 'Choose a player',
+                    subtitle: players == null
+                        ? null
+                        : players.isEmpty
+                        ? 'No player is open. Open ${_brand ?? 'the app'} on a TV or '
+                              'phone'
+                        : _player == null
+                        ? '${players.length} players open'
+                        : _playerWords(
+                            players.firstWhere((p) => p.id == _player),
+                          ),
+                    chevron: true,
+                    onTap: _choosePlayer,
+                  ),
+                ],
+              ),
+              if (_player != null)
+                NowPlayingCard(
+                  key: ValueKey('library-now-playing-$_player'),
+                  id: widget.id,
+                  player: _player,
+                ),
+            ],
           ),
-          if (_player != null) ...[
-            const SizedBox(height: OmniSpace.sm),
-            NowPlayingCard(
-              key: ValueKey('library-now-playing-$_player'),
-              id: widget.id,
-              player: _player,
-            ),
-          ],
-          OmniSectionHeader(
-            heading,
+          OmniSection(
+            title: heading,
             actionLabel: _path.isNotEmpty || _query != null ? 'Up' : null,
             onAction: _path.isNotEmpty || _query != null ? _up : null,
+            children: [
+              OmniListGroup.collection(
+                children: [
+                  for (final item in items ?? const <MediaItemView>[])
+                    _row(item),
+                ],
+              ),
+            ],
           ),
-          for (final item in items ?? const <MediaItemView>[]) _row(item),
           if (needsLink)
             OmniEmptyState(
               key: const ValueKey('library-needs-link'),

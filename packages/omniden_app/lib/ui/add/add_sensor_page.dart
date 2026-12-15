@@ -70,31 +70,45 @@ class AddSensorPage extends ConsumerWidget {
           ? 'Add a sensor'
           : 'Add a ${part!.label.toLowerCase()}',
       children: (context) => [
-        const OmniSectionHeader('On your board'),
-        OmniListRow(
-          key: const ValueKey('add-sensor-board'),
-          icon: OmniIcons.board,
-          title: 'A sensor or button on your board',
-          subtitle: boards.isEmpty
-              ? 'Motion, a door, a button or a reading. Plug in a board first'
-              : 'Motion, a door, a button or a reading, wired to a pin',
-          subtitleLines: 2,
-          chevron: true,
-          onTap: () => _onBoard(context, ref, boards),
-        ),
-        const OmniSectionHeader('From another system'),
-        OmniListRow(
-          key: const ValueKey('add-sensor-other'),
-          icon: OmniIcons.sensor,
-          title: 'Home Assistant or MQTT',
-          subtitle: 'A reading another system already has',
-          chevron: true,
-          divider: false,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const AddByHandPage(kind: 'sensors'),
+        OmniSection(
+          title: 'On your board',
+          children: [
+            OmniListGroup(
+              children: [
+                OmniListRow(
+                  key: const ValueKey('add-sensor-board'),
+                  icon: OmniIcons.board,
+                  title: 'A sensor or button on your board',
+                  subtitle: boards.isEmpty
+                      ? 'Motion, a door, a button or a reading. Plug in a board first'
+                      : 'Motion, a door, a button or a reading, wired to a pin',
+                  chevron: true,
+                  onTap: () => _onBoard(context, ref, boards),
+                ),
+              ],
             ),
-          ),
+          ],
+        ),
+        OmniSection(
+          title: 'From another system',
+          children: [
+            OmniListGroup(
+              children: [
+                OmniListRow(
+                  key: const ValueKey('add-sensor-other'),
+                  icon: OmniIcons.sensor,
+                  title: 'Home Assistant or MQTT',
+                  subtitle: 'A reading another system already has',
+                  chevron: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AddByHandPage(kind: 'sensors'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );

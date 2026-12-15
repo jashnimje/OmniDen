@@ -134,18 +134,7 @@ class ColourSwatches extends StatelessWidget {
 
   final void Function(Json rgb)? onPick;
 
-  static const colours = {
-    'Red': Color(0xFFFF6B6B),
-    'Orange': Color(0xFFFF9F43),
-    'Yellow': Color(0xFFFFD93D),
-    'Green': Color(0xFF6BCB77),
-    'Cyan': Color(0xFF4DD8E6),
-    'Blue': Color(0xFF4D96FF),
-    'Purple': Color(0xFFB18CFF),
-    'Pink': Color(0xFFFF6FB5),
-    'Deep red': Color(0xFFFF0000),
-    'Deep blue': Color(0xFF0000FF),
-  };
+  static const colours = LightColours.presets;
 
   static Json rgbOf(Color c) => {
     'r': (c.r * 255).round(),
@@ -199,7 +188,7 @@ class ColourPicker extends StatelessWidget {
       for (final k in ['r', 'g', 'b']) rgb[k],
     ];
     if (r is! num || g is! num || b is! num || (r + g + b) <= 0) return null;
-    return Color.fromARGB(255, r.round(), g.round(), b.round());
+    return LightColours.fromRgb(r.round(), g.round(), b.round());
   }
 
   @override

@@ -10,7 +10,7 @@ const sampleBoards = {
     ext: 'bin',
   ),
   'pico_w': (name: 'Pico W', fqbn: 'rp2040:rp2040:rpipicow', ext: 'uf2'),
-  'uno': (name: 'Arduino Uno', fqbn: 'arduino:avr:uno', ext: 'hex'),
+  'uno': (name: 'Uno', fqbn: 'arduino:avr:uno', ext: 'hex'),
 };
 
 /// Where one wire of a sample goes: a GPIO, or ground, 3.3 V or 5 V.
@@ -25,7 +25,7 @@ class SampleWire {
   final String? power;
 }
 
-/// An Arduino library a sample needs, at the version it was built with.
+/// A board library a sample needs, at the version it was built with.
 class SampleLibrary {
   const SampleLibrary(this.name, this.version, {this.boards});
 

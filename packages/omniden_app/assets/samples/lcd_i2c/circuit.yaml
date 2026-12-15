@@ -1,0 +1,10 @@
+format: 1
+title: LCD over I2C
+board: uno
+parts:
+  - {id: lcd, kind: lcd1602_i2c, label: LCD 16x2}
+nets:
+  - [lcd.gnd, board.GND]
+  - [lcd.vcc, board.5V]
+  - [lcd.sda, board.A4]
+  - [lcd.scl, board.A5]

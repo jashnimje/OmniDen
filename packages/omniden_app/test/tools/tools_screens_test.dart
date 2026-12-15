@@ -12,6 +12,7 @@ import 'package:omniden_app/service/sample_images.dart';
 import 'package:omniden_app/state/providers.dart';
 import 'package:omniden_app/tools/ble/adverts.dart';
 import 'package:omniden_app/tools/samples/sample_index.dart';
+import 'package:omniden_app/ui/design/design.dart' show OmniFilterChip;
 import 'package:omniden_app/ui/tools/ble_scanner_page.dart';
 import 'package:omniden_app/ui/tools/sample_flash.dart';
 import 'package:omniden_app/ui/tools/samples_page.dart';
@@ -559,6 +560,21 @@ void main() {
           SamplePage(sample: blink),
           overrides: overrides(images: images),
         );
+        // The page opens on the Uno, which the simulator runs; the ESP32 is
+        // one tap away.
+        expect(
+          tester
+              .widget<OmniFilterChip>(
+                find.byKey(const ValueKey('sample-board-uno')),
+              )
+              .selected,
+          isTrue,
+        );
+        final esp32 = find.byKey(const ValueKey('sample-board-esp32'));
+        await tester.ensureVisible(esp32);
+        await tester.pumpAndSettle();
+        await tester.tap(esp32);
+        await tester.pumpAndSettle();
         expect(
           find.textContaining('left pin', findRichText: true),
           findsWidgets,

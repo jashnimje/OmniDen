@@ -50,10 +50,11 @@ void main() {
       }
     }
 
-    // A lamp that has not answered yet sits in Home's offline row.
+    // A lamp that has not answered yet sits in Home's offline row, and as
+    // the first device added it is a favourite too.
     final lamp = find.textContaining('Desk lamp');
     await pumpUntil(lamp);
-    expect(lamp, findsOneWidget);
+    expect(lamp, findsWidgets);
     expect(
       find.byKey(const ValueKey('tile-desk_lamp')).evaluate().isNotEmpty ||
           find.byKey(const ValueKey('home-offline')).evaluate().isNotEmpty,

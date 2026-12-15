@@ -534,10 +534,12 @@ void main() {
       }
       expect(_open(tester, 'tv-more-buttons'), isFalse);
       expect(_open(tester, 'tv-tools'), isFalse);
+      // The number pad is behind its switch, the rarer keys behind More.
       expect(find.byKey(const ValueKey('key-8')), findsNothing);
+      expect(find.byKey(const ValueKey('key-165')), findsNothing);
       expect(find.byKey(const ValueKey('tv-more-system')), findsNothing);
       await openSectionKey(tester, 'tv-more-buttons');
-      expect(find.byKey(const ValueKey('key-8')), findsOneWidget);
+      expect(find.byKey(const ValueKey('key-165')), findsOneWidget);
       await tester.dragUntilVisible(
         find.byKey(const ValueKey('tv-tools')),
         find.byKey(const ValueKey('tv-remote')),
@@ -572,6 +574,12 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpTv(tester, tvEngine());
+      // The front keys are taller at 200%, so More buttons is further down.
+      await tester.dragUntilVisible(
+        find.byKey(const ValueKey('tv-more-buttons')),
+        find.byKey(const ValueKey('tv-remote')),
+        const Offset(0, -300),
+      );
       await openSectionKey(tester, 'tv-more-buttons');
       expect(tester.takeException(), isNull);
     });

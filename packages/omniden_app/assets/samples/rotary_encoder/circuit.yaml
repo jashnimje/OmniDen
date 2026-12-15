@@ -1,0 +1,14 @@
+# The encoder's turning has no model yet. Its push switch is the button.
+format: 1
+title: Rotary encoder
+board: uno
+parts:
+  - {id: sw, kind: button, label: Encoder switch}
+  - {id: r1, kind: resistor, label: 220 Ohm, props: {ohms: 220}}
+  - {id: led1, kind: led, props: {color: yellow}}
+nets:
+  - [board.D4, sw.a]
+  - [sw.b, board.GND]
+  - [board.D5, r1.a]
+  - [r1.b, led1.anode]
+  - [led1.cathode, board.GND]

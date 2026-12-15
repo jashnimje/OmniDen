@@ -211,7 +211,7 @@ void main() {
       engine.devices = [
         {
           'id': 'mac',
-          'name': 'Mac mini',
+          'name': 'Den computer',
           'driver': 'macos_host',
           'host': '192.168.1.20',
           'state': const <String, Object?>{},

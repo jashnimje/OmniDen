@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart' show PinsSaved;
+import '../../api/removed_calls.dart';
+import '../../state/removal.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
 import 'add_pin_page.dart';
-import 'board_page.dart';
 import 'board_pins.dart';
 
 /// The pins of an Omni Den board in a sheet, for screens that set them in
@@ -41,25 +42,16 @@ class _PinSheetState extends ConsumerState<PinSheet> {
     if (saved != null && mounted) setState(() => _warnings = saved.warnings);
   }
 
+  /// Removes [pin] at once. Undo puts it back with what used it.
   Future<void> _remove(NamedPin pin) async {
-    final ok = await confirm(
-      context,
-      title: 'Remove ${pin.label}?',
-      body:
-          'Automations that use it stop working, and the board stops using '
-          'GPIO ${pin.pin}. You can add it again later.',
-      action: 'Remove',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    final saved = await saveBoardPins(
+    final devices = ref.read(devicesProvider.notifier);
+    await removeWithUndo(
       ref,
-      _id,
-      NamedPin.rawOf(_device)..remove(pin.name),
+      command: RemovedCalls.pinRemove,
+      args: {'id': _id, 'pin': pin.name},
+      what: pin.label,
+      after: devices.refresh,
     );
-    if (saved.value case final s? when mounted) {
-      setState(() => _warnings = s.warnings);
-    }
   }
 
   @override

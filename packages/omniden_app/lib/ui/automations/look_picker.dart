@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../rules/rule_spec.dart';
 import '../design/automation_look.dart';
 import '../design/design.dart';
+import 'card_look.dart';
 
 /// The icon for an automation's `icon` name, or the bolt. Rules, links and
 /// scenes pick from the one set in [AutomationLook.icons].
@@ -86,7 +87,7 @@ Future<Look?> pickLook(
               for (final hex in automationColors)
                 ColorSwatchButton(
                   key: ValueKey('look-color-${hex.substring(1)}'),
-                  color: automationColor(hex),
+                  color: automationCardColor(hex),
                   label: 'Colour ${colorNames[hex] ?? hex}',
                   selected: (color ?? automationColors.first) == hex,
                   onPressed: () => setState(() => color = hex),
@@ -103,7 +104,7 @@ Future<Look?> pickLook(
                   selected: (icon ?? fallbackIcon) == name,
                   onTap: () => setState(() => icon = name),
                   icon: automationIcon(name),
-                  color: automationColor(color),
+                  color: automationCardColor(color),
                 ),
             ],
           ),

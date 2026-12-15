@@ -57,7 +57,7 @@ class AgentAccessRow extends ConsumerWidget {
       builder: (sheet) => SheetTemplate(
         title: 'What agents can do',
         subtitle:
-            'Claude and other agents reach Omni Den through MCP, from a '
+            'AI agents reach Omni Den through MCP, from a '
             'computer this phone allows for debugging.',
         children: (context) => [
           for (final MapEntry(key: level, value: l) in _levels.entries)

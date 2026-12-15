@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../api/ir_calls.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
+import '../devices/device_sections.dart' show deviceSections, liveDevice;
 import '../tv/tv_widgets.dart';
 
 /// The icons the IR screens add.
@@ -153,16 +154,20 @@ class _IrRemotePageState extends ConsumerState<IrRemotePage> {
           : ac != null
           ? _acControls(context, ac, _ac ?? ac.state)
           : _keys(context, remote),
+      sections: switch (liveDevice(ref, widget.id)) {
+        final device? => (_) => deviceSections(ref, device),
+        null => null,
+      },
     );
   }
 
+  /// [key] as a remote key: its [icon] with [text], or its word alone.
   Widget _button(String key, String label, {IconData? icon, String? text}) =>
-      TvKeyButton(
+      OmniRemoteKey(
         key: ValueKey('ir-key-$key'),
         label: label,
         icon: icon,
-        text: text,
-        showLabel: icon == null || text != null,
+        text: text ?? (icon == null ? label : null),
         onTap: () => _key(key),
       );
 
@@ -173,13 +178,17 @@ class _IrRemotePageState extends ConsumerState<IrRemotePage> {
     'input': TvIcons.input,
     'home': OmniIcons.home,
     'menu': TvIcons.menu,
-    'up': TvIcons.up,
-    'down': TvIcons.down,
-    'left': TvIcons.left,
-    'right': TvIcons.right,
     'back': TvIcons.back,
+    'exit': OmniIcons.close,
     'info': TvIcons.info,
-    'mute': TvIcons.volumeOff,
+  };
+
+  static const _arrows = {
+    OmniDPadKey.up: 'up',
+    OmniDPadKey.down: 'down',
+    OmniDPadKey.left: 'left',
+    OmniDPadKey.right: 'right',
+    OmniDPadKey.ok: 'ok',
   };
 
   List<Widget> _keys(BuildContext context, IrRemoteView remote) {
@@ -188,26 +197,31 @@ class _IrRemotePageState extends ConsumerState<IrRemotePage> {
         ? _button(k, keys[k]!, icon: _icons[k], text: text)
         : null;
     List<Widget> some(List<Widget?> ws) => [for (final w in ws) ?w];
+    Widget? row(List<Widget> ws) =>
+        ws.isEmpty ? null : OmniRemoteKeyGrid(columns: ws.length, children: ws);
+    // One face per row, as on the TV's remote: icon and word on the power
+    // row, icons on the menu row, words on the volume and channel rows.
     final top = some([
       key('power', text: 'Power'),
       key('power_on', text: 'On'),
       key('power_off', text: 'Off'),
       key('input', text: 'Input'),
     ]);
-    final pad = keys.containsKey('ok');
     final nav = some([
-      key('back', text: 'Back'),
-      key('home', text: 'Home'),
-      key('menu', text: 'Menu'),
+      key('back'),
+      key('home'),
+      key('menu'),
       key('exit'),
-      key('info', text: 'Info'),
+      key('info'),
     ]);
-    final sound = some([
+    final volume = some([
       key('volume_down', text: 'Vol −'),
-      key('mute'),
+      key('mute', text: 'Mute'),
       key('volume_up', text: 'Vol +'),
-      key('channel_down', text: 'Ch −'),
-      key('channel_up', text: 'Ch +'),
+    ]);
+    final channels = some([
+      key('channel_down', text: 'CH −'),
+      key('channel_up', text: 'CH +'),
     ]);
     final known = {
       'power', 'power_on', 'power_off', 'input', 'up', 'down', 'left', //
@@ -220,41 +234,43 @@ class _IrRemotePageState extends ConsumerState<IrRemotePage> {
         if (!known.contains(key)) _button(key, value),
     ];
     return [
-      if (top.isNotEmpty) TvKeyGrid(columns: top.length, children: top),
-      if (pad) ...[
-        const SizedBox(height: OmniSpace.lg),
-        _DPad(
-          up: key('up'),
-          down: key('down'),
-          left: key('left'),
-          right: key('right'),
-          ok: key('ok')!,
+      ?row(top),
+      if (keys.containsKey('ok'))
+        OmniDPad(
+          okLabel: keys['ok']!,
+          keys: {
+            for (final MapEntry(key: part, value: k) in _arrows.entries)
+              part: ValueKey('ir-key-$k'),
+          },
+          // A codeset without an arrow leaves that part of the ring still.
+          onPress: (part, {long = false}) {
+            final k = _arrows[part]!;
+            if (keys.containsKey(k)) unawaited(_key(k));
+          },
         ),
-      ],
-      if (nav.isNotEmpty) ...[
-        const SizedBox(height: OmniSpace.lg),
-        TvKeyGrid(columns: nav.length.clamp(1, 5), children: nav),
-      ],
-      if (sound.isNotEmpty) ...[
-        const SizedBox(height: OmniSpace.sm),
-        TvKeyGrid(columns: sound.length.clamp(1, 5), children: sound),
-      ],
-      if (remote.digits) ...[
-        const OmniSectionHeader('Numbers'),
-        TvKeyGrid(
-          columns: 3,
+      ?row(nav),
+      ?row(volume),
+      ?row(channels),
+      if (remote.digits)
+        OmniSection(
+          title: 'Numbers',
           children: [
-            for (final d in [1, 2, 3, 4, 5, 6, 7, 8, 9]) key('digit_$d')!,
-            const SizedBox(),
-            key('digit_0')!,
-            const SizedBox(),
+            OmniRemoteKeyGrid(
+              columns: 3,
+              children: [
+                for (final d in [1, 2, 3, 4, 5, 6, 7, 8, 9]) key('digit_$d')!,
+                const SizedBox.shrink(),
+                key('digit_0')!,
+                const SizedBox.shrink(),
+              ],
+            ),
           ],
         ),
-      ],
-      if (learned.isNotEmpty) ...[
-        const OmniSectionHeader('Learned buttons'),
-        TvKeyGrid(columns: 2, children: learned),
-      ],
+      if (learned.isNotEmpty)
+        OmniSection(
+          title: 'Learned buttons',
+          children: [OmniRemoteKeyGrid(columns: 2, children: learned)],
+        ),
     ];
   }
 
@@ -268,44 +284,44 @@ class _IrRemotePageState extends ConsumerState<IrRemotePage> {
     final swing = state['swing'] == true;
     final busy = _sending;
     return [
-      const OmniSectionHeader('Temperature'),
-      Row(
+      OmniSection(
+        title: 'Temperature',
         children: [
-          Expanded(
-            child: TvKeyButton(
-              key: const ValueKey('ir-ac-colder'),
-              label: 'Colder',
-              icon: IrIcons.minus,
-              showLabel: false,
-              height: OmniSpace.targetLarge,
-              onTap: busy || temperature <= ac.minTemperature
-                  ? null
-                  : () => _setAc(temperature: temperature - 1),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Center(
-              child: Text(
-                '$temperature °C',
-                key: const ValueKey('ir-ac-temperature'),
-                style: OmniText.headlineMedium.copyWith(
-                  color: OmniPalette.of(context).text,
+          Row(
+            children: [
+              Expanded(
+                child: OmniRemoteKey(
+                  key: const ValueKey('ir-ac-colder'),
+                  label: 'Colder',
+                  icon: IrIcons.minus,
+                  onTap: busy || temperature <= ac.minTemperature
+                      ? null
+                      : () => _setAc(temperature: temperature - 1),
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            child: TvKeyButton(
-              key: const ValueKey('ir-ac-warmer'),
-              label: 'Warmer',
-              icon: IrIcons.plus,
-              showLabel: false,
-              height: OmniSpace.targetLarge,
-              onTap: busy || temperature >= ac.maxTemperature
-                  ? null
-                  : () => _setAc(temperature: temperature + 1),
-            ),
+              Expanded(
+                flex: 2,
+                child: Center(
+                  child: Text(
+                    '$temperature °C',
+                    key: const ValueKey('ir-ac-temperature'),
+                    style: OmniText.headlineMedium.copyWith(
+                      color: OmniPalette.of(context).text,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: OmniRemoteKey(
+                  key: const ValueKey('ir-ac-warmer'),
+                  label: 'Warmer',
+                  icon: IrIcons.plus,
+                  onTap: busy || temperature >= ac.maxTemperature
+                      ? null
+                      : () => _setAc(temperature: temperature + 1),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -333,24 +349,22 @@ class _IrRemotePageState extends ConsumerState<IrRemotePage> {
           if (!busy && f != fan) unawaited(_setAc(fan: f));
         },
       ),
-      OmniListRow(
-        key: const ValueKey('ir-ac-swing'),
-        icon: Symbols.swap_vert_rounded,
-        title: 'Swing',
-        subtitle: 'The vanes move up and down',
-        divider: false,
-        trailing: Switch(
-          value: swing,
-          onChanged: busy ? null : (on) => _setAc(swing: on),
-        ),
+      OmniListGroup.collection(
+        children: [
+          OmniSwitchRow(
+            key: const ValueKey('ir-ac-swing'),
+            icon: Symbols.swap_vert_rounded,
+            title: 'Swing',
+            subtitle: 'The vanes move up and down',
+            value: swing,
+            onChanged: busy ? null : (on) => _setAc(swing: on),
+          ),
+        ],
       ),
-      Padding(
-        padding: const EdgeInsets.only(top: OmniSpace.sm),
-        child: Text(
-          'An air conditioner does not answer back, so this shows what '
-          'Omni Den last sent.',
-          style: OmniText.captionOf(context),
-        ),
+      Text(
+        'An air conditioner does not answer back, so this shows what '
+        'Omni Den last sent.',
+        style: OmniText.captionOf(context),
       ),
     ];
   }
@@ -382,42 +396,9 @@ class _AcHero extends StatelessWidget {
       trailing: OmniPowerButton(
         key: const ValueKey('ir-ac-power'),
         on: on,
-        size: 56,
+        size: OmniTarget.primary,
         onPressed: onPower,
       ),
-    );
-  }
-}
-
-/// Up, down, left, right around OK, in a plus.
-class _DPad extends StatelessWidget {
-  const _DPad({required this.ok, this.up, this.down, this.left, this.right});
-
-  final Widget ok;
-  final Widget? up;
-  final Widget? down;
-  final Widget? left;
-  final Widget? right;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget cell(Widget? w) => Expanded(child: w ?? const SizedBox());
-    return Column(
-      children: [
-        Row(children: [cell(null), cell(up), cell(null)]),
-        const SizedBox(height: OmniSpace.sm),
-        Row(
-          children: [
-            cell(left),
-            const SizedBox(width: OmniSpace.sm),
-            cell(ok),
-            const SizedBox(width: OmniSpace.sm),
-            cell(right),
-          ],
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        Row(children: [cell(null), cell(down), cell(null)]),
-      ],
     );
   }
 }

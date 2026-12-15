@@ -23,19 +23,22 @@ class PinoutsPage extends StatelessWidget {
   Widget build(BuildContext context) => ListPage(
     title: 'Board pinouts',
     children: (context) => [
-      for (final (i, map) in pinoutBoards.indexed)
-        OmniListRow(
-          key: ValueKey('pinout-${map.id}'),
-          icon: OmniIcons.board,
-          title: map.name,
-          subtitle:
-              '${map.gpios.length} GPIOs, ${map.is3v3 ? '3.3 V' : '5 V'} logic',
-          chevron: true,
-          divider: i < pinoutBoards.length - 1,
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => PinoutPage(map: map))),
-        ),
+      OmniListGroup.collection(
+        children: [
+          for (final map in pinoutBoards)
+            OmniListRow(
+              key: ValueKey('pinout-${map.id}'),
+              icon: OmniIcons.board,
+              title: map.name,
+              subtitle:
+                  '${map.gpios.length} GPIOs, ${map.is3v3 ? '3.3 V' : '5 V'} logic',
+              chevron: true,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => PinoutPage(map: map)),
+              ),
+            ),
+        ],
+      ),
     ],
   );
 }

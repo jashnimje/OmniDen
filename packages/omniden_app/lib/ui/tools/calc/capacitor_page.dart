@@ -58,13 +58,15 @@ class _CapacitorCodePageState extends State<CapacitorCodePage> {
         onChanged: (w) => setState(() => _way = w),
       ),
       if (_way == _Way.read) ...[
-        CalcResult<CapacitorReading>(
-          key: const ValueKey('calc-cap-result'),
-          outcome: readCapacitor(_code.text),
-          ok: (c) => OmniHeroCard(
-            title: c.value,
-            subtitle: c.inEachUnit.join(', '),
-            footer: c.tolerance == null ? null : 'Tolerance ${c.tolerance}',
+        OmniBlock.hero(
+          child: CalcResult<CapacitorReading>(
+            key: const ValueKey('calc-cap-result'),
+            outcome: readCapacitor(_code.text),
+            ok: (c) => OmniHeroCard(
+              title: c.value,
+              subtitle: c.inEachUnit.join(', '),
+              footer: c.tolerance == null ? null : 'Tolerance ${c.tolerance}',
+            ),
           ),
         ),
         CalcField(
@@ -80,14 +82,16 @@ class _CapacitorCodePageState extends State<CapacitorCodePage> {
           'In 4n7 the n marks the point: 4.7 nF.',
         ),
       ] else ...[
-        CalcResult<CapacitorCode>(
-          key: const ValueKey('calc-cap-result'),
-          outcome: _findCode(),
-          ok: (c) => OmniHeroCard(
-            title: c.code,
-            subtitle: c.exact
-                ? 'Stands for ${c.value}'
-                : 'Stands for ${c.value}, the nearest a code can say',
+        OmniBlock.hero(
+          child: CalcResult<CapacitorCode>(
+            key: const ValueKey('calc-cap-result'),
+            outcome: _findCode(),
+            ok: (c) => OmniHeroCard(
+              title: c.code,
+              subtitle: c.exact
+                  ? 'Stands for ${c.value}'
+                  : 'Stands for ${c.value}, the nearest a code can say',
+            ),
           ),
         ),
         CalcField(

@@ -94,12 +94,13 @@ Future<void> showCaptureScene(BuildContext context, WidgetRef ref) async {
                 ? 'Pick at least one device.'
                 : 'Give the scene a name first.',
             children: (context) => [
-              TextField(
-                key: const ValueKey('capture-name'),
+              OmniTextField(
+                label: 'Scene name',
+                fieldKey: const ValueKey('capture-name'),
                 controller: name,
+                textCapitalization: TextCapitalization.sentences,
                 // The same 60 as before, without a counter under the field.
                 inputFormatters: [LengthLimitingTextInputFormatter(60)],
-                decoration: const InputDecoration(labelText: 'Scene name'),
                 onChanged: (_) => setState(() {}),
               ),
               if (devices.isEmpty)

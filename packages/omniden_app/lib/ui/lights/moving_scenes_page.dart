@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/light_calls.dart';
 import '../../rules/things.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
 import '../automations/form_parts.dart' show LabelledField, showFormSheet;
 import '../design/design.dart';
 import 'light_parts.dart';
@@ -236,19 +237,16 @@ class _MovingSceneEditorState extends ConsumerState<MovingSceneEditor> {
     Navigator.of(context).pop(true);
   }
 
+  /// Removes the moving scene at once. It stops if it plays, and Undo puts
+  /// it back.
   Future<void> _remove() async {
-    final ok = await confirm(
-      context,
-      title: 'Delete ${widget.effect!.name}?',
-      body: 'The moving scene stops if it plays, and is gone.',
-      action: 'Delete',
-      destructive: true,
+    final removed = await removeWithUndo(
+      ref,
+      command: LightCalls.effectRemove,
+      args: {'id': widget.effect!.id},
+      what: widget.effect!.name,
     );
-    if (!ok || !mounted) return;
-    final r = await callEngine(ref, LightCalls.effectRemove, {
-      'id': widget.effect!.id,
-    });
-    if (r['ok'] == true && mounted) Navigator.of(context).pop(true);
+    if (removed && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _editStep(int? index) async {

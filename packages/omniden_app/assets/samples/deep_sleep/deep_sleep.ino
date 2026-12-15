@@ -42,9 +42,9 @@ void sleepNow() {
 #elif defined(ARDUINO_AVR_UNO)
 #include <LowPower.h>
 // Two 100k resistors halve the battery voltage. The Uno reads against its
-// own supply, which is the regulator's 3.3 V here.
+// own 5 V supply.
 const int BATTERY_PIN = A0;
-const float SUPPLY_VOLTS = 3.3;
+const float SUPPLY_VOLTS = 5.0;
 
 float readBattery() {
   return analogRead(BATTERY_PIN) * SUPPLY_VOLTS / 1023.0 * 2;

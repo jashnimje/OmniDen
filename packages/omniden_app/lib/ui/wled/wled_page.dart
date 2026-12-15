@@ -158,7 +158,7 @@ class _WledPageState extends ConsumerState<WledPage> {
           child: OmniColourWheel(
             key: const ValueKey('wled-colour'),
             value: switch (wledColour(state['col'])) {
-              (final r, final g, final b) => Color.fromARGB(255, r, g, b),
+              (final r, final g, final b) => LightColours.fromRgb(r, g, b),
               null => null,
             },
             onPick: (c) => _invoke(WledCalls.rgb, {
@@ -304,10 +304,7 @@ class _WledPageState extends ConsumerState<WledPage> {
     if (segments.isEmpty) {
       return [
         if (_loadingInfo)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: OmniSpace.md),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          const OmniListSkeleton(rows: 2, label: 'Reading the segments'),
       ];
     }
     return [
@@ -348,7 +345,7 @@ class _WledPageState extends ConsumerState<WledPage> {
             child: OmniColourWheel(
               key: const ValueKey('wled-segment-wheel'),
               value: switch (s.colour) {
-                (final r, final g, final b) => Color.fromARGB(255, r, g, b),
+                (final r, final g, final b) => LightColours.fromRgb(r, g, b),
                 null => null,
               },
               onPick: (c) => Navigator.of(sheet).pop(c),
@@ -404,7 +401,7 @@ class _Swatch extends StatelessWidget {
             shape: BoxShape.circle,
             color: c == null
                 ? palette.muted
-                : Color.fromARGB(255, c.$1, c.$2, c.$3),
+                : LightColours.fromRgb(c.$1, c.$2, c.$3),
             border: Border.all(color: palette.muted),
           ),
         ),

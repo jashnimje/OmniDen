@@ -187,39 +187,85 @@ void main() {
       ]);
     });
 
-    testWidgets('the D-pad, then Back, Home, Mute, Vol -, Play and Vol + '
-        'come first, and the rest is under More buttons', (tester) async {
+    testWidgets('the D-pad, then the keys pressed every time, and the rest '
+        'is under More buttons', (tester) async {
       await pumpTv(tester, engine);
-      double top(int code) =>
-          tester.getTopLeft(find.byKey(ValueKey('key-$code'))).dy;
-      double left(int code) =>
-          tester.getTopLeft(find.byKey(ValueKey('key-$code'))).dx;
-      expect(top(23), greaterThan(top(19)));
-      expect(top(20), greaterThan(top(23)));
-      for (final (row, codes) in [
-        (0, [4, 3, 164]),
-        (1, [25, 85, 24]),
-      ]) {
-        for (final code in codes) {
-          expect(top(code), top(codes.first), reason: 'row $row');
+      double top(Key key) => tester.getTopLeft(find.byKey(key)).dy;
+      double left(Key key) => tester.getTopLeft(find.byKey(key)).dx;
+      Key k(int code) => ValueKey('key-$code');
+      expect(top(k(23)), greaterThan(top(k(19))));
+      expect(top(k(20)), greaterThan(top(k(23))));
+      // Decision 4: Back, Home, Menu, Play or pause, then the volume.
+      final rows = <List<Key>>[
+        [k(4), k(3), k(82), k(85)],
+        [k(25), k(164), k(24)],
+      ];
+      var above = top(k(20));
+      for (final (i, row) in rows.indexed) {
+        await tester.ensureVisible(find.byKey(row.first));
+        await tester.pumpAndSettle();
+        for (final key in row) {
+          expect(top(key), top(row.first), reason: 'row $i');
+          expect(
+            tester.getSize(find.byKey(key)).height,
+            greaterThanOrEqualTo(56),
+          );
         }
-        expect(top(codes.first), greaterThan(top(20)));
         expect([
-          for (final c in codes) left(c),
-        ], orderedEquals([for (final c in codes) left(c)]..sort()));
+          for (final key in row) left(key),
+        ], orderedEquals([for (final key in row) left(key)]..sort()));
+        expect(top(row.first), greaterThan(above));
+        above = top(row.first);
       }
-      expect(top(25), greaterThan(top(4)));
       // The D-pad is the mockup's 232 dp ring with a 100 dp OK.
+      await tester.drag(remoteScroll(), const Offset(0, 2000));
+      await tester.pumpAndSettle();
       expect(tester.getSize(find.byKey(const ValueKey('key-23'))).width, 100);
-      // Power is the header's, and nothing else is in front.
+      // Power is in the header only.
+      expect(find.byKey(const ValueKey('key-26')), findsNothing);
       expect(find.byKey(const ValueKey('tv-header-power')), findsOneWidget);
-      for (final code in [178, 219, 82, 165, 8, 183]) {
+      for (final code in [165, 8, 183, 243, 89, 90, 167, 178, 219]) {
         expect(find.byKey(ValueKey('key-$code')), findsNothing);
       }
       expect(find.byKey(const ValueKey('tv-remote-mode')), findsNothing);
       expect(find.textContaining('Swipe up'), findsNothing);
       await openSectionKey(tester, 'tv-more-buttons');
-      expect(find.byKey(const ValueKey('key-178')), findsOneWidget);
+      for (final code in [165, 89, 90, 167, 178, 219, 8]) {
+        expect(find.byKey(ValueKey('key-$code')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('key-26')), findsNothing);
+    });
+
+    testWidgets('typing and the app row sit under More buttons, one row '
+        'each', (tester) async {
+      await pumpTv(tester, engine);
+      final more = find.byKey(const ValueKey('tv-more-buttons'));
+      final box = find.byKey(const ValueKey('tv-text'));
+      await tester.scrollUntilVisible(box, 200, scrollable: remoteScroll());
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(box).dy,
+        greaterThan(tester.getBottomLeft(more).dy),
+      );
+      final apps = find.byKey(const ValueKey('tv-app-row'));
+      await tester.scrollUntilVisible(apps, 200, scrollable: remoteScroll());
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(apps).dy,
+        greaterThan(tester.getBottomLeft(box).dy),
+      );
+    });
+
+    testWidgets('the number pad is under More buttons', (tester) async {
+      await pumpTv(tester, engine);
+      expect(find.byKey(const ValueKey('tv-number-pad')), findsNothing);
+      await openSectionKey(tester, 'tv-more-buttons');
+      final five = find.byKey(const ValueKey('key-12'));
+      await tester.scrollUntilVisible(five, 200, scrollable: remoteScroll());
+      await tester.pumpAndSettle();
+      await tester.tap(five);
+      await tester.pumpAndSettle();
+      expect(argsOf(engine, 'tv.key').single, {'id': tvId, 'keycode': 12});
     });
 
     testWidgets('every part of the layout is there', (tester) async {

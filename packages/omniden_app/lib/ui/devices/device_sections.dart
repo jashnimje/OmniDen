@@ -14,7 +14,10 @@ import '../automations/automations.dart';
 import '../boards/pin_sheet.dart';
 import '../design/automation_look.dart' show AutomationBadge;
 import '../design/design.dart';
+import '../lights/moving_scenes_page.dart' show MovingScenesPage;
+import '../lights/music_sync_page.dart' show MusicSyncPage;
 import 'host_key_sheet.dart';
+import 'device_alerts.dart';
 import '../../state/reload_home.dart';
 import '../home/home_data.dart';
 import '../settings/developer_page.dart';
@@ -26,7 +29,7 @@ import 'history_chart_page.dart' show HistoryChartRows;
 import '../../api/screen_calls.dart';
 
 /// The parts the device and sensor pages share: the favourite star and the
-/// more menu, the offline help, "Used in", the recent history and the
+/// more menu, the not-answering problem, "Used in", the recent history and the
 /// device section with Remove.
 
 /// The newest state changes of one device, reloaded when its state moves.
@@ -169,85 +172,51 @@ Future<void> removeDevice(
   if (navigator.mounted && navigator.canPop()) navigator.pop();
 }
 
-/// What a device that stopped answering shows instead of its controls:
-/// what happened in plain words, and what to try.
-class OfflineHelp extends ConsumerWidget {
-  const OfflineHelp({super.key, required this.device, this.withReason = true});
-
-  final DeviceView device;
-
-  /// False when the page already says why above, beside the greyed switch:
-  /// then only when it stopped answering shows here.
-  final bool withReason;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final d = device;
-    final since = d.lastSeen == null
-        ? ''
-        : ' since ${when(d.lastSeen!, hour12: ref.watch(hour12Provider))}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OmniBanner.error(
-          withReason
-              ? 'Not answering$since. It may be switched off at the wall, or '
-                    'on another Wi-Fi.'
-              : 'Not answering$since. Its controls work again once it answers.',
-          key: ValueKey('offline-${d.id}'),
+/// What a device that stopped answering shows in place of its hero and
+/// controls: since when and why in plain words, Try again under it, and
+/// Find it on the network for a device whose address changed. [trailing]
+/// keeps the power button where it lives, greyed out.
+Widget offlineProblem(
+  BuildContext context,
+  WidgetRef ref,
+  DeviceView d, {
+  Widget? trailing,
+}) {
+  final since = d.lastSeen == null
+      ? ''
+      : 'Since ${when(d.lastSeen!, hour12: ref.watch(hour12Provider))}. ';
+  return OmniProblem(
+    key: ValueKey('offline-${d.id}'),
+    title: 'Not answering',
+    cause: '${since}It may be switched off at the wall, or on another Wi-Fi',
+    trailing: trailing,
+    actionKey: const ValueKey('device-retry'),
+    actionLabel: 'Try again',
+    busyLabel: 'Asking it',
+    onAction: () => retryDevice(ref, d),
+    fixes: [
+      OmniListRow(
+        key: const ValueKey('device-find'),
+        icon: OmniIcons.search,
+        title: 'Find it on the network',
+        subtitle: 'If its address changed',
+        chevron: true,
+        onTap: () => showOmniSheet<void>(
+          context,
+          builder: (_) => _FindAgainSheet(device: d),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: OmniSpace.sm),
-          child: _RetryButton(device: d),
-        ),
-        OmniListRow(
-          key: const ValueKey('device-find'),
-          icon: OmniIcons.search,
-          title: 'Find it on the network',
-          subtitle: 'If its address changed',
-          chevron: true,
-          onTap: () => showOmniSheet<void>(
-            context,
-            builder: (_) => _FindAgainSheet(device: d),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Asks the device again, and says so while it waits.
-class _RetryButton extends ConsumerStatefulWidget {
-  const _RetryButton({required this.device});
-
-  final DeviceView device;
-
-  @override
-  ConsumerState<_RetryButton> createState() => _RetryButtonState();
-}
-
-class _RetryButtonState extends ConsumerState<_RetryButton> {
-  var _busy = false;
-
-  Future<void> _retry() async {
-    final d = widget.device;
-    setState(() => _busy = true);
-    final read = await ref.read(engineApiProvider).refreshDevice(d.id);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (read.ok) {
-      showMessage('${d.name} answered');
-      await ref.read(devicesProvider.notifier).refresh();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => OmniButton.ghost(
-    key: const ValueKey('device-retry'),
-    label: _busy ? 'Asking it' : 'Try again',
-    icon: OmniIcons.retry,
-    onPressed: _busy ? null : _retry,
+      ),
+    ],
   );
+}
+
+/// Asks [d] again, and says so when it answers.
+Future<void> retryDevice(WidgetRef ref, DeviceView d) async {
+  final devices = ref.read(devicesProvider.notifier);
+  final read = await ref.read(engineApiProvider).refreshDevice(d.id);
+  if (!read.ok) return;
+  showMessage('${d.name} answered');
+  await devices.refresh();
 }
 
 /// What only someone debugging a device needs, folded away inside More
@@ -705,7 +674,7 @@ class UsedInSection extends ConsumerWidget {
             leading: AutomationBadge(
               icon: automationIconFor(a),
               color: a.color,
-              size: 32,
+              size: OmniIconSize.box,
             ),
             title: a.name,
             subtitle: roleOf(a, device),
@@ -807,6 +776,7 @@ class DeviceSection extends ConsumerWidget {
           chevron: true,
           onTap: () => _details(context, ref, d),
         ),
+        if (d.reportsAnswering) DeviceAlertRow(device: d),
         if (usesSsh(d))
           OmniListRow(
             key: ValueKey('device-hostkey-${d.id}'),
@@ -817,6 +787,28 @@ class DeviceSection extends ConsumerWidget {
             onTap: () => showHostKeySheet(context, d),
           ),
         if (d.online && isSmartLight(d)) FollowSunSwitch(device: d),
+        if (d.capabilityOf('color_rgb') != null) ...[
+          OmniListRow(
+            key: ValueKey('device-moving-scenes-${d.id}'),
+            icon: OmniIcons.scene,
+            title: 'Moving scenes',
+            subtitle: 'Colour sequences, once or in a loop',
+            chevron: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MovingScenesPage()),
+            ),
+          ),
+          OmniListRow(
+            key: ValueKey('device-music-sync-${d.id}'),
+            icon: OmniIcons.color,
+            title: 'Music sync',
+            subtitle: 'Colour lights follow the music the phone hears',
+            chevron: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MusicSyncPage()),
+            ),
+          ),
+        ],
         DeveloperDetails(device: d),
         const SizedBox(height: OmniSpace.md),
         OmniButton.danger(
@@ -856,11 +848,11 @@ class DeviceSection extends ConsumerWidget {
             if (sheet.mounted) Navigator.of(sheet).pop(false);
           },
           children: (context) => [
-            TextField(
-              key: const ValueKey('device-name-field'),
+            OmniTextField(
+              fieldKey: const ValueKey('device-name-field'),
+              label: 'Name',
               controller: name,
               onTap: name.firstTap,
-              decoration: const InputDecoration(labelText: 'Name'),
             ),
             if (d.host != null)
               OmniListRow(

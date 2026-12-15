@@ -335,20 +335,17 @@ class _AddPinPageState extends ConsumerState<AddPinPage> {
           ),
       ],
       children: (context) => [
-        TextField(
-          key: const ValueKey('part-name'),
+        OmniTextField(
+          label: 'Name',
+          fieldKey: const ValueKey('part-name'),
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: 'Name',
-            helperText:
-                _pinName.isEmpty || _pinName == _name.text.trim().toLowerCase()
-                ? null
-                : 'Saved as $_pinName',
-          ),
+          helper:
+              _pinName.isEmpty || _pinName == _name.text.trim().toLowerCase()
+              ? null
+              : 'Saved as $_pinName',
           onChanged: (_) => setState(() => _refused = null),
         ),
-        const SizedBox(height: OmniSpace.md),
         if (map != null && pin != null && map.pinForGpio(pin) != null)
           OmniCard(
             key: const ValueKey('part-wiring'),
@@ -406,11 +403,11 @@ class _AddPinPageState extends ConsumerState<AddPinPage> {
             'The board is not answering, so Omni Den cannot list its pins. '
             'Type the GPIO number printed next to the pin.',
           ),
-          TextField(
-            key: const ValueKey('pin-number'),
+          OmniTextField(
+            label: 'GPIO number',
+            fieldKey: const ValueKey('pin-number'),
             controller: _typed,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'GPIO number'),
             onChanged: (_) => setState(() => _refused = null),
           ),
         ] else ...[
@@ -770,17 +767,15 @@ class _OtherPinFormState extends ConsumerState<OtherPinForm> {
           ),
       ],
       children: (context) => [
-        TextField(
-          key: const ValueKey('pin-name'),
+        OmniTextField(
+          label: 'Name',
+          hint: 'Door sensor',
+          fieldKey: const ValueKey('pin-name'),
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: 'Name',
-            hintText: 'Door sensor',
-            helperText: name.isEmpty || name == _name.text.trim()
-                ? null
-                : 'Saved as $name',
-          ),
+          helper: name.isEmpty || name == _name.text.trim()
+              ? null
+              : 'Saved as $name',
           onChanged: (_) => setState(() => _refused = null),
         ),
         const OmniSectionHeader('What is wired to it?'),
@@ -808,11 +803,11 @@ class _OtherPinFormState extends ConsumerState<OtherPinForm> {
             'The board is not answering, so Omni Den cannot list its pins. '
             'Type the GPIO number printed next to the pin.',
           ),
-          TextField(
-            key: const ValueKey('pin-number'),
+          OmniTextField(
+            label: 'GPIO number',
+            fieldKey: const ValueKey('pin-number'),
             controller: _typed,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'GPIO number'),
             onChanged: (_) => setState(() => _refused = null),
           ),
         ] else
@@ -957,13 +952,11 @@ class PinGrid extends StatelessWidget {
                   Center(
                     child: Text(
                       '${g.pin}',
-                      style: OmniText.label.copyWith(
-                        color: fg,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      // The picked pin reads in the label weight, the
+                      // others in body text.
+                      style: (selected ? OmniText.label : OmniText.bodyMedium)
+                          .tabular
+                          .copyWith(color: fg),
                     ),
                   ),
                   if (isBoot)

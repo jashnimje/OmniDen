@@ -296,13 +296,10 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
       key: const ValueKey('add-drivers'),
       title: title,
       search: kind == null
-          ? TextField(
-              key: const ValueKey('add-driver-search'),
+          ? OmniSearchField(
+              fieldKey: const ValueKey('add-driver-search'),
               controller: _search,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(OmniIcons.search),
-                hintText: 'Hue, Home Assistant, Tasmota, Mac…',
-              ),
+              hint: 'Hue, Home Assistant, Tasmota, Mac…',
               onChanged: (_) => setState(() {}),
             )
           : null,
@@ -314,80 +311,91 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
                   '${drivers.failure!.message}',
         onRetry: _load,
       ),
-      children: (context) => [
-        if (showKinds) ...[
-          const OmniSectionHeader('What is it?'),
-          for (final k in kinds)
-            OmniListRow(
-              key: ValueKey('kind-${k.id}'),
-              icon: k.icon,
-              title: k.title,
-              subtitle: k.subtitle,
-              chevron: true,
-              onTap: () => _openKind(k, all),
+      children: (context) {
+        final drivers = list.isEmpty
+            ? const OmniEmptyState(
+                icon: OmniIcons.search,
+                title: 'No driver matches',
+                compact: true,
+              )
+            : OmniListGroup.collection(
+                children: [
+                  for (final d in list)
+                    OmniListRow(
+                      key: ValueKey('driver-${d['id']}'),
+                      icon: _driverIcon(d),
+                      title: kind == null
+                          ? '${d['name']}'
+                          : plainDriverName('${d['name']}'),
+                      subtitle: d['transport'] == 'virtual'
+                          ? 'No address needed'
+                          : d['builtIn'] == false
+                          ? 'Your driver'
+                          : null,
+                      chevron: true,
+                      onTap: () => _pickDriver(d),
+                    ),
+                ],
+              );
+        return [
+          if (showKinds)
+            OmniSection(
+              title: 'What is it?',
+              children: [
+                OmniListGroup.collection(
+                  children: [
+                    for (final k in kinds)
+                      OmniListRow(
+                        key: ValueKey('kind-${k.id}'),
+                        icon: k.icon,
+                        title: k.title,
+                        subtitle: k.subtitle,
+                        chevron: true,
+                        onTap: () => _openKind(k, all),
+                      ),
+                  ],
+                ),
+              ],
             ),
-        ],
-        // A kind's list has its name as the page title already.
-        if (kind == null)
-          OmniSectionHeader(showKinds ? 'More kinds' : 'What is it?'),
-        if (list.isEmpty)
-          const OmniEmptyState(
-            icon: OmniIcons.search,
-            title: 'No driver matches',
-            compact: true,
-          )
-        else
-          for (final d in list)
-            OmniListRow(
-              key: ValueKey('driver-${d['id']}'),
-              icon: _driverIcon(d),
-              title: kind == null
-                  ? '${d['name']}'
-                  : plainDriverName('${d['name']}'),
-              subtitle: d['transport'] == 'virtual'
-                  ? 'No address needed'
-                  : d['builtIn'] == false
-                  ? 'Your driver'
-                  : null,
-              chevron: true,
-              onTap: () => _pickDriver(d),
-            ),
-      ],
+          // A kind's list has its name as the page title already.
+          if (kind == null)
+            OmniSection(
+              title: showKinds ? 'More kinds' : 'What is it?',
+              children: [drivers],
+            )
+          else
+            drivers,
+        ];
+      },
     );
   }
 
-  Widget _hostField() => TextField(
-    key: const ValueKey('add-host'),
+  Widget _hostField() => OmniTextField(
+    label: 'IP address on your Wi-Fi',
+    fieldKey: const ValueKey('add-host'),
     controller: _host,
     keyboardType: TextInputType.url,
-    decoration: const InputDecoration(
-      labelText: 'IP address on your Wi-Fi',
-      hintText: '192.168.1.20',
-      helperText: ipAddressHelp,
-      helperMaxLines: 3,
-    ),
+    autocorrect: false,
+    hint: '192.168.1.20',
+    helper: ipAddressHelp,
     onChanged: (_) => setState(() => _stableId = null),
   );
 
   List<Widget> _secretInputs() => [
-    for (final f in _secretFields) ...[
-      const SizedBox(height: OmniSpace.sm),
-      TextField(
-        key: ValueKey('add-secret-${f['key']}'),
+    for (final f in _secretFields)
+      OmniTextField(
+        label: '${f['label']} (optional)',
+        fieldKey: ValueKey('add-secret-${f['key']}'),
         controller: _secret('${f['key']}'),
-        obscureText: true,
+        kind: OmniFieldKind.secret,
         autocorrect: false,
         enableSuggestions: false,
-        decoration: InputDecoration(
-          label: Text('${f['label']} (optional)'),
-          helper: settingHelpLine(
-            settingKey: '${f['key']}',
-            label: '${f['label']}',
-            help: f['help'] as String?,
-          ),
+        helperLine: settingHelpLine(
+          settingKey: '${f['key']}',
+          label: '${f['label']}',
+          help: f['help'] as String?,
         ),
       ),
-    ],
   ];
 
   Widget _form(Json driver) {
@@ -412,26 +420,31 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
           ),
       ],
       children: (context) => [
-        if (_imports)
-          OmniListRow(
-            key: const ValueKey('add-from-wiz-app'),
-            icon: OmniIcons.light,
-            title: 'Easiest: from the WiZ app',
-            subtitle: 'Every WiZ light at once, with its name, room and key',
-            chevron: true,
-            onTap: () => openWizImport(context),
-          ),
-        OmniListRow(
-          key: const ValueKey('add-driver'),
-          icon: _driverIcon(driver),
-          title: plainDriverName('${driver['name']}'),
-          subtitle: 'Tap to pick another kind',
-          chevron: true,
-          onTap: _back,
+        OmniListGroup(
+          children: [
+            if (_imports)
+              OmniListRow(
+                key: const ValueKey('add-from-wiz-app'),
+                icon: OmniIcons.light,
+                title: 'Easiest: from the WiZ app',
+                subtitle:
+                    'Every WiZ light at once, with its name, room and key',
+                chevron: true,
+                onTap: () => openWizImport(context),
+              ),
+            OmniListRow(
+              key: const ValueKey('add-driver'),
+              icon: _driverIcon(driver),
+              title: plainDriverName('${driver['name']}'),
+              subtitle: 'Tap to pick another kind',
+              chevron: true,
+              onTap: _back,
+            ),
+          ],
         ),
         if (!_virtual) ...[
-          const SizedBox(height: OmniSpace.sm),
-          OmniButton(
+          // Add is the one primary of the form, so looking is the ghost.
+          OmniButton.ghost(
             key: const ValueKey('add-scan'),
             label: _scanning ? 'Looking' : 'Look for it on your Wi-Fi',
             icon: OmniIcons.search,
@@ -444,21 +457,27 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
               message: 'Type its IP address below.',
               compact: true,
             ),
-          for (final f in found ?? const <Json>[])
-            OmniListRow(
-              key: ValueKey('found-${f['host']}'),
-              icon: _host.text == f['host'] ? OmniIcons.check : OmniIcons.wifi,
-              iconForeground: _host.text == f['host'] ? accent : null,
-              title: '${f['host']}',
-              subtitle: switch ((f['stableId'], f['knownAs'])) {
-                (_, final String known) =>
-                  'Already used by ${_deviceName(known)}',
-                (final String id, _) => id,
-                _ => null,
-              },
-              onTap: () => _pick(f),
+          if (found != null && found.isNotEmpty)
+            OmniListGroup(
+              children: [
+                for (final f in found)
+                  OmniListRow(
+                    key: ValueKey('found-${f['host']}'),
+                    icon: _host.text == f['host']
+                        ? OmniIcons.check
+                        : OmniIcons.wifi,
+                    iconForeground: _host.text == f['host'] ? accent : null,
+                    title: '${f['host']}',
+                    subtitle: switch ((f['stableId'], f['knownAs'])) {
+                      (_, final String known) =>
+                        'Already used by ${_deviceName(known)}',
+                      (final String id, _) => id,
+                      _ => null,
+                    },
+                    onTap: () => _pick(f),
+                  ),
+              ],
             ),
-          const SizedBox(height: OmniSpace.sm),
           if (_imports)
             OmniDisclosure(
               key: const ValueKey('add-by-ip'),
@@ -466,41 +485,39 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
               title: 'Add by IP address',
               summary: 'Only when it is not found and not in its own app',
               initiallyOpen: _host.text.isNotEmpty,
-              children: [_hostField(), ..._secretInputs()],
+              children: [
+                OmniFlow(children: [_hostField(), ..._secretInputs()]),
+              ],
             )
           else
             _hostField(),
         ],
-        const SizedBox(height: OmniSpace.sm),
-        TextField(
-          key: const ValueKey('add-name'),
+        OmniTextField(
+          label: 'Name',
+          fieldKey: const ValueKey('add-name'),
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: 'Name',
-            hintText: _virtual ? 'Home' : 'Desk lamp',
-          ),
+          hint: _virtual ? 'Home' : 'Desk lamp',
           onChanged: (_) => setState(() {}),
         ),
-        const SizedBox(height: OmniSpace.sm),
         if (!_presence)
-          RoomField(value: _room, onChanged: (r) => setState(() => _room = r)),
-        for (final f in _settingFields) ...[
-          const SizedBox(height: OmniSpace.sm),
-          TextField(
-            key: ValueKey('add-setting-${f['key']}'),
-            controller: _setting('${f['key']}'),
-            // A long label wraps, so a setting never reads cut off.
-            decoration: InputDecoration(
-              label: Text('${f['label']}', maxLines: 3, softWrap: true),
-              helper: settingHelpLine(
-                settingKey: '${f['key']}',
-                label: '${f['label']}',
-                help: f['help'] as String?,
-              ),
+          OmniBlock.field(
+            child: RoomField(
+              value: _room,
+              onChanged: (r) => setState(() => _room = r),
             ),
           ),
-        ],
+        for (final f in _settingFields)
+          OmniTextField(
+            label: '${f['label']}',
+            fieldKey: ValueKey('add-setting-${f['key']}'),
+            controller: _setting('${f['key']}'),
+            helperLine: settingHelpLine(
+              settingKey: '${f['key']}',
+              label: '${f['label']}',
+              help: f['help'] as String?,
+            ),
+          ),
       ],
     );
   }

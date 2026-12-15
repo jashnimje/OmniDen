@@ -98,17 +98,12 @@ class _TvSettingsTabState extends State<TvSettingsTab> {
       onRefresh: _load,
       child: ListView(
         key: const ValueKey('settings-list'),
-        padding: omniBodyPadding(OmniInsets.bottom(context)),
-        children: [
-          TextField(
-            key: const ValueKey('settings-search'),
+        padding: omniPagePadding(context, OmniInsets.bottom(context)),
+        children: omniFlow(context, [
+          OmniSearchField(
+            fieldKey: const ValueKey('settings-search'),
             controller: _search,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(OmniIcons.search),
-              hintText: total == 0
-                  ? 'Search settings'
-                  : 'Search $total settings',
-            ),
+            hint: total == 0 ? 'Search settings' : 'Search $total settings',
             onChanged: (_) => setState(() {}),
           ),
           if (_error != null)
@@ -130,36 +125,42 @@ class _TvSettingsTabState extends State<TvSettingsTab> {
                 message:
                     'All settings below lists every key the ${tv.noun} has.',
               ),
-            for (final c in categories) ...[
-              OmniSectionHeader(c.category),
-              SettingGroup(
+            for (final c in categories)
+              OmniSection(
+                title: c.category,
                 children: [
-                  for (final s in c.settings)
-                    SettingCard(
-                      key: ValueKey('setting-${s.namespace}.${s.key}'),
-                      tv: tv,
-                      setting: s,
-                      risky: isNetwork(c.category),
-                    ),
+                  SettingGroup(
+                    children: [
+                      for (final s in c.settings)
+                        SettingCard(
+                          key: ValueKey('setting-${s.namespace}.${s.key}'),
+                          tv: tv,
+                          setting: s,
+                          risky: isNetwork(c.category),
+                        ),
+                    ],
+                  ),
                 ],
               ),
-            ],
-            const SizedBox(height: OmniSpace.sm),
-            OmniListRow(
-              key: const ValueKey('settings-all'),
-              icon: OmniIcons.settings,
-              title: 'All settings',
-              subtitle: _raw.isEmpty
-                  ? 'every key per namespace'
-                  : [
-                      for (final ns in tvNamespaces)
-                        if (_raw[ns] case final list?) '$ns ${list.length}',
-                    ].join(' · '),
-              chevron: true,
-              onTap: _openAll,
+            OmniListGroup(
+              children: [
+                OmniListRow(
+                  key: const ValueKey('settings-all'),
+                  icon: OmniIcons.settings,
+                  title: 'All settings',
+                  subtitle: _raw.isEmpty
+                      ? 'every key per namespace'
+                      : [
+                          for (final ns in tvNamespaces)
+                            if (_raw[ns] case final list?) '$ns ${list.length}',
+                        ].join(' · '),
+                  chevron: true,
+                  onTap: _openAll,
+                ),
+              ],
             ),
           ],
-        ],
+        ]),
       ),
     );
   }
@@ -192,29 +193,41 @@ class _TvSettingsTabState extends State<TvSettingsTab> {
       ];
     }
     return [
-      if (curated.isNotEmpty) ...[
-        const OmniSectionHeader('Settings'),
-        SettingGroup(
+      if (curated.isNotEmpty)
+        OmniSection(
+          title: 'Settings',
           children: [
-            for (final (c, s) in curated)
-              SettingCard(
-                key: ValueKey('setting-${s.namespace}.${s.key}'),
-                tv: tv,
-                setting: s,
-                risky: isNetwork(c.category),
-              ),
+            SettingGroup(
+              children: [
+                for (final (c, s) in curated)
+                  SettingCard(
+                    key: ValueKey('setting-${s.namespace}.${s.key}'),
+                    tv: tv,
+                    setting: s,
+                    risky: isNetwork(c.category),
+                  ),
+              ],
+            ),
           ],
         ),
-      ],
       if (raw.isNotEmpty)
-        OmniSectionHeader('Raw keys', trailingText: '${raw.length}'),
-      for (final s in raw.take(100))
-        OmniListRow(
-          key: ValueKey('search-raw-${s.namespace}.${s.key}'),
-          title: s.key,
-          subtitle: '${s.namespace} · ${s.value ?? 'not set'}',
-          chevron: true,
-          onTap: () => _openAll(namespace: s.namespace),
+        OmniSection(
+          title: 'Raw keys',
+          count: '${raw.length}',
+          children: [
+            OmniListGroup.collection(
+              children: [
+                for (final s in raw.take(100))
+                  OmniListRow(
+                    key: ValueKey('search-raw-${s.namespace}.${s.key}'),
+                    title: s.key,
+                    subtitle: '${s.namespace} · ${s.value ?? 'not set'}',
+                    chevron: true,
+                    onTap: () => _openAll(namespace: s.namespace),
+                  ),
+              ],
+            ),
+          ],
         ),
     ];
   }
@@ -480,7 +493,7 @@ class _SettingTile extends StatelessWidget {
             ),
           ),
         if ((title != null || trailing != null) && child != null)
-          const SizedBox(height: 6),
+          const SizedBox(height: OmniGap.text),
         ?child,
       ],
     ),
@@ -495,12 +508,13 @@ class SettingGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OmniCard(
-    padding: const EdgeInsets.symmetric(horizontal: OmniSpace.screen),
+    padding: EdgeInsets.symmetric(horizontal: OmniInset.card.left),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, c) in children.indexed) ...[
-          if (i > 0) Divider(height: 1, color: OmniPalette.of(context).line),
+          if (i > 0)
+            Divider(height: 1, color: OmniPalette.of(context).outlineVariant),
           c,
         ],
       ],
@@ -687,17 +701,14 @@ class _NamespaceListState extends State<_NamespaceList> {
       onRefresh: _load,
       child: ListView(
         padding: widget.padding,
-        children: [
+        children: omniFlow(context, [
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  key: ValueKey('raw-search-$ns'),
+                child: OmniSearchField(
+                  fieldKey: ValueKey('raw-search-$ns'),
                   controller: _search,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(OmniIcons.search),
-                    hintText: 'Search ${_settings?.length ?? ''} $ns settings',
-                  ),
+                  hint: 'Search ${_settings?.length ?? ''} $ns settings',
                   onChanged: (_) => setState(() {}),
                 ),
               ),
@@ -725,21 +736,24 @@ class _NamespaceListState extends State<_NamespaceList> {
               compact: query.isNotEmpty,
             )
           else
-            for (final s in settings)
-              OmniListRow(
-                key: ValueKey('raw-$ns.${s.key}'),
-                title: s.key,
-                subtitle: s.value ?? 'null',
-                subtitleLines: 2,
-                onTap: () => _edit(key: s.key, value: s.value),
-                trailing: OmniIconAction(
-                  key: ValueKey('raw-delete-$ns.${s.key}'),
-                  icon: OmniIcons.delete,
-                  label: 'Delete ${s.key}',
-                  onPressed: () => _delete(s.key),
-                ),
-              ),
-        ],
+            OmniListGroup.collection(
+              children: [
+                for (final s in settings)
+                  OmniListRow(
+                    key: ValueKey('raw-$ns.${s.key}'),
+                    title: s.key,
+                    subtitle: s.value ?? 'null',
+                    onTap: () => _edit(key: s.key, value: s.value),
+                    trailing: OmniIconAction(
+                      key: ValueKey('raw-delete-$ns.${s.key}'),
+                      icon: OmniIcons.delete,
+                      label: 'Delete ${s.key}',
+                      onPressed: () => _delete(s.key),
+                    ),
+                  ),
+              ],
+            ),
+        ]),
       ),
     );
   }

@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:pinenacl/ed25519.dart' as ed25519;
 
-/// This phone's SSH key for the Mac mini hub: the private key as an
+/// This phone's SSH key for the hub computer: the private key as an
 /// OpenSSH PEM, which stays in the phone's keystore, and the public key as
 /// one `ssh-ed25519 AAAA... comment` line for `omni hub allow`.
 class HubKey {
@@ -46,7 +46,7 @@ class HubKey {
   String get publicKey => publicLine.split(' ').take(2).join(' ');
 }
 
-/// The line to run on the Mac mini to let this phone in. The key is quoted
+/// The line to run on the hub computer to let this phone in. The key is quoted
 /// because it holds a space.
 String hubAllowLine(String phone, HubKey key) =>
     "omni hub allow $phone '${key.publicKey}'";

@@ -411,6 +411,8 @@ void main() {
     await _pump(tester, engine, const LibraryPage(id: 'plex', name: 'Plex'));
     expect(find.byKey(const ValueKey('library-needs-link')), findsOneWidget);
     await _shot(tester, '5-plex-not-linked');
+    await tester.ensureVisible(find.byKey(const ValueKey('library-link')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('library-link')));
     await tester.pumpAndSettle();
     expect(engine.callsOf('plex.link.start').single.$2, {'id': 'plex'});
@@ -549,6 +551,10 @@ void main() {
     );
     expect(find.byKey(const ValueKey('np-play')), findsOneWidget);
     await _shot(tester, '7-kodi');
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('library-play-album:7')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('library-play-album:7')));
     await tester.pumpAndSettle();
     expect(engine.callsOf('media.play').single.$2, {

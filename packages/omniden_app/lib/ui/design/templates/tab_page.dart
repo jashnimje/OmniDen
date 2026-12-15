@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../headers.dart';
+import '../layout.dart';
 import '../tokens.dart';
 import 'load_state.dart';
 
@@ -24,6 +25,7 @@ class TabPage extends StatelessWidget {
     this.empty,
     this.banners = const [],
     this.controller,
+    this.width,
   }) : body = null;
 
   /// A tab whose body is not a plain list (Home's grid). [body] gets the
@@ -45,6 +47,7 @@ class TabPage extends StatelessWidget {
     this.empty,
     this.banners = const [],
     this.controller,
+    this.width,
   }) : children = null;
 
   final String title;
@@ -71,11 +74,21 @@ class TabPage extends StatelessWidget {
   final List<Widget> banners;
   final ScrollController? controller;
 
+  /// How wide the page grows on a wide window. Null caps a list tab at
+  /// the reading width and leaves a custom body the whole window; Home
+  /// and Make pass [OmniContentWidth.dashboard].
+  final OmniContentWidth? width;
+
   final List<Widget> Function(BuildContext context)? children;
   final Widget Function(BuildContext context, EdgeInsets padding)? body;
 
   @override
   Widget build(BuildContext context) => OmniTabPage(
+    // A list tab caps at the reading width; a custom body lays out its
+    // own panes or grid.
+    width:
+        width ??
+        (body == null ? OmniContentWidth.reading : OmniContentWidth.full),
     title: title,
     subtitle: subtitle,
     actions: actions,
@@ -85,7 +98,8 @@ class TabPage extends StatelessWidget {
     padded: false,
     body: Builder(
       builder: (context) {
-        final padding = omniBodyPadding(
+        final padding = omniPagePadding(
+          context,
           fab ? OmniInsets.fabClearance(context) : OmniInsets.bottom(context),
         );
         if (body != null && state.isData) {

@@ -21,7 +21,7 @@ Color? tileTint(DeviceView d) {
     final r = (s['r'] as num).toInt().clamp(0, 255);
     final g = (s['g'] as num).toInt().clamp(0, 255);
     final b = (s['b'] as num).toInt().clamp(0, 255);
-    if (r + g + b > 0) return Color.fromARGB(255, r, g, b);
+    if (r + g + b > 0) return LightWhite.reported(r, g, b);
   }
   final temp = d.capabilityOf('color_temp');
   if (temp != null) {
@@ -43,7 +43,8 @@ Color whiteOf(double kelvin) => Color.lerp(
 /// Whether [d] has a power to switch from Home: a TV, or anything with a
 /// toggle except a phone, whose first toggle is its torch.
 bool hasMainPower(DeviceView d) => switch (kindOf(d)) {
-  DeviceKind.tv => true,
+  // A TV waiting to be paired takes nothing yet, so it has no switch.
+  DeviceKind.tv => !tvNeedsPairing(d),
   DeviceKind.phone => false,
   _ => d.hasPower,
 };
@@ -85,6 +86,7 @@ String? tileReading(DeviceView d) {
 /// carries what is left: a TV's "Playing · vol 35", nothing for a
 /// sensor.
 String? tileState(DeviceView d) {
+  if (tvNeedsPairing(d)) return notPaired;
   if (d.online && kindOf(d) == DeviceKind.phone) {
     final line = tileReading(d) == null
         ? phoneLine(d)

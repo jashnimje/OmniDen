@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../action_bar.dart';
 import '../buttons.dart';
 import '../headers.dart';
+import '../layout.dart';
 import '../icons.dart';
 import '../progress.dart';
 import '../tokens.dart';
@@ -69,6 +70,7 @@ class StepFlow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OmniPage(
+    width: OmniContentWidth.reading,
     title: title,
     close: close,
     padded: false,
@@ -92,8 +94,8 @@ class StepFlow extends StatelessWidget {
                     key: const ValueKey('step-back'),
                     style: TextButton.styleFrom(
                       minimumSize: const Size(
-                        OmniSpace.target,
-                        OmniSpace.target,
+                        OmniTarget.min,
+                        OmniTarget.primary,
                       ),
                     ),
                     onPressed: onBack,
@@ -117,39 +119,46 @@ class StepFlow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              OmniSpace.screen,
+            padding: EdgeInsets.fromLTRB(
+              OmniInset.page(context),
               0,
-              OmniSpace.screen,
+              OmniInset.page(context),
               OmniSpace.md,
             ),
             child: OmniStepBar(count: count, current: current),
           ),
           Expanded(
             child: ListView(
-              padding: omniBodyPadding(OmniInsets.bottom(context)),
+              padding: omniPagePadding(context, OmniInsets.bottom(context)),
               children: omniStateChildren(
                 context,
                 state: state,
                 banners: banners,
                 data: (context) => [
-                  if (heading != null)
-                    Semantics(
-                      header: true,
-                      child: Text(heading!, style: OmniText.reading),
-                    ),
-                  if (why != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: OmniSpace.xs),
-                      child: Text(
-                        why!,
-                        style: OmniText.body.copyWith(
-                          color: OmniPalette.of(context).muted,
-                        ),
+                  // The heading and why are one block, so the step's content
+                  // takes the flow's gap under them.
+                  if (heading != null || why != null)
+                    OmniBlock.item(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (heading != null)
+                            Semantics(
+                              header: true,
+                              child: Text(heading!, style: OmniText.reading),
+                            ),
+                          if (heading != null && why != null)
+                            const SizedBox(height: OmniGap.text),
+                          if (why != null)
+                            Text(
+                              why!,
+                              style: OmniText.body.copyWith(
+                                color: OmniPalette.of(context).muted,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  if (heading != null || why != null)
-                    const SizedBox(height: OmniSpace.lg),
                   ...children(context),
                 ],
               ),

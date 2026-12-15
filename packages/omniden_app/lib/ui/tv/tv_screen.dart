@@ -305,7 +305,7 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
         : DateTime.now().difference(since).inSeconds;
     return ListView(
       key: const ValueKey('tv-screen'),
-      padding: omniBodyPadding(OmniInsets.bottom(context)),
+      padding: omniPagePadding(context, OmniInsets.bottom(context)),
       children: [
         ScreenFit(
           portrait: size.height > size.width,
@@ -313,12 +313,19 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
             aspectRatio: size.width / size.height,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(OmniShape.md),
+              // The frame fills the box, so the box shows only while the
+              // first frame comes in: the skeleton's shape, then any error.
               child: ColoredBox(
-                color: Colors.black,
+                color: OmniPalette.of(context).raised,
                 child: frame == null
                     ? Center(
                         child: _error == null
-                            ? const CircularProgressIndicator()
+                            ? OmniShimmer(
+                                child: Semantics(
+                                  label: 'Reading the screen',
+                                  child: const SizedBox.expand(),
+                                ),
+                              )
                             : Padding(
                                 padding: const EdgeInsets.all(OmniSpace.md),
                                 child: Text(

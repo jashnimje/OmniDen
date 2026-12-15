@@ -58,19 +58,22 @@ class _NameSheetState extends State<_NameSheet> {
                 Navigator.of(context)
                     .pop((name: name, room: _room.isEmpty ? null : _room)),
       children: (context) => [
-        TextField(
-          key: const ValueKey('add-name'),
+        OmniTextField(
+          label: 'Name',
+          fieldKey: const ValueKey('add-name'),
           controller: _name,
           onTap: _name.firstTap,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Name'),
           onChanged: (_) => setState(() {}),
         ),
-        if (widget.withRoom) ...[
-          const SizedBox(height: OmniSpace.sm),
-          RoomField(value: _room, onChanged: (r) => setState(() => _room = r)),
-        ],
+        if (widget.withRoom)
+          OmniBlock.field(
+            child: RoomField(
+              value: _room,
+              onChanged: (r) => setState(() => _room = r),
+            ),
+          ),
       ],
     );
   }

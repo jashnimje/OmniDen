@@ -55,36 +55,43 @@ class _VoltageDividerPageState extends State<VoltageDividerPage> {
         onChanged: (f) => setState(() => _find = f),
       ),
       if (_find == _Find.vout)
-        CalcResult<double>(
-          key: const ValueKey('calc-divider-result'),
-          outcome: checked(
-            [_vin, _r1, _r2],
-            () =>
-                solveDividerOut(vin: _vin.value, r1: _r1.value, r2: _r2.value),
-          ),
-          ok: (v) => OmniHeroCard(
-            title: formatSi(v, 'V'),
-            subtitle: 'Across R2, the bottom resistor',
-            footer:
-                'Draws ${formatSi(_vin.value! / (_r1.value! + _r2.value!), 'A')} '
-                'from the input',
+        OmniBlock.hero(
+          child: CalcResult<double>(
+            key: const ValueKey('calc-divider-result'),
+            outcome: checked(
+              [_vin, _r1, _r2],
+              () => solveDividerOut(
+                vin: _vin.value,
+                r1: _r1.value,
+                r2: _r2.value,
+              ),
+            ),
+            ok: (v) => OmniHeroCard(
+              title: formatSi(v, 'V'),
+              subtitle: 'Across R2, the bottom resistor',
+              footer:
+                  'Draws ${formatSi(_vin.value! / (_r1.value! + _r2.value!), 'A')} '
+                  'from the input',
+            ),
           ),
         )
       else
-        CalcResult<DividerR1>(
-          key: const ValueKey('calc-divider-result'),
-          outcome: checked(
-            [_vin, _vout, _r2],
-            () => solveDividerR1(
-              vin: _vin.value,
-              vout: _vout.value,
-              r2: _r2.value,
+        OmniBlock.hero(
+          child: CalcResult<DividerR1>(
+            key: const ValueKey('calc-divider-result'),
+            outcome: checked(
+              [_vin, _vout, _r2],
+              () => solveDividerR1(
+                vin: _vin.value,
+                vout: _vout.value,
+                r2: _r2.value,
+              ),
             ),
-          ),
-          ok: (r) => OmniHeroCard(
-            title: formatOhms(r.exact),
-            subtitle: _pickLine(r.e12),
-            footer: _pickLine(r.e24),
+            ok: (r) => OmniHeroCard(
+              title: formatOhms(r.exact),
+              subtitle: _pickLine(r.e12),
+              footer: _pickLine(r.e24),
+            ),
           ),
         ),
       const CalcHint('R1 is the top resistor, from the input. R2 goes to 0 V.'),

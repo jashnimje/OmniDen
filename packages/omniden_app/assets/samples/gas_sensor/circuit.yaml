@@ -1,0 +1,10 @@
+# A knob stands in for the gas sensor's output: turn it up for more gas.
+format: 1
+title: Gas sensor
+board: uno
+parts:
+  - {id: gas, kind: knob, label: Gas sensor, props: {position: 0.2}}
+nets:
+  - [gas.a, board.GND]
+  - [gas.wiper, board.A0]
+  - [gas.b, board.5V]

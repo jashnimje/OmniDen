@@ -1,0 +1,10 @@
+format: 1
+title: Light sensor
+board: uno
+parts:
+  - {id: ldr, kind: light_sensor, label: Light sensor}
+  - {id: r1, kind: resistor, label: 10k, props: {ohms: 10000}}
+nets:
+  - [board.5V, ldr.a]
+  - [ldr.b, board.A0, r1.a]
+  - [r1.b, board.GND]

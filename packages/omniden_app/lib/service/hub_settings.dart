@@ -4,7 +4,7 @@ import 'package:omniden_engine/omniden_engine.dart';
 
 import 'hub_key.dart';
 
-/// Where the home runs: the engine on this phone, or the Mac mini hub that
+/// Where the home runs: the engine on this phone, or the hub computer that
 /// this phone is a screen and a set of sensors for.
 enum HomeMode { phone, hub }
 

@@ -337,30 +337,24 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           'as theirs: a step that runs commands waits for your approval.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.md),
         OmniButton(
           key: const ValueKey('import-pick'),
           label: 'Choose a file',
           icon: OmniIcons.upload,
           onPressed: _busy ? null : _pick,
         ),
-        const SizedBox(height: OmniSpace.sm),
         OmniButton.ghost(
           key: const ValueKey('import-paste'),
           label: 'Paste',
           icon: OmniIcons.edit,
           onPressed: _busy ? null : _paste,
         ),
-        const SizedBox(height: OmniSpace.md),
-        TextField(
-          key: const ValueKey('import-text'),
+        OmniTextField(
+          label: 'Or paste it here',
+          fieldKey: const ValueKey('import-text'),
           controller: _text,
-          minLines: 3,
-          maxLines: 8,
-          decoration: const InputDecoration(
-            labelText: 'Or paste it here',
-            alignLabelWithHint: true,
-          ),
+          kind: OmniFieldKind.multiline,
+          autocorrect: false,
           onChanged: (_) => setState(() {
             _check = null;
             _things.clear();
@@ -368,13 +362,10 @@ class _ImportPageState extends ConsumerState<ImportPage> {
           }),
         ),
         if (!empty && kind == SharedKind.unknown)
-          Padding(
-            padding: const EdgeInsets.only(top: OmniSpace.sm),
-            child: Text(
-              'This does not look like an Omni Den file.',
-              key: const ValueKey('import-not-ours'),
-              style: OmniText.captionOf(context),
-            ),
+          Text(
+            'This does not look like an Omni Den file.',
+            key: const ValueKey('import-not-ours'),
+            style: OmniText.captionOf(context),
           ),
         if (check != null) ..._preview(context, check, things),
       ],

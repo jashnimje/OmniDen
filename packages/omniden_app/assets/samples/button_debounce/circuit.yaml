@@ -1,0 +1,8 @@
+format: 1
+title: Read a button
+board: uno
+parts:
+  - {id: btn, kind: button, label: Button}
+nets:
+  - [board.D2, btn.a]
+  - [btn.b, board.GND]

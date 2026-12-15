@@ -1,0 +1,6 @@
+# The transistor and the IR LED have no model yet, so the program runs on the board alone.
+format: 1
+title: IR sender
+board: uno
+parts: []
+nets: []

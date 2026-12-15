@@ -265,9 +265,8 @@ void main() {
       expect(find.text('tok_abc'), findsNothing);
     });
 
-    testWidgets('a new token asks first, and removing confirms', (
-      tester,
-    ) async {
+    testWidgets('a new token asks first, and removing acts at once with '
+        'Undo', (tester) async {
       engine.answers['webhook.list'] = listed([
         {
           'id': 'door_bell',
@@ -286,9 +285,23 @@ void main() {
       await tapKey(tester, 'confirm');
       expect(find.text('tok_new'), findsOneWidget);
       await tapKey(tester, 'webhook-token-done');
+      engine.answers['webhook.remove'] = {
+        'ok': true,
+        'removed': 'door_bell',
+        'undo': {
+          'command': 'removed.restore',
+          'args': {'kind': 'webhook', 'id': 'door_bell'},
+        },
+      };
       await tapKey(tester, 'webhook-remove-door_bell');
-      await tapKey(tester, 'confirm');
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
       expect(engine.calls.where((c) => c.$1 == 'webhook.remove').single.$2, {
+        'id': 'door_bell',
+      });
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('removed.restore').single.$2, {
+        'kind': 'webhook',
         'id': 'door_bell',
       });
     });

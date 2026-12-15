@@ -86,7 +86,9 @@ void main() {
     expectOnScreen(tester, 'var-clear-V9');
   });
 
-  testWidgets('removing a room asks with a red Remove', (tester) async {
+  testWidgets('removing a room asks nothing: it goes, with Undo', (
+    tester,
+  ) async {
     final engine = FakeEngine()
       ..answers['room.list'] = {
         'ok': true,
@@ -97,10 +99,8 @@ void main() {
     await pumpScreen(tester, engine, const RoomsPage());
     await tester.tap(find.byKey(const ValueKey('room-remove-den')));
     await tester.pumpAndSettle();
-    final button = tester.widget<OmniButton>(
-      find.byKey(const ValueKey('confirm')),
-    );
-    expect(button.kind, OmniButtonKind.destructive);
+    expect(find.byKey(const ValueKey('confirm')), findsNothing);
+    expect(engine.callsOf('room.remove').single.$2, {'id': 'den'});
   });
 
   testWidgets('phone setup shows a skeleton while it reads, not a blank page', (

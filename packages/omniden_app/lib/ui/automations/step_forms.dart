@@ -176,7 +176,7 @@ Future<RuleStep?> actionForm(
             ChoiceRow(
               key: ValueKey('act-toggle-${c['id']}'),
               title: many ? 'Toggle ${low(c['label'])}' : 'Toggle',
-              subtitle: 'on when it is off, off when it is on',
+              subtitle: 'On when it is off, off when it is on',
               icon: OmniIcons.power,
               selected: picked == 'toggle-${c['id']}',
               onTap: () => setState(() => picked = 'toggle-${c['id']}'),
@@ -410,15 +410,17 @@ Future<HttpStep?> httpForm(
         : null,
     whyNot: () => ok() ? headers.whyNot : 'Give an http:// or https:// address',
     build: (context, setState) => [
-      TokenField(
-        key: const ValueKey('http-url'),
-        id: 'http-url',
-        label: 'Address',
-        hint: 'http://192.168.1.20:8123/api/webhook/home',
-        controller: url,
-        source: tokens,
-        kinds: const {'text'},
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('http-url'),
+          id: 'http-url',
+          label: 'Address',
+          hint: 'http://192.168.1.20:8123/api/webhook/home',
+          controller: url,
+          source: tokens,
+          kinds: const {'text'},
+          onChanged: (_) => setState(() {}),
+        ),
       ),
       OmniSegmented<String>(
         key: const ValueKey('http-method'),
@@ -432,19 +434,19 @@ Future<HttpStep?> httpForm(
         onChanged: (v) => setState(() => method = v),
       ),
       if (method != 'GET') ...[
-        const SizedBox(height: OmniSpace.sm),
-        TokenField(
-          key: const ValueKey('http-body'),
-          id: 'http-body',
-          label: 'What to send (optional)',
-          hint: r'{"mood": "{{$Mood}}"}',
-          controller: body,
-          source: tokens,
-          onChanged: (_) => setState(() {}),
+        OmniBlock.field(
+          child: TokenField(
+            key: const ValueKey('http-body'),
+            id: 'http-body',
+            label: 'What to send (optional)',
+            hint: r'{"mood": "{{$Mood}}"}',
+            controller: body,
+            source: tokens,
+            onChanged: (_) => setState(() {}),
+          ),
         ),
       ],
       WebHeadersEditor(controller: headers, onChanged: () => setState(() {})),
-      const SizedBox(height: OmniSpace.xs),
       Text(
         'Asks you before it runs if an agent set it up.',
         style: OmniText.captionOf(context),
@@ -474,22 +476,26 @@ Future<NotifyStep?> notifyForm(
             extra: current?.extra,
           ),
     build: (context, setState) => [
-      TokenField(
-        key: const ValueKey('notify-title'),
-        id: 'notify-title',
-        label: 'Title',
-        hint: 'Welcome home',
-        controller: title,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('notify-title'),
+          id: 'notify-title',
+          label: 'Title',
+          hint: 'Welcome home',
+          controller: title,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
-      TokenField(
-        key: const ValueKey('notify-body'),
-        id: 'notify-body',
-        label: 'Text (optional)',
-        controller: body,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('notify-body'),
+          id: 'notify-body',
+          label: 'Text (optional)',
+          controller: body,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
     ],
   );
@@ -527,14 +533,16 @@ Future<SetStep?> setVariableForm(
         onChanged: (_) => setState(() {}),
       ),
       _KnownVariables(controller: name, onPicked: () => setState(() {})),
-      TokenField(
-        key: const ValueKey('set-value'),
-        id: 'set-value',
-        label: 'Value',
-        hint: 'on, off, 30 or a word',
-        controller: value,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('set-value'),
+          id: 'set-value',
+          label: 'Value',
+          hint: 'on, off, 30 or a word',
+          controller: value,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
     ],
   );
@@ -662,23 +670,26 @@ Future<AskStep?> askForm(
         selected: text,
         onChanged: (v) => setState(() => text = v),
       ),
-      const SizedBox(height: OmniSpace.sm),
-      TokenField(
-        key: const ValueKey('ask-title'),
-        id: 'ask-title',
-        label: 'Ask',
-        hint: 'Which app?',
-        controller: title,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('ask-title'),
+          id: 'ask-title',
+          label: 'Ask',
+          hint: 'Which app?',
+          controller: title,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
-      TokenField(
-        key: const ValueKey('ask-body'),
-        id: 'ask-body',
-        label: 'More words (optional)',
-        controller: body,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('ask-body'),
+          id: 'ask-body',
+          label: 'More words (optional)',
+          controller: body,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
       if (!text) ...[
         Text('Choices', style: OmniText.captionOf(context)),
@@ -753,7 +764,6 @@ Future<AskStep?> askForm(
           controller: typedDefault,
           onChanged: (_) => setState(() {}),
         ),
-      const SizedBox(height: OmniSpace.sm),
       LabelledField(
         key: const ValueKey('ask-timeout'),
         label: 'Wait at most',
@@ -795,15 +805,17 @@ Future<GetStep?> getValueForm(
             extra: current?.extra,
           ),
     build: (context, setState) => [
-      TokenField(
-        key: const ValueKey('get-from'),
-        id: 'get-from',
-        label: 'From',
-        hint: 'Add a value below',
-        controller: from,
-        source: tokens,
-        kinds: const {'object', 'list', 'text'},
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('get-from'),
+          id: 'get-from',
+          label: 'From',
+          hint: 'Add a value below',
+          controller: from,
+          source: tokens,
+          kinds: const {'object', 'list', 'text'},
+          onChanged: (_) => setState(() {}),
+        ),
       ),
       LabelledField(
         key: const ValueKey('get-path'),
@@ -841,14 +853,16 @@ Future<TextStep?> textForm(
             extra: current?.extra,
           ),
     build: (context, setState) => [
-      TokenField(
-        key: const ValueKey('text-value'),
-        id: 'text-value',
-        label: 'Text',
-        hint: 'Hi, add a value below',
-        controller: value,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('text-value'),
+          id: 'text-value',
+          label: 'Text',
+          hint: 'Hi, add a value below',
+          controller: value,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
       OmniSegmented<String>(
         key: const ValueKey('text-op'),
@@ -861,7 +875,6 @@ Future<TextStep?> textForm(
         selected: op,
         onChanged: (v) => setState(() => op = v),
       ),
-      const SizedBox(height: OmniSpace.sm),
       store.field(setState, 'text'),
     ],
   );
@@ -895,15 +908,17 @@ Future<MathStep?> mathForm(
             extra: current?.extra,
           ),
     build: (context, setState) => [
-      TokenField(
-        key: const ValueKey('math-expr'),
-        id: 'math-expr',
-        label: 'Sum',
-        hint: 'round(value * 2 + 1)',
-        controller: expr,
-        source: tokens,
-        kinds: const {'number'},
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('math-expr'),
+          id: 'math-expr',
+          label: 'Sum',
+          hint: 'round(value * 2 + 1)',
+          controller: expr,
+          source: tokens,
+          kinds: const {'number'},
+          onChanged: (_) => setState(() {}),
+        ),
       ),
       store.field(setState, 'math'),
     ],
@@ -965,7 +980,6 @@ Future<DateStep?> dateForm(BuildContext context, [DateStep? current]) {
         onChanged: (v) => setState(() => when = v),
       ),
       if (when != 'now') ...[
-        const SizedBox(height: OmniSpace.sm),
         LabelledField(
           key: const ValueKey('date-minutes'),
           label: 'Minutes',
@@ -974,7 +988,6 @@ Future<DateStep?> dateForm(BuildContext context, [DateStep? current]) {
           onChanged: (_) => setState(() {}),
         ),
       ],
-      const SizedBox(height: OmniSpace.sm),
       Wrap(
         key: const ValueKey('date-presets'),
         spacing: 6,
@@ -989,7 +1002,6 @@ Future<DateStep?> dateForm(BuildContext context, [DateStep? current]) {
             ),
         ],
       ),
-      const SizedBox(height: OmniSpace.sm),
       LabelledField(
         key: const ValueKey('date-format'),
         label: 'Written as',
@@ -1145,17 +1157,18 @@ Future<ForEachStep?> forEachForm(
         selected: mode,
         onChanged: (v) => setState(() => mode = v),
       ),
-      const SizedBox(height: OmniSpace.sm),
       if (mode == 'value')
-        TokenField(
-          key: const ValueKey('foreach-in'),
-          id: 'foreach-in',
-          label: 'Each item of',
-          hint: 'Add a value below',
-          controller: value,
-          source: tokens,
-          kinds: const {'list'},
-          onChanged: (_) => setState(() {}),
+        OmniBlock.field(
+          child: TokenField(
+            key: const ValueKey('foreach-in'),
+            id: 'foreach-in',
+            label: 'Each item of',
+            hint: 'Add a value below',
+            controller: value,
+            source: tokens,
+            kinds: const {'list'},
+            onChanged: (_) => setState(() {}),
+          ),
         )
       else if (mode == 'list')
         LabelledField(
@@ -1170,7 +1183,7 @@ Future<ForEachStep?> forEachForm(
           ChoiceRow(
             key: ValueKey('foreach-room-$r'),
             title: r,
-            subtitle: 'each device in it',
+            subtitle: 'Each device in it',
             icon: AutomationIcons.room,
             selected: r == room,
             onTap: () => setState(() => room = r),

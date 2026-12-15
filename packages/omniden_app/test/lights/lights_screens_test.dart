@@ -327,8 +327,8 @@ void main() {
       expect(find.byType(MovingSceneEditor), findsNothing);
     });
 
-    testWidgets('a scene that is there opens to change, and deletes after '
-        'asking', (tester) async {
+    testWidgets('a scene that is there opens to change, and deletes at '
+        'once with Undo', (tester) async {
       final engine = _engine()
         ..answers['lights.effect.list'] = {
           'ok': true,
@@ -339,11 +339,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Change Party'), findsOneWidget);
       expect(find.text('3. Warm white 2700 K, 80%'), findsOneWidget);
+      engine.answers['lights.effect.remove'] = {
+        'ok': true,
+        'removed': 'party',
+        'undo': {
+          'command': 'removed.restore',
+          'args': {'kind': 'movingScene', 'id': 'party'},
+        },
+      };
       await tester.tap(find.byKey(const ValueKey('scene-delete')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
       expect(engine.callsOf('lights.effect.remove').single.$2, {'id': 'party'});
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('removed.restore').single.$2, {
+        'kind': 'movingScene',
+        'id': 'party',
+      });
     });
   });
 

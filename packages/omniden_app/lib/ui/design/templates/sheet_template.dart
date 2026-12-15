@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../action_bar.dart';
 import '../banner.dart';
 import '../buttons.dart';
+import '../fields.dart';
 import '../icons.dart';
 import '../sheet.dart';
 import 'load_state.dart';
@@ -202,19 +203,17 @@ class _PromptSheetState extends State<PromptSheet> {
     primaryKey: const ValueKey('prompt-save'),
     onPrimary: _canSave ? _save : null,
     children: (context) => [
-      TextField(
-        key: const ValueKey('prompt-field'),
+      OmniTextField(
+        label: widget.label,
+        fieldKey: const ValueKey('prompt-field'),
         controller: _text,
         autofocus: true,
         keyboardType: widget.keyboardType,
         maxLength: widget.maxLength,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _save(),
-        decoration: InputDecoration(
-          labelText: widget.label,
-          hintText: widget.hint,
-          errorText: _issue,
-        ),
+        hint: widget.hint,
+        error: _issue,
       ),
     ],
   );

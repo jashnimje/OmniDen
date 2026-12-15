@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/geo_place_calls.dart';
 import '../../state/device_features.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
+import '../../api/removed_calls.dart';
 import '../design/design.dart';
 import 'cities.dart';
 import 'home_location_page.dart'
@@ -168,17 +170,21 @@ class _GeoPlacePageState extends ConsumerState<GeoPlacePage> {
     Navigator.of(context).pop(true);
   }
 
+  /// Takes the circle off at once. Wi-Fi and a beacon keep working, and
+  /// Undo puts the circle back.
   Future<void> _remove() async {
-    final yes = await confirm(
-      context,
-      title: 'Remove the area?',
-      body:
-          'The phone stops watching this circle. Wi-Fi and a beacon keep '
-          'working as before.',
-      action: 'Remove',
-      destructive: true,
+    setState(() => _busy = true);
+    final devices = ref.read(devicesProvider.notifier);
+    final removed = await removeWithUndo(
+      ref,
+      command: RemovedCalls.areaRemove,
+      args: {'id': '${widget.zone['id']}'},
+      what: 'the area of ${widget.zone['name'] ?? 'this place'}',
+      after: devices.refresh,
     );
-    if (yes) await _save(null);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (removed) Navigator.of(context).pop(true);
   }
 
   @override
@@ -259,15 +265,10 @@ class _GeoPlacePageState extends ConsumerState<GeoPlacePage> {
                 _centre(home.latitude!, home.longitude!, 'home\'s location'),
           ),
         const OmniSectionHeader('Or pick a city'),
-        TextField(
-          key: const ValueKey('geo-city-search'),
+        OmniSearchField(
+          fieldKey: const ValueKey('geo-city-search'),
           controller: _city,
-          textInputAction: TextInputAction.search,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            prefixIcon: Icon(OmniIcons.search),
-            hintText: 'Search for a city',
-          ),
+          hint: 'Search for a city',
           onChanged: (_) => setState(() {}),
         ),
         if (query.isNotEmpty && found.isEmpty)

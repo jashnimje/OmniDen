@@ -52,8 +52,8 @@ Map<String, Object?> _link(
   String? hubVersion = '0.4.0',
 }) => HubLinkView(
   state: state,
-  address: 'jade@mac-mini.local',
-  phone: 'jade_pixel',
+  address: 'jade@den.local',
+  phone: 'jade_phone',
   person: 'jade',
   connectedSince: DateTime.utc(2026, 11, 12, 8),
   hubVersion: hubVersion,
@@ -188,7 +188,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('hub-user')), 'jade');
       await tester.enterText(
         find.byKey(const ValueKey('hub-phone')),
-        'Jade Pixel',
+        'Jade Phone',
       );
       await tester.pump();
     }
@@ -204,7 +204,7 @@ void main() {
       engine.answers[HubLink.discover] = {
         'ok': true,
         'hubs': [
-          {'name': 'Mac mini', 'host': '192.168.1.20', 'port': 22},
+          {'name': 'Den computer', 'host': '192.168.1.20', 'port': 22},
         ],
       };
       String? copied;
@@ -243,7 +243,7 @@ void main() {
       final line = tester
           .widget<SelectableText>(find.byKey(const ValueKey('hub-allow-line')))
           .data!;
-      expect(line, startsWith("omni hub allow jade_pixel 'ssh-ed25519 AAAA"));
+      expect(line, startsWith("omni hub allow jade_phone 'ssh-ed25519 AAAA"));
       expect(await secrets.read(HubSettingsStore.privateKeyKey), isNotNull);
       expect(line, isNot(contains('PRIVATE')));
       await tester.tap(find.byKey(const ValueKey('hub-copy')));
@@ -262,7 +262,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('hub-matches')));
       await tester.pumpAndSettle();
-      expect(tools.tried.single.phone, 'jade_pixel');
+      expect(tools.tried.single.phone, 'jade_phone');
       expect(tools.restarts, 1);
       expect(await store.mode(), HomeMode.hub);
       final saved = await store.settings();
@@ -286,7 +286,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const ValueKey('hub-host')),
-        'mac-mini.local',
+        'den.local',
       );
       await fill(tester);
       await next(tester);
@@ -349,11 +349,7 @@ void main() {
     Future<FakeEngine> open(WidgetTester tester) async {
       await store.setMode(HomeMode.hub);
       await store.save(
-        const HubSettings(
-          host: 'mac-mini.local',
-          user: 'jade',
-          phone: 'jade_pixel',
-        ),
+        const HubSettings(host: 'den.local', user: 'jade', phone: 'jade_phone'),
       );
       final engine = FakeEngine();
       engine.answers[HubLink.status] = {
@@ -363,7 +359,7 @@ void main() {
       engine.answers[HubLink.clients] = {
         'ok': true,
         'clients': [
-          {'phone': 'jade_pixel', 'person': 'jade'},
+          {'phone': 'jade_phone', 'person': 'jade'},
           {'phone': 'sam-phone', 'person': 'sam'},
         ],
       };
@@ -379,8 +375,8 @@ void main() {
       tester,
     ) async {
       final engine = await open(tester);
-      expect(find.text('Connected to the Mac mini hub'), findsOneWidget);
-      expect(find.text('jade@mac-mini.local'), findsOneWidget);
+      expect(find.text('Connected to your hub'), findsOneWidget);
+      expect(find.text('jade@den.local'), findsOneWidget);
       expect(find.text('0.4.0'), findsOneWidget);
       expect(find.text('sam-phone'), findsOneWidget);
       expect(find.text('Asks for jade show here'), findsOneWidget);
@@ -421,7 +417,7 @@ void main() {
   });
 
   testWidgets('Home runs on is the one hub place: Stop asks first, and the '
-      'Mac mini steps open as a task with a cross', (tester) async {
+      'hub computer steps open as a task with a cross', (tester) async {
     final engine = FakeEngine()
       ..answers['engine.status'] = {
         'ok': true,

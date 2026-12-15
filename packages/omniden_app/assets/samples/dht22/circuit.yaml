@@ -1,0 +1,10 @@
+format: 1
+title: Temperature and humidity
+board: uno
+parts:
+  - {id: dht, kind: dht22, label: DHT22, props: {pullup: false}}
+  - {id: r1, kind: resistor, label: 10k, props: {ohms: 10000}}
+nets:
+  - [board.5V, dht.vcc, r1.a]
+  - [dht.data, r1.b, board.D2]
+  - [dht.gnd, board.GND]

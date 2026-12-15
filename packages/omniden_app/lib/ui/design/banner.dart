@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'buttons.dart';
+import 'card.dart' show omniMarginOf;
 import 'icons.dart';
 import 'tokens.dart';
 
@@ -18,6 +19,9 @@ class OmniBanner extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.onClose,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.secondaryKey,
     this.icon,
     this.showIcon = true,
   });
@@ -28,6 +32,9 @@ class OmniBanner extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.onClose,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.secondaryKey,
     this.icon,
     this.showIcon = false,
   }) : kind = BannerKind.info;
@@ -38,6 +45,9 @@ class OmniBanner extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.onClose,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.secondaryKey,
     this.icon,
     this.showIcon = true,
   }) : kind = BannerKind.warning;
@@ -48,6 +58,9 @@ class OmniBanner extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.onClose,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.secondaryKey,
     this.icon,
     this.showIcon = true,
   }) : kind = BannerKind.error;
@@ -57,8 +70,28 @@ class OmniBanner extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final VoidCallback? onClose;
+
+  /// A second, quiet action beside [actionLabel], such as Not now on a
+  /// notice that does not block use.
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+  final Key? secondaryKey;
   final IconData? icon;
   final bool showIcon;
+
+  static ButtonStyle _actionStyle(
+    BuildContext context,
+    Color fg,
+    FontWeight weight,
+  ) => TextButton.styleFrom(
+    foregroundColor: fg,
+    minimumSize: const Size(OmniSpace.target, OmniSpace.target),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    textStyle: OmniText.label.copyWith(
+      fontWeight: weight,
+      fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +106,7 @@ class OmniBanner extends StatelessWidget {
       container: true,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: OmniSpace.md),
+        margin: omniMarginOf(context, this, null),
         constraints: const BoxConstraints(minHeight: OmniSpace.row),
         padding: EdgeInsets.fromLTRB(
           OmniSpace.lg,
@@ -128,17 +161,22 @@ class OmniBanner extends StatelessWidget {
             if (actionLabel != null)
               Padding(
                 padding: EdgeInsets.only(left: showIcon ? 20 : 0),
-                child: TextButton(
-                  onPressed: onAction,
-                  style: TextButton.styleFrom(
-                    foregroundColor: fg,
-                    minimumSize: const Size(OmniSpace.target, OmniSpace.target),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: OmniText.label.copyWith(
-                      fontWeight: FontWeight.w700,
+                child: Wrap(
+                  spacing: OmniGap.inline,
+                  children: [
+                    TextButton(
+                      onPressed: onAction,
+                      style: _actionStyle(context, fg, FontWeight.w700),
+                      child: Text(actionLabel!),
                     ),
-                  ),
-                  child: Text(actionLabel!),
+                    if (secondaryLabel != null)
+                      TextButton(
+                        key: secondaryKey,
+                        onPressed: onSecondary,
+                        style: _actionStyle(context, fg, FontWeight.w500),
+                        child: Text(secondaryLabel!),
+                      ),
+                  ],
                 ),
               ),
           ],

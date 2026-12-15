@@ -147,21 +147,15 @@ class _ExtraSheetState extends ConsumerState<ExtraSheet> {
             onChanged: (t) => setState(() => _type = t),
           ),
         for (final line in BoardExtras.lines(_type))
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-            child: TextField(
-              key: ValueKey('extra-pin-$line'),
-              controller: _field(line),
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: BoardExtras.lineLabel(line),
-                hintText: 'GPIO number',
-              ),
-              onChanged: (_) => setState(() => _failure = null),
-            ),
+          OmniTextField(
+            label: BoardExtras.lineLabel(line),
+            hint: 'GPIO number',
+            fieldKey: ValueKey('extra-pin-$line'),
+            controller: _field(line),
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() => _failure = null),
           ),
         if (_set != null) ...[
-          const SizedBox(height: OmniSpace.sm),
           OmniButton.danger(
             key: const ValueKey('extra-clear'),
             label: 'Remove this extra',

@@ -56,30 +56,32 @@ class AgentsPage extends ConsumerWidget {
       title: 'Agents',
       children: (context) => [
         Text(
-          'Claude and other agents reach Omni Den through MCP. What they can '
+          'AI agents reach Omni Den through MCP. What they can '
           'change is up to you, and a high-risk automation waits for you.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.sm),
-        const AgentAccessRow(),
-        OmniListRow(
-          key: const ValueKey('settings-waiting'),
-          icon: OmniIcons.automations,
-          title: 'Waiting for approval',
-          subtitle: switch (waiting) {
-            null => '',
-            0 => 'Nothing waiting',
-            1 => '1 automation',
-            final n => '$n automations',
-          },
-          value: waiting != null && waiting > 0 ? '$waiting' : null,
-          chevron: true,
-          divider: false,
-          onTap: () => one.length == 1
-              ? ref
-                    .read(shellControllerProvider)
-                    .open(ReviewLink(one.single.id))
-              : openWaitingForApproval(context),
+        OmniListGroup(
+          children: [
+            const AgentAccessRow(),
+            OmniListRow(
+              key: const ValueKey('settings-waiting'),
+              icon: OmniIcons.automations,
+              title: 'Waiting for approval',
+              subtitle: switch (waiting) {
+                null => '',
+                0 => 'Nothing waiting',
+                1 => '1 automation',
+                final n => '$n automations',
+              },
+              value: waiting != null && waiting > 0 ? '$waiting' : null,
+              chevron: true,
+              onTap: () => one.length == 1
+                  ? ref
+                        .read(shellControllerProvider)
+                        .open(ReviewLink(one.single.id))
+                  : openWaitingForApproval(context),
+            ),
+          ],
         ),
       ],
     );

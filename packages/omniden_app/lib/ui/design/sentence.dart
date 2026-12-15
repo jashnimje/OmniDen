@@ -119,7 +119,15 @@ class OmniRuleBlock extends StatelessWidget {
     this.onAdd,
     this.isEmpty = false,
     this.emptyLabel,
+    this.margin = const EdgeInsets.only(bottom: OmniSpace.sm),
   });
+
+  /// The space around the block. A chain of blocks joined by
+  /// [OmniRuleJoint]s takes none, so the joint is the whole gap.
+  final EdgeInsetsGeometry margin;
+
+  /// The size of the kind's icon beside the heading.
+  static const headingIcon = 18.0;
 
   final SentenceKind kind;
   final String heading;
@@ -138,7 +146,7 @@ class OmniRuleBlock extends StatelessWidget {
         ? heading.toUpperCase()
         : '${heading.toUpperCase()} · $caption';
     return Container(
-      margin: const EdgeInsets.only(bottom: OmniSpace.sm),
+      margin: margin,
       padding: const EdgeInsets.fromLTRB(
         OmniSpace.lg,
         OmniSpace.md,
@@ -162,7 +170,7 @@ class OmniRuleBlock extends StatelessWidget {
                   ExcludeSemantics(
                     child: Icon(
                       SentenceColors.iconOf(kind),
-                      size: 18,
+                      size: headingIcon,
                       color: color,
                     ),
                   ),
@@ -234,6 +242,32 @@ class OmniRuleBlock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The line joining two [OmniRuleBlock]s of a chain, the whole
+/// [OmniGap.item] between them, centred under the blocks' heading icons so
+/// WHEN, ONLY IF and THEN read as one sequence.
+class OmniRuleJoint extends StatelessWidget {
+  const OmniRuleJoint({super.key});
+
+  static const _width = 2.0;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: OmniSpace.lg + (OmniRuleBlock.headingIcon - _width) / 2,
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          width: _width,
+          height: OmniGap.item,
+          color: OmniPalette.of(context).outline,
+        ),
+      ),
+    ),
+  );
 }
 
 /// The ink of the rule block around a step row, so its words and icon

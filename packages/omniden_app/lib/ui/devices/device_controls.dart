@@ -9,6 +9,7 @@ import '../../api/tv_calls.dart';
 import '../../state/pending_power.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
+import '../tv/tv_controller.dart' show engineKeyNames;
 import '../tv/tv_page.dart' show Keycodes;
 import 'device_text.dart';
 import 'light_panels.dart';
@@ -55,9 +56,18 @@ Future<void> togglePower(WidgetRef ref, DeviceView d) async {
   );
 }
 
-/// Wakes a TV that is not on, and puts one that is on to sleep.
+/// Wakes a TV that is not on, and puts one that is on to sleep. A TV with
+/// only its remote is switched over the remote, which wakes it over the
+/// network when it is asleep.
 Future<void> toggleTv(WidgetRef ref, DeviceView d) {
   unawaited(HapticFeedback.lightImpact());
+  if (!TvCalls.takesAdb(d.json)) {
+    return callEngine(
+      ref,
+      RemoteCalls.power,
+      RemoteCalls.powerArgs(d.id, on: !TvState.ofDevice(d.json).isOn),
+    );
+  }
   return callEngine(
     ref,
     TvCalls.key,
@@ -165,7 +175,9 @@ class LightControls extends ConsumerWidget {
   }
 }
 
-/// A TV's volume, mute and the five keys of a mini remote.
+/// A TV's volume, mute and the five keys of a mini remote. A TV with only
+/// its remote steps its volume, so it gets Vol - and Vol + beside the
+/// level it reports.
 class TvQuickControls extends ConsumerWidget {
   const TvQuickControls({super.key, required this.device});
 
@@ -176,6 +188,8 @@ class TvQuickControls extends ConsumerWidget {
   static const left = 21;
   static const right = 22;
   static const ok = 23;
+  static const volumeDown = 25;
+  static const volumeUp = 24;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -183,8 +197,18 @@ class TvQuickControls extends ConsumerWidget {
     final s = TvState.ofDevice(device.json);
     final max = s.volumeMax <= 0 ? 100 : s.volumeMax;
     final palette = OmniPalette.of(context);
-    Future<void> key(int code) =>
-        callEngine(ref, TvCalls.key, TvCalls.keyArgs(id, keycode: code));
+    final adb = TvCalls.takesAdb(device.json);
+    Future<void> key(int code) {
+      unawaited(HapticFeedback.selectionClick());
+      return adb
+          ? callEngine(ref, TvCalls.key, TvCalls.keyArgs(id, keycode: code))
+          : callEngine(
+              ref,
+              RemoteCalls.key,
+              RemoteCalls.keyArgs(id, engineKeyNames[code] ?? '$code'),
+            );
+    }
+
     Widget remoteKey(int code, IconData icon, String label) => OmniIconAction(
       key: ValueKey('tv-mini-$code'),
       icon: icon,
@@ -197,6 +221,8 @@ class TvQuickControls extends ConsumerWidget {
       children: [
         Row(
           children: [
+            if (!adb)
+              remoteKey(volumeDown, AreaIcons.volumeDown, 'Volume down'),
             Expanded(
               child: OmniLabelledSlider(
                 key: ValueKey('tv-card-volume-$id'),
@@ -204,13 +230,16 @@ class TvQuickControls extends ConsumerWidget {
                 value: (s.volume ?? 0).toDouble(),
                 max: max.toDouble(),
                 step: 1,
-                onChangeEnd: (v) => callEngine(
-                  ref,
-                  TvCalls.volume,
-                  TvCalls.volumeArgs(id, v.round()),
-                ),
+                onChangeEnd: adb
+                    ? (v) => callEngine(
+                        ref,
+                        TvCalls.volume,
+                        TvCalls.volumeArgs(id, v.round()),
+                      )
+                    : null,
               ),
             ),
+            if (!adb) remoteKey(volumeUp, AreaIcons.volume, 'Volume up'),
             OmniIconAction(
               key: ValueKey('tv-mute-$id'),
               icon: s.muted == true ? AreaIcons.mute : AreaIcons.volume,

@@ -101,72 +101,50 @@ class RunSection extends ConsumerWidget {
     ];
     if (tiles.isEmpty) {
       if (loading) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: OmniSpace.sm),
-        child: OmniCard(
-          key: const ValueKey('home-scenes-empty'),
-          padding: EdgeInsets.zero,
-          child: OmniListRow(
-            icon: OmniIcons.scene,
-            title: 'Scenes',
-            subtitle: 'Save how things are and run them with one tap',
-            subtitleLines: 2,
-            chevron: true,
-            divider: false,
-            onTap: () => openScenes(context),
+      return OmniFlow(
+        children: [
+          OmniListGroup(
+            key: const ValueKey('home-scenes-empty'),
+            children: [
+              OmniListRow(
+                icon: OmniIcons.scene,
+                title: 'Scenes',
+                subtitle: 'Save how things are and run them with one tap',
+                chevron: true,
+                divider: false,
+                onTap: () => openScenes(context),
+              ),
+            ],
           ),
-        ),
+        ],
       );
     }
-    return Column(
+    return OmniSection(
       key: const ValueKey('home-run'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      title: 'Scenes',
+      actionLabel: 'All',
+      onAction: () => openScenes(context),
       children: [
-        OmniSectionHeader(
-          'Scenes',
-          actionLabel: 'All',
-          onAction: () => openScenes(context),
-        ),
         LayoutBuilder(
-          builder: (context, box) {
-            // Columns by the width the text needs, so large text gets
-            // wider tiles rather than cut-off names.
-            final width = box.maxWidth / runTextScale(context);
-            final columns = runTextScale(context) > 1.3
-                ? 1
-                : width >= 520
-                ? 3
-                : width >= 260
-                ? 2
-                : 1;
-            return Column(
-              children: [
-                for (var i = 0; i < tiles.length; i += columns)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: OmniSpace.md),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var c = 0; c < columns; c++) ...[
-                            if (c > 0) const SizedBox(width: OmniSpace.md),
-                            Expanded(
-                              child: i + c < tiles.length
-                                  ? tiles[i + c]
-                                  : const SizedBox(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+          builder: (context, box) => OmniTileGrid(
+            columns: runColumns(context, box.maxWidth),
+            children: tiles,
+          ),
         ),
       ],
     );
   }
+}
+
+/// How many run buttons a row holds: the same as Home's tiles, so they
+/// share one grid, but one at large text or when a button would be too
+/// narrow for its name.
+int runColumns(BuildContext context, double width) {
+  final tiles = OmniWidth.of(context).tileColumns;
+  if (runTextScale(context) > 1.3 || width / runTextScale(context) < 260) {
+    return 1;
+  }
+  return tiles;
 }
 
 enum _RunState { idle, running, done, failed }
@@ -319,21 +297,18 @@ class _RunTileState extends ConsumerState<RunTile> {
               onLongPress: widget.pick == null ? _open : null,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  minHeight: OmniSpace.targetLarge,
+                  minHeight: OmniTarget.primary,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: OmniSpace.md,
-                    vertical: OmniSpace.sm,
-                  ),
+                  padding: OmniInset.chip,
                   child: Row(
                     children: [
                       AutomationBadge(
                         icon: item.icon,
                         color: item.color,
-                        size: 32,
+                        size: OmniIconSize.box,
                       ),
-                      const SizedBox(width: OmniSpace.md),
+                      const SizedBox(width: OmniGap.item),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,19 +359,16 @@ class _Indicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (state) {
-    _RunState.running => SizedBox.square(
+    _RunState.running => SizedBox(
       key: ValueKey('run-busy-$id'),
-      dimension: 18,
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        color: OmniPalette.of(context).accent,
-      ),
+      width: OmniIconSize.control,
+      child: const OmniProgressBar(semanticLabel: 'Running'),
     ),
     _RunState.done => PoppingCheck(key: ValueKey('run-done-$id')),
     _RunState.failed => Icon(
       OmniIcons.error,
       key: ValueKey('run-failed-$id'),
-      size: 20,
+      size: OmniIconSize.control,
       color: OmniPalette.of(context).bad,
     ),
     _RunState.idle => const SizedBox.shrink(),

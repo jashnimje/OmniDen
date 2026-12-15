@@ -341,11 +341,11 @@ class _PartAutomationState extends ConsumerState<PartAutomationPage> {
         if (_motion && light != null) ..._motionFields(light),
         if (widget.offer == PartOffer.contactOpened) ...[
           const OmniSectionHeader('The notification says'),
-          TextField(
-            key: const ValueKey('offer-title'),
+          OmniTextField(
+            label: 'Says',
+            fieldKey: const ValueKey('offer-title'),
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Says'),
             onChanged: (_) => setState(() {}),
           ),
         ],

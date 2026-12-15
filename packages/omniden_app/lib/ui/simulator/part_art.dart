@@ -1,0 +1,577 @@
+/// Each part drawn in the breadboard view from its live state: LEDs glow
+/// by their current, the LCD shows its characters, the servo arm turns.
+library;
+
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import 'breadboard_layout.dart';
+import '../design/canvas/part_colors.dart';
+import '../design/canvas/sim_colors.dart';
+
+/// Draws [part] as it is now, from [state].
+void paintPart(
+  Canvas canvas,
+  PartPlace part,
+  Map<String, Object?> state,
+  SimColors colors, {
+  required TextStyle text,
+}) {
+  final legs = Paint()
+    ..color = PartColors.lead
+    ..strokeWidth = 1.6
+    ..strokeCap = StrokeCap.round;
+  final body = part.body;
+  final twoLegs = part.pins.length == 2 && !_moduleKinds.contains(part.kind.id);
+  for (final MapEntry(key: name, value: p) in part.pins.entries) {
+    final seated = part.seated[name] ?? part.onBreadboard;
+    final end = twoLegs ? _legEnd(part, body, p) : _nearestOn(body, p);
+    if (seated) {
+      // The lead goes down into its hole: a dark mouth with the metal in it.
+      canvas.drawCircle(p, 3.1, Paint()..color = PartColors.holeMouth);
+    }
+    canvas.drawLine(p, end, legs..strokeWidth = twoLegs ? 1.6 : 3);
+    if (seated) {
+      canvas.drawCircle(p, 1.5, Paint()..color = PartColors.leadTip);
+    } else if (!twoLegs) {
+      // A part on wires has header pins along its side.
+      canvas.drawCircle(p, 2.5, Paint()..color = SimColors.header);
+    } else {
+      canvas.drawCircle(p, 1.6, Paint()..color = PartColors.lead);
+    }
+  }
+  switch (part.kind.id) {
+    case 'resistor':
+      _resistor(canvas, part, _num(part.spec.props['ohms'], 220));
+    case 'led':
+      _led(canvas, part, state);
+    case 'rgb_led':
+      _dome(canvas, body.center, _hex(state['color']), _bright(state));
+    case 'button':
+      _button(canvas, body, state['pressed'] == true);
+    case 'knob':
+      _knob(canvas, body, _num(state['position'], 0.5));
+    case 'light_sensor':
+      _lightSensor(canvas, body, _num(state['lux'], 300));
+    case 'buzzer':
+      _buzzer(canvas, body, state, text);
+    case 'servo':
+      _servo(canvas, body, state, text);
+    case 'lcd1602_i2c':
+      _lcd(canvas, body, state, text);
+    case 'dht22':
+      _dht(canvas, body, state, text);
+    case 'hcsr04':
+      _sonar(canvas, body, state, text);
+    case 'diode':
+      _diode(canvas, part);
+    case 'motor':
+      _motor(canvas, body, state);
+    default:
+      _module(canvas, body, part.kind.name, text);
+  }
+}
+
+double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
+
+double _bright(Map<String, Object?> s) {
+  final r = _num(s['r'], 0), g = _num(s['g'], 0), b = _num(s['b'], 0);
+  return max(r, max(g, b));
+}
+
+Color _hex(Object? v) => PartColors.hex(v);
+
+Offset _nearestOn(Rect r, Offset p) =>
+    Offset(p.dx.clamp(r.left, r.right), p.dy.clamp(r.top, r.bottom));
+
+/// Parts drawn as a module with a header, whatever their pin count.
+const _moduleKinds = {'motor'};
+
+/// Where a two-leg part's leg meets its body: a resistor's or a diode's at
+/// the end of its body along the leads, the others at the body's edge
+/// nearest the hole, so the leg rises from the hole to the body.
+Offset _legEnd(PartPlace part, Rect body, Offset hole) {
+  if (part.kind.id == 'resistor' || part.kind.id == 'diode') {
+    final pins = part.pins.values.toList();
+    final mid = (pins.first + pins.last) / 2;
+    final d = hole - mid;
+    final len = d.distance;
+    if (len == 0) return mid;
+    final half = min(len - 5, part.kind.id == 'diode' ? 13.0 : 15.0);
+    return mid + d / len * max(half, 0);
+  }
+  final c = body.center;
+  final toward = hole - c;
+  final r = min(body.width, body.height) / 2 - 1;
+  final len = toward.distance;
+  if (len == 0) return c;
+  return c + toward / len * min(r, len);
+}
+
+void _label(Canvas canvas, String s, Offset centre, TextStyle style) {
+  final tp = TextPainter(
+    text: TextSpan(text: s, style: style),
+    textDirection: TextDirection.ltr,
+    textAlign: TextAlign.center,
+  )..layout();
+  tp.paint(canvas, centre - Offset(tp.width / 2, tp.height / 2));
+}
+
+/// The four colour bands of a resistor: two digits, the multiplier and
+/// gold for 5 %.
+List<Color> resistorBands(double ohms) {
+  const digits = PartColors.bands;
+  const gold = PartColors.gold;
+  if (ohms < 10) return [digits[0], digits[0], gold, gold];
+  var exp = (log(ohms) / ln10).floor() - 1;
+  var lead = (ohms / pow(10, exp)).round();
+  if (lead >= 100) {
+    lead ~/= 10;
+    exp++;
+  }
+  return [digits[lead ~/ 10], digits[lead % 10], digits[exp.clamp(0, 9)], gold];
+}
+
+void _resistor(Canvas canvas, PartPlace p, double ohms) {
+  final pins = p.pins.values.toList();
+  final a = pins.first, b = pins.last;
+  final mid = (a + b) / 2;
+  final len = min((b - a).distance - 10, 30.0);
+  canvas.save();
+  canvas.translate(mid.dx, mid.dy);
+  canvas.rotate(p.angle);
+  final body = Rect.fromCenter(center: Offset.zero, width: len, height: 9);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, const Radius.circular(4.5)),
+    Paint()..color = PartColors.resistor,
+  );
+  final bands = resistorBands(ohms);
+  for (final (i, c) in bands.indexed) {
+    final x = -len / 2 + len * (0.22 + i * 0.17 + (i == 3 ? 0.08 : 0));
+    canvas.drawRect(Rect.fromLTWH(x - 1.4, -4.5, 2.8, 9), Paint()..color = c);
+  }
+  canvas.restore();
+}
+
+void _diode(Canvas canvas, PartPlace p) {
+  final pins = p.pins.values.toList();
+  final a = pins.first, b = pins.last;
+  final mid = (a + b) / 2;
+  final len = min((b - a).distance - 10, 26.0);
+  canvas.save();
+  canvas.translate(mid.dx, mid.dy);
+  canvas.rotate(p.angle);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: len, height: 8),
+      const Radius.circular(2),
+    ),
+    Paint()..color = PartColors.diode,
+  );
+  // The band marks the cathode, the end the current leaves by.
+  canvas.drawRect(
+    Rect.fromLTWH(len / 2 - 6, -4, 3, 8),
+    Paint()..color = PartColors.diodeBand,
+  );
+  canvas.restore();
+}
+
+void _led(Canvas canvas, PartPlace p, Map<String, Object?> s) {
+  final light = SimColors.ledLight('${s['color'] ?? p.spec.props['color']}');
+  _dome(canvas, p.body.center, light, _num(s['brightness'], 0));
+  // The long leg, the anode, is marked +, as the flat side marks the
+  // cathode on the part itself.
+  final anode = p.pins['anode'], cathode = p.pins['cathode'];
+  if (anode != null && cathode != null && anode != cathode) {
+    final away = (anode - cathode) / (anode - cathode).distance;
+    final c = anode + away * 4.5;
+    final plus = Paint()
+      ..color = SimColors.plus
+      ..strokeWidth = 1.2;
+    canvas.drawLine(c - const Offset(2, 0), c + const Offset(2, 0), plus);
+    canvas.drawLine(c - const Offset(0, 2), c + const Offset(0, 2), plus);
+  }
+  if (s['overdriven'] == true) {
+    // A burned LED goes dark grey with a crack.
+    final c = p.body.center;
+    canvas.drawLine(
+      c + const Offset(-4, -4),
+      c + const Offset(3, 4),
+      Paint()
+        ..color = PartColors.burnt
+        ..strokeWidth = 1.5,
+    );
+  }
+}
+
+void _dome(Canvas canvas, Offset c, Color light, double brightness) {
+  final b = brightness.clamp(0.0, 1.0);
+  if (b > 0.02) {
+    canvas.drawCircle(
+      c,
+      8 + 14 * b,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            light.withValues(alpha: 0.75 * b),
+            light.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: 8 + 14 * b)),
+    );
+  }
+  final off = Color.lerp(light, PartColors.unlit, 0.55)!;
+  canvas.drawCircle(c, 7, Paint()..color = Color.lerp(off, light, b)!);
+  canvas.drawCircle(
+    c + const Offset(-2.2, -2.2),
+    2,
+    Paint()..color = PartColors.domeShine,
+  );
+  canvas.drawCircle(
+    c,
+    7,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = PartColors.domeRim,
+  );
+}
+
+void _button(Canvas canvas, Rect body, bool pressed) {
+  final r = Rect.fromCenter(center: body.center, width: 24, height: 24);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(r, const Radius.circular(3)),
+    Paint()..color = PartColors.buttonBase,
+  );
+  canvas.drawCircle(
+    body.center,
+    pressed ? 6.5 : 8,
+    Paint()..color = pressed ? PartColors.buttonPressed : PartColors.buttonCap,
+  );
+}
+
+void _knob(Canvas canvas, Rect body, double position) {
+  final c = body.center;
+  canvas.drawCircle(c, 17, Paint()..color = PartColors.knob);
+  canvas.drawCircle(c, 11, Paint()..color = PartColors.knobFace);
+  final a = (-225 + 270 * position.clamp(0.0, 1.0)) * pi / 180;
+  canvas.drawLine(
+    c,
+    c + Offset(cos(a), sin(a)) * 10,
+    Paint()
+      ..color = PartColors.knobPointer
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round,
+  );
+}
+
+void _lightSensor(Canvas canvas, Rect body, double lux) {
+  final c = body.center;
+  final level = (log(max(lux, 1)) / log(100000)).clamp(0.0, 1.0);
+  canvas.drawCircle(
+    c,
+    10 + 8 * level,
+    Paint()..color = PartColors.daylight.withValues(alpha: 0.35 * level),
+  );
+  canvas.drawCircle(c, 7, Paint()..color = PartColors.lightSensor);
+  final path = Path()..moveTo(c.dx - 4, c.dy - 4);
+  for (var i = 0; i < 4; i++) {
+    path.lineTo(c.dx + (i.isEven ? 4 : -4), c.dy - 2 + i * 2);
+  }
+  canvas.drawPath(
+    path,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..color = PartColors.lightSensorTrace
+      ..strokeWidth = 1.2,
+  );
+}
+
+void _buzzer(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
+  final c = body.center;
+  canvas.drawCircle(c, 13, Paint()..color = PartColors.buzzer);
+  canvas.drawCircle(c, 3, Paint()..color = PartColors.buzzerHole);
+  final sounding = s['sounding'] == true;
+  if (sounding) {
+    final wave = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = PartColors.buzzerWave;
+    for (var i = 0; i < 3; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: 17.0 + i * 5),
+        -0.7,
+        1.4,
+        false,
+        wave,
+      );
+    }
+    final hz = _num(s['frequency_hz'], 0);
+    _label(canvas, '${hz.round()} Hz', c + const Offset(0, -24), t);
+  }
+}
+
+void _servo(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
+  final case_ = Rect.fromLTWH(body.left, body.top + 8, body.width * 0.72, 40);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(case_, const Radius.circular(4)),
+    Paint()..color = PartColors.servo,
+  );
+  final pivot = Offset(case_.right - 16, case_.center.dy);
+  canvas.drawCircle(pivot, 9, Paint()..color = PartColors.servoHub);
+  final angle = _num(s['angle'], 90).clamp(0, 180);
+  final a = -pi + angle * pi / 180;
+  final tip = pivot + Offset(cos(a), sin(a)) * 30;
+  canvas.drawLine(
+    pivot,
+    tip,
+    Paint()
+      ..color = PartColors.servoArm
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round,
+  );
+  canvas.drawCircle(pivot, 3, Paint()..color = PartColors.servoPin);
+  // Short and left of the hub, so the arm never covers the reading.
+  _label(
+    canvas,
+    '${angle.round()}\u00b0',
+    Offset(case_.left + 18, case_.center.dy),
+    t.copyWith(color: PartColors.onPart),
+  );
+}
+
+void _lcd(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, const Radius.circular(4)),
+    Paint()..color = PartColors.lcdBoard,
+  );
+  final lines = (s['lines'] as List? ?? const []).map((l) => '$l').toList();
+  final rows = max(1, lines.length);
+  final cols = lines.isEmpty ? 16 : lines.map((l) => l.length).fold(16, max);
+  final screen = body.deflate(12);
+  final on = s['display_on'] != false && s['powered'] != false;
+  final lit = s['backlight'] == true;
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(screen, const Radius.circular(2)),
+    Paint()..color = lit ? PartColors.lcdLit : PartColors.lcdDark,
+  );
+  final cellW = screen.width / cols;
+  final cellH = screen.height / rows;
+  final custom = (s['custom_chars'] as List? ?? const []);
+  final ink = Paint()..color = lit ? PartColors.lcdInkLit : PartColors.lcdInk;
+  final faint = Paint()
+    ..color = (lit ? PartColors.lcdCellLit : PartColors.lcdCell);
+  final dotW = cellW * 0.8 / 5;
+  final dotH = cellH * 0.8 / 8;
+  for (var r = 0; r < rows; r++) {
+    final line = r < lines.length ? lines[r] : '';
+    for (var c = 0; c < cols; c++) {
+      final origin = Offset(
+        screen.left + c * cellW + cellW * 0.1,
+        screen.top + r * cellH + cellH * 0.1,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(origin.dx, origin.dy, dotW * 5, dotH * 8),
+        faint,
+      );
+      if (!on || c >= line.length) continue;
+      final code = line.codeUnitAt(c);
+      final rowsBits = code >= 0xE000 && code <= 0xE007
+          ? (custom.length > code - 0xE000
+                ? custom[code - 0xE000] as List
+                : null)
+          : glyphFor(code);
+      if (rowsBits == null) continue;
+      for (var y = 0; y < 8 && y < rowsBits.length; y++) {
+        final bits = (rowsBits[y] as num).toInt();
+        for (var x = 0; x < 5; x++) {
+          if (bits & (0x10 >> x) == 0) continue;
+          canvas.drawRect(
+            Rect.fromLTWH(
+              origin.dx + x * dotW,
+              origin.dy + y * dotH,
+              dotW * 0.9,
+              dotH * 0.9,
+            ),
+            ink,
+          );
+        }
+      }
+    }
+  }
+}
+
+void _dht(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, const Radius.circular(3)),
+    Paint()..color = PartColors.dht,
+  );
+  final grille = Paint()..color = PartColors.dhtGrille;
+  for (var y = 0; y < 4; y++) {
+    for (var x = 0; x < 3; x++) {
+      canvas.drawRect(
+        Rect.fromLTWH(body.left + 8 + x * 9, body.top + 6 + y * 7, 6, 4),
+        grille,
+      );
+    }
+  }
+  _label(
+    canvas,
+    '${_num(s['temperature'], 22.5).toStringAsFixed(1)}\u00b0C\n${_num(s['humidity'], 45).round()}%',
+    Offset(body.center.dx, body.bottom - 10),
+    t.copyWith(color: PartColors.dhtInk, fontSize: 8, height: 1),
+  );
+}
+
+void _sonar(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, const Radius.circular(3)),
+    Paint()..color = PartColors.module,
+  );
+  for (final dy in [0.3, 0.7]) {
+    final c = Offset(body.right - 18, body.top + body.height * dy);
+    canvas.drawCircle(c, 12, Paint()..color = PartColors.sonarRim);
+    canvas.drawCircle(c, 7, Paint()..color = PartColors.sonarCore);
+  }
+  _label(
+    canvas,
+    '${_num(s['distance_cm'], 100).round()} cm',
+    Offset(body.left + 15, body.center.dy),
+    t.copyWith(color: PartColors.onPart, fontSize: 9),
+  );
+}
+
+void _motor(Canvas canvas, Rect body, Map<String, Object?> s) {
+  final c = body.center;
+  canvas.drawCircle(c, 24, Paint()..color = PartColors.motor);
+  canvas.drawCircle(c, 5, Paint()..color = PartColors.motorShaft);
+  final speed = _num(s['speed'], 0);
+  if (speed.abs() > 0.02) {
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: 16),
+      0,
+      pi * speed.sign,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = PartColors.motorTurn,
+    );
+  }
+}
+
+void _module(Canvas canvas, Rect body, String name, TextStyle t) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, const Radius.circular(4)),
+    Paint()..color = PartColors.module,
+  );
+  _label(canvas, name, body.center, t.copyWith(color: PartColors.onPart));
+}
+
+/// The 5 x 8 rows of a character on the LCD's own character set, for the
+/// printable ASCII range; null for a code it has no picture of.
+List<int>? glyphFor(int code) {
+  if (code < 0x20 || code > 0x7e) return null;
+  final g = _font[code - 0x20];
+  return [...g, 0];
+}
+
+// The HD44780's 5 x 7 characters, ASCII 0x20 to 0x7e, each row a 5-bit
+// value with the left dot the highest bit.
+const _font = <List<int>>[
+  [0, 0, 0, 0, 0, 0, 0],
+  [4, 4, 4, 4, 0, 0, 4],
+  [10, 10, 10, 0, 0, 0, 0],
+  [10, 10, 31, 10, 31, 10, 10],
+  [4, 15, 20, 14, 5, 30, 4],
+  [24, 25, 2, 4, 8, 19, 3],
+  [12, 18, 20, 8, 21, 18, 13],
+  [12, 4, 8, 0, 0, 0, 0],
+  [2, 4, 8, 8, 8, 4, 2],
+  [8, 4, 2, 2, 2, 4, 8],
+  [0, 4, 21, 14, 21, 4, 0],
+  [0, 4, 4, 31, 4, 4, 0],
+  [0, 0, 0, 0, 12, 4, 8],
+  [0, 0, 0, 31, 0, 0, 0],
+  [0, 0, 0, 0, 0, 12, 12],
+  [0, 1, 2, 4, 8, 16, 0],
+  [14, 17, 19, 21, 25, 17, 14],
+  [4, 12, 4, 4, 4, 4, 14],
+  [14, 17, 1, 2, 4, 8, 31],
+  [31, 2, 4, 2, 1, 17, 14],
+  [2, 6, 10, 18, 31, 2, 2],
+  [31, 16, 30, 1, 1, 17, 14],
+  [6, 8, 16, 30, 17, 17, 14],
+  [31, 1, 2, 4, 8, 8, 8],
+  [14, 17, 17, 14, 17, 17, 14],
+  [14, 17, 17, 15, 1, 2, 12],
+  [0, 12, 12, 0, 12, 12, 0],
+  [0, 12, 12, 0, 12, 4, 8],
+  [2, 4, 8, 16, 8, 4, 2],
+  [0, 0, 31, 0, 31, 0, 0],
+  [8, 4, 2, 1, 2, 4, 8],
+  [14, 17, 1, 2, 4, 0, 4],
+  [14, 17, 1, 13, 21, 21, 14],
+  [14, 17, 17, 17, 31, 17, 17],
+  [30, 17, 17, 30, 17, 17, 30],
+  [14, 17, 16, 16, 16, 17, 14],
+  [28, 18, 17, 17, 17, 18, 28],
+  [31, 16, 16, 30, 16, 16, 31],
+  [31, 16, 16, 30, 16, 16, 16],
+  [14, 17, 16, 23, 17, 17, 15],
+  [17, 17, 17, 31, 17, 17, 17],
+  [14, 4, 4, 4, 4, 4, 14],
+  [7, 2, 2, 2, 2, 18, 12],
+  [17, 18, 20, 24, 20, 18, 17],
+  [16, 16, 16, 16, 16, 16, 31],
+  [17, 27, 21, 21, 17, 17, 17],
+  [17, 17, 25, 21, 19, 17, 17],
+  [14, 17, 17, 17, 17, 17, 14],
+  [30, 17, 17, 30, 16, 16, 16],
+  [14, 17, 17, 17, 21, 18, 13],
+  [30, 17, 17, 30, 20, 18, 17],
+  [15, 16, 16, 14, 1, 1, 30],
+  [31, 4, 4, 4, 4, 4, 4],
+  [17, 17, 17, 17, 17, 17, 14],
+  [17, 17, 17, 17, 17, 10, 4],
+  [17, 17, 17, 21, 21, 21, 10],
+  [17, 17, 10, 4, 10, 17, 17],
+  [17, 17, 17, 10, 4, 4, 4],
+  [31, 1, 2, 4, 8, 16, 31],
+  [14, 8, 8, 8, 8, 8, 14],
+  [17, 10, 31, 4, 31, 4, 4],
+  [14, 2, 2, 2, 2, 2, 14],
+  [4, 10, 17, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 31],
+  [8, 4, 2, 0, 0, 0, 0],
+  [0, 0, 14, 1, 15, 17, 15],
+  [16, 16, 22, 25, 17, 17, 30],
+  [0, 0, 14, 16, 16, 17, 14],
+  [1, 1, 13, 19, 17, 17, 15],
+  [0, 0, 14, 17, 31, 16, 14],
+  [6, 9, 8, 28, 8, 8, 8],
+  [0, 15, 17, 17, 15, 1, 14],
+  [16, 16, 22, 25, 17, 17, 17],
+  [4, 0, 12, 4, 4, 4, 14],
+  [2, 0, 6, 2, 2, 18, 12],
+  [16, 16, 18, 20, 24, 20, 18],
+  [12, 4, 4, 4, 4, 4, 14],
+  [0, 0, 26, 21, 21, 17, 17],
+  [0, 0, 22, 25, 17, 17, 17],
+  [0, 0, 14, 17, 17, 17, 14],
+  [0, 0, 30, 17, 30, 16, 16],
+  [0, 0, 13, 19, 15, 1, 1],
+  [0, 0, 22, 25, 16, 16, 16],
+  [0, 0, 14, 16, 14, 1, 30],
+  [8, 8, 28, 8, 8, 9, 6],
+  [0, 0, 17, 17, 17, 19, 13],
+  [0, 0, 17, 17, 17, 10, 4],
+  [0, 0, 17, 17, 21, 21, 10],
+  [0, 0, 17, 10, 4, 10, 17],
+  [0, 0, 17, 17, 15, 1, 14],
+  [0, 0, 31, 2, 4, 8, 31],
+  [2, 4, 4, 8, 4, 4, 2],
+  [4, 4, 4, 4, 4, 4, 4],
+  [8, 4, 4, 2, 4, 4, 8],
+  [0, 4, 2, 31, 2, 4, 0],
+];

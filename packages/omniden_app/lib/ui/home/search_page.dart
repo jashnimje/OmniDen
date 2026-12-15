@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/engine_calls.dart';
 import '../../state/device_features.dart';
 import '../../state/providers.dart';
+import '../../state/recents.dart';
 import '../automations/automations.dart';
 import '../design/automation_look.dart' show AutomationBadge;
 import '../design/design.dart';
@@ -24,10 +25,12 @@ import '../help/screen_help.dart';
 import '../tools/tool_providers.dart' show samplesProvider;
 import 'tile_look.dart' show phoneLine;
 
-/// 1.3: one box for search and commands. As the user types, the engine's
-/// reading of the line comes first ("Do it"), then the things, automations
-/// and settings whose names match, then suggestions. Enter runs the top
-/// result and says what happened.
+/// 1.3: one box for search and commands. Before anything is typed it shows
+/// the recent searches (with Clear), the devices and scenes opened lately,
+/// then suggestions. As the user types, the engine's reading of the line
+/// comes first ("Do it"), then the things, automations and settings whose
+/// names match, then suggestions. Enter runs the top result and says what
+/// happened. A search that was run or led somewhere is kept as recent.
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -89,9 +92,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return reply;
   }
 
+  /// Keeps what is typed as a recent search, when a result is opened or
+  /// the line is run.
+  void _remember() {
+    final text = _field.text.trim();
+    if (text.isNotEmpty) {
+      unawaited(ref.read(recentsProvider.notifier).searched(text));
+    }
+  }
+
+  void _openScene(BuildContext context, String id) {
+    noteOpened(context, RecentKind.scene, id);
+    openSceneEditor(context, id: id);
+  }
+
   Future<void> _submit(String text) async {
     if (text.trim().isEmpty) return;
     _debounce?.cancel();
+    _remember();
     final read = _readFor == text && _reading != null
         ? _reading!
         : await _interpret(text);
@@ -197,6 +215,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ? const <HelpTopic>[]
         : helpTopicsMatching(query).take(4).toList();
     final suggestions = _suggestions(devices, automations, drivers);
+    final recents = query.isEmpty
+        ? ref.watch(recentsProvider).value ?? const Recents()
+        : const Recents();
+    final allScenes = ref.watch(scenesProvider).value ?? const <Scene>[];
+    // Only what is still here: a removed device or scene drops out.
+    final opened = <Widget>[
+      for (final o in recents.opened)
+        ?_openedRow(context, o, devices, allScenes, drivers),
+    ];
     // A reading of what was typed before is not shown for what is typed
     // now, when the new text could not be read.
     final reading = _readFor == _field.text ? _reading : null;
@@ -221,146 +248,171 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return ListPage(
       key: const ValueKey('search-list'),
       title: 'Search',
-      search: TextField(
-        key: const ValueKey('command-bar'),
+      search: OmniSearchField(
+        fieldKey: const ValueKey('command-bar'),
         controller: _field,
         autofocus: true,
-        textInputAction: TextInputAction.go,
         onChanged: _changed,
         onSubmitted: _submit,
-        decoration: InputDecoration(
-          prefixIcon: Icon(
-            OmniIcons.chevron,
-            color: OmniPalette.of(context).muted,
-          ),
-          hintText: 'Search, or say what to do: desk lamp 50',
-        ),
+        hint: 'Search, or say what to do: desk lamp 50',
       ),
       children: (context) => [
+        if (recents.searches.isNotEmpty)
+          OmniSection(
+            key: const ValueKey('search-recent'),
+            title: 'Recent searches',
+            actionLabel: 'Clear',
+            onAction: () => ref.read(recentsProvider.notifier).clearSearches(),
+            children: [
+              OmniChipRow.wraps(
+                children: [
+                  for (final r in recents.searches)
+                    OmniFilterChip(
+                      key: ValueKey('recent-search-$r'),
+                      label: r,
+                      onTap: () => _fill(r),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        if (opened.isNotEmpty)
+          OmniSection(
+            key: const ValueKey('search-opened'),
+            title: 'Recently opened',
+            children: [OmniListGroup.collection(children: opened)],
+          ),
         if (_summary != null)
-          Padding(
-            padding: const EdgeInsets.only(top: OmniSpace.sm),
-            child: OmniBanner.info(
-              _summary!,
-              key: const ValueKey('command-summary'),
-            ),
+          OmniBanner.info(_summary!, key: const ValueKey('command-summary')),
+        if (showReading)
+          OmniSection(
+            title: 'Do it',
+            children: [
+              OmniCard(
+                key: const ValueKey('search-do-it'),
+                highlighted: runnable,
+                title: runnable ? '${reading['summary']}' : _askText(reading),
+                trailing: runnable
+                    ? Icon(
+                        OmniIcons.enter,
+                        size: OmniIconSize.control,
+                        color: OmniPalette.of(context).muted,
+                        semanticLabel: 'Press enter to run',
+                      )
+                    : null,
+                onTap: runnable ? () => _submit(_field.text) : null,
+                child: target == null
+                    ? null
+                    : Text(
+                        [
+                          shortDriverName(
+                            drivers[target.driver],
+                            target.driver,
+                          ),
+                          ?target.room,
+                        ].join(' · '),
+                        style: OmniText.captionOf(context),
+                      ),
+              ),
+            ],
           ),
-        if (showReading) ...[
-          const OmniSectionHeader('Do it'),
-          OmniCard(
-            key: const ValueKey('search-do-it'),
-            highlighted: runnable,
-            title: runnable ? '${reading['summary']}' : _askText(reading),
-            trailing: runnable
-                ? Icon(
-                    OmniIcons.enter,
-                    size: 18,
-                    color: OmniPalette.of(context).muted,
-                    semanticLabel: 'Press enter to run',
-                  )
-                : null,
-            onTap: runnable ? () => _submit(_field.text) : null,
-            child: target == null
-                ? null
-                : Text(
-                    [
-                      shortDriverName(drivers[target.driver], target.driver),
-                      ?target.room,
-                    ].join(' · '),
-                    style: OmniText.captionOf(context),
-                  ),
-          ),
-        ],
-        if (things.isNotEmpty) ...[
-          const OmniSectionHeader('Devices, places and tags'),
-          for (final d in things)
-            OmniListRow(
-              key: ValueKey('search-thing-${d.id}'),
-              icon: iconOf(d, drivers),
-              title: d.name,
-              subtitle: kindOf(d) == DeviceKind.phone
-                  ? phoneLine(d)
-                  : stateLine(d),
-              chevron: true,
-              onTap: () => openDevice(context, d.id),
-            ),
-        ],
+        if (things.isNotEmpty)
+          _section('Devices, places and tags', [
+            for (final d in things)
+              OmniListRow(
+                key: ValueKey('search-thing-${d.id}'),
+                icon: iconOf(d, drivers),
+                title: d.name,
+                subtitle: kindOf(d) == DeviceKind.phone
+                    ? phoneLine(d)
+                    : stateLine(d),
+                chevron: true,
+                onTap: () {
+                  _remember();
+                  openDevice(context, d.id);
+                },
+              ),
+          ]),
         if (matching.isNotEmpty ||
             scenes.isNotEmpty ||
-            automationPlaces.isNotEmpty) ...[
-          const OmniSectionHeader(_automationsHeading),
-          for (final p in automationPlaces) _placeRow(context, p),
-          for (final a in matching)
-            OmniListRow(
-              key: ValueKey('search-automation-${a.id}'),
-              // The automation's own look, as on its card.
-              leading: AutomationBadge(
-                icon: automationIconFor(a),
-                color: a.color,
-                size: 32,
+            automationPlaces.isNotEmpty)
+          _section(_automationsHeading, [
+            for (final p in automationPlaces) _placeRow(context, p),
+            for (final a in matching)
+              OmniListRow(
+                key: ValueKey('search-automation-${a.id}'),
+                // The automation's own look, as on its card.
+                leading: AutomationBadge(
+                  icon: automationIconFor(a),
+                  color: a.color,
+                  size: OmniIconSize.box,
+                ),
+                title: a.name,
+                subtitle: sentenceText(a.sentence),
+                chevron: true,
+                onTap: () {
+                  _remember();
+                  ref.read(shellControllerProvider).open(AutomationLink(a.id));
+                },
               ),
-              title: a.name,
-              subtitle: sentenceText(a.sentence),
-              chevron: true,
-              onTap: () =>
-                  ref.read(shellControllerProvider).open(AutomationLink(a.id)),
-            ),
-          for (final sc in scenes)
-            OmniListRow(
-              key: ValueKey('search-scene-${sc.id}'),
-              icon: sceneIconFor(sc.icon),
-              title: sc.name,
-              subtitle: 'Scene',
-              chevron: true,
-              onTap: () => openSceneEditor(context, id: sc.id),
-            ),
-        ],
+            for (final sc in scenes)
+              OmniListRow(
+                key: ValueKey('search-scene-${sc.id}'),
+                icon: sceneIconFor(sc.icon),
+                title: sc.name,
+                subtitle: 'Scene',
+                chevron: true,
+                onTap: () {
+                  _remember();
+                  _openScene(context, sc.id!);
+                },
+              ),
+          ]),
         for (final MapEntry(key: section, value: places)
-            in placesBySection.entries) ...[
-          OmniSectionHeader(section),
-          for (final p in places) _placeRow(context, p),
-        ],
-        if (parts.isNotEmpty) ...[
-          const OmniSectionHeader('Parts for a board'),
-          for (final part in parts)
-            OmniListRow(
-              key: ValueKey('search-part-${part.name}'),
-              icon: part.icon,
-              title: part.label,
-              subtitle: part.detail,
-              chevron: true,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => AddSensorPage(part: part),
+            in placesBySection.entries)
+          _section(section, [for (final p in places) _placeRow(context, p)]),
+        if (parts.isNotEmpty)
+          _section('Parts for a board', [
+            for (final part in parts)
+              OmniListRow(
+                key: ValueKey('search-part-${part.name}'),
+                icon: part.icon,
+                title: part.label,
+                subtitle: part.detail,
+                chevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AddSensorPage(part: part),
+                  ),
                 ),
               ),
-            ),
-        ],
-        if (samples.isNotEmpty) ...[
-          const OmniSectionHeader('Sample programs'),
-          for (final sample in samples)
-            OmniListRow(
-              key: ValueKey('search-sample-${sample.id}'),
-              icon: OmniIcons.board,
-              title: sample.title,
-              subtitle: sample.summary,
-              chevron: true,
-              onTap: () =>
-                  ref.read(shellControllerProvider).open(SampleLink(sample.id)),
-            ),
-        ],
-        if (topics.isNotEmpty) ...[
-          const OmniSectionHeader('Help'),
-          for (final t in topics)
-            OmniListRow(
-              key: ValueKey('search-help-${t.screen.name}-${t.heading}'),
-              icon: Symbols.help_rounded,
-              title: t.heading,
-              subtitle: t.title,
-              chevron: true,
-              onTap: () => showScreenHelp(context, t.screen),
-            ),
-        ],
+          ]),
+        if (samples.isNotEmpty)
+          _section('Sample programs', [
+            for (final sample in samples)
+              OmniListRow(
+                key: ValueKey('search-sample-${sample.id}'),
+                icon: OmniIcons.board,
+                title: sample.title,
+                subtitle: sample.summary,
+                chevron: true,
+                onTap: () => ref
+                    .read(shellControllerProvider)
+                    .open(SampleLink(sample.id)),
+              ),
+          ]),
+        if (topics.isNotEmpty)
+          _section('Help', [
+            for (final t in topics)
+              OmniListRow(
+                key: ValueKey('search-help-${t.screen.name}-${t.heading}'),
+                icon: Symbols.help_rounded,
+                title: t.heading,
+                subtitle: t.title,
+                chevron: true,
+                onTap: () => showScreenHelp(context, t.screen),
+              ),
+          ]),
         if (nothing)
           OmniEmptyState(
             key: const ValueKey('search-none'),
@@ -374,31 +426,75 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         // No commands to try under no results, so a search that found
         // nothing is not answered with something unrelated. With nothing
         // that answers to try, there is no heading either.
-        if (!nothing && suggestions.isNotEmpty) ...[
-          const OmniSectionHeader('Try'),
-          Wrap(
-            spacing: OmniSpace.sm,
-            runSpacing: OmniSpace.xs,
+        if (!nothing && suggestions.isNotEmpty)
+          OmniSection(
+            title: 'Try',
             children: [
-              for (final s in suggestions)
-                OmniFilterChip(
-                  key: ValueKey('try-$s'),
-                  label: s,
-                  onTap: () => _fill(s),
-                ),
+              OmniChipRow.wraps(
+                children: [
+                  for (final s in suggestions)
+                    OmniFilterChip(
+                      key: ValueKey('try-$s'),
+                      label: s,
+                      onTap: () => _fill(s),
+                    ),
+                ],
+              ),
             ],
           ),
-        ],
       ],
     );
   }
+
+  /// The row of a thing opened lately, or null when it is gone.
+  Widget? _openedRow(
+    BuildContext context,
+    RecentItem o,
+    List<DeviceView> devices,
+    List<Scene> scenes,
+    Map<String, Json> drivers,
+  ) {
+    switch (o.kind) {
+      case RecentKind.device:
+        final d = devices.where((d) => d.id == o.id).firstOrNull;
+        if (d == null) return null;
+        return OmniListRow(
+          key: ValueKey('recent-device-${d.id}'),
+          icon: iconOf(d, drivers),
+          title: d.name,
+          subtitle: kindOf(d) == DeviceKind.phone ? phoneLine(d) : stateLine(d),
+          chevron: true,
+          onTap: () => openDevice(context, d.id),
+        );
+      case RecentKind.scene:
+        final sc = scenes.where((sc) => sc.id == o.id).firstOrNull;
+        if (sc == null) return null;
+        return OmniListRow(
+          key: ValueKey('recent-scene-${sc.id}'),
+          icon: sceneIconFor(sc.icon),
+          title: sc.name,
+          subtitle: 'Scene',
+          chevron: true,
+          onTap: () => _openScene(context, o.id),
+        );
+    }
+  }
+
+  /// A section of results: its heading over one plain collection.
+  Widget _section(String title, List<Widget> rows) => OmniSection(
+    title: title,
+    children: [OmniListGroup.collection(children: rows)],
+  );
 
   Widget _placeRow(BuildContext context, SettingsPlace p) => OmniListRow(
     key: ValueKey('search-place-${p.title}'),
     icon: p.icon,
     title: p.title,
     chevron: true,
-    onTap: () => p.open(context, ref),
+    onTap: () {
+      _remember();
+      p.open(context, ref);
+    },
   );
 
   /// The quick commands the command bar documents (`<device> 50%`,
@@ -423,10 +519,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         .where((d) => category(d) == 'power' && d.hasPower && d.online)
         .firstOrNull;
     final run = automations.where((a) => a.enabled && a.approved).firstOrNull;
+    // In sentence case, with each name as the user wrote it.
+    String sentence(String s) =>
+        s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
     return [
-      if (light != null) '${light.name.toLowerCase()} 50%',
-      if (plug != null) '${plug.name.toLowerCase()} off',
-      if (run != null) 'run ${run.name.toLowerCase()}',
+      if (light != null) sentence('${light.name} 50%'),
+      if (plug != null) sentence('${plug.name} off'),
+      if (run != null) 'Run ${run.name}',
     ];
   }
 }

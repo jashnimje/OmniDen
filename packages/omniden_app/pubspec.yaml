@@ -21,6 +21,10 @@ dependencies:
   nfc_manager: ^4.3.0
   omniden_engine:
     path: ../omniden_engine
+  omniden_interp:
+    path: ../omniden_interp
+  omniden_sim:
+    path: ../omniden_sim
   path_provider: ^2.1.6
   share_plus: ^13.3.1
   universal_ble: ^3.4.2

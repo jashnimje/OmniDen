@@ -22,8 +22,8 @@ ThemeData omniTheme({
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(OmniRadii.button),
   );
-  const minTarget = Size(OmniSpace.target, OmniSpace.target);
-  const largeTarget = Size(OmniSpace.targetLarge, OmniSpace.targetLarge);
+  const minTarget = Size(OmniTarget.min, OmniTarget.min);
+  const largeTarget = Size(OmniTarget.primary, OmniTarget.primary);
   final bars = p.isDark ? omniSystemBars : omniSystemBarsLight;
   return ThemeData(
     brightness: p.brightness,
@@ -45,7 +45,7 @@ ThemeData omniTheme({
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: OmniText.pageTitle.copyWith(color: p.text),
+      titleTextStyle: OmniText.title.copyWith(color: p.text),
       iconTheme: IconThemeData(color: p.muted),
       actionsIconTheme: IconThemeData(color: p.muted),
       systemOverlayStyle: bars,
@@ -58,7 +58,7 @@ ThemeData omniTheme({
       elevation: 0,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => OmniText.navLabel.copyWith(
+        (states) => OmniText.labelSmall.copyWith(
           color: states.contains(WidgetState.selected) ? p.text : p.muted,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w600
@@ -78,11 +78,14 @@ ThemeData omniTheme({
       labelType: NavigationRailLabelType.all,
       selectedIconTheme: IconThemeData(color: p.text, size: 24),
       unselectedIconTheme: IconThemeData(color: p.muted, size: 24),
-      selectedLabelTextStyle: OmniText.navLabel.copyWith(
+      selectedLabelTextStyle: OmniText.labelSmall.copyWith(
         color: p.text,
         fontWeight: FontWeight.w600,
       ),
-      unselectedLabelTextStyle: OmniText.navLabel.copyWith(color: p.muted),
+      unselectedLabelTextStyle: OmniText.labelSmall.copyWith(
+        color: p.muted,
+        fontWeight: FontWeight.w400,
+      ),
     ),
     // The floating button keeps its shadow: it floats over the page.
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -128,10 +131,10 @@ ThemeData omniTheme({
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.disabled)
-            ? p.line.withValues(alpha: 0.5)
+            ? p.outline.withValues(alpha: 0.38)
             : states.contains(WidgetState.selected)
             ? p.accent
-            : p.muted,
+            : p.outline,
       ),
     ),
     sliderTheme: SliderThemeData(
@@ -155,7 +158,7 @@ ThemeData omniTheme({
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: p.text,
-        side: BorderSide(color: p.line),
+        side: BorderSide(color: p.outline),
         minimumSize: minTarget,
         shape: buttonShape,
         textStyle: OmniText.button,
@@ -179,11 +182,15 @@ ThemeData omniTheme({
       hintStyle: TextStyle(color: p.muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(OmniRadii.field),
-        borderSide: BorderSide(color: p.line),
+        borderSide: BorderSide(color: p.outline),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(OmniRadii.field),
-        borderSide: BorderSide(color: p.line),
+        borderSide: BorderSide(color: p.outline),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(OmniRadii.field),
+        borderSide: BorderSide(color: p.outline.withValues(alpha: 0.38)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(OmniRadii.field),
@@ -192,12 +199,17 @@ ThemeData omniTheme({
     ),
     chipTheme: ChipThemeData(
       backgroundColor: p.card,
-      selectedColor: p.accent,
-      side: BorderSide(color: p.line),
+      // Selected is the soft accent everywhere: the full accent is the one
+      // main action and an on state.
+      selectedColor: p.accentSoft,
+      secondarySelectedColor: p.accentSoft,
+      checkmarkColor: p.onAccentSoft,
+      side: BorderSide(color: p.outline),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(OmniRadii.chip),
       ),
-      labelStyle: TextStyle(fontSize: 14, color: p.text),
+      labelStyle: OmniText.label.copyWith(color: p.text),
+      secondaryLabelStyle: OmniText.label.copyWith(color: p.onAccentSoft),
     ),
     // Sheets keep the Material shadow: they float over the page.
     bottomSheetTheme: BottomSheetThemeData(
@@ -219,7 +231,7 @@ ThemeData omniTheme({
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: p.raised,
-      contentTextStyle: TextStyle(color: p.text, fontSize: 14),
+      contentTextStyle: OmniText.bodyMedium.copyWith(color: p.text),
       actionTextColor: p.accent,
       behavior: SnackBarBehavior.floating,
     ),
@@ -230,7 +242,7 @@ ThemeData omniTheme({
           Radius.circular(OmniRadii.tooltip),
         ),
       ),
-      textStyle: TextStyle(color: p.text, fontSize: 14),
+      textStyle: OmniText.bodyMedium.copyWith(color: p.text),
     ),
   );
 }
@@ -264,8 +276,8 @@ ColorScheme omniColorScheme(OmniPalette p) => ColorScheme(
   surfaceContainer: p.card,
   surfaceContainerHigh: p.raised,
   surfaceContainerHighest: p.highest,
-  outline: p.muted,
-  outlineVariant: p.line,
+  outline: p.outline,
+  outlineVariant: p.outlineVariant,
   inverseSurface: p.text,
   onInverseSurface: p.background,
   inversePrimary: p.accentSoft,
@@ -281,19 +293,18 @@ TextTheme omniTextTheme(OmniPalette p) {
   TextStyle on(TextStyle s) => s.copyWith(color: p.text);
   TextStyle quiet(TextStyle s) => s.copyWith(color: p.muted);
   return TextTheme(
-    displaySmall: on(OmniText.displaySmall),
-    headlineLarge: on(OmniText.headlineLarge),
-    headlineMedium: on(OmniText.headlineMedium),
-    headlineSmall: on(OmniText.headlineSmall),
-    titleLarge: on(OmniText.titleLarge),
-    titleMedium: on(OmniText.titleMedium),
-    titleSmall: on(OmniText.titleSmall),
-    bodyLarge: on(OmniText.body),
-    bodyMedium: on(OmniText.body),
-    bodySmall: quiet(OmniText.caption),
+    displaySmall: on(OmniText.display),
+    headlineLarge: on(OmniText.headline),
+    headlineMedium: on(OmniText.reading),
+    titleLarge: on(OmniText.title),
+    titleMedium: on(OmniText.bodyStrong),
+    titleSmall: on(OmniText.label),
+    bodyLarge: on(OmniText.bodyLarge),
+    bodyMedium: on(OmniText.bodyLarge),
+    bodySmall: quiet(OmniText.bodyMedium),
     labelLarge: on(OmniText.label),
-    labelMedium: on(OmniText.labelMedium),
-    labelSmall: quiet(OmniText.navLabel),
+    labelMedium: on(OmniText.labelSmall),
+    labelSmall: quiet(OmniText.labelSmall),
   );
 }
 

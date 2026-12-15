@@ -129,22 +129,16 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
     return ListPage(
       key: const ValueKey('logbook-page'),
       title: 'Logbook',
-      filters: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final (i, f) in logbookFilters.indexed)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: OmniSpace.sm),
-                child: OmniFilterChip(
-                  key: ValueKey('logbook-filter-$i'),
-                  label: f.label,
-                  selected: i == _filter,
-                  onTap: () => _pick(i),
-                ),
-              ),
-          ],
-        ),
+      filters: OmniChipRow(
+        children: [
+          for (final (i, f) in logbookFilters.indexed)
+            OmniFilterChip(
+              key: ValueKey('logbook-filter-$i'),
+              label: f.label,
+              selected: i == _filter,
+              onTap: () => _pick(i),
+            ),
+        ],
       ),
       state: _error != null && entries == null
           ? OmniLoad.error(_error!, () => _read(again: true))
@@ -161,22 +155,20 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
         compact: _filter != 0,
       ),
       children: (context) {
-        final rows = <Widget>[];
-        String? day;
+        // One section a day, its entries one plain collection.
+        final days = <(String, List<Widget>)>[];
         final list = entries ?? const <LogbookEntry>[];
         for (final (i, e) in list.indexed) {
           final heading = logbookDay(e.at);
-          if (heading != day) {
-            day = heading;
-            rows.add(OmniSectionHeader(heading));
+          if (days.isEmpty || days.last.$1 != heading) {
+            days.add((heading, []));
           }
-          rows.add(
+          days.last.$2.add(
             OmniListRow(
               key: ValueKey('logbook-$i'),
               icon: _iconOf(e.kind),
               title: e.title,
               subtitle: e.text,
-              subtitleLines: 2,
               value: clock(e.at, hour12: hour12),
               valueColor: e.failed ? palette.bad : palette.muted,
               dot: e.failed ? StatusKind.problem : null,
@@ -185,6 +177,13 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
             ),
           );
         }
+        final rows = <Widget>[
+          for (final (heading, entries) in days)
+            OmniSection(
+              title: heading,
+              children: [OmniListGroup.collection(children: entries)],
+            ),
+        ];
         if (_next != null) {
           rows.add(
             Align(

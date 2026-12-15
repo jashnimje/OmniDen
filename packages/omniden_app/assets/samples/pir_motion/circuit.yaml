@@ -1,0 +1,11 @@
+# A button and a 10k pull-down stand in for the motion sensor's output: hold the button for motion.
+format: 1
+title: Motion sensor
+board: uno
+parts:
+  - {id: motion, kind: button, label: Motion}
+  - {id: r1, kind: resistor, label: 10k, props: {ohms: 10000}}
+nets:
+  - [board.5V, motion.a]
+  - [motion.b, board.D2, r1.a]
+  - [r1.b, board.GND]

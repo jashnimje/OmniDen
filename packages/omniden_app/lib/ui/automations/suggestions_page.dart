@@ -74,14 +74,11 @@ class SuggestionsPage extends ConsumerWidget {
         error: 'The suggestions did not load.',
       ),
       banners: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: OmniSpace.md),
-          child: Text(
-            'From the last four weeks of what you turned on and off '
-            'yourself. Make it opens the automation to check before it is '
-            'saved.',
-            style: OmniText.captionOf(context),
-          ),
+        Text(
+          'From the last four weeks of what you turned on and off '
+          'yourself. Make it opens the automation to check before it is '
+          'saved.',
+          style: OmniText.captionOf(context),
         ),
       ],
       empty: const OmniEmptyState(

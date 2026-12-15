@@ -17,7 +17,7 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Writes a UF2 to the drive a Raspberry Pi Pico W shows while BOOTSEL is
+ * Writes a UF2 to the drive a Pico W shows while BOOTSEL is
  * held, plugged in through a USB OTG adapter, on omniden/uf2_drive:
  * "find" looks for a mounted removable drive named RPI-RP2, "pick" opens
  * the folder picker (ACTION_OPEN_DOCUMENT_TREE) at that drive and says

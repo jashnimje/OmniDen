@@ -2,16 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
+import '../../api/ir_calls.dart';
+import '../../api/media_calls.dart';
+import '../../api/smart_home_calls.dart';
 import '../../api/tv_calls.dart';
 import '../../state/providers.dart';
+import '../../state/recents.dart' show RecentKind, noteOpened;
 import '../boards/board_page.dart' show BoardPage;
 import '../design/design.dart';
+import '../ir/ir_remote_page.dart' show IrRemotePage;
+import '../media/library/library_page.dart' show LibraryPage;
+import '../media/sonos_page.dart' show SonosPage;
 import '../shell/links.dart';
 import '../tags/tag_page.dart' show TagPage;
 import '../tv/tv_page.dart';
+import '../wled/wled_calls.dart';
+import '../wled/wled_page.dart' show WledPage;
 import 'device_page.dart';
 import 'device_text.dart';
 import 'sensor_page.dart';
+import 'weather_page.dart' show WeatherPage;
 
 /// Opens a device's page on top of the tab it was tapped in. With
 /// [source] (the tile's context) the page grows out of the tile.
@@ -19,16 +29,21 @@ Future<void> openDevice(
   BuildContext context,
   String id, {
   BuildContext? source,
-}) => OmniContainerRoute.open<void>(
-  context,
-  source: source,
-  settings: RouteSettings(name: DeviceLink(id).location),
-  builder: (_) => DeviceRoute(id: id),
-);
+}) {
+  noteOpened(context, RecentKind.device, id);
+  return OmniContainerRoute.open<void>(
+    context,
+    source: source,
+    settings: RouteSettings(name: DeviceLink(id).location),
+    builder: (_) => DeviceRoute(id: id),
+  );
+}
 
 /// The page a device gets: the Android device page for a TV or another
-/// phone, the board page for a board, the tag page for an NFC tag, the
-/// sensor page for a thing that only reports, the device page otherwise.
+/// phone, its own page for a speaker with groups, an LED strip, an IR
+/// remote, a media server and the weather, the board page for a board,
+/// the tag page for an NFC tag, the sensor page for a thing that only
+/// reports, the device page otherwise.
 class DeviceRoute extends ConsumerWidget {
   const DeviceRoute({super.key, required this.id});
 
@@ -41,6 +56,14 @@ class DeviceRoute extends ConsumerWidget {
     if (json == null) return DeviceGone(loading: devices.isLoading);
     final d = DeviceView(json);
     if (TvCalls.isPhone(json)) return TvPage(id: id, name: d.name, phone: true);
+    final driver = d.driver;
+    if (driver == MediaCalls.speakerDriver) return SonosPage(id: id);
+    if (MediaCalls.serverDrivers.contains(driver)) {
+      return LibraryPage(id: id, name: d.name);
+    }
+    if (driver == WledCalls.driver) return WledPage(id: id);
+    if (driver == IrCalls.driver) return IrRemotePage(id: id);
+    if (driver == SmartHomeCalls.weatherDriver) return WeatherPage(id: id);
     return switch (kindOf(d)) {
       DeviceKind.tv => TvPage(id: id, name: d.name),
       DeviceKind.board => BoardPage(id: id),

@@ -40,8 +40,6 @@ class _CapabilityControlState extends ConsumerState<CapabilityControl> {
 
   /// What a switch the device does not report was last set to here.
   bool? _sent;
-  final _text = TextEditingController();
-
   Json get cap => widget.capability;
   String get deviceId => widget.device['id'] as String;
   String get id => cap['id'] as String;
@@ -76,48 +74,60 @@ class _CapabilityControlState extends ConsumerState<CapabilityControl> {
   }
 
   @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final label = Text('${cap['label']}');
     final key = ValueKey('$deviceId.$id');
     final known = cap['stateKey'] != null && state.containsKey(cap['stateKey']);
     switch (cap['type']) {
       case 'toggle':
-        // A switch like every other. One the device never reports shows
-        // what was last set here. A phone's switches are the same: Android
-        // tells no app whether the torch is on, so until it is set from
-        // Omni Den it says so rather than "Not read yet", which no read
-        // would ever change.
+        // A switch when its state is known. One the device does not
+        // report, or has not reported yet, gets Turn on and Turn off: a
+        // switch would show off for a state nobody read. A phone's switches
+        // are the same: Android tells no app whether the torch is on, so
+        // the row says so rather than "Not read yet", which no read would
+        // ever change, and then what was last set here.
         final name = '${cap['label']}';
         final readable =
             cap['stateKey'] != null && widget.device['driver'] != 'phone';
-        final on = known ? current == true : _sent ?? false;
+        Future<void> set(bool v) async {
+          if (await _invoke({'value': v}) && mounted) {
+            setState(() => _sent = v);
+          }
+        }
+
+        if (known) {
+          return OmniSwitchRow(
+            key: key,
+            icon: actionIconOf(cap),
+            title: name,
+            value: current == true,
+            switchKey: ValueKey('switch-$deviceId.$id'),
+            onChanged: set,
+          );
+        }
         return OmniListRow(
           key: key,
           icon: actionIconOf(cap),
           title: name,
-          subtitle: known
-              ? null
-              : !readable
+          subtitle: !readable
               ? (_sent == null
                     ? 'It does not report whether it is on'
                     : 'Last set ${_sent! ? 'on' : 'off'} here')
               : 'Not read yet',
-          trailing: Switch(
-            key: ValueKey('switch-$deviceId.$id'),
-            value: on,
-            onChanged: (v) async {
-              if (await _invoke({'value': v}) && mounted) {
-                setState(() => _sent = v);
-              }
-            },
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                key: ValueKey('turn-on-$deviceId.$id'),
+                onPressed: () => set(true),
+                child: const Text('Turn on'),
+              ),
+              TextButton(
+                key: ValueKey('turn-off-$deviceId.$id'),
+                onPressed: () => set(false),
+                child: const Text('Turn off'),
+              ),
+            ],
           ),
-          semanticLabel: name,
         );
       case 'level' || 'color_temp':
         final min = (valueParam['min'] as num? ?? 0).toDouble();
@@ -126,34 +136,21 @@ class _CapabilityControlState extends ConsumerState<CapabilityControl> {
         final shown =
             _dragging ?? (current is num ? (current! as num).toDouble() : null);
         final value = (shown ?? min).clamp(min, max);
-        return Row(
+        // Unread, it says so rather than showing the minimum as read.
+        return OmniLabelledSlider(
           key: key,
-          children: [
-            SizedBox(width: 110, child: label),
-            Expanded(
-              child: Slider(
-                min: min,
-                max: max,
-                value: value,
-                label: '${value.round()}$unit',
-                semanticFormatterCallback: (v) => '${v.round()}$unit',
-                divisions: (max - min).round().clamp(1, 100),
-                onChanged: (v) => setState(() => _dragging = v),
-                onChangeEnd: (v) async {
-                  await _invoke({'value': v.round()});
-                  if (mounted) setState(() => _dragging = null);
-                },
-              ),
-            ),
-            SizedBox(
-              width: 56,
-              child: Text(
-                shown == null ? '-' : '${shown.round()}$unit',
-                key: ValueKey('level-$deviceId.$id'),
-                textAlign: TextAlign.end,
-              ),
-            ),
-          ],
+          label: '${cap['label']}',
+          min: min,
+          max: max,
+          step: 1,
+          value: value,
+          format: (v) =>
+              shown == null && _dragging == null ? '-' : '${v.round()}$unit',
+          onChanged: (v) => setState(() => _dragging = v),
+          onChangeEnd: (v) async {
+            await _invoke({'value': v.round()});
+            if (mounted) setState(() => _dragging = null);
+          },
         );
       case 'color_rgb':
         return ColourSwatches(key: key, onPick: _invoke);
@@ -202,52 +199,39 @@ class _CapabilityControlState extends ConsumerState<CapabilityControl> {
           onTap: () => _invoke(const {}),
         );
       case 'dpad_remote':
-        final keys = (valueParam['values'] as List? ?? const []).cast<String>();
-        return Wrap(
+        return _Remote(
           key: key,
-          spacing: 6,
-          children: [
-            for (final k in keys)
-              OutlinedButton(
-                onPressed: () => _invoke({'value': k}),
-                child: Text(k),
-              ),
-          ],
+          keys: (valueParam['values'] as List? ?? const []).cast<String>(),
+          deviceId: deviceId,
+          capabilityId: id,
+          send: (k) => _invoke({'value': k}),
         );
       case 'text_command':
-        return Row(
+        return OmniSendField(
           key: key,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _text,
-                decoration: InputDecoration(labelText: cap['label'] as String),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(OmniIcons.enter),
-              tooltip: 'Send',
-              onPressed: () {
-                if (_text.text.isNotEmpty) _invoke({'value': _text.text});
-              },
-            ),
-          ],
+          label: '${cap['label']}',
+          fieldKey: ValueKey('text-$deviceId.$id'),
+          sendKey: ValueKey('text-send-$deviceId.$id'),
+          onSend: (text) => _invoke({'value': text}),
         );
       case 'sensor':
         final value = current;
-        return ListTile(
+        return OmniListRow(
           key: key,
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          title: label,
-          trailing: Text(
-            value == null
-                ? '-'
-                : value is bool
-                ? (value ? 'on' : 'off')
-                : '$value${valueParam['unit'] ?? ''}',
-            key: ValueKey('sensor-$deviceId.$id'),
-          ),
+          icon: OmniIcons.forCapability('sensor'),
+          title: '${cap['label']}',
+          subtitle: value == null ? 'Not read yet' : null,
+          trailing: value == null
+              ? null
+              : Text(
+                  value is bool
+                      ? (value ? 'On' : 'Off')
+                      : '$value${valueParam['unit'] ?? ''}',
+                  key: ValueKey('sensor-$deviceId.$id'),
+                  style: OmniText.bodyMedium.tabular.copyWith(
+                    color: OmniPalette.of(context).text,
+                  ),
+                ),
         );
       case 'event':
         return OmniListRow(
@@ -256,12 +240,10 @@ class _CapabilityControlState extends ConsumerState<CapabilityControl> {
           title: '${cap['label']}',
         );
       default:
-        return ListTile(
+        return OmniListRow(
           key: key,
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          title: label,
-          subtitle: const Text('Not supported in the app yet'),
+          title: '${cap['label']}',
+          subtitle: 'Not supported in the app yet',
         );
     }
   }
@@ -372,7 +354,7 @@ class _ParamsFormState extends State<ParamsForm> {
     final values = _values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: omniFlow(context, [
         if (widget.heading)
           Padding(
             padding: const EdgeInsets.only(top: OmniSpace.sm),
@@ -402,27 +384,25 @@ class _ParamsFormState extends State<ParamsForm> {
                   });
                 },
               ),
-            TextField(
-              key: ValueKey('param-${e.key}'),
+            OmniTextField(
+              fieldKey: ValueKey('param-${e.key}'),
               controller: c,
-              keyboardType: e.value['type'] == 'number'
-                  ? TextInputType.number
-                  : TextInputType.text,
-              decoration: InputDecoration(
-                labelText: e.value['optional'] == true
-                    ? '${ParamControls.labelOf(e.key)} (optional)'
-                    : ParamControls.labelOf(e.key),
-                helperText: _rangeHelp(e.value),
-                errorText: switch (num.tryParse(c.text.trim())) {
-                  final n? when _outOfRange(e.value, n) =>
-                    'Must be ${_rangeHelp(e.value)}',
-                  null
-                      when e.value['type'] == 'number' &&
-                          c.text.trim().isNotEmpty =>
-                    'Must be a number',
-                  _ => null,
-                },
-              ),
+              kind: e.value['type'] == 'number'
+                  ? OmniFieldKind.number
+                  : OmniFieldKind.text,
+              label: e.value['optional'] == true
+                  ? '${ParamControls.labelOf(e.key)} (optional)'
+                  : ParamControls.labelOf(e.key),
+              helper: _rangeHelp(e.value),
+              error: switch (num.tryParse(c.text.trim())) {
+                final n? when _outOfRange(e.value, n) =>
+                  'Must be ${_rangeHelp(e.value)}',
+                null
+                    when e.value['type'] == 'number' &&
+                        c.text.trim().isNotEmpty =>
+                  'Must be a number',
+                _ => null,
+              },
               onChanged: (_) => setState(() {}),
             ),
           ] else if (e.value['values'] case final List options)
@@ -450,13 +430,12 @@ class _ParamsFormState extends State<ParamsForm> {
               value: _choice[e.key] == true,
               onChanged: (v) => setState(() => _choice[e.key] = v),
             ),
-        const SizedBox(height: OmniSpace.md),
         OmniButton(
           key: ValueKey('params-run-${widget.label}'),
           label: widget.submitLabel ?? widget.label,
           onPressed: values == null ? null : () => widget.onSubmit(values),
         ),
-      ],
+      ]),
     );
   }
 }
@@ -499,3 +478,102 @@ String _words(String key) {
       ? key
       : '${spaced[0].toUpperCase()}${spaced.substring(1)}';
 }
+
+/// A remote's keys from its capability, as the engine names them: the
+/// arrows and OK ("ok", "Select") on the D-pad, the keys with a clear
+/// icon (back, home, menu, play) as icons, and any other key in words.
+/// The key sent is always the engine's own name.
+class _Remote extends StatelessWidget {
+  const _Remote({
+    super.key,
+    required this.keys,
+    required this.deviceId,
+    required this.capabilityId,
+    required this.send,
+  });
+
+  final List<String> keys;
+  final String deviceId;
+  final String capabilityId;
+  final Future<bool> Function(String key) send;
+
+  static const _pad = {
+    'up': OmniDPadKey.up,
+    'down': OmniDPadKey.down,
+    'left': OmniDPadKey.left,
+    'right': OmniDPadKey.right,
+    'ok': OmniDPadKey.ok,
+    'select': OmniDPadKey.ok,
+    'enter': OmniDPadKey.ok,
+  };
+
+  static final _icons = <String, (IconData, String)>{
+    'back': (Symbols.arrow_back_rounded, 'Back'),
+    'home': (OmniIcons.home, 'Home'),
+    'menu': (Symbols.menu_rounded, 'Menu'),
+    'contextmenu': (Symbols.menu_rounded, 'Menu'),
+    'info': (OmniIcons.info, 'Info'),
+    'play_pause': (Symbols.play_pause_rounded, 'Play or pause'),
+    'playpause': (Symbols.play_pause_rounded, 'Play or pause'),
+    'mute': (Symbols.volume_off_rounded, 'Mute'),
+    'power': (OmniIcons.power, 'Power'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = <OmniDPadKey, String>{
+      for (final k in keys) ?_pad[k.toLowerCase()]: k,
+    };
+    final rest = [
+      for (final k in keys)
+        if (!_pad.containsKey(k.toLowerCase())) k,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (pad.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: OmniGap.item),
+            child: OmniDPad(
+              keys: {
+                for (final p in pad.keys)
+                  p: ValueKey('remote-$deviceId.$capabilityId.${pad[p]}'),
+              },
+              onPress: (p, {long = false}) {
+                if (pad[p] case final name?) send(name);
+              },
+            ),
+          ),
+        if (rest.isNotEmpty)
+          Padding(
+            // Clear of the next control, which the page places by hand.
+            padding: const EdgeInsets.only(bottom: OmniGap.item),
+            child: OmniRemoteKeyGrid(
+              columns: rest.length < 3 ? rest.length : 3,
+              children: [
+                for (final k in rest)
+                  if (_icons[k.toLowerCase()] case (final icon, final label))
+                    OmniRemoteKey(
+                      key: ValueKey('remote-$deviceId.$capabilityId.$k'),
+                      label: label,
+                      icon: icon,
+                      onTap: () => send(k),
+                    )
+                  else
+                    OmniRemoteKey(
+                      key: ValueKey('remote-$deviceId.$capabilityId.$k'),
+                      label: keyWords(k),
+                      text: keyWords(k),
+                      onTap: () => send(k),
+                    ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A key name as words: `channel_up` and `ChannelUp` read "Channel up".
+String keyWords(String key) => _words(key);

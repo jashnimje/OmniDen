@@ -372,16 +372,17 @@ class _IrAddPageState extends ConsumerState<IrAddPage> {
   }
 
   List<Widget> _nameIt() => [
-    TextField(
-      key: const ValueKey('ir-name'),
+    OmniTextField(
+      label: 'Name',
+      fieldKey: const ValueKey('ir-name'),
       controller: _name,
-      decoration: const InputDecoration(labelText: 'Name'),
+      textCapitalization: TextCapitalization.sentences,
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('ir-room'),
+    OmniTextField(
+      label: 'Room (optional)',
+      fieldKey: const ValueKey('ir-room'),
       controller: _room,
-      decoration: const InputDecoration(labelText: 'Room (optional)'),
+      textCapitalization: TextCapitalization.sentences,
     ),
   ];
 }

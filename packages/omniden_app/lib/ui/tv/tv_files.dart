@@ -694,8 +694,8 @@ class _TvFilesTabState extends ConsumerState<TvFilesTab> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 20, color: color),
-                  const SizedBox(height: OmniSpace.xs / 2),
+                  Icon(icon, size: OmniIconSize.control, color: color),
+                  const SizedBox(height: OmniGap.text),
                   Text(label, style: OmniText.caption.copyWith(color: color)),
                 ],
               ),
@@ -794,6 +794,7 @@ class _Breadcrumbs extends StatelessWidget {
         crumbs.add(at);
       }
     }
+    final last = crumbs.length - 1;
     // Reversed so a deep path keeps its last folder in view, and shrink
     // wrapped so a short one still starts at the left.
     return SizedBox(
@@ -813,7 +814,7 @@ class _Breadcrumbs extends StatelessWidget {
                   if (i > 0)
                     Icon(
                       OmniIcons.chevron,
-                      size: 16,
+                      size: OmniIconSize.inline,
                       color: OmniPalette.of(context).muted,
                     ),
                   TextButton(
@@ -826,19 +827,18 @@ class _Breadcrumbs extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                         horizontal: OmniSpace.sm,
                       ),
-                      foregroundColor: i == crumbs.length - 1
+                      foregroundColor: i == last
                           ? OmniPalette.of(context).text
                           : OmniPalette.of(context).muted,
-                      disabledForegroundColor: i == crumbs.length - 1
+                      disabledForegroundColor: i == last
                           ? OmniPalette.of(context).text
                           : OmniPalette.of(context).muted,
-                      textStyle: OmniText.caption.copyWith(
-                        fontWeight: i == crumbs.length - 1
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
+                      // The folder it is in reads strongest.
+                      textStyle: i == last
+                          ? OmniText.label
+                          : OmniText.bodyMedium,
                     ),
-                    onPressed: onOpen == null || i == crumbs.length - 1
+                    onPressed: onOpen == null || i == last
                         ? null
                         : () => onOpen!(target),
                     child: Text(_crumbLabel(target, phone: phone)),

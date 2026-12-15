@@ -38,8 +38,8 @@ class HomeRunsOnRow extends ConsumerWidget {
         HomeMode.phone when stopped => 'This phone · the hub is stopped',
         HomeMode.phone => 'This phone',
         HomeMode.hub when link != null && !link.connected =>
-          'Mac mini hub · not reachable',
-        HomeMode.hub => 'Mac mini hub · ${settings?.host ?? ''}',
+          'Hub computer · not reachable',
+        HomeMode.hub => 'Hub computer · ${settings?.host ?? ''}',
       },
       dot: stopped || (hub && link != null && !link.connected)
           ? StatusKind.warning
@@ -54,8 +54,8 @@ class HomeRunsOnRow extends ConsumerWidget {
 
 /// Settings, Home runs on: the one place for what runs the home. On this
 /// phone, whether its hub runs, with Start and Stop, and the way to move
-/// the home to a Mac mini. On a Mac mini, how the link stands, or move the
-/// home back to this phone.
+/// the home to a computer at home. On a hub computer, how the link stands,
+/// or move the home back to this phone.
 class HubPage extends ConsumerWidget {
   const HubPage({super.key});
 
@@ -79,12 +79,12 @@ class HubPage extends ConsumerWidget {
   }
 }
 
-/// The steps that move the home to a Mac mini hub, a task opened from
+/// The steps that move the home to a hub computer, a task opened from
 /// Home runs on or from an empty home, left with the cross.
 class HubSetupPage extends StatelessWidget {
   const HubSetupPage({super.key});
 
-  static const title = 'Home runs on a Mac mini';
+  static const title = 'Home runs on a computer';
 
   @override
   Widget build(BuildContext context) => const _HubSetup();
@@ -162,13 +162,13 @@ class _PhoneHub extends ConsumerWidget {
               }
             },
           ),
-        const OmniSectionHeader('A Mac mini instead'),
+        const OmniSectionHeader('A computer instead'),
         OmniListRow(
           key: const ValueKey('hub-connect'),
           icon: OmniIcons.computer,
-          title: 'Home runs on a Mac mini',
+          title: HubSetupPage.title,
           subtitle:
-              'A Mac mini runs the home for every phone, with this one as '
+              'A computer at home runs it for every phone, with this one as '
               'its screen and sensors',
           subtitleLines: 2,
           chevron: true,
@@ -201,7 +201,7 @@ class _HubStatus extends ConsumerWidget {
       hero: OmniHeroCard(
         key: const ValueKey('hub-status-hero'),
         title: switch (link?.state) {
-          HubLinkState.connected => 'Connected to the Mac mini hub',
+          HubLinkState.connected => 'Connected to your hub',
           HubLinkState.versionMismatch => 'The hub and app versions differ',
           HubLinkState.unreachable => 'Hub not reachable',
           _ => 'Connecting to the hub',
@@ -323,8 +323,8 @@ class _HubStatus extends ConsumerWidget {
       body: connected
           ? 'This phone stops using the hub and runs its own home again, '
                 'starting from a copy of the hub\'s home. Keys and pairings '
-                'stay on the Mac mini, so devices that need them ask again. '
-                'The hub keeps running for other phones.'
+                'stay on the hub computer, so devices that need them ask '
+                'again. The hub keeps running for other phones.'
           : 'The hub is not reachable, so this phone goes back to the home '
                 'it had before it used the hub. Changes made on the hub '
                 'since then are not on it.',
@@ -427,7 +427,8 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
         setState(
           () => _problem =
               'Nothing answered at ${settings.host}:${settings.port}. Check '
-              'the address, and that Remote Login is on for the Mac mini.',
+              'the address, and that the hub computer lets in SSH (Remote '
+              'Login on macOS).',
         );
       }
     } finally {
@@ -456,10 +457,10 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
               e.appVersion ?? '',
             ),
             'not_allowed' =>
-              'The Mac mini did not let this phone in. Go back, run the '
+              'The hub computer did not let this phone in. Go back, run the '
                   'allow line on it, then check again.',
             'host_key' =>
-              'The Mac mini offered a different host key just now. Check '
+              'The hub computer offered a different host key just now. Check '
                   'the fingerprint again.',
             _ =>
               'The hub did not answer: ${asSentence(e.message)} Check the '
@@ -470,7 +471,7 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
       return;
     }
     await switchToHub(ref, settings, hostKey: offered);
-    showMessage('Switching to the Mac mini hub');
+    showMessage('Switching to your hub');
     if (!mounted) return;
     setState(() => _busy = false);
     await Navigator.of(context).maybePop();
@@ -498,14 +499,14 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
         heading: switch (_step) {
           1 => 'Find the hub',
           2 => 'Let this phone in',
-          _ => 'Check it is your Mac mini',
+          _ => 'Check it is your hub',
         },
         why: switch (_step) {
           1 =>
-            'The phone and the Mac mini need to be on the same Wi-Fi, or '
-                'on Tailscale.',
-          2 => 'The Mac mini lets in only the phones you allow.',
-          _ => 'So this phone talks to your Mac mini and nothing else.',
+            'The phone and the hub computer need to be on the same Wi-Fi, '
+                'or on one private network (a VPN).',
+          2 => 'Your hub lets in only the phones you allow.',
+          _ => 'So this phone talks to your hub and nothing else.',
         },
         banners: [
           if (_problem case final problem?)
@@ -534,8 +535,8 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
         },
         missing: switch (_step) {
           1 =>
-            'Type the Mac mini address, your user name and a name for this '
-                'phone.',
+            'Type the hub computer\'s address, your user name and a name '
+                'for this phone.',
           2 => 'Give this phone a name first.',
           _ => null,
         },
@@ -552,7 +553,7 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
     const OmniHeroCard(
       title: 'This phone runs the home',
       subtitle:
-          'Or a Mac mini can run it for every phone in the house, with '
+          'Or a computer at home can run it for every phone in the house, with '
           'this phone as its screen and its sensors.',
       tone: HeroTone.plain,
     ),
@@ -576,50 +577,41 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
       const OmniEmptyState(
         key: ValueKey('hub-none-found'),
         icon: OmniIcons.computer,
-        title: 'No Mac was found',
+        title: 'No hub computer was found',
         message:
-            'Type its address below. It is in System Settings, General, '
-            'Sharing, Remote Login.',
+            'Type its address below. On macOS it is in System Settings, '
+            'General, Sharing, Remote Login.',
         compact: true,
       ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('hub-host'),
+    OmniTextField(
+      fieldKey: const ValueKey('hub-host'),
       controller: _host,
       keyboardType: TextInputType.url,
       autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'Mac mini address',
-        helperText: 'Like mac-mini.local, an IP, or its Tailscale name',
-      ),
+      label: 'Hub computer address',
+      helper: 'Like den.local, an IP, or its name on your VPN',
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('hub-port'),
+    OmniTextField(
+      fieldKey: const ValueKey('hub-port'),
       controller: _port,
+      kind: OmniFieldKind.number,
       keyboardType: TextInputType.number,
-      decoration: const InputDecoration(labelText: 'SSH port'),
+      label: 'SSH port',
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('hub-user'),
+    OmniTextField(
+      fieldKey: const ValueKey('hub-user'),
       controller: _user,
       autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'Your user name on the Mac mini',
-      ),
+      label: 'Your user name on the hub computer',
     ),
-    const SizedBox(height: OmniSpace.md),
-    TextField(
-      key: const ValueKey('hub-phone'),
+    OmniTextField(
+      fieldKey: const ValueKey('hub-phone'),
       controller: _phone,
       autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'A name for this phone',
-        helperText:
-            'Starts with a letter, then letters, digits or _, like '
-            'jade_pixel',
-      ),
+      label: 'A name for this phone',
+      helper:
+          'Starts with a letter, then letters, digits or _, like '
+          'jade_phone',
     ),
   ];
 
@@ -632,7 +624,7 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
       )
     else ...[
       Text(
-        'Run this on the Mac mini, in Terminal:',
+        'Run this in a terminal on the hub computer:',
         style: OmniText.captionOf(context),
       ),
       const SizedBox(height: OmniSpace.sm),
@@ -660,11 +652,15 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
   List<Widget> _checkStep(String? offered, String? fingerprint) => [
     if (offered == null)
       const Text(
-        'Connect asks the Mac mini for its key, so you can check it first.',
+        'Connect asks the hub computer for its key, so you can check it '
+        'first.',
         style: OmniText.body,
       )
     else ...[
-      Text('The Mac mini says its key is:', style: OmniText.captionOf(context)),
+      Text(
+        'The hub computer says its key is:',
+        style: OmniText.captionOf(context),
+      ),
       const SizedBox(height: OmniSpace.sm),
       SelectableText(
         fingerprint ?? offered,
@@ -673,7 +669,8 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
       ),
       const SizedBox(height: OmniSpace.sm),
       const Text(
-        'Run omni hub fingerprint on the Mac mini. Does it show the same?',
+        'Run omni hub fingerprint on the hub computer. Does it show the '
+        'same?',
         style: OmniText.body,
       ),
       const SizedBox(height: OmniSpace.md),
@@ -686,7 +683,7 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
                 _offered = null;
                 _problem =
                     'Something else answered at that address. Do not '
-                    'connect. Check the address is the Mac mini.';
+                    'connect. Check the address is your hub computer.';
               }),
       ),
     ],

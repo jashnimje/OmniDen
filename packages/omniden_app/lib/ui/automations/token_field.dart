@@ -57,7 +57,7 @@ class TokenController extends TextEditingController {
       spans.add(
         TextSpan(
           text: m.group(0),
-          style: TextStyle(
+          style: (style ?? OmniText.bodyLarge).copyWith(
             color: OmniPalette.of(context).onAccentSoft,
             backgroundColor: OmniPalette.of(context).accentSoft,
           ),
@@ -121,76 +121,72 @@ class TokenField extends StatelessWidget {
       for (final m in _template.allMatches(controller.text))
         RuleCalls.inside(m.group(1)!),
     ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: controller,
-            autofocus: autofocus,
-            decoration: InputDecoration(
-              labelText: label,
-              hintText: hint,
-              errorText: error,
-            ),
-            onChanged: onChanged,
-          ),
-          if (used.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: OmniSpace.xs),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('Uses', style: OmniText.captionOf(context)),
-                  for (final t in used.toSet())
-                    TokenChip(
-                      key: ValueKey('$id-has-$t'),
-                      label: source?.labelOf(t) ?? t,
-                    ),
-                ],
-              ),
-            ),
-          if (source != null)
-            FutureBuilder<List<RuleToken>>(
-              future: source!.tokens,
-              builder: (context, snap) {
-                final tokens = [
-                  for (final t in snap.data ?? const <RuleToken>[])
-                    if (kinds == null ||
-                        t.kind == 'any' ||
-                        kinds!.contains(t.kind))
-                      t,
-                ];
-                if (tokens.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: OmniSpace.xs),
-                  child: Wrap(
-                    key: ValueKey('$id-tokens'),
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('Add a value', style: OmniText.captionOf(context)),
-                      for (final t in tokens)
-                        TokenChip(
-                          key: ValueKey('$id-token-${t.token}'),
-                          label: t.label,
-                          semanticLabel: 'Add ${t.label} to $label',
-                          onTap: () {
-                            controller.insert(t.template);
-                            onChanged(controller.text);
-                          },
-                        ),
-                    ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OmniTextField(
+          label: label,
+          controller: controller,
+          autofocus: autofocus,
+          hint: hint,
+          error: error,
+          onChanged: onChanged,
+        ),
+        if (used.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: OmniSpace.xs),
+            child: Wrap(
+              spacing: OmniGap.inline,
+              runSpacing: OmniGap.text,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Uses', style: OmniText.captionOf(context)),
+                for (final t in used.toSet())
+                  TokenChip(
+                    key: ValueKey('$id-has-$t'),
+                    label: source?.labelOf(t) ?? t,
                   ),
-                );
-              },
+              ],
             ),
-        ],
-      ),
+          ),
+        if (source != null)
+          FutureBuilder<List<RuleToken>>(
+            future: source!.tokens,
+            builder: (context, snap) {
+              final tokens = [
+                for (final t in snap.data ?? const <RuleToken>[])
+                  if (kinds == null ||
+                      t.kind == 'any' ||
+                      kinds!.contains(t.kind))
+                    t,
+              ];
+              if (tokens.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: OmniSpace.xs),
+                child: Wrap(
+                  key: ValueKey('$id-tokens'),
+                  spacing: OmniGap.inline,
+                  runSpacing: OmniGap.text,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('Add a value', style: OmniText.captionOf(context)),
+                    for (final t in tokens)
+                      TokenChip(
+                        key: ValueKey('$id-token-${t.token}'),
+                        label: t.label,
+                        semanticLabel: 'Add ${t.label} to $label',
+                        onTap: () {
+                          controller.insert(t.template);
+                          onChanged(controller.text);
+                        },
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 }
@@ -227,7 +223,7 @@ class TokenChip extends StatelessWidget {
         children: [
           Icon(
             onTap == null ? AutomationIcons.variable : Symbols.add_rounded,
-            size: 14,
+            size: OmniIconSize.inline,
             color: palette.onAccentSoft,
           ),
           const SizedBox(width: OmniSpace.xs),

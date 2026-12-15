@@ -341,53 +341,53 @@ class _HomeLocationPageState extends ConsumerState<HomeLocationPage> {
       children: (context) => [
         if (_problem case final p?)
           OmniBanner.warning(p, key: const ValueKey('home-location-problem')),
-        OmniButton(
-          key: const ValueKey('home-location-use-phone'),
-          label: 'Use this phone\'s location',
-          icon: OmniIcons.place,
-          onPressed: _busy ? null : _useThisPhone,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: OmniSpace.xs),
-          child: Text(
-            'Do this while you are at home. It uses the same location '
-            'access as knowing when you are home.',
-            style: OmniText.captionOf(context),
-          ),
-        ),
-        const OmniSectionHeader('Or pick your city'),
-        TextField(
-          key: const ValueKey('home-location-search'),
-          controller: _city,
-          textInputAction: TextInputAction.search,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            prefixIcon: Icon(OmniIcons.search),
-            hintText: 'Search for your city',
-          ),
-          onChanged: (_) => setState(() {}),
-        ),
-        if (query.isNotEmpty && found.isEmpty)
-          Padding(
-            key: const ValueKey('home-location-no-city'),
-            padding: const EdgeInsets.only(top: OmniSpace.sm),
-            child: Text(
-              'No city by that name in the list. Try the nearest big city, '
-              'or use this phone\'s location.',
+        OmniSection(
+          children: [
+            OmniButton(
+              key: const ValueKey('home-location-use-phone'),
+              label: 'Use this phone\'s location',
+              icon: OmniIcons.place,
+              onPressed: _busy ? null : _useThisPhone,
+            ),
+            Text(
+              'Do this while you are at home. It uses the same location '
+              'access as knowing when you are home.',
               style: OmniText.captionOf(context),
             ),
-          ),
-        for (final c in found)
-          OmniListRow(
-            key: ValueKey('home-location-city-${c.name}'),
-            icon: OmniIcons.place,
-            title: c.name,
-            subtitle: c.country,
-            onTap: _busy
-                ? null
-                : () => _save(c.latitude, c.longitude, name: c.label),
-          ),
-        const SizedBox(height: OmniSpace.md),
+          ],
+        ),
+        OmniSection(
+          title: 'Or pick your city',
+          children: [
+            OmniSearchField(
+              fieldKey: const ValueKey('home-location-search'),
+              controller: _city,
+              hint: 'Search for your city',
+              onChanged: (_) => setState(() {}),
+            ),
+            if (query.isNotEmpty && found.isEmpty)
+              Text(
+                'No city by that name in the list. Try the nearest big '
+                'city, or use this phone\'s location.',
+                key: const ValueKey('home-location-no-city'),
+                style: OmniText.captionOf(context),
+              ),
+            OmniListGroup.collection(
+              children: [
+                for (final c in found)
+                  OmniListRow(
+                    key: ValueKey('home-location-city-${c.name}'),
+                    icon: OmniIcons.place,
+                    title: c.name,
+                    subtitle: c.country,
+                    onTap: _busy
+                        ? null
+                        : () => _save(c.latitude, c.longitude, name: c.label),
+                  ),
+              ],
+            ),
+          ],
+        ),
         OmniDisclosure(
           key: const ValueKey('home-location-advanced'),
           icon: OmniIcons.tune,
@@ -414,25 +414,30 @@ class _HomeLocationPageState extends ConsumerState<HomeLocationPage> {
             const SizedBox(height: OmniSpace.sm),
           ],
         ),
-        const OmniSectionHeader('What uses it'),
-        OmniListRow(
-          key: const ValueKey('home-location-sun'),
-          icon: OmniIcons.sun,
-          title: 'Follow the sun',
-          subtitle: set
-              ? 'Lights follow today\'s sun at home'
-              : 'Turns on once home is set',
-          chevron: true,
-          onTap: () => openSunLighting(context),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: OmniSpace.sm),
-          child: Text(
-            'Sunrise and sunset are worked out on your own devices. If you '
-            'add the weather, this place, rounded, is sent to Open-Meteo to '
-            'read the forecast.',
-            style: OmniText.captionOf(context),
-          ),
+        OmniSection(
+          title: 'What uses it',
+          children: [
+            OmniListGroup.collection(
+              children: [
+                OmniListRow(
+                  key: const ValueKey('home-location-sun'),
+                  icon: OmniIcons.sun,
+                  title: 'Follow the sun',
+                  subtitle: set
+                      ? 'Lights follow today\'s sun at home'
+                      : 'Turns on once home is set',
+                  chevron: true,
+                  onTap: () => openSunLighting(context),
+                ),
+              ],
+            ),
+            Text(
+              'Sunrise and sunset are worked out on your own devices. If you '
+              'add the weather, this place, rounded, is sent to Open-Meteo '
+              'to read the forecast.',
+              style: OmniText.captionOf(context),
+            ),
+          ],
         ),
       ],
     );
@@ -453,14 +458,12 @@ class _NumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: OmniSpace.md),
-    child: TextField(
+    padding: const EdgeInsets.only(bottom: OmniGap.field),
+    child: OmniTextField(
       controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(
-        signed: true,
-        decimal: true,
-      ),
-      decoration: InputDecoration(labelText: label, helperText: hint),
+      kind: OmniFieldKind.number,
+      label: label,
+      helper: hint,
     ),
   );
 }

@@ -12,6 +12,9 @@ abstract final class OmniIcons {
   static const settings = Symbols.settings_rounded;
 
   static const add = Symbols.add_rounded;
+  static const remove = Symbols.remove_rounded;
+  static const undo = Symbols.undo_rounded;
+  static const redo = Symbols.redo_rounded;
   static const search = Symbols.search_rounded;
   static const notifications = Symbols.notifications_rounded;
   static const back = Symbols.arrow_back_ios_new_rounded;

@@ -301,11 +301,22 @@ class ConditionGroupPage extends StatelessWidget {
   );
 }
 
+/// The space under a block that stands alone.
+const _blockMargin = EdgeInsets.only(bottom: OmniSpace.sm);
+
 /// WHEN: any of these.
 class TriggerBlock extends StatelessWidget {
-  const TriggerBlock({super.key, required this.draft, this.addable = true});
+  const TriggerBlock({
+    super.key,
+    required this.draft,
+    this.addable = true,
+    this.margin = _blockMargin,
+  });
 
   final RuleDraft draft;
+
+  /// As [OmniRuleBlock.margin].
+  final EdgeInsetsGeometry margin;
 
   /// False for the editor's own block, whose one "Add a step" adds here.
   final bool addable;
@@ -315,6 +326,7 @@ class TriggerBlock extends StatelessWidget {
     final when = draft.spec.when;
     return OmniRuleBlock(
       key: const ValueKey('block-when'),
+      margin: margin,
       kind: SentenceKind.when,
       heading: 'When',
       caption: draft.spec.onlyKeeps && when.isEmpty
@@ -396,10 +408,14 @@ class ConditionBlock extends StatelessWidget {
     this.heading = 'Only if',
     this.caption = 'all of these',
     this.addable = true,
+    this.margin = _blockMargin,
   });
 
   /// False for the editor's own block, whose one "Add a step" adds here.
   final bool addable;
+
+  /// As [OmniRuleBlock.margin].
+  final EdgeInsetsGeometry margin;
 
   final RuleDraft draft;
   final List<RuleCondition> conditions;
@@ -412,6 +428,7 @@ class ConditionBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OmniRuleBlock(
     key: ValueKey('block-$path'),
+    margin: margin,
     kind: SentenceKind.onlyIf,
     heading: heading,
     caption: addable || conditions.length > 1 ? caption : '',
@@ -472,10 +489,14 @@ class StepBlock extends StatelessWidget {
     this.allowKeep = false,
     this.onRemoveBlock,
     this.addable = true,
+    this.margin = _blockMargin,
   });
 
   /// False for the editor's own block, whose one "Add a step" adds here.
   final bool addable;
+
+  /// As [OmniRuleBlock.margin].
+  final EdgeInsetsGeometry margin;
 
   final RuleDraft draft;
   final List<RuleStep> steps;
@@ -495,6 +516,7 @@ class StepBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OmniRuleBlock(
     key: ValueKey('block-$path'),
+    margin: margin,
     kind: kind,
     heading: heading,
     caption: addable || steps.length > 1 ? caption : '',

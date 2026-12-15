@@ -14,6 +14,7 @@ import 'backup_folder.dart';
 import 'engine_host.dart';
 import 'engine_owner.dart';
 import 'engine_link.dart';
+import 'favourite_widgets.dart';
 import 'hub_bridge.dart';
 import 'hub_engine_client.dart';
 import 'hub_handback.dart';
@@ -277,7 +278,7 @@ LocalServer? _agentBridge;
 HubBridge? _hubBridge;
 
 /// What the service runs, by the home mode the user chose: the phone's own
-/// engine, or a client of the Mac mini hub with no engine on the phone.
+/// engine, or a client of the hub computer with no engine on the phone.
 Future<Started> openServiceHome({
   required Future<HomeMode> Function() mode,
   required Future<Started> Function() openPhone,
@@ -465,6 +466,7 @@ class OmniTaskHandler extends TaskHandler {
   final PhoneActionRunner Function(EngineClient engine)? actions;
   PhoneActionRunner? _actions;
   AutomationNotifier? _notifier;
+  FavouriteWidgetRefresher? _favourites;
 
   /// Copies each automatic backup to the folder the user picked, or offers
   /// it to share, from the phone's own engine. Null in tests and in hub
@@ -544,6 +546,7 @@ class OmniTaskHandler extends TaskHandler {
       shows: client is HubEngineClient ? client.showsOnThisPhone : null,
     );
     unawaited(notifier.start());
+    _favourites = FavouriteWidgetRefresher(client)..start();
     _power = power?.call(client, _inputs, _actions);
     unawaited(_power?.start());
     _tries = 0;
@@ -650,6 +653,7 @@ class OmniTaskHandler extends TaskHandler {
       await _inputs?.stop();
       await _actions?.stop();
       await _notifier?.stop();
+      await _favourites?.stop();
       await _backups?.stop();
       await _host.stop(
         isTimeout

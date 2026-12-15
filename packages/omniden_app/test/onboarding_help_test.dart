@@ -246,7 +246,7 @@ void main() {
     testWidgets('lists removed automations and puts one back', (tester) async {
       final now = DateTime.now().toUtc();
       final engine = FakeEngine()
-        ..answers['automation.removed'] = {
+        ..answers['removed.list'] = {
           'ok': true,
           'removed': [
             {
@@ -269,7 +269,7 @@ void main() {
       expect(find.textContaining('7 days left'), findsOneWidget);
       expect(find.textContaining('Removed today'), findsOneWidget);
 
-      engine.answers['automation.removed'] = {
+      engine.answers['removed.list'] = {
         'ok': true,
         'removed': <Object?>[],
         'keptDays': 7,
@@ -578,7 +578,7 @@ void main() {
   });
 
   group('empty home', () {
-    testWidgets('offers Restore a backup and Home runs on a Mac mini', (
+    testWidgets('offers Restore a backup and Home runs on a computer', (
       tester,
     ) async {
       final engine = FakeEngine()

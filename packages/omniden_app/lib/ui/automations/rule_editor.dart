@@ -10,6 +10,7 @@ import '../../api/rule_calls.dart';
 import '../../rules/rule_spec.dart';
 import '../../state/clock.dart' show hour12Provider;
 import '../../state/providers.dart';
+import '../../state/removal.dart';
 import '../design/automation_look.dart';
 import '../design/design.dart';
 import 'automation_insights.dart';
@@ -100,8 +101,8 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
         RuleSpec.fromJson(widget.initial ?? const {}),
         words: RuleWords(const []),
       );
-      // A template's rule is new work the user has not kept yet.
-      if (widget.initial != null) _draft!.dirty = true;
+      // A prefilled rule (from a device, a tag, an idea) starts clean: back
+      // asks to discard it only once the user has changed something.
       _loadLabels();
     } else {
       _load();
@@ -298,46 +299,22 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
     return replace ? true : null;
   }
 
+  /// Removes it at once. The engine keeps it in Recently removed, so Undo
+  /// puts it back as it was, on or off, with its versions.
   Future<void> _remove() async {
-    final ok = await confirm(
-      context,
-      title: 'Remove $_name?',
-      body: 'It stops running. You can put it back from Recently removed.',
-      action: 'Remove',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    final api = ref.read(engineApiProvider);
-    final client = ref.read(engineClientProvider);
     final automations = ref.read(automationsProvider.notifier);
     final id = widget.id!;
-    final name = _name;
-    // The saved record, so Undo puts back what was there, as the list does.
-    final saved = await api.automation(id);
-    final record = saved.value == null
-        ? null
-        : EngineCalls.automationOf(saved.value!);
-    final reply = await api.removeAutomation(id);
-    if (!reply.ok || !mounted) return;
-    _draft!.dirty = false;
-    await automations.refresh();
-    showMessage(
-      'Removed $name',
-      action: record == null ? null : 'Undo',
-      onAction: record == null
-          ? null
-          : () async {
-              if (await RuleCalls.restore(client, record)) {
-                if (record['enabled'] == false) {
-                  await api.enableAutomation(id, false);
-                }
-              } else {
-                showMessage('$name could not be put back');
-              }
-              await automations.refresh();
-            },
+    final removed = await removeWithUndo(
+      ref,
+      command: EngineCalls.automationRemove,
+      args: {'id': id},
+      what: _name,
+      after: automations.refresh,
+      orUndo: (command: RuleCalls.unremove, args: {'id': id}),
     );
-    if (mounted) Navigator.of(context).pop();
+    if (!removed || !mounted) return;
+    _draft!.dirty = false;
+    Navigator.of(context).pop();
   }
 
   /// The kinds "Add a step" offers. A WHEN or THEN still empty shows its
@@ -606,41 +583,53 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
                     key: const ValueKey('rule-editor'),
                     child: _Header(draft: draft, onRename: _rename),
                   ),
-                  TriggerBlock(draft: draft, addable: false),
-                  // An empty Only if is not shown. Add a step offers it.
-                  if (spec.onlyIf.isNotEmpty ||
-                      draft.errorAt('onlyIf') != null) ...[
-                    const _Joint(),
-                    ConditionBlock(
-                      draft: draft,
-                      conditions: spec.onlyIf,
-                      path: 'onlyIf',
-                      addable: false,
+                  // The blocks are one chain, a joint the whole gap
+                  // between two, so they read as one sentence.
+                  OmniBlock.item(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TriggerBlock(
+                          draft: draft,
+                          addable: false,
+                          margin: EdgeInsets.zero,
+                        ),
+                        // An empty Only if is not shown. Add a step offers
+                        // it.
+                        if (spec.onlyIf.isNotEmpty ||
+                            draft.errorAt('onlyIf') != null) ...[
+                          const OmniRuleJoint(),
+                          ConditionBlock(
+                            draft: draft,
+                            conditions: spec.onlyIf,
+                            path: 'onlyIf',
+                            addable: false,
+                            margin: EdgeInsets.zero,
+                          ),
+                        ],
+                        const OmniRuleJoint(),
+                        StepBlock(
+                          draft: draft,
+                          steps: spec.then,
+                          path: 'then',
+                          allowKeep: true,
+                          addable: false,
+                          margin: EdgeInsets.zero,
+                        ),
+                      ],
                     ),
-                  ],
-                  const _Joint(),
-                  StepBlock(
-                    draft: draft,
-                    steps: spec.then,
-                    path: 'then',
-                    allowKeep: true,
-                    addable: false,
                   ),
                   if (spec.stopOnError)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: OmniSpace.xs,
-                      ),
-                      child: Text(
-                        'Stops at the first step that fails.',
-                        style: OmniText.captionOf(context),
-                      ),
+                    Text(
+                      'Stops at the first step that fails.',
+                      style: OmniText.captionOf(context),
                     ),
-                  _AddAStep(
-                    label: _addLabel(_addable(spec)),
-                    onTap: () => _addAStep(draft),
+                  OmniBlock.item(
+                    child: _AddAStep(
+                      label: _addLabel(_addable(spec)),
+                      onTap: () => _addAStep(draft),
+                    ),
                   ),
-                  const SizedBox(height: OmniSpace.md),
                   _Options(
                     draft: draft,
                     onDiagram: () => ref
@@ -687,82 +676,58 @@ class _Header extends StatelessWidget {
     final nameHint = name.isEmpty
         ? 'Tap here to give it a name'
         : 'Tap here to rename it';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: OmniSpace.lg),
-      child: Semantics(
-        button: true,
-        label: name.isEmpty ? 'Name this automation' : 'Rename $name',
-        excludeSemantics: true,
-        child: InkWell(
-          key: const ValueKey('rule-name'),
-          borderRadius: BorderRadius.circular(OmniRadii.card),
-          onTap: onRename,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: OmniSpace.targetLarge),
-            child: Row(
-              children: [
-                Container(
-                  width: OmniSpace.targetLarge,
-                  height: OmniSpace.targetLarge,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(OmniRadii.card / 1.5),
-                  ),
-                  child: Icon(
-                    automationIcon(spec.icon),
-                    color: OmniCardColors.onCard,
-                    fill: 1,
-                    size: 30,
-                  ),
+    return Semantics(
+      button: true,
+      label: name.isEmpty ? 'Name this automation' : 'Rename $name',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('rule-name'),
+        borderRadius: BorderRadius.circular(OmniRadii.card),
+        onTap: onRename,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: OmniSpace.targetLarge),
+          child: Row(
+            children: [
+              Container(
+                width: OmniSpace.targetLarge,
+                height: OmniSpace.targetLarge,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(OmniShape.lg),
                 ),
-                const SizedBox(width: OmniSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // The name is the page's title, so it is not said
-                      // twice here.
-                      if (hasWords) ...[
-                        const Text(
-                          'Tap a word to change it',
-                          key: ValueKey('rule-words-hint'),
-                          style: OmniText.bodyStrong,
-                        ),
-                        Text(nameHint, style: OmniText.captionOf(context)),
-                      ] else
-                        Text(nameHint, style: OmniText.bodyStrong),
-                    ],
-                  ),
+                child: Icon(
+                  automationIcon(spec.icon),
+                  color: OmniCardColors.onCard,
+                  fill: 1,
+                  size: 30,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: OmniSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // The name is the page's title, so it is not said
+                    // twice here.
+                    if (hasWords) ...[
+                      const Text(
+                        'Tap a word to change it',
+                        key: ValueKey('rule-words-hint'),
+                        style: OmniText.bodyStrong,
+                      ),
+                      Text(nameHint, style: OmniText.captionOf(context)),
+                    ] else
+                      Text(nameHint, style: OmniText.bodyStrong),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-}
-
-/// The thin line joining two blocks, so they read as one sequence.
-class _Joint extends StatelessWidget {
-  const _Joint();
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.only(left: OmniSpace.xl + 2),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          width: 2,
-          height: OmniSpace.sm,
-          margin: const EdgeInsets.only(bottom: OmniSpace.sm),
-          color: OmniPalette.of(context).line,
-        ),
-      ),
-    ),
-  );
 }
 
 /// The dashed "+ Add a step" block at the end of the steps, worded for
@@ -944,8 +909,8 @@ class _Options extends StatelessWidget {
         OmniListRow(
           key: const ValueKey('rule-look'),
           leading: Container(
-            width: 40,
-            height: 40,
+            width: OmniIconSize.box,
+            height: OmniIconSize.box,
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(OmniRadii.iconBox),
@@ -953,7 +918,7 @@ class _Options extends StatelessWidget {
             child: Icon(
               automationIcon(spec.icon),
               color: OmniCardColors.onCard,
-              size: 22,
+              size: OmniIconSize.boxGlyph,
             ),
           ),
           title: 'Colour and icon',

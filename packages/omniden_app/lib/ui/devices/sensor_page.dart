@@ -89,17 +89,17 @@ class SensorPage extends ConsumerWidget {
         FavouriteStar(device: d),
         DeviceMenu(device: d, onRemove: () => removeDevice(context, ref, d)),
       ],
-      banners: [if (!d.online) OfflineHelp(device: d)],
-      hero: OmniHeroCard(
-        key: ValueKey('sensor-hero-$id'),
-        title: sensorReading(d) ?? 'No reading yet',
-        subtitle: [driver, ?updated].join(' · '),
-        tone: d.online ? HeroTone.accent : HeroTone.plain,
-        footer: values.length < 2
-            ? null
-            : 'Last 24 h · low ${_one(values.reduce(_min))} · '
-                  'high ${_one(values.reduce(_max))}',
-      ),
+      hero: d.online
+          ? OmniHeroCard(
+              key: ValueKey('sensor-hero-$id'),
+              title: sensorReading(d) ?? 'No reading yet',
+              subtitle: [driver, ?updated].join(' · '),
+              footer: values.length < 2
+                  ? null
+                  : 'Last 24 h · low ${_one(values.reduce(_min))} · '
+                        'high ${_one(values.reduce(_max))}',
+            )
+          : offlineProblem(context, ref, d),
       children: (context) => [
         OmniButton.ghost(
           key: ValueKey('sensor-automate-$id'),

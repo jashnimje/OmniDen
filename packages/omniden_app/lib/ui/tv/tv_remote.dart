@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 
 import '../../api/tv_calls.dart';
 import '../design/design.dart';
@@ -21,10 +25,14 @@ class RemoteKey {
   final String? text;
 }
 
-/// The remote of design v2: the D-pad and six large keys in front (Back,
-/// Home, Mute, Vol -, Play, Vol +). Everything else (input, voice, menu,
-/// numbers, colour keys, channels, inputs, guide and sleep, the text box)
-/// sits under More buttons.
+/// The remote (docs/design/ui-system-design.md, Decision 4): in front, the
+/// D-pad with OK (or a touchpad that turns swipes into its keys) and the
+/// keys pressed every time, Back, Home, Menu and Play or pause, then the
+/// volume and Mute. Power is in the page header only. More buttons, on the
+/// same page, holds the rest: rewind and forward, the channels and the
+/// input, the number pad, voice, the colour keys, the guide, and the
+/// gamepad and the mouse. Typing and the app row sit under it, one row
+/// each.
 abstract final class RemoteLayout {
   static const power = RemoteKey(26, 'Power', OmniIcons.power);
   static const input = RemoteKey(178, 'Input', null, 'Input');
@@ -42,7 +50,7 @@ abstract final class RemoteLayout {
   static const menu = RemoteKey(82, 'Menu', TvIcons.menu, 'Menu');
   static const info = RemoteKey(165, 'Info', TvIcons.info, 'Info');
   static const volumeDown = RemoteKey(25, 'Volume down', null, 'Vol −');
-  static const mute = RemoteKey(164, 'Mute', TvIcons.volumeOff);
+  static const mute = RemoteKey(164, 'Mute', null, 'Mute');
   static const volumeUp = RemoteKey(24, 'Volume up', null, 'Vol +');
   static const previous = RemoteKey(88, 'Previous', TvIcons.previous);
   static const playPause = RemoteKey(85, 'Play or pause', TvIcons.playPause);
@@ -77,10 +85,10 @@ abstract final class RemoteLayout {
   /// The four colour keys wear the colour printed on a real remote, so
   /// these stay fixed whatever the Appearance setting is.
   static const colors = [
-    (RemoteKey(183, 'Red'), Color(0xFFEF5350)),
-    (RemoteKey(184, 'Green'), Color(0xFF43A047)),
-    (RemoteKey(185, 'Yellow'), Color(0xFFFDD835)),
-    (RemoteKey(186, 'Blue'), Color(0xFF42A5F5)),
+    (RemoteKey(183, 'Red'), RemoteKeyColours.red),
+    (RemoteKey(184, 'Green'), RemoteKeyColours.green),
+    (RemoteKey(185, 'Yellow'), RemoteKeyColours.yellow),
+    (RemoteKey(186, 'Blue'), RemoteKeyColours.blue),
   ];
   static const channels = [
     RemoteKey(167, 'Channel down', TvIcons.down, 'CH'),
@@ -102,11 +110,10 @@ abstract final class RemoteLayout {
     RemoteKey(223, 'Sleep', TvIcons.sleep, 'Sleep'),
     RemoteKey(224, 'Wake', TvIcons.wake, 'Wake'),
   ];
-  static const playback = [
-    RemoteKey(89, 'Rewind', TvIcons.rewind),
-    RemoteKey(86, 'Stop', TvIcons.stop),
-    RemoteKey(90, 'Fast forward', TvIcons.forward),
-  ];
+  static const rewind = RemoteKey(89, 'Rewind', TvIcons.rewind);
+  static const stop = RemoteKey(86, 'Stop', TvIcons.stop);
+  static const fastForward = RemoteKey(90, 'Fast forward', TvIcons.forward);
+  static const playback = [rewind, stop, fastForward];
 
   // A game controller's buttons, by their Android key codes.
   static const a = RemoteKey(96, 'A', null, 'A');
@@ -138,11 +145,31 @@ abstract final class RemoteLayout {
     mode,
   ];
 
-  /// The six keys in front, under the D-pad.
-  static const front = [back, home, mute, volumeDown, playPause, volumeUp];
+  static const channelDown = RemoteKey(167, 'Channel down', TvIcons.down, 'CH');
+  static const channelUp = RemoteKey(166, 'Channel up', TvIcons.up, 'CH');
 
-  /// The keys of the top and middle rows that are not in front.
-  static const extra = [input, assistant, menu, info, previous, next];
+  /// The rows in front, under the D-pad: icons on the first, words on the
+  /// second, so no row mixes the two.
+  static const front = [
+    [back, home, menu, playPause],
+    [volumeDown, mute, volumeUp],
+  ];
+
+  /// Under More buttons, first: playback, the channels and the input,
+  /// voice and the keys that have no place in front.
+  static const moreRows = [
+    [rewind, stop, fastForward],
+    [channelDown, lastChannel, channelUp],
+    [input, assistant],
+    [previous, info, next],
+  ];
+
+  static const lastChannel = RemoteKey(
+    229,
+    'Last channel',
+    TvIcons.lastChannel,
+    'Last',
+  );
 
   static final placed = <int>{
     for (final k in [
@@ -169,6 +196,9 @@ enum _RemoteMode {
   remote('Buttons', OmniIcons.remote, 'The remote\'s keys'),
   gamepad('Gamepad', OmniIcons.gamepad, 'A game controller\'s buttons'),
   mouse('Mouse', OmniIcons.action, 'A pointer you move with a finger');
+
+  /// The mouse moves a pointer, which only ADB can.
+  bool takes(TvController tv) => this != mouse || tv.adb;
 
   const _RemoteMode(this.label, this.icon, this.how);
 
@@ -204,7 +234,25 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
   /// A remote, a game controller, or a touchpad that moves a pointer.
   var _mode = _RemoteMode.remote;
 
+  /// The D-pad, or a touchpad whose swipes press its keys.
+  var _touchpad = false;
+
+  /// The apps the TV can open, or null until the TV says.
+  List<LaunchableApp>? _apps;
+
   TvController get tv => widget.tv;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadApps());
+  }
+
+  @override
+  void didUpdateWidget(TvRemoteTab old) {
+    super.didUpdateWidget(old);
+    if (!_mode.takes(tv)) _mode = _RemoteMode.remote;
+  }
 
   @override
   void dispose() {
@@ -212,25 +260,41 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
     super.dispose();
   }
 
-  void _press(RemoteKey k, {bool long = false}) =>
-      tv.key(k.keycode, longPress: long);
+  Future<void> _loadApps() async {
+    final apps = await tv.launchable();
+    if (!mounted || apps == null) return;
+    for (final a in apps) {
+      if (a.label != null) tv.appLabels[a.package] = a.label!;
+    }
+    setState(() => _apps = apps);
+  }
 
+  /// Presses [k], with a tap felt under the finger, or holds it.
+  void _press(RemoteKey k, {bool long = false}) {
+    unawaited(
+      long ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick(),
+    );
+    tv.key(k.keycode, longPress: long);
+  }
+
+  /// [k] as an [OmniRemoteKey]: its icon, its word, or both. [iconOnly]
+  /// drops the word, for a row of icons.
   Widget _key(
     RemoteKey k, {
     Color? background,
     Color? foreground,
-    double height = OmniSpace.target,
-  }) => TvKeyButton(
+    bool iconOnly = false,
+  }) => OmniRemoteKey(
     key: ValueKey('key-${k.keycode}'),
     label: k.label,
     icon: k.icon,
-    showLabel: k.icon == null || k.text != null,
-    text: k.text,
+    text: k.icon != null && iconOnly
+        ? null
+        : (k.text ?? (k.icon == null ? k.label : null)),
     background: background,
     foreground: foreground,
-    height: height,
-    onTap: () => _press(k),
-    onLongPress: () => _press(k, long: true),
+    onTap: () => tv.key(k.keycode),
+    onLongPress: () => tv.key(k.keycode, longPress: true),
   );
 
   Future<void> _pickMode() async {
@@ -241,13 +305,14 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
       sections: [
         PickerSection([
           for (final m in _RemoteMode.values)
-            PickerItem(
-              key: ValueKey('tv-remote-mode-${m.name}'),
-              value: m,
-              title: m.label,
-              subtitle: m.how,
-              icon: m.icon,
-            ),
+            if (m.takes(tv))
+              PickerItem(
+                key: ValueKey('tv-remote-mode-${m.name}'),
+                value: m,
+                title: m.label,
+                subtitle: m.how,
+                icon: m.icon,
+              ),
         ]),
       ],
     );
@@ -257,79 +322,144 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
   Future<void> _sendText() async {
     final text = _text.text;
     if (text.isEmpty) return;
-    final result = await tv.call(TvCalls.text, TvCalls.textArgs(tv.id, text));
-    if (result['ok'] == true && mounted) _text.clear();
+    unawaited(HapticFeedback.selectionClick());
+    if (await tv.typeText(text) && mounted) _text.clear();
   }
 
-  /// The remote's other keys, folded away under More buttons.
+  /// The box that types on the TV, into whatever field has focus there.
+  Widget _textBox(BuildContext context) => OmniTextField(
+    label: 'Type on the TV',
+    hint: 'Into the box in focus on the TV',
+    fieldKey: const ValueKey('tv-text'),
+    controller: _text,
+    maxLength: TvCalls.maxText,
+    textInputAction: TextInputAction.send,
+    onSubmitted: (_) => _sendText(),
+    action: OmniIconAction(
+      key: const ValueKey('tv-text-send'),
+      icon: TvIcons.send,
+      label: 'Type it on the TV',
+      color: OmniPalette.of(context).accent,
+      onPressed: _sendText,
+    ),
+  );
+
+  /// The apps the TV can open, one tap each.
+  Widget _appRow(BuildContext context) {
+    final apps = _apps;
+    if (apps == null) return const SizedBox.shrink();
+    return OmniSection(
+      key: const ValueKey('tv-app-row'),
+      title: 'Apps',
+      children: [
+        if (apps.isEmpty)
+          Text(
+            'Apps you open on the TV show here.',
+            style: OmniText.captionOf(context),
+          )
+        else
+          // A row as tall as its tallest name, so large text is not cut.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, app) in apps.indexed) ...[
+                  if (i > 0) const SizedBox(width: OmniSpace.sm),
+                  _appButton(context, app),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _appButton(BuildContext context, LaunchableApp app) {
+    final name = appNameOf(app.package, label: app.label);
+    final tile = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: OmniSpace.xs),
+        AppBadge(package: app.package, name: name, size: OmniTarget.primary),
+        const SizedBox(height: OmniSpace.xs),
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: OmniText.captionOf(context),
+        ),
+      ],
+    );
+    return Semantics(
+      button: true,
+      label: 'Open $name',
+      excludeSemantics: true,
+      onTap: () => _launch(app.package),
+      child: InkWell(
+        key: ValueKey('tv-launch-${app.package}'),
+        borderRadius: BorderRadius.circular(OmniRadii.card),
+        onTap: () => _launch(app.package),
+        // The badge with room either side for most names.
+        child: SizedBox(width: OmniTarget.primary + OmniSpace.xl, child: tile),
+      ),
+    );
+  }
+
+  void _launch(String package) {
+    unawaited(HapticFeedback.selectionClick());
+    tv.launch(package);
+  }
+
+  /// The full remote, one tap down on the same page.
   OmniDisclosure _moreButtons(BuildContext context) => OmniDisclosure(
     key: const ValueKey('tv-more-buttons'),
     storageId: 'tv-more-buttons-${tv.id}',
     icon: OmniIcons.apps,
     title: 'More buttons',
-    summary: 'Numbers, colours, input, voice',
+    summary: 'Channels, input, numbers, voice, colours, guide',
     children: [
       const SizedBox(height: OmniSpace.sm),
-      TvKeyGrid(
+      OmniRemoteKeyGrid(
         columns: 3,
-        children: [for (final k in RemoteLayout.extra) _key(k)],
+        children: [
+          for (final row in RemoteLayout.moreRows) ...[
+            for (final k in row) _key(k),
+            for (var i = row.length; i < 3; i++) const SizedBox.shrink(),
+          ],
+        ],
       ),
       const OmniSectionHeader('Numbers'),
-      TvKeyGrid(
+      OmniRemoteKeyGrid(
+        key: const ValueKey('tv-number-pad'),
         columns: 3,
-        children: [for (final k in RemoteLayout.numbers) _key(k)],
+        children: [
+          for (final k in RemoteLayout.numbers) _key(k, iconOnly: true),
+        ],
       ),
       const OmniSectionHeader('Colour keys'),
-      TvKeyGrid(
+      OmniRemoteKeyGrid(
         columns: 4,
         children: [
           for (final (k, color) in RemoteLayout.colors)
             _key(k, background: color, foreground: OmniSurface.low),
         ],
       ),
-      const OmniSectionHeader('Channels'),
-      TvKeyGrid(
-        columns: 3,
-        children: [for (final k in RemoteLayout.channels) _key(k)],
-      ),
       const OmniSectionHeader('Inputs'),
-      TvKeyGrid(
+      OmniRemoteKeyGrid(
         columns: 4,
         children: [for (final k in RemoteLayout.inputs) _key(k)],
       ),
       const OmniSectionHeader('Guide, settings and sleep'),
-      TvKeyGrid(
+      OmniRemoteKeyGrid(
         columns: 3,
-        children: [
-          for (final k in RemoteLayout.more) _key(k),
-          for (final k in RemoteLayout.playback) _key(k),
-        ],
-      ),
-      const OmniSectionHeader('Type on the TV'),
-      TextField(
-        key: const ValueKey('tv-text'),
-        controller: _text,
-        maxLength: TvCalls.maxText,
-        textInputAction: TextInputAction.send,
-        decoration: InputDecoration(
-          labelText: 'Text for the box in focus on the TV',
-          counterText: '',
-          suffixIcon: OmniIconAction(
-            key: const ValueKey('tv-text-send'),
-            icon: TvIcons.send,
-            label: 'Type it on the TV',
-            color: OmniPalette.of(context).accent,
-            onPressed: _sendText,
-          ),
-        ),
-        onSubmitted: (_) => _sendText(),
+        children: [for (final k in RemoteLayout.more) _key(k)],
       ),
       for (final g in tv.keyGroups)
         if (g.keys.where((k) => !_isPlaced(k)).toList() case final extra
             when extra.isNotEmpty) ...[
           OmniSectionHeader('More ${g.group} keys'),
-          Wrap(
-            spacing: OmniSpace.xs,
+          OmniChipRow.wraps(
             children: [
               for (final k in extra)
                 OmniFilterChip(
@@ -344,7 +474,9 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
       OmniListRow(
         key: const ValueKey('tv-remote-mode'),
         icon: _mode.icon,
-        title: 'Use it as a gamepad or a mouse',
+        title: tv.adb
+            ? 'Use it as a gamepad or a mouse'
+            : 'Use it as a gamepad',
         subtitle: 'Now: ${_mode.label}',
         chevron: true,
         divider: false,
@@ -360,6 +492,71 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
     ],
   );
 
+  void _pressPad(OmniDPadKey k, {bool long = false}) => tv.key(switch (k) {
+    OmniDPadKey.up => RemoteLayout.up.keycode,
+    OmniDPadKey.down => RemoteLayout.down.keycode,
+    OmniDPadKey.left => RemoteLayout.left.keycode,
+    OmniDPadKey.right => RemoteLayout.right.keycode,
+    OmniDPadKey.ok => RemoteLayout.ok.keycode,
+  }, longPress: long);
+
+  static const _padKeys = {
+    OmniDPadKey.up: ValueKey('key-19'),
+    OmniDPadKey.down: ValueKey('key-20'),
+    OmniDPadKey.left: ValueKey('key-21'),
+    OmniDPadKey.right: ValueKey('key-22'),
+    OmniDPadKey.ok: ValueKey('key-23'),
+  };
+
+  /// The switch between the D-pad and the touchpad, on the pad itself.
+  Widget _padSwitch(BuildContext context) => OmniIconAction(
+    key: ValueKey(_touchpad ? 'tv-pad-dpad' : 'tv-pad-touch'),
+    icon: _touchpad ? OmniIcons.remote : TvIcons.touchpad,
+    label: _touchpad ? 'Use the D-pad' : 'Use the touchpad',
+    onPressed: () => setState(() => _touchpad = !_touchpad),
+  );
+
+  /// The D-pad, or the touchpad, with the switch between them on it.
+  Widget _pad(BuildContext context) => Padding(
+    key: const ValueKey('tv-pad-mode'),
+    padding: const EdgeInsets.symmetric(vertical: OmniSpace.md),
+    child: _touchpad
+        ? Stack(
+            children: [
+              _Touchpad(press: _press),
+              PositionedDirectional(
+                end: OmniSpace.xs,
+                bottom: OmniSpace.xs,
+                child: _padSwitch(context),
+              ),
+            ],
+          )
+        : OmniDPad(
+            keys: _padKeys,
+            onPress: _pressPad,
+            corner: _padSwitch(context),
+          ),
+  );
+
+  /// The keys pressed every time, under the pad: four icons, then the
+  /// volume in words.
+  Widget _frontKeys(BuildContext context) => Column(
+    key: const ValueKey('tv-front-keys'),
+    children: [
+      OmniRemoteKeyGrid(
+        columns: 4,
+        children: [
+          for (final k in RemoteLayout.front.first) _key(k, iconOnly: true),
+        ],
+      ),
+      const SizedBox(height: OmniTarget.spacing),
+      OmniRemoteKeyGrid(
+        columns: 3,
+        children: [for (final k in RemoteLayout.front.last) _key(k)],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: tv,
@@ -370,7 +567,7 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
       physics: _mode == _RemoteMode.mouse
           ? const NeverScrollableScrollPhysics()
           : null,
-      padding: omniBodyPadding(OmniInsets.bottom(context)),
+      padding: omniPagePadding(context, OmniInsets.bottom(context)),
       children: [
         if (_mode != _RemoteMode.remote) ...[
           // The way back to the remote's buttons, in front while the
@@ -389,19 +586,15 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
             ..._gamepadKeys()
           else
             TvMouse(tv: tv, active: widget.active),
-        ] else ...[
-          _DPad(press: _press, size: _DPad.large, ok: _DPad.largeOk),
-          TvKeyGrid(
-            columns: 3,
-            children: [
-              for (final k in RemoteLayout.front)
-                _key(k, height: OmniSpace.targetLarge),
-            ],
-          ),
-          const SizedBox(height: OmniSpace.lg),
-          _moreButtons(context),
-          ...widget.sections,
-        ],
+        ] else
+          ...omniFlow(context, [
+            _pad(context),
+            _frontKeys(context),
+            _moreButtons(context),
+            _textBox(context),
+            _appRow(context),
+            ...widget.sections,
+          ]),
       ],
     ),
   );
@@ -427,9 +620,14 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
     Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _DPad(press: _press),
+        OmniDPad(
+          size: OmniDPad.compact,
+          okSize: 60,
+          keys: _padKeys,
+          onPress: _pressPad,
+        ),
         SizedBox.square(
-          dimension: 168,
+          dimension: OmniDPad.compact,
           child: Stack(
             children: [
               Align(
@@ -459,7 +657,7 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
       children: [
         _pill(RemoteLayout.select, width: 84),
         const SizedBox(width: OmniSpace.md),
-        _round(RemoteLayout.mode, size: 48, accent: false),
+        _round(RemoteLayout.mode, size: OmniTarget.min, accent: false),
         const SizedBox(width: OmniSpace.md),
         _pill(RemoteLayout.start, width: 84),
       ],
@@ -468,14 +666,18 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
     Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _round(RemoteLayout.thumbL, size: 56, accent: false),
-        _round(RemoteLayout.thumbR, size: 56, accent: false),
+        _round(RemoteLayout.thumbL, accent: false),
+        _round(RemoteLayout.thumbR, accent: false),
       ],
     ),
   ];
 
   /// A round button: the face buttons in accent, the rest plain.
-  Widget _round(RemoteKey k, {double size = 56, bool accent = true}) => _shaped(
+  Widget _round(
+    RemoteKey k, {
+    double size = OmniTarget.primary,
+    bool accent = true,
+  }) => _shaped(
     k,
     width: size,
     height: size,
@@ -535,99 +737,108 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
       k.keycode != null && RemoteLayout.placed.contains(k.keycode);
 }
 
-/// Up, down, left and right around OK in a ring: 232 dp with a 100 dp OK
-/// on the remote, 168 dp beside the gamepad's face buttons.
-class _DPad extends StatelessWidget {
-  const _DPad({required this.press, this.size = 168, this.ok = 60});
-
-  static const large = 232.0;
-  static const largeOk = 100.0;
+/// A pad that turns a finger into D-pad keys, since the remote protocol
+/// has no pointer: each [step] of a swipe presses the arrow it goes
+/// toward, a short flick presses it once, a tap is OK and a hold is a long
+/// OK. Screen readers get the four arrows and OK as actions.
+class _Touchpad extends StatefulWidget {
+  const _Touchpad({required this.press});
 
   final void Function(RemoteKey k, {bool long}) press;
-  final double size;
-  final double ok;
+
+  /// How far a finger moves for each key.
+  static const step = 40.0;
+
+  /// The shortest swipe that still presses a key once.
+  static const flick = 12.0;
+
+  @override
+  State<_Touchpad> createState() => _TouchpadState();
+}
+
+class _TouchpadState extends State<_Touchpad> {
+  var _travel = 0.0;
+  var _sent = 0;
+
+  void _start(DragStartDetails _) {
+    _travel = 0;
+    _sent = 0;
+  }
+
+  void _move(double delta, RemoteKey back, RemoteKey ahead) {
+    _travel += delta;
+    while (_travel.abs() >= _Touchpad.step) {
+      widget.press(_travel > 0 ? ahead : back);
+      _travel -= _travel.sign * _Touchpad.step;
+      _sent++;
+    }
+  }
+
+  void _end(RemoteKey back, RemoteKey ahead) {
+    if (_sent == 0 && _travel.abs() >= _Touchpad.flick) {
+      widget.press(_travel > 0 ? ahead : back);
+    }
+    _travel = 0;
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = OmniPalette.of(context);
+    void key(RemoteKey k) => widget.press(k);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: OmniSpace.md),
-      child: Center(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: palette.card,
-            shape: BoxShape.circle,
-            border: Border.all(color: palette.line),
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.topCenter,
-                child: _ringKey(context, RemoteLayout.up),
-              ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: _ringKey(context, RemoteLayout.down),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _ringKey(context, RemoteLayout.left),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: _ringKey(context, RemoteLayout.right),
-              ),
-              _ringKey(context, RemoteLayout.ok, isOk: true),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _ringKey(BuildContext context, RemoteKey k, {bool isOk = false}) {
-    final palette = OmniPalette.of(context);
-    // The arrows grow with the ring, so each stays at least 56 dp.
-    final arrow = (size - ok) / 2 < OmniSpace.targetLarge
-        ? OmniSpace.target + 4
-        : OmniSpace.targetLarge + 8;
-    return SizedBox.square(
-      dimension: isOk ? ok : arrow,
       child: Semantics(
+        container: true,
         button: true,
-        label: k.label,
+        label: 'Touchpad. Swipe to move, tap for OK',
+        onTap: () => key(RemoteLayout.ok),
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Up'): () => key(RemoteLayout.up),
+          const CustomSemanticsAction(label: 'Down'): () =>
+              key(RemoteLayout.down),
+          const CustomSemanticsAction(label: 'Left'): () =>
+              key(RemoteLayout.left),
+          const CustomSemanticsAction(label: 'Right'): () =>
+              key(RemoteLayout.right),
+        },
         excludeSemantics: true,
-        onTap: () => press(k),
-        onLongPress: () => press(k, long: true),
-        child: Tooltip(
-          message: k.label,
-          excludeFromSemantics: true,
-          child: Material(
-            key: ValueKey('key-${k.keycode}'),
-            color: isOk ? palette.raised : Colors.transparent,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => press(k),
-              onLongPress: () => press(k, long: true),
-              child: Center(
-                child: isOk
-                    ? Text(
-                        'OK',
-                        style:
-                            (ok >= largeOk
-                                    ? OmniText.pageTitle
-                                    : OmniText.label)
-                                .copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.text,
-                                ),
-                      )
-                    : Icon(k.icon, color: palette.muted, size: 28),
-              ),
+        child: GestureDetector(
+          key: const ValueKey('tv-touchpad'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => key(RemoteLayout.ok),
+          onLongPress: () => widget.press(RemoteLayout.ok, long: true),
+          // Its own drags win over the page's scroll: they are first in.
+          onVerticalDragStart: _start,
+          onVerticalDragUpdate: (d) =>
+              _move(d.delta.dy, RemoteLayout.up, RemoteLayout.down),
+          onVerticalDragEnd: (_) => _end(RemoteLayout.up, RemoteLayout.down),
+          onHorizontalDragStart: _start,
+          onHorizontalDragUpdate: (d) =>
+              _move(d.delta.dx, RemoteLayout.left, RemoteLayout.right),
+          onHorizontalDragEnd: (_) =>
+              _end(RemoteLayout.left, RemoteLayout.right),
+          child: Container(
+            height: OmniDPad.large,
+            decoration: BoxDecoration(
+              color: palette.card,
+              borderRadius: BorderRadius.circular(OmniRadii.card),
+              border: Border.all(color: palette.line),
+            ),
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  TvIcons.touchpad,
+                  size: OmniIconSize.box,
+                  color: palette.muted,
+                ),
+                const SizedBox(height: OmniSpace.sm),
+                Text(
+                  'Swipe to move, tap for OK',
+                  style: OmniText.body.copyWith(color: palette.muted),
+                ),
+              ],
             ),
           ),
         ),

@@ -172,8 +172,8 @@ const screenHelp = <HelpScreen, ({String title, List<HelpSection> sections})>{
       (
         heading: 'Home runs on',
         body:
-            'Your home runs on this phone, or on a hub: a computer at home, '
-            'such as a Mac mini, that runs it all the time. With a hub, '
+            'Your home runs on this phone, or on a hub: a computer at home '
+            'that runs it all the time. With a hub, '
             'automations keep running when your phone is away. Choose it in '
             'Running it, Home runs on.',
       ),

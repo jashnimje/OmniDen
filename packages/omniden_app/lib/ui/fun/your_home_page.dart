@@ -46,50 +46,41 @@ class YourHomePage extends ConsumerWidget {
                 'they did for you here.',
           )
         else
-          _Week(stats: s),
-        const SizedBox(height: OmniSpace.md),
+          ..._week(context, s),
         OmniDisclosure(
           key: const ValueKey('your-home-achievements'),
           icon: Symbols.emoji_events_rounded,
           title: 'Achievements',
           summary: '${s.earnedCount} of ${s.achievements.length} earned',
-          children: [
-            const SizedBox(height: OmniSpace.sm),
-            _AchievementGrid(achievements: s.achievements),
-          ],
+          children: [_AchievementGrid(achievements: s.achievements)],
         ),
-        OmniCard(
-          child: OmniListRow(
-            key: const ValueKey('celebrations-switch'),
-            title: 'Celebrations',
-            subtitle: 'A little confetti when you earn something',
-            icon: Symbols.celebration_rounded,
-            divider: false,
-            trailing: Switch(
+        OmniListGroup(
+          children: [
+            OmniSwitchRow(
+              key: const ValueKey('celebrations-switch'),
+              title: 'Celebrations',
+              subtitle: 'A little confetti when you earn something',
+              icon: Symbols.celebration_rounded,
               value: celebrations,
               onChanged: (on) =>
                   ref.read(celebrationsProvider.notifier).set(on),
             ),
-          ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _Week extends StatelessWidget {
-  const _Week({required this.stats});
-
-  final HomeStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final week = stats.week;
-    final busiest = stats.busiest;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+/// This week: the numbers and the bars, the streak, and the busiest
+/// automation, as a section of the page.
+List<Widget> _week(BuildContext context, HomeStats stats) {
+  final week = stats.week;
+  final busiest = stats.busiest;
+  return [
+    OmniSection(
+      title: 'This week',
       children: [
-        const OmniSectionHeader('This week'),
         OmniCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,7 +107,7 @@ class _Week extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: OmniSpace.md),
+              const SizedBox(height: OmniGap.field),
               Center(
                 child: WeekBars(
                   key: const ValueKey('your-home-bars'),
@@ -132,8 +123,8 @@ class _Week extends StatelessWidget {
         OmniCard(
           child: Row(
             children: [
-              StreakFlame(days: stats.streak, size: 28),
-              const SizedBox(width: OmniSpace.md),
+              StreakFlame(days: stats.streak, size: OmniIconSize.standard),
+              const SizedBox(width: OmniGap.item),
               Expanded(
                 child: Text(
                   streakLine(stats.streak, stats.bestStreak),
@@ -145,22 +136,22 @@ class _Week extends StatelessWidget {
           ),
         ),
         if (busiest != null)
-          OmniCard(
+          OmniListGroup(
             key: const ValueKey('your-home-busiest'),
-            child: OmniListRow(
-              title: busiest.name,
-              subtitle: busiest.runs == 1
-                  ? 'Your busiest automation, ran once this week'
-                  : 'Your busiest automation, ran ${busiest.runs} times '
-                        'this week',
-              subtitleLines: 2,
-              icon: Symbols.trophy_rounded,
-              divider: false,
-            ),
+            children: [
+              OmniListRow(
+                title: busiest.name,
+                subtitle: busiest.runs == 1
+                    ? 'Your busiest automation, ran once this week'
+                    : 'Your busiest automation, ran ${busiest.runs} times '
+                          'this week',
+                icon: Symbols.trophy_rounded,
+              ),
+            ],
           ),
       ],
-    );
-  }
+    ),
+  ];
 }
 
 /// What the streak card says.
@@ -256,12 +247,13 @@ class _AchievementGrid extends StatelessWidget {
   final List<Achievement> achievements;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
+  Widget build(BuildContext context) => Builder(
+    builder: (context) {
+      // By the window's width class: a phone holds three, wider windows
+      // four, and large text half as many.
       final large = MediaQuery.textScalerOf(context).scale(10) >= 13;
-      final columns = large
-          ? (box.maxWidth >= 520 ? 2 : 1)
-          : (box.maxWidth >= 520 ? 4 : (box.maxWidth >= 340 ? 3 : 2));
+      final compact = OmniWidth.of(context) == OmniWidth.compact;
+      final columns = large ? (compact ? 1 : 2) : (compact ? 3 : 4);
       // Row by row, each as tall as its tallest tile, so a longer name
       // does not leave its neighbours short.
       return Column(
@@ -269,14 +261,14 @@ class _AchievementGrid extends StatelessWidget {
           for (var i = 0; i < achievements.length; i += columns)
             Padding(
               padding: EdgeInsets.only(
-                bottom: i + columns < achievements.length ? OmniSpace.md : 0,
+                bottom: i + columns < achievements.length ? OmniGap.item : 0,
               ),
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var c = 0; c < columns; c++) ...[
-                      if (c > 0) const SizedBox(width: OmniSpace.md),
+                      if (c > 0) const SizedBox(width: OmniGap.item),
                       Expanded(
                         child: i + c < achievements.length
                             ? _AchievementTile(achievements[i + c])
@@ -326,7 +318,7 @@ class _AchievementTile extends StatelessWidget {
           children: [
             Icon(
               achievementIcon(a.id),
-              size: 26,
+              size: OmniIconSize.standard,
               fill: a.earned ? 1 : 0,
               color: a.earned ? palette.accent : palette.muted,
             ),

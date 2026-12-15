@@ -31,7 +31,7 @@ class DeviceFeatures {
   /// Boards plugged in over USB, and writing firmware to them.
   final bool usbBoards;
 
-  /// Handing the home to a Mac mini hub, which restarts the service as a
+  /// Handing the home to a hub computer, which restarts the service as a
   /// client of the hub.
   final bool hubMode;
 

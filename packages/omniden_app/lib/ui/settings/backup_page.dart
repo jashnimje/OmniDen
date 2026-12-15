@@ -175,46 +175,48 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           'restore a device that needs one asks for it again.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.md),
-        OmniListRow(
-          key: const ValueKey('backup-export'),
-          icon: OmniIcons.backup,
-          title: 'Back up now',
-          subtitle: 'saves a file in $backupFolder',
-          onTap: _busy ? null : _export,
-        ),
-        OmniListRow(
-          key: const ValueKey('backup-share'),
-          icon: OmniIcons.upload,
-          title: 'Back up to another app',
-          subtitle: 'saves the file, then opens Share to pick where it goes',
-          onTap: _busy ? null : _exportAndShare,
-        ),
-        OmniListRow(
-          key: const ValueKey('backup-restore'),
-          icon: OmniIcons.download,
-          title: 'Restore from a file',
-          subtitle:
-              'pick it in $backupFolder or any app. Shows what '
-              'changes first',
-          subtitleLines: 2,
-          onTap: _busy ? null : _restore,
+        OmniListGroup(
+          children: [
+            OmniListRow(
+              key: const ValueKey('backup-export'),
+              icon: OmniIcons.backup,
+              title: 'Back up now',
+              subtitle: 'Saves a file in $backupFolder',
+              onTap: _busy ? null : _export,
+            ),
+            OmniListRow(
+              key: const ValueKey('backup-share'),
+              icon: OmniIcons.upload,
+              title: 'Back up to another app',
+              subtitle:
+                  'Saves the file, then opens Share to pick where it goes',
+              onTap: _busy ? null : _exportAndShare,
+            ),
+            OmniListRow(
+              key: const ValueKey('backup-restore'),
+              icon: OmniIcons.download,
+              title: 'Restore from a file',
+              subtitle:
+                  'Pick it in $backupFolder or any app. Shows what '
+                  'changes first',
+              onTap: _busy ? null : _restore,
+            ),
+          ],
         ),
         if (_busy)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: OmniSpace.lg),
-            child: OmniProgressBar(
-              key: ValueKey('backup-busy'),
-              semanticLabel: 'Working on the backup',
-            ),
+          const OmniProgressBar(
+            key: ValueKey('backup-busy'),
+            semanticLabel: 'Working on the backup',
           ),
         if (_error case final e?)
           OmniBanner.error(e, key: const ValueKey('backup-error')),
         if (_saved case final saved?)
           OmniBanner.info(saved, key: const ValueKey('backup-saved')),
         if (restored != null) RestoreResult(restored),
-        const SizedBox(height: OmniSpace.lg),
-        const AutoBackupSection(key: ValueKey('backup-auto')),
+        const OmniSection(
+          title: 'Automatic backup',
+          children: [AutoBackupSection(key: ValueKey('backup-auto'))],
+        ),
       ],
     );
   }

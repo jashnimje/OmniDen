@@ -842,21 +842,23 @@ void main() {
     expect(find.byType(ReviewPage), findsOneWidget);
   });
 
-  testWidgets('Remove asks first, and Cancel keeps the rule', (tester) async {
+  testWidgets('Remove acts at once, and Undo puts the rule back', (
+    tester,
+  ) async {
     engine.answers['automation.get'] = _stored(_arrive);
     await pumpPushed(tester, engine, const RuleEditorPage(id: 'arrive_home'));
     await tapKey(tester, 'rule-menu');
     await tapText(tester, 'Remove');
-    expect(find.text('Remove Arrive home?'), findsOneWidget);
-    await tapKey(tester, 'confirm-cancel');
-    expect(engine.callsOf('automation.remove'), isEmpty);
-    await tapKey(tester, 'rule-menu');
-    await tapText(tester, 'Remove');
-    await tapKey(tester, 'confirm');
+    expect(find.text('Remove Arrive home?'), findsNothing);
     expect(engine.callsOf('automation.remove').single.$2, {
       'id': 'arrive_home',
     });
     expect(find.byType(RuleEditorPage), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(engine.callsOf('automation.unremove').single.$2, {
+      'id': 'arrive_home',
+    });
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {

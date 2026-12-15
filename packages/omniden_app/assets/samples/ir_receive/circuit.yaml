@@ -1,0 +1,6 @@
+# The IR receiver has no model yet, so the program runs on the board alone and hears nothing.
+format: 1
+title: IR receiver
+board: uno
+parts: []
+nets: []

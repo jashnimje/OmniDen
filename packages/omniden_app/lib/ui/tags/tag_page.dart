@@ -290,10 +290,12 @@ class _TagPageState extends ConsumerState<TagPage> {
           centered: true,
           tone: last == null ? HeroTone.plain : HeroTone.accent,
           title: last == null ? 'Not scanned yet' : 'Scanned ${agoText(last)}',
-          subtitle: [
-            if (by.isNotEmpty) 'by $by',
-            if (uid == null) 'no card yet: write one or scan it',
-          ].join(' · '),
+          subtitle: _sentence(
+            [
+              if (by.isNotEmpty) 'by $by',
+              if (uid == null) 'no card yet: write one or scan it',
+            ].join(' · '),
+          ),
         ),
         children: (context) => [
           OmniButton.ghost(
@@ -302,14 +304,17 @@ class _TagPageState extends ConsumerState<TagPage> {
             icon: OmniIcons.edit,
             onPressed: () => _write(device),
           ),
-          const OmniSectionHeader('When scanned'),
-          ..._usesList(),
-          const SizedBox(height: OmniSpace.sm),
-          OmniButton.ghost(
-            key: const ValueKey('tag-new-automation'),
-            label: 'Do something when scanned',
-            icon: OmniIcons.add,
-            onPressed: () => _newAutomation(device),
+          OmniSection(
+            title: 'When scanned',
+            children: [
+              ..._usesList(),
+              OmniButton.ghost(
+                key: const ValueKey('tag-new-automation'),
+                label: 'Do something when scanned',
+                icon: OmniIcons.add,
+                onPressed: () => _newAutomation(device),
+              ),
+            ],
           ),
         ],
         sections: (context) => [
@@ -397,16 +402,20 @@ class _TagPageState extends ConsumerState<TagPage> {
       ];
     }
     return [
-      for (final a in list)
-        OmniListRow(
-          key: ValueKey('tag-automation-${a.id}'),
-          icon: OmniIcons.automations,
-          title: a.name,
-          subtitle: _thenText(a),
-          chevron: true,
-          onTap: () =>
-              ref.read(shellControllerProvider).open(AutomationLink(a.id)),
-        ),
+      OmniListGroup.collection(
+        children: [
+          for (final a in list)
+            OmniListRow(
+              key: ValueKey('tag-automation-${a.id}'),
+              icon: OmniIcons.automations,
+              title: a.name,
+              subtitle: _thenText(a),
+              chevron: true,
+              onTap: () =>
+                  ref.read(shellControllerProvider).open(AutomationLink(a.id)),
+            ),
+        ],
+      ),
     ];
   }
 
@@ -475,3 +484,7 @@ class _TagPageState extends ConsumerState<TagPage> {
     ];
   }
 }
+
+/// [s] with its first letter a capital, for a line built from parts.
+String _sentence(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

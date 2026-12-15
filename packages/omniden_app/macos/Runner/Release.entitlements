@@ -16,5 +16,9 @@
 	<true/>
 	<key>com.apple.security.device.serial</key>
 	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.jashnm.omnidenApp</string>
+	</array>
 </dict>
 </plist>

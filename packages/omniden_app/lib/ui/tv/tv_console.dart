@@ -174,7 +174,7 @@ class _TvConsoleTabState extends ConsumerState<TvConsoleTab> {
                 child: TextField(
                   key: const ValueKey('console-command'),
                   controller: _command,
-                  style: OmniText.mono.copyWith(fontSize: 14),
+                  style: OmniText.bodyMedium.copyWith(fontFamily: 'monospace'),
                   autocorrect: false,
                   enableSuggestions: false,
                   textInputAction: TextInputAction.send,

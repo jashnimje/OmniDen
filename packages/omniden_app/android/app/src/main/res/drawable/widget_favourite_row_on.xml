@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A favourite that is on: the accent container, so on and off read
+     apart at a glance in both themes. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_on" />
+    <corners android:radius="16dp" />
+</shape>

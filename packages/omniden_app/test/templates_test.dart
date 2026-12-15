@@ -506,7 +506,8 @@ void main() {
         matching: find.byType(AnimatedContainer),
       ),
     );
-    expect((chip.decoration! as BoxDecoration).color, palette.accent);
+    // Selected is the soft accent: the full accent is the main action.
+    expect((chip.decoration! as BoxDecoration).color, palette.accentSoft);
   });
 
   group('FormPage', () {

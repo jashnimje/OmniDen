@@ -29,6 +29,7 @@ class OmniDenApplication : Application() {
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(PhoneActionsBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(PowerBridge(this))
         FlutterForegroundTaskPlugin.addTaskLifecycleListener(BackupFolderBridge(this))
+        FlutterForegroundTaskPlugin.addTaskLifecycleListener(FavouritesBridge(this))
         registerActivityLifecycleCallbacks(Visible)
     }
 

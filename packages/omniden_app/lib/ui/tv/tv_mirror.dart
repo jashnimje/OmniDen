@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../api/engine_calls.dart' show Json;
 import '../../api/tv_calls.dart';
 import '../../state/providers.dart' show errorMessage;
+import '../design/canvas/screen_colors.dart';
 import '../design/design.dart';
 import 'tv_controller.dart';
 import 'tv_screen.dart' show ScreenFit;
@@ -388,85 +389,122 @@ class _TvMirrorPageState extends State<TvMirrorPage> {
   }
 
   @override
-  Widget build(BuildContext context) => DetailPage(
+  Widget build(BuildContext context) => ToolPage(
     title: 'Live mirror',
-    children: (context) => [
-      if (_phase == _Phase.unsupported)
-        OmniEmptyState(
-          key: const ValueKey('tv-mirror-unsupported'),
-          icon: OmniIcons.computer,
-          title: 'Live mirror runs in the Android app',
-          message:
-              'Here the Screen tab shows a fresh picture as fast as the '
-              '${tv.noun} makes them. To save the live video, run omni mirror '
-              '${tv.id} --out FILE.h264.',
-        )
-      else ...[
-        ScreenFit(
-          portrait: _size.height > _size.width,
-          child: AspectRatio(
-            aspectRatio: _size.width / _size.height,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(OmniShape.md),
-              child: ColoredBox(color: Colors.black, child: _picture()),
-            ),
+    toolBar: _phase == _Phase.unsupported
+        ? null
+        : OmniToolBar(
+            leading: Text('Picture', style: OmniText.label),
+            children: [
+              for (final (label, size) in mirrorQualities)
+                OmniFilterChip(
+                  key: ValueKey('tv-mirror-quality-$size'),
+                  label: label,
+                  selected: _maxSize == size,
+                  onTap: _phase == _Phase.starting
+                      ? null
+                      : () => _quality(size),
+                ),
+            ],
           ),
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        if (_phase == _Phase.live)
-          Text(
-            'Tap or swipe on the picture to touch the ${tv.noun}.',
-            key: const ValueKey('tv-mirror-hint'),
-            style: OmniText.captionOf(context),
-          ),
-        if (_phase == _Phase.failed || _phase == _Phase.ended)
-          OmniBanner.warning(
-            _message ?? 'The mirror stopped.',
-            key: const ValueKey('tv-mirror-stopped'),
-            actionLabel: 'Start again',
-            onAction: _start,
-          ),
-        OmniListRow(
-          key: const ValueKey('tv-mirror-status'),
-          icon: OmniIcons.screen,
-          title: switch (_phase) {
-            _Phase.live => 'Live',
-            _Phase.starting => 'Starting the mirror',
-            _ => 'Stopped',
-          },
-          subtitle: _phase == _Phase.live
-              ? [
-                  if (_fps != null) '${_fps!.round()} pictures a second',
-                  '${_size.width.round()} x ${_size.height.round()}',
-                ].join(' · ')
-              : _phase == _Phase.starting
-              ? 'Asking the ${tv.noun} for its screen'
-              : 'Not showing the screen',
-        ),
-        const OmniSectionHeader('Picture'),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final (label, size) in mirrorQualities)
-              OmniFilterChip(
-                key: ValueKey('tv-mirror-quality-$size'),
-                label: label,
-                selected: _maxSize == size,
-                onTap: _phase == _Phase.starting ? null : () => _quality(size),
+    canvas: (context) => Padding(
+      padding: omniPagePadding(context, OmniGap.item),
+      child: _phase == _Phase.unsupported
+          ? Center(
+              child: OmniEmptyState(
+                key: const ValueKey('tv-mirror-unsupported'),
+                icon: OmniIcons.computer,
+                title: 'Live mirror runs in the Android app',
+                message:
+                    'Here the Screen tab shows a fresh picture as fast as '
+                    'the ${tv.noun} makes them. To save the live video, run '
+                    'omni mirror ${tv.id} --out FILE.h264.',
               ),
-          ],
-        ),
-      ],
-    ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // The picture takes the room there is, at its own shape.
+                Expanded(
+                  child: Center(
+                    child: ScreenFit(
+                      portrait: _size.height > _size.width,
+                      child: AspectRatio(
+                        aspectRatio: _size.width / _size.height,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(OmniShape.md),
+                          child: ColoredBox(
+                            color: ScreenColors.picture,
+                            child: _picture(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: OmniGap.item),
+                OmniFlow(
+                  children: [
+                    if (_phase == _Phase.failed || _phase == _Phase.ended)
+                      OmniBanner.warning(
+                        _message ?? 'The mirror stopped.',
+                        key: const ValueKey('tv-mirror-stopped'),
+                        actionLabel: 'Start again',
+                        onAction: _start,
+                      ),
+                    OmniListRow(
+                      key: const ValueKey('tv-mirror-status'),
+                      icon: OmniIcons.screen,
+                      title: switch (_phase) {
+                        _Phase.live => 'Live',
+                        _Phase.starting => 'Starting the mirror',
+                        _ => 'Stopped',
+                      },
+                      subtitle: switch (_phase) {
+                        _Phase.live => [
+                          if (_fps != null)
+                            '${_fps!.round()} pictures a second',
+                          '${_size.width.round()} x ${_size.height.round()}',
+                          'Tap or swipe on the picture to touch the '
+                              '${tv.noun}',
+                        ].join(' · '),
+                        _Phase.starting =>
+                          'Asking the ${tv.noun} for its screen',
+                        _ => 'Not showing the screen',
+                      },
+                      divider: false,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    ),
   );
+
+  /// How wide the busy bar is under the screen icon while it starts.
+  static const _busyWidth = 96.0;
 
   Widget _picture() {
     final texture = _texture;
     if (_phase == _Phase.starting || texture == null) {
       return Center(
-        child: _phase == _Phase.starting
-            ? const CircularProgressIndicator()
-            : Icon(OmniIcons.screen, color: Colors.white54, size: 48),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              OmniIcons.screen,
+              color: ScreenColors.onPicture,
+              size: OmniIconSize.feature,
+            ),
+            if (_phase == _Phase.starting) ...[
+              const SizedBox(height: OmniGap.item),
+              const SizedBox(
+                width: _busyWidth,
+                child: OmniProgressBar(semanticLabel: 'Starting the mirror'),
+              ),
+            ],
+          ],
+        ),
       );
     }
     return LayoutBuilder(

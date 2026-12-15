@@ -130,7 +130,7 @@ const releaseNotes = <({String version, String date, List<String> notes})>[
       'Control another Android phone: see and record its screen, tap on it, '
           'manage its apps and permissions, and move files both ways. Pair '
           'it with the code from Wireless debugging under Add, Another phone.',
-      'Run your home on a Mac mini hub: every phone that connects sees the '
+      'Run your home on a computer at home: every phone that connects sees the '
           'same devices and automations, and each phone still tells the hub '
           'where its person is.',
       'Questions and notifications can go to one person, and each phone '
@@ -184,8 +184,8 @@ const releaseNotes = <({String version, String date, List<String> notes})>[
     notes: [
       'Scenes sit in Automations now, next to what they belong with, and '
           'Settings is grouped by your home, this phone, agents and your data.',
-      'Back up to Google Drive or another app from Settings, Backup and '
-          'restore, and restore from a file in Download or Drive.',
+      'Back up to a cloud drive or another app from Settings, Backup and '
+          'restore, and restore from a file in Download or a cloud drive.',
       'Rules can start at sunrise or sunset, and send a web request.',
       'Variables, the SSH host key of a computer, Duplicate on a rule, and '
           'Make an automation with it on a device page.',
@@ -307,31 +307,37 @@ class AboutPage extends StatelessWidget {
     children: (context) => [
       const Padding(
         padding: EdgeInsets.symmetric(vertical: OmniSpace.lg),
-        child: Center(child: OmniMark(size: 96)),
+        child: Center(child: OmniMark(size: OmniIconSize.power)),
       ),
-      OmniListRow(
-        key: const ValueKey('about-version'),
-        icon: OmniIcons.about,
-        title: 'Omni Den $appVersion',
-        subtitle: 'Runs on this phone. Nothing leaves it unless you send it.',
+      OmniListGroup(
+        children: [
+          OmniListRow(
+            key: const ValueKey('about-version'),
+            icon: OmniIcons.about,
+            title: 'Omni Den $appVersion',
+            subtitle:
+                'Runs on this phone. Nothing leaves it unless you send it.',
+          ),
+          const UpdateCheckRow(),
+          const UpdateAutoRow(),
+          OmniListRow(
+            key: const ValueKey('about-licences'),
+            icon: OmniIcons.info,
+            title: 'Licences',
+            chevron: true,
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: 'Omni Den',
+              applicationVersion: appVersion,
+            ),
+          ),
+        ],
       ),
-      const UpdateCheckRow(),
-      const UpdateAutoRow(),
-      OmniListRow(
-        key: const ValueKey('about-licences'),
-        icon: OmniIcons.info,
-        title: 'Licences',
-        chevron: true,
-        onTap: () => showLicensePage(
-          context: context,
-          applicationName: 'Omni Den',
-          applicationVersion: appVersion,
+      for (final r in releaseNotes)
+        OmniSection(
+          title: 'What is new in ${r.version} · ${r.date}',
+          children: [for (final n in r.notes) _Note(n)],
         ),
-      ),
-      for (final r in releaseNotes) ...[
-        OmniSectionHeader('What is new in ${r.version} · ${r.date}'),
-        for (final n in r.notes) _Note(n),
-      ],
     ],
   );
 }

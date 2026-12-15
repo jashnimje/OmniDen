@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_client.dart';
-import '../../state/providers.dart' show errorMessage;
+import '../../state/providers.dart' show errorMessage, showMessage;
 import '../../api/screen_calls.dart';
 import '../../service/ble.dart';
 import '../../tools/terminal/terminal_text.dart';
@@ -365,26 +365,34 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     );
   }
 
+  /// Removes the saved button at once. Undo puts it back where it was.
   Future<void> _removeSaved(SavedCommand c) async {
-    final ok = await confirm(
-      context,
-      title: 'Remove "${c.label}"?',
-      body: 'The button goes. You can save it again any time.',
-      action: 'Remove',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
     final prefs = _prefs ?? const TerminalPrefs();
+    final at = prefs.saved.indexOf(c);
+    final store = ref.read(terminalPrefsStoreProvider);
     await _savePrefs(prefs.copyWith(saved: [...prefs.saved]..remove(c)));
+    showMessage(
+      'Removed "${c.label}"',
+      action: 'Undo',
+      onAction: () async {
+        // The page may be closed by now, so the store is read again.
+        final now = mounted ? _prefs ?? await store.load() : await store.load();
+        if (now.saved.contains(c)) return;
+        final back = now.copyWith(
+          saved: [...now.saved]..insert(at.clamp(0, now.saved.length), c),
+        );
+        mounted ? await _savePrefs(back) : await store.save(back);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final prefs = _prefs ?? const TerminalPrefs();
     final lines = _buffer.all;
-    return ListPage.custom(
+    final margin = OmniInset.page(context);
+    return ToolPage(
       title: widget.title,
-      state: OmniLoad.flags(loading: _opening),
       actions: [
         OmniIconAction(
           key: const ValueKey('term-plot'),
@@ -438,44 +446,78 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
           ],
         ),
       ],
-      banners: [
-        if (_error case final e?)
-          OmniBanner.error(
-            e,
-            key: const ValueKey('term-error'),
-            onClose: () => setState(() => _error = null),
-          ),
-        if (_ended case final e?)
-          OmniBanner.warning(e, key: const ValueKey('term-ended')),
-      ],
-      bottom: _inputBar(context, prefs),
-      body: (context, padding) => _plotting
-          ? ListView(
-              padding: padding,
-              children: [
-                Text(_subtitle(prefs), style: OmniText.captionOf(context)),
-                const SizedBox(height: OmniSpace.sm),
-                Plotter(data: _plot),
-              ],
-            )
-          : ListView.builder(
-              key: const ValueKey('term-lines'),
-              controller: _scroll,
-              padding: padding,
-              itemCount: lines.length + 1,
-              itemBuilder: (context, i) => i == 0
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-                      child: Text(
-                        lines.isEmpty
-                            ? '${_subtitle(prefs)}. Nothing has come in yet.'
-                            : _subtitle(prefs),
-                        key: const ValueKey('term-status'),
+      toolBar: _savedBar(prefs),
+      canvas: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_opening)
+            const OmniProgressBar(semanticLabel: 'Opening the port'),
+          if (_error != null || _ended != null)
+            Padding(
+              padding: OmniInset.pagePadding(context),
+              child: OmniFlow(
+                children: [
+                  if (_error case final e?)
+                    OmniBanner.error(
+                      e,
+                      key: const ValueKey('term-error'),
+                      onClose: () => setState(() => _error = null),
+                    ),
+                  if (_ended case final e?)
+                    OmniBanner.warning(e, key: const ValueKey('term-ended')),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _plotting
+                ? ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      OmniGap.pageTop,
+                      margin,
+                      OmniGap.item,
+                    ),
+                    children: [
+                      Text(
+                        _subtitle(prefs),
                         style: OmniText.captionOf(context),
                       ),
-                    )
-                  : _LineRow(lines[i - 1], prefs: prefs),
-            ),
+                      const SizedBox(height: OmniGap.item),
+                      Plotter(data: _plot),
+                    ],
+                  )
+                : ListView.builder(
+                    key: const ValueKey('term-lines'),
+                    controller: _scroll,
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      OmniGap.pageTop,
+                      margin,
+                      OmniGap.item,
+                    ),
+                    itemCount: lines.length + 1,
+                    itemBuilder: (context, i) => i == 0
+                        ? Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: OmniGap.inline,
+                            ),
+                            child: Text(
+                              lines.isEmpty
+                                  ? '${_subtitle(prefs)}. Nothing has come in yet.'
+                                  : _subtitle(prefs),
+                              key: const ValueKey('term-status'),
+                              style: OmniText.captionOf(context),
+                            ),
+                          )
+                        : _LineRow(lines[i - 1], prefs: prefs),
+                  ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(margin, 0, margin, OmniGap.item),
+            child: _inputField(context, prefs),
+          ),
+        ],
+      ),
     );
   }
 
@@ -485,76 +527,60 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     if (_paused) 'Paused',
   ].join(', ');
 
-  Widget _inputBar(BuildContext context, TerminalPrefs prefs) {
-    final palette = OmniPalette.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (i, c) in prefs.saved.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(right: OmniSpace.sm),
-                  child: GestureDetector(
-                    onLongPress: () => _removeSaved(c),
-                    child: OmniFilterChip(
-                      key: ValueKey('term-saved-$i'),
-                      label: c.label,
-                      onTap: () => _send(c.text),
-                    ),
-                  ),
-                ),
-              OmniFilterChip(
-                key: const ValueKey('term-save-command'),
-                label: 'Save a command',
-                icon: OmniIcons.add,
-                onTap: _addSaved,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const ValueKey('term-input'),
-                controller: _input,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _sendTyped(),
-                style: _mono(context),
-                decoration: InputDecoration(
-                  hintText: prefs.hex
-                      ? 'Bytes as hex, 48 65 6C'
-                      : 'Send a line',
-                  helperText: prefs.hex
-                      ? 'Sent as bytes'
-                      : 'Ends with ${prefs.ending.label.toLowerCase()}',
-                ),
+  /// The saved commands, one tap each, and Save a command: the bar under
+  /// the line to send.
+  Widget _savedBar(TerminalPrefs prefs) => OmniToolBar(
+    leading: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (i, c) in prefs.saved.indexed) ...[
+            GestureDetector(
+              onLongPress: () => _removeSaved(c),
+              child: OmniFilterChip(
+                key: ValueKey('term-saved-$i'),
+                label: c.label,
+                onTap: () => _send(c.text),
               ),
             ),
-            const SizedBox(width: OmniSpace.sm),
-            OmniIconAction(
-              key: const ValueKey('term-send'),
-              icon: OmniIcons.enter,
-              label: 'Send',
-              color: palette.accent,
-              onPressed: _sendTyped,
-            ),
+            const SizedBox(width: OmniGap.inline),
           ],
+          OmniFilterChip(
+            key: const ValueKey('term-save-command'),
+            label: 'Save a command',
+            icon: OmniIcons.add,
+            onTap: _addSaved,
+          ),
+        ],
+      ),
+    ),
+    children: const [],
+  );
+
+  Widget _inputField(BuildContext context, TerminalPrefs prefs) =>
+      OmniTextField(
+        label: prefs.hex ? 'Send bytes' : 'Send a line',
+        fieldKey: const ValueKey('term-input'),
+        controller: _input,
+        style: _mono,
+        hint: prefs.hex ? 'Bytes as hex, 48 65 6C' : null,
+        helper: prefs.hex
+            ? 'Sent as bytes'
+            : 'Ends with ${prefs.ending.label.toLowerCase()}',
+        textInputAction: TextInputAction.send,
+        onSubmitted: (_) => _sendTyped(),
+        action: OmniIconAction(
+          key: const ValueKey('term-send'),
+          icon: OmniIcons.enter,
+          label: 'Send',
+          color: OmniPalette.of(context).accent,
+          onPressed: _sendTyped,
         ),
-      ],
-    );
-  }
+      );
 }
 
-TextStyle _mono(BuildContext context) => OmniText.bodySmall.copyWith(
-  fontFamily: 'monospace',
-  fontFamilyFallback: const ['Menlo', 'Consolas', 'Roboto Mono', 'Courier'],
-);
+/// The terminal's face: the 14 code role.
+const _mono = OmniText.monoMedium;
 
 class _LineRow extends StatelessWidget {
   const _LineRow(this.line, {required this.prefs});
@@ -569,30 +595,27 @@ class _LineRow extends StatelessWidget {
     return Semantics(
       label: '${line.sent ? 'Sent' : 'Received'} ${line.text}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1),
-        child: SelectableText.rich(
-          TextSpan(
-            children: [
-              if (prefs.timestamps)
-                TextSpan(
-                  text: '${timeOf(line.at)}  ',
-                  style: TextStyle(color: palette.muted),
-                ),
+      child: SelectableText.rich(
+        TextSpan(
+          children: [
+            if (prefs.timestamps)
               TextSpan(
-                text: line.sent ? '> ' : '',
-                style: TextStyle(color: palette.accent),
+                text: '${timeOf(line.at)}  ',
+                style: _mono.copyWith(color: palette.muted),
               ),
-              TextSpan(
-                text: text,
-                style: TextStyle(
-                  color: line.sent ? palette.accent : palette.text,
-                ),
+            TextSpan(
+              text: line.sent ? '> ' : '',
+              style: _mono.copyWith(color: palette.accent),
+            ),
+            TextSpan(
+              text: text,
+              style: _mono.copyWith(
+                color: line.sent ? palette.accent : palette.text,
               ),
-            ],
-          ),
-          style: _mono(context),
+            ),
+          ],
         ),
+        style: _mono,
       ),
     );
   }
@@ -643,10 +666,7 @@ class _TerminalSettingsSheetState extends State<_TerminalSettingsSheet> {
           'use 115200.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.sm),
-        Wrap(
-          spacing: OmniSpace.sm,
-          runSpacing: OmniSpace.sm,
+        OmniChipRow.wraps(
           children: [
             for (final b in _bauds)
               OmniFilterChip(
@@ -659,34 +679,41 @@ class _TerminalSettingsSheetState extends State<_TerminalSettingsSheet> {
         ),
       ],
       const OmniSectionHeader('Line ending'),
-      for (final e in LineEnding.values)
-        OmniListRow(
-          key: ValueKey('term-ending-${e.name}'),
-          title: e.label,
-          trailing: _prefs.ending == e
-              ? Icon(OmniIcons.check, color: OmniPalette.of(context).accent)
-              : null,
-          onTap: () => setState(() => _prefs = _prefs.copyWith(ending: e)),
-        ),
-      const OmniSectionHeader('Show'),
-      OmniListRow(
-        key: const ValueKey('term-hex'),
-        title: 'Bytes as hex',
-        subtitle: 'For boards that send data, not text',
-        trailing: Switch(
-          value: _prefs.hex,
-          onChanged: (v) => setState(() => _prefs = _prefs.copyWith(hex: v)),
-        ),
+      OmniListGroup(
+        children: [
+          for (final e in LineEnding.values)
+            OmniListRow(
+              key: ValueKey('term-ending-${e.name}'),
+              title: e.label,
+              selected: _prefs.ending == e,
+              trailing: _prefs.ending == e
+                  ? Icon(
+                      OmniIcons.check,
+                      color: OmniPalette.of(context).onAccentSoft,
+                    )
+                  : null,
+              onTap: () => setState(() => _prefs = _prefs.copyWith(ending: e)),
+            ),
+        ],
       ),
-      OmniListRow(
-        key: const ValueKey('term-times'),
-        title: 'The time of each line',
-        divider: false,
-        trailing: Switch(
-          value: _prefs.timestamps,
-          onChanged: (v) =>
-              setState(() => _prefs = _prefs.copyWith(timestamps: v)),
-        ),
+      const OmniSectionHeader('Show'),
+      OmniListGroup(
+        children: [
+          OmniSwitchRow(
+            key: const ValueKey('term-hex'),
+            title: 'Bytes as hex',
+            subtitle: 'For boards that send data, not text',
+            value: _prefs.hex,
+            onChanged: (v) => setState(() => _prefs = _prefs.copyWith(hex: v)),
+          ),
+          OmniSwitchRow(
+            key: const ValueKey('term-times'),
+            title: 'The time of each line',
+            value: _prefs.timestamps,
+            onChanged: (v) =>
+                setState(() => _prefs = _prefs.copyWith(timestamps: v)),
+          ),
+        ],
       ),
     ],
   );

@@ -90,10 +90,10 @@ class _EmptyHomeState extends ConsumerState<EmptyHome> {
           title: 'Nothing added yet',
           message: message,
           padding: const EdgeInsets.fromLTRB(
-            OmniSpace.lg,
-            OmniSpace.xxl,
-            OmniSpace.lg,
-            OmniSpace.lg,
+            OmniGap.field,
+            OmniGap.section,
+            OmniGap.field,
+            OmniGap.field,
           ),
         ),
         for (final f in found ?? const <FoundThing>[])
@@ -104,14 +104,12 @@ class _EmptyHomeState extends ConsumerState<EmptyHome> {
             icon: OmniIcons.forCategory(f.category),
             title:
                 '${f.candidate['name'] ?? shortDriverName(null, f.driverName)}',
-            subtitle: [
-              if (f.candidate['host'] case final String host) host,
-              shortDriverName(null, f.driverName),
-            ].join(' · '),
+            // Its address waits for the add sheet: in front, what it is.
+            subtitle: shortDriverName(null, f.driverName),
             value: 'Add',
             onTap: () => _add(f.candidate),
           ),
-        const SizedBox(height: OmniSpace.md),
+        const SizedBox(height: OmniGap.item),
         if (found != null && found.isEmpty)
           OmniButton.ghost(
             key: const ValueKey('empty-look-again'),
@@ -119,13 +117,13 @@ class _EmptyHomeState extends ConsumerState<EmptyHome> {
             icon: OmniIcons.retry,
             onPressed: _look,
           ),
-        const SizedBox(height: OmniSpace.sm),
+        const SizedBox(height: OmniGap.inline),
         OmniButton.ghost(
           key: const ValueKey('add-device-empty'),
           label: 'Add something else',
           onPressed: () => openAddThing(context),
         ),
-        const SizedBox(height: OmniSpace.md),
+        const SizedBox(height: OmniGap.item),
         const StartOptions(),
       ],
     );

@@ -1,0 +1,6 @@
+# The LED strip has no model yet, so the program runs on the board alone.
+format: 1
+title: LED strip
+board: uno
+parts: []
+nets: []

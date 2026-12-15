@@ -316,8 +316,8 @@ void main() {
       expect(find.textContaining('Each time it was set off'), findsNothing);
     });
 
-    testWidgets('History lists the earlier versions and Restore brings one '
-        'back after asking', (tester) async {
+    testWidgets('History lists the earlier versions, Restore brings one '
+        'back at once, and Undo goes back to what it was', (tester) async {
       engine.answers['automation.versions'] = {
         'ok': true,
         'versions': [
@@ -347,14 +347,23 @@ void main() {
       await tapKey(tester, 'rule-activity');
       expect(find.textContaining('made by an agent'), findsOneWidget);
       await tapKey(tester, 'restore-3');
-      expect(find.text('Go back to this version?'), findsOneWidget);
-      await tapKey(tester, 'confirm');
+      expect(find.text('Go back to this version?'), findsNothing);
       final call = engine.callsOf('automation.restore').single.$2;
       expect(call, {'id': 'lamp_left_on', 'version': 3, 'trusted': true});
       expect(
         find.text('Restored. It runs once you approve it'),
         findsOneWidget,
       );
+      // What it did before the restore is now the newest version (3 in
+      // this fake), so Undo restores that.
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('automation.restore').last.$2, {
+        'id': 'lamp_left_on',
+        'version': 3,
+        'trusted': true,
+      });
+      expect(engine.callsOf('automation.restore'), hasLength(2));
     });
 
     testWidgets('the card shows a clash warning', (tester) async {

@@ -133,22 +133,19 @@ void main() {
       expect(engine.callsOf('automation.get').length, 2);
     });
 
-    testWidgets('Reject asks first, says what is lost, and removes it', (
-      tester,
-    ) async {
+    testWidgets('Reject removes it at once, and Undo brings it back '
+        'still waiting for review', (tester) async {
       engine.answers['automation.get'] = _movieNight();
       await pumpPushed(tester, engine, const ReviewPage(id: 'movie_night'));
       await tapKey(tester, 'review-reject');
-      expect(find.text('Reject Movie night?'), findsOneWidget);
-      expect(
-        find.textContaining('It is deleted and never runs'),
-        findsOneWidget,
-      );
-      await tapKey(tester, 'confirm-cancel');
-      expect(engine.callsOf('automation.remove'), isEmpty);
-      await tapKey(tester, 'review-reject');
-      await tapKey(tester, 'confirm');
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
       expect(engine.callsOf('automation.remove').single.$2, {
+        'id': 'movie_night',
+      });
+      expect(find.text('Rejected Movie night'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('automation.unremove').single.$2, {
         'id': 'movie_night',
       });
       expect(find.byType(ReviewPage), findsNothing);

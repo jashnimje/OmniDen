@@ -26,17 +26,27 @@ void main() {
   ) async {
     await pumpTv(tester, engine);
     await openTvTab(tester, 'Apps');
-    expect(argsOf(engine, 'tv.apps').single, {'id': tvId, 'filter': 'user'});
+    // The remote's app row lists what opens; the tab lists what is
+    // installed.
+    expect(
+      argsOf(engine, 'tv.apps').where((a) => a['launchableOnly'] != true),
+      [
+        {'id': tvId, 'filter': 'user'},
+      ],
+    );
     expect(inList('Netflix'), findsOneWidget);
     expect(inList('SonyLIV'), findsOneWidget);
-    expect(inList('disabled'), findsOneWidget);
-    expect(inList('running'), findsOneWidget);
+    expect(inList('Disabled'), findsOneWidget);
+    expect(inList('Running'), findsOneWidget);
     expect(inList('com.netflix.ninja · 9.1'), findsOneWidget);
     expect(find.text('Search 2 apps'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('apps-filter-system')));
     await tester.pumpAndSettle();
     expect(argsOf(engine, 'tv.apps').last, {'id': tvId, 'filter': 'system'});
+    // The filters scroll in one row, so the last ones may be off screen.
+    await tester.ensureVisible(find.text('All'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
     expect(argsOf(engine, 'tv.apps').last, {'id': tvId, 'filter': 'all'});
@@ -77,6 +87,9 @@ void main() {
     };
     await pumpTv(tester, engine);
     await openTvTab(tester, 'Apps');
+    // The filters scroll in one row, so the last ones may be off screen.
+    await tester.ensureVisible(find.text('All'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
     final header = tester.getTopLeft(inList('System apps').last);

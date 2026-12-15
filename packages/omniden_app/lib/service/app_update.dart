@@ -189,19 +189,25 @@ Future<Map<String, Object?>?> fetchLatestRelease() async {
       throw UpdateFailure(
         response.statusCode == HttpStatus.forbidden ||
                 response.statusCode == HttpStatus.tooManyRequests
-            ? 'GitHub is limiting checks right now. Try again in an hour'
-            : 'GitHub answered ${response.statusCode}. Try again later',
+            ? 'The release site is limiting checks right now. Try again in '
+                  'an hour'
+            : 'The release site answered ${response.statusCode}. Try again '
+                  'later',
       );
     }
     final json = jsonDecode(text);
-    if (json is! Map) throw const UpdateFailure('GitHub sent something odd');
+    if (json is! Map) {
+      throw const UpdateFailure('The release site sent something odd');
+    }
     return Map<String, Object?>.from(json);
   } on SocketException {
     throw const UpdateFailure('No internet connection');
   } on TimeoutException {
-    throw const UpdateFailure('GitHub did not answer in time');
+    throw const UpdateFailure('The release site did not answer in time');
   } on HandshakeException {
-    throw const UpdateFailure('The secure connection to GitHub failed');
+    throw const UpdateFailure(
+      'The secure connection to the release site failed',
+    );
   } finally {
     client.close();
   }
@@ -215,8 +221,8 @@ Future<Stream<List<int>>> githubDownload(Uri url) async {
     for (var hops = 0; hops < 5; hops++) {
       if (!isUpdateHost(at)) {
         throw const UpdateFailure(
-          'The download pointed somewhere other than GitHub, so it was '
-          'stopped',
+          'The download pointed somewhere other than the release site, so it '
+          'was stopped',
         );
       }
       final request = await client.getUrl(at);
@@ -276,7 +282,7 @@ Future<File> downloadVerifiedApk(
   }
   if (!isReleaseAssetUrl(apk) || !isReleaseAssetUrl(sums)) {
     throw const UpdateFailure(
-      'The download is not from Omni Den\'s GitHub releases, so it was '
+      'The download is not from Omni Den\'s own releases, so it was '
       'refused',
     );
   }

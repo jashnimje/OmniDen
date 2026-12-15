@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../banner.dart';
 import '../icons.dart';
+import '../layout.dart' show omniFlow;
 import '../skeleton.dart';
 import '../tokens.dart';
 
@@ -146,14 +147,15 @@ List<Widget> omniStateChildren(
           OmniErrorBanner(message, onRetry: state.onRetry),
       ];
     case OmniLoadStatus.empty:
-      return [...banners, empty ?? omniDefaultEmpty];
+      return omniFlow(context, [...banners, empty ?? omniDefaultEmpty]);
     case OmniLoadStatus.data:
-      return [
+      // The template owns the gaps between the blocks (OmniGap).
+      return omniFlow(context, [
         if (state.message != null)
           OmniErrorBanner(state.message!, onRetry: state.onRetry),
         ...banners,
         ...data(context),
-      ];
+      ]);
   }
 }
 
@@ -175,8 +177,11 @@ Widget omniCustomBody(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: OmniSpace.screenPadding,
-        child: Column(mainAxisSize: MainAxisSize.min, children: top),
+        padding: OmniInset.pagePadding(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: omniFlow(context, top),
+        ),
       ),
       Expanded(child: body(context)),
     ],
@@ -189,12 +194,20 @@ const omniDefaultEmpty = OmniEmptyState(
   title: 'Nothing here yet',
 );
 
-/// The padding of a template's scroll body: the screen padding on the
-/// sides and [bottom] under the last row.
+/// The padding of a template's scroll body: the page margin of the width
+/// class on the sides, [OmniGap.pageTop] under the title and [bottom]
+/// under the last block.
+EdgeInsets omniPagePadding(BuildContext context, double bottom) {
+  final side = OmniInset.page(context);
+  return EdgeInsets.fromLTRB(side, OmniGap.pageTop, side, bottom);
+}
+
+/// A compact phone's body padding, for a screen that pads its own list.
+@Deprecated('Use omniPagePadding(context, bottom)')
 EdgeInsets omniBodyPadding(double bottom, {bool padded = true}) =>
     EdgeInsets.fromLTRB(
-      padded ? OmniSpace.screen : 0,
+      padded ? OmniSpace.lg : 0,
       0,
-      padded ? OmniSpace.screen : 0,
+      padded ? OmniSpace.lg : 0,
       bottom,
     );

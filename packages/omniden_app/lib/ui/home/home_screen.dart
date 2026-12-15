@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../automations/sun_lighting_page.dart' show RoomFollowSunSwitch;
 import '../automations/test_run.dart' show RunPage;
@@ -50,6 +51,9 @@ import '../onboarding/home_setup.dart' show SetupStep, openHomeSetup;
 /// too, so a phone with no room is under "Not in a room" on both. People
 /// and places live in Settings, Places and people.
 List<DeviceView> tileDevices(List<Json> devices) => listedDevices(devices);
+
+/// The clock Home's greeting reads, for tests and screenshots.
+final homeClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Whether Home shows the first run or the empty home: the list loaded
 /// and nothing in it is a tile but this phone, which is always there.
@@ -215,14 +219,18 @@ class _OverviewState extends ConsumerState<_Overview> {
     final scenes = scenesRead.value ?? const [];
     final rooms = ref.watch(roomsProvider).value ?? const [];
     final drivers = ref.watch(driversProvider).value ?? const {};
-    final now = DateTime.now();
+    final now = ref.watch(homeClockProvider)();
     final name = person?.name;
     final shown = watchPresence(ref, all);
-    final offline = tiles?.where((d) => !d.online).toList() ?? const [];
+    // A device set to stay quiet when it stops answering keeps its tile in
+    // its room, reading Not answering, and leaves the not answering row.
+    final offline = tiles?.where(countsAsNotAnswering).toList() ?? const [];
     final title = name == null ? greeting(now) : '${greeting(now)}, $name';
+    final columns = TileGrid.columnsOf(context);
     return TabPage.custom(
       title: title,
       heroTitle: true,
+      width: OmniContentWidth.dashboard,
       actions: _homeActions(context, ref),
       // The hero stays over the tile skeleton while the list loads, so
       // the body draws its own loading shape.
@@ -233,105 +241,108 @@ class _OverviewState extends ConsumerState<_Overview> {
           controller: _scroll,
           padding: padding,
           children: [
-            HomeHero(title: title),
-            if (tiles == null) ...[
-              const SizedBox(height: OmniSpace.lg),
-              OmniTileGridSkeleton(
-                count: OmniWidth.of(context).tileColumns * 2,
-                columns: OmniWidth.of(context).tileColumns,
-              ),
-            ] else ...[
-              HomeNotices(devices: all),
-              _StatusChips(
-                presence: shown == PresenceShown.notSetUp ? null : presence,
-                person: person,
-                // Not set up at all has its own notice above. This is a
-                // house the engine cannot place the person in.
-                notSetUp:
-                    person != null &&
-                    shown != PresenceShown.notSetUp &&
-                    presence?.home == null,
-              ),
-              const TimerStrip(),
-              const WeatherCard(),
-              ..._favourites(context, ref, tiles, drivers),
-              RunSection(
-                items: runItems(scenes, summaries),
-                loading: !scenesRead.hasValue && !scenesRead.hasError,
-              ),
-              const RoomTileRow(),
-              for (final g in roomGroups(
-                tiles.where((d) => d.online).toList(),
-                rooms,
-              )) ...[
-                OmniSectionHeader(
-                  g.title,
-                  actionLabel: 'All',
-                  onAction: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RoomDevicesPage(
-                        title: g.title,
-                        ids: [for (final d in g.devices) d.id],
-                      ),
-                    ),
+            OmniFlow(
+              children: [
+                OmniBlock.hero(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HomeHero(title: title),
+                      if (tiles != null)
+                        _StatusChips(
+                          presence: shown == PresenceShown.notSetUp
+                              ? null
+                              : presence,
+                          person: person,
+                          // Not set up at all has its own notice below.
+                          // This is a house the engine cannot place the
+                          // person in.
+                          notSetUp:
+                              person != null &&
+                              shown != PresenceShown.notSetUp &&
+                              presence?.home == null,
+                        ),
+                    ],
                   ),
                 ),
-                TileGrid(devices: g.devices, drivers: drivers),
+                if (tiles == null)
+                  OmniTileGridSkeleton(
+                    count: OmniWidth.of(context).tileColumns * 2,
+                    columns: OmniWidth.of(context).tileColumns,
+                  )
+                else ...[
+                  OmniBlock.item(child: HomeNotices(devices: all)),
+                  const OmniBlock.item(child: TimerStrip()),
+                  const OmniBlock.item(child: WeatherCard()),
+                  _favourites(context, ref, tiles, drivers),
+                  OmniBlock.section(
+                    child: RunSection(
+                      items: runItems(scenes, summaries),
+                      loading: !scenesRead.hasValue && !scenesRead.hasError,
+                    ),
+                  ),
+                  const OmniBlock.section(child: RoomTileRow()),
+                  for (final g in roomGroups(
+                    tiles.where((d) => !countsAsNotAnswering(d)).toList(),
+                    rooms,
+                  ))
+                    OmniSection(
+                      title: g.title,
+                      actionLabel: 'All',
+                      onAction: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => RoomDevicesPage(
+                            title: g.title,
+                            ids: [for (final d in g.devices) d.id],
+                          ),
+                        ),
+                      ),
+                      children: [
+                        TileGrid(
+                          devices: g.devices,
+                          drivers: drivers,
+                          columns: columns,
+                        ),
+                      ],
+                    ),
+                  if (offline.isNotEmpty)
+                    OmniBlock.item(child: OfflineRow(devices: offline)),
+                  OmniBlock.item(child: HomeActivitySection(devices: tiles)),
+                  const OmniBlock.item(child: HomeEnergySection()),
+                  const OmniBlock.item(child: HomeIdeasSection()),
+                ],
               ],
-              if (offline.isNotEmpty) OfflineRow(devices: offline),
-              const SizedBox(height: OmniSpace.lg),
-              HomeActivitySection(devices: tiles),
-              const HomeEnergySection(),
-              const HomeIdeasSection(),
-            ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _favourites(
+  /// Favourites: with none starred the header and its Edit stay, so the
+  /// way to add one is still there, and no hint sits in front.
+  Widget _favourites(
     BuildContext context,
     WidgetRef ref,
     List<DeviceView> tiles,
     Map<String, Json> drivers,
   ) {
     final favourites = tiles.where((d) => d.favourite).toList()
-      ..sort(byOrderThenName);
-    return [
-      OmniSectionHeader(
-        'Favourites',
-        actionLabel: 'Edit',
-        onAction: () => showFavourites(context, tiles),
-      ),
-      // With none starred the header and its Edit stay, so the way to add
-      // one is still there, and no hint sits in front.
-      if (favourites.isNotEmpty)
-        TileGrid(devices: favourites, drivers: drivers),
-    ];
-  }
-}
-
-/// One row of equal height tiles, [columns] wide, the last row padded out
-/// so its tiles keep the same width.
-class _Row extends StatelessWidget {
-  const _Row(this.children, {required this.columns});
-
-  final List<Widget> children;
-  final int columns;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      ..sort(byFavouriteOrder);
+    return OmniSection(
+      title: 'Favourites',
+      actionLabel: 'Edit',
+      onAction: () => showFavourites(context, tiles),
       children: [
-        for (var i = 0; i < columns; i++) ...[
-          if (i > 0) const SizedBox(width: OmniSpace.md),
-          Expanded(child: i < children.length ? children[i] : const SizedBox()),
-        ],
+        if (favourites.isNotEmpty)
+          TileGrid(
+            devices: favourites,
+            drivers: drivers,
+            columns: TileGrid.columnsOf(context),
+          ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 /// The tiles of a room, as many a row as the screen is wide (two on a
@@ -340,10 +351,18 @@ class _Row extends StatelessWidget {
 /// device with power, or wakes and sleeps a TV. A long press opens the
 /// quick sheet.
 class TileGrid extends ConsumerWidget {
-  const TileGrid({super.key, required this.devices, required this.drivers});
+  const TileGrid({
+    super.key,
+    required this.devices,
+    required this.drivers,
+    this.columns,
+  });
 
   final List<DeviceView> devices;
   final Map<String, Json> drivers;
+
+  /// Tiles a row holds; null takes [columnsOf].
+  final int? columns;
 
   Widget _tile(BuildContext context, WidgetRef ref, DeviceView d) {
     final tv = kindOf(d) == DeviceKind.tv;
@@ -358,7 +377,7 @@ class TileGrid extends ConsumerWidget {
         reading: tileReading(d),
         state: tileState(d),
         on: lit,
-        offline: !d.online,
+        offline: !listedOnline(d),
         pending: powerPending(ref, d),
         level: tileLevel(d),
         tint: tileTint(d),
@@ -384,21 +403,10 @@ class TileGrid extends ConsumerWidget {
       : OmniWidth.of(context).tileColumns;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final columns = columnsOf(context);
-    return Column(
-      children: [
-        for (var i = 0; i < devices.length; i += columns)
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.md),
-            child: _Row([
-              for (final d in devices.skip(i).take(columns))
-                _tile(context, ref, d),
-            ], columns: columns),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => OmniTileGrid(
+    columns: columns ?? columnsOf(context),
+    children: [for (final d in devices) _tile(context, ref, d)],
+  );
 }
 
 /// Every device that is not answering, as one row at the bottom of Home
@@ -412,12 +420,10 @@ class OfflineRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final one = devices.length == 1 ? devices.single : null;
-    return Padding(
-      padding: const EdgeInsets.only(top: OmniSpace.sm),
-      child: OmniCard(
-        key: const ValueKey('home-offline'),
-        padding: EdgeInsets.zero,
-        child: OmniListRow(
+    return OmniListGroup(
+      key: const ValueKey('home-offline'),
+      children: [
+        OmniListRow(
           icon: AreaIcons.offline,
           title: one == null
               ? '${devices.length} not answering'
@@ -437,7 +443,7 @@ class OfflineRow extends ConsumerWidget {
             ref.read(shellControllerProvider).select(ShellTab.devices);
           },
         ),
-      ),
+      ],
     );
   }
 }
@@ -483,58 +489,121 @@ class _StatusChips extends ConsumerWidget {
           ).push(MaterialPageRoute<void>(builder: (_) => const PlacesPage())),
         ),
     ];
-    if (chips.isEmpty) return const SizedBox(height: OmniSpace.xs);
+    if (chips.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-      child: Wrap(
-        spacing: OmniSpace.sm,
-        runSpacing: OmniSpace.xs,
-        children: chips,
-      ),
+      padding: const EdgeInsets.only(top: OmniGap.item),
+      child: OmniChipRow.wraps(children: chips),
     );
   }
 }
 
-/// Every Home device with a star to keep it in Favourites.
+/// Every Home device with a star to keep it in Favourites, the starred ones
+/// first in Home's order, each with a handle to drag it into place (and
+/// Move up and Move down for a screen reader).
 Future<void> showFavourites(BuildContext context, List<DeviceView> tiles) =>
-    showOmniSheet<void>(
-      context,
-      builder: (_) => Consumer(
-        builder: (context, ref, _) {
-          final live = tileDevices(ref.watch(devicesProvider).value ?? const [])
-            ..sort(byOrderThenName);
-          final drivers = ref.watch(driversProvider).value ?? const {};
-          return SheetTemplate(
-            title: 'Favourites',
-            subtitle: 'Starred devices show first on Home',
-            children: (context) => [
-              for (final d in live)
-                OmniListRow(
-                  key: ValueKey('favourite-${d.id}'),
-                  icon: iconOf(d, drivers),
-                  title: d.name,
-                  subtitle: d.room,
-                  trailing: OmniIconAction(
-                    icon: OmniIcons.star,
-                    label: d.favourite
-                        ? 'Remove ${d.name} from favourites'
-                        : 'Add ${d.name} to favourites',
-                    selected: d.favourite,
-                    onPressed: () async {
-                      final done = await ref
-                          .read(engineApiProvider)
-                          .organizeDevice(d.id, favourite: !d.favourite);
-                      if (done.ok) {
-                        await ref.read(devicesProvider.notifier).refresh();
-                      }
-                    },
+    showOmniSheet<void>(context, builder: (_) => const _FavouritesSheet());
+
+class _FavouritesSheet extends ConsumerWidget {
+  const _FavouritesSheet();
+
+  Future<void> _star(WidgetRef ref, DeviceView d) async {
+    final done = await ref
+        .read(engineApiProvider)
+        .organizeDevice(d.id, favourite: !d.favourite);
+    if (done.ok) await ref.read(devicesProvider.notifier).refresh();
+  }
+
+  Future<void> _move(
+    WidgetRef ref,
+    List<DeviceView> starred,
+    int from,
+    int to,
+  ) async {
+    if (to < 0 || to >= starred.length || from == to) return;
+    final ids = [for (final d in starred) d.id];
+    ids.insert(to, ids.removeAt(from));
+    final done = await ref.read(engineApiProvider).orderFavourites(ids);
+    if (done.ok) await ref.read(devicesProvider.notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final live = tileDevices(ref.watch(devicesProvider).value ?? const []);
+    final starred = live.where((d) => d.favourite).toList()
+      ..sort(byFavouriteOrder);
+    final others = live.where((d) => !d.favourite).toList()
+      ..sort(byOrderThenName);
+    final drivers = ref.watch(driversProvider).value ?? const {};
+    Widget star(DeviceView d) => OmniIconAction(
+      icon: OmniIcons.star,
+      label: d.favourite
+          ? 'Remove ${d.name} from favourites'
+          : 'Add ${d.name} to favourites',
+      selected: d.favourite,
+      onPressed: () => _star(ref, d),
+    );
+    return SheetTemplate(
+      title: 'Favourites',
+      subtitle:
+          'Starred devices show first on Home. Drag to change their order',
+      children: (context) => [
+        if (starred.isNotEmpty)
+          ReorderableListView(
+            key: const ValueKey('favourites-order'),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderItem: (from, to) => _move(ref, starred, from, to),
+            children: [
+              for (var i = 0; i < starred.length; i++)
+                Semantics(
+                  key: ValueKey('favourite-${starred[i].id}'),
+                  customSemanticsActions: {
+                    if (i > 0)
+                      const CustomSemanticsAction(label: 'Move up'): () =>
+                          _move(ref, starred, i, i - 1),
+                    if (i < starred.length - 1)
+                      const CustomSemanticsAction(label: 'Move down'): () =>
+                          _move(ref, starred, i, i + 1),
+                  },
+                  child: OmniListRow(
+                    icon: iconOf(starred[i], drivers),
+                    title: starred[i].name,
+                    subtitle: starred[i].room,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        star(starred[i]),
+                        ReorderableDragStartListener(
+                          key: ValueKey('favourite-drag-${starred[i].id}'),
+                          index: i,
+                          child: SizedBox.square(
+                            dimension: OmniTarget.min,
+                            child: Icon(
+                              OmniIcons.drag,
+                              color: OmniPalette.of(context).muted,
+                              semanticLabel: 'Drag to move ${starred[i].name}',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
-          );
-        },
-      ),
+          ),
+        for (final d in others)
+          OmniListRow(
+            key: ValueKey('favourite-${d.id}'),
+            icon: iconOf(d, drivers),
+            title: d.name,
+            subtitle: d.room,
+            trailing: star(d),
+          ),
+      ],
     );
+  }
+}
 
 /// How many things the bell lists: automations waiting or failing, and
 /// devices that stopped answering.
@@ -544,7 +613,7 @@ int needsYouCount(WidgetRef ref) {
       if (a.needsApproval || (a.enabled && a.lastRun?.ok == false)) a,
   ];
   final offline = tileDevices(ref.watch(devicesProvider).value ?? const [])
-      .where((d) => !d.online);
+      .where(countsAsNotAnswering);
   return waiting.length + offline.length;
 }
 
@@ -562,7 +631,7 @@ Future<void> showNeedsYou(BuildContext context, WidgetRef ref) {
         ];
         final offline = tileDevices(
           ref.watch(devicesProvider).value ?? const [],
-        ).where((d) => !d.online).toList();
+        ).where(countsAsNotAnswering).toList();
         return SheetTemplate(
           title: 'Needs you',
           state: waiting.isEmpty && offline.isEmpty
@@ -572,7 +641,7 @@ Future<void> showNeedsYou(BuildContext context, WidgetRef ref) {
             icon: AreaIcons.ok,
             title: 'Nothing needs you',
             message: 'Every automation is running and every device answers.',
-            padding: EdgeInsets.symmetric(vertical: OmniSpace.xl),
+            padding: EdgeInsets.symmetric(vertical: OmniGap.section),
           ),
           children: (context) => [
             for (final a in waiting)

@@ -1,0 +1,10 @@
+format: 1
+title: Distance sensor
+board: uno
+parts:
+  - {id: sonar, kind: hcsr04, label: HC-SR04, props: {distance_cm: 50}}
+nets:
+  - [sonar.vcc, board.5V]
+  - [sonar.trig, board.D2]
+  - [sonar.echo, board.D4]
+  - [sonar.gnd, board.GND]

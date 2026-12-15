@@ -45,19 +45,21 @@ class _LedResistorPageState extends State<LedResistorPage> {
   Widget build(BuildContext context) => FormPage.instant(
     title: 'LED resistor',
     children: (context) => [
-      CalcResult<LedResistor>(
-        key: const ValueKey('calc-led-result'),
-        outcome: checked(_inputs, _solve),
-        ok: (r) => OmniHeroCard(
-          title: formatOhms(r.standard),
-          subtitle:
-              'Exact ${formatOhms(r.exact)}. The next common value up '
-              'gives ${formatSi(r.amps, 'A')}',
-          footer: r.rating == null
-              ? 'It turns ${formatSi(r.watts, 'W')} into heat, too much for '
-                    'one resistor. Use fewer LEDs or a current driver.'
-              : 'It turns ${formatSi(r.watts, 'W')} into heat. A '
-                    '${r.rating!.label} resistor or bigger is fine.',
+      OmniBlock.hero(
+        child: CalcResult<LedResistor>(
+          key: const ValueKey('calc-led-result'),
+          outcome: checked(_inputs, _solve),
+          ok: (r) => OmniHeroCard(
+            title: formatOhms(r.standard),
+            subtitle:
+                'Exact ${formatOhms(r.exact)}. The next common value up '
+                'gives ${formatSi(r.amps, 'A')}',
+            footer: r.rating == null
+                ? 'It turns ${formatSi(r.watts, 'W')} into heat, too much for '
+                      'one resistor. Use fewer LEDs or a current driver.'
+                : 'It turns ${formatSi(r.watts, 'W')} into heat. A '
+                      '${r.rating!.label} resistor or bigger is fine.',
+          ),
         ),
       ),
       CalcField(

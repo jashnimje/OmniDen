@@ -146,14 +146,11 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
     final progress = _progress;
     return ListPage(
       title: 'Network scanner',
-      search: TextField(
-        key: const ValueKey('net-search'),
+      search: OmniSearchField(
+        fieldKey: const ValueKey('net-search'),
         controller: _query,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          hintText: 'Search by name, address or maker',
-          prefixIcon: Icon(OmniIcons.search),
-        ),
+        hint: 'Search by name, address or maker',
       ),
       state: remembered == null
           ? const OmniLoad.loading()
@@ -177,7 +174,7 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
           style: OmniText.captionOf(context),
         ),
         if (_scanning) ...[
-          const SizedBox(height: OmniSpace.md),
+          const SizedBox(height: OmniGap.item),
           OmniProgressBar(
             key: const ValueKey('net-progress'),
             value: progress == null || progress.total == 0
@@ -185,7 +182,7 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
                 : progress.done / progress.total,
             semanticLabel: 'Scanning',
           ),
-          const SizedBox(height: OmniSpace.xs),
+          const SizedBox(height: OmniGap.text),
           Text(
             progress == null
                 ? 'Starting'
@@ -193,29 +190,36 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
             style: OmniText.captionOf(context),
           ),
         ],
-        if (scan != null && found != null) ...[
-          OmniSectionHeader('On the network', trailingText: '${found.length}'),
-          Text(
-            [
-              scan['method'] == 'icmp'
-                  ? 'Found by ping and a knock on a few ports'
-                  : 'Found by a knock on a few ports, since this phone '
-                        'cannot ping',
-              'in ${((scan['tookMs'] as int? ?? 0) / 1000).round()} s',
-            ].join(', '),
-            style: OmniText.captionOf(context),
+        if (scan != null && found != null)
+          OmniSection(
+            title: 'On the network',
+            count: '${found.length}',
+            children: [
+              Text(
+                [
+                  scan['method'] == 'icmp'
+                      ? 'Found by ping and a knock on a few ports'
+                      : 'Found by a knock on a few ports, since this phone '
+                            'cannot ping',
+                  'in ${((scan['tookMs'] as int? ?? 0) / 1000).round()} s',
+                ].join(', '),
+                style: OmniText.captionOf(context),
+              ),
+              OmniListGroup.collection(
+                children: [for (final d in now) _Row(d)],
+              ),
+            ],
           ),
-          for (final (i, d) in now.indexed)
-            _Row(d, divider: i < now.length - 1),
-        ],
-        if (earlier.isNotEmpty) ...[
-          OmniSectionHeader(
-            found == null ? 'Seen before' : 'Not seen this time',
-            trailingText: '${earlier.length}',
+        if (earlier.isNotEmpty)
+          OmniSection(
+            title: found == null ? 'Seen before' : 'Not seen this time',
+            count: '${earlier.length}',
+            children: [
+              OmniListGroup.collection(
+                children: [for (final d in earlier) _Row(d, earlier: true)],
+              ),
+            ],
           ),
-          for (final (i, d) in earlier.indexed)
-            _Row(d, divider: i < earlier.length - 1, earlier: true),
-        ],
         if (!_scanning && found == null && (remembered?.isEmpty ?? false))
           const OmniEmptyState(
             key: ValueKey('net-empty'),
@@ -224,28 +228,28 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
             message: 'Scan to see every device on your Wi-Fi.',
             compact: true,
           ),
-        const SizedBox(height: OmniSpace.md),
         OmniDisclosure(
           icon: OmniIcons.tune,
           title: 'Options',
           summary: _alerts == true ? 'Tells you about new devices' : null,
           storageId: 'net-options',
           children: [
-            OmniListRow(
-              key: const ValueKey('net-alerts'),
-              title: 'Tell me when a new device joins',
-              subtitle: 'The hub looks every hour while it runs',
-              trailing: Switch(
-                value: _alerts ?? false,
-                onChanged: _alerts == null ? null : _setAlerts,
-              ),
-            ),
-            OmniListRow(
-              key: const ValueKey('net-forget-all'),
-              icon: OmniIcons.delete,
-              title: 'Forget every device',
-              divider: false,
-              onTap: _forgetAll,
+            OmniListGroup.collection(
+              children: [
+                OmniSwitchRow(
+                  key: const ValueKey('net-alerts'),
+                  title: 'Tell me when a new device joins',
+                  subtitle: 'The hub looks every hour while it runs',
+                  value: _alerts ?? false,
+                  onChanged: _alerts == null ? null : _setAlerts,
+                ),
+                OmniListRow(
+                  key: const ValueKey('net-forget-all'),
+                  icon: OmniIcons.delete,
+                  title: 'Forget every device',
+                  onTap: _forgetAll,
+                ),
+              ],
             ),
           ],
         ),
@@ -278,10 +282,9 @@ IconData _iconOf(NetDevice d) {
 }
 
 class _Row extends ConsumerWidget {
-  const _Row(this.device, {this.divider = true, this.earlier = false});
+  const _Row(this.device, {this.earlier = false});
 
   final NetDevice device;
-  final bool divider;
   final bool earlier;
 
   @override
@@ -301,7 +304,6 @@ class _Row extends ConsumerWidget {
       ].join(', '),
       value: d.isNew ? 'New' : null,
       chevron: true,
-      divider: divider,
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => NetDevicePage(device: d))),

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'tokens.dart';
 
 /// Opens [builder] as a bottom sheet over the whole app (above the tab
-/// bar), dimming what is behind it. It slides in over 250 ms, or appears at
+/// bar), dimming what is behind it. It slides in over 300 ms, or appears at
 /// once under reduced motion.
 Future<T?> showOmniSheet<T>(
   BuildContext context, {
@@ -21,7 +21,9 @@ Future<T?> showOmniSheet<T>(
   showDragHandle: false,
   sheetAnimationStyle: OmniMotion.reduced(context)
       ? AnimationStyle.noAnimation
-      : const AnimationStyle(duration: OmniMotion.slow),
+      : const AnimationStyle(duration: OmniMotion.sheet),
+  // Full width on a phone, 640 and centred above it.
+  constraints: BoxConstraints(maxWidth: OmniWidth.of(context).sheetWidth),
   shape: RoundedRectangleBorder(
     borderRadius: const BorderRadius.vertical(
       top: Radius.circular(OmniRadii.sheet),
@@ -43,7 +45,8 @@ class OmniSheet extends StatelessWidget {
     this.trailing,
     this.pinned,
     this.actions,
-    required this.children,
+    this.children = const [],
+    this.body,
   });
 
   final String? title;
@@ -58,6 +61,11 @@ class OmniSheet extends StatelessWidget {
   /// [OmniActionBar] with the sheet's commit button.
   final Widget? actions;
   final List<Widget> children;
+
+  /// In place of [children], a widget that scrolls itself, such as a lazy
+  /// [ListView] for a long list, so only the rows in view are built. The
+  /// sheet then takes the full height it is given.
+  final Widget? body;
 
   /// The space under a sheet's last widget: the gesture or 3-button
   /// navigation bar (the app draws edge to edge and the sheet's safe area
@@ -77,9 +85,9 @@ class OmniSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              OmniSpace.screen,
+              OmniSpace.lg,
               OmniSpace.md,
-              OmniSpace.screen,
+              OmniSpace.lg,
               0,
             ),
             child: Column(
@@ -99,7 +107,7 @@ class OmniSheet extends StatelessWidget {
                                 header: true,
                                 child: Text(
                                   title!,
-                                  style: OmniText.titleLarge.copyWith(
+                                  style: OmniText.title.copyWith(
                                     color: OmniPalette.of(context).text,
                                   ),
                                 ),
@@ -123,27 +131,40 @@ class OmniSheet extends StatelessWidget {
               ],
             ),
           ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                OmniSpace.screen,
-                0,
-                OmniSpace.screen,
-                actions == null ? bottom : OmniSpace.sm,
+          if (body case final body?)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  OmniSpace.lg,
+                  0,
+                  OmniSpace.lg,
+                  actions == null ? 0 : OmniSpace.sm,
+                ),
+                child: body,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: children,
+            )
+          else
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  OmniSpace.lg,
+                  0,
+                  OmniSpace.lg,
+                  actions == null ? bottom : OmniSpace.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: children,
+                ),
               ),
             ),
-          ),
           if (actions != null)
             Padding(
               padding: EdgeInsets.fromLTRB(
-                OmniSpace.screen,
+                OmniSpace.lg,
                 OmniSpace.sm,
-                OmniSpace.screen,
+                OmniSpace.lg,
                 bottom,
               ),
               child: actions,

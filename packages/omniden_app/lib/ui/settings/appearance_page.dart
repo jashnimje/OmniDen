@@ -46,71 +46,88 @@ class AppearancePage extends ConsumerWidget {
     return FormPage.instant(
       title: 'Appearance',
       children: (context) => [
-        const OmniSectionHeader('Theme'),
-        theme(
-          ThemeChoice.system,
-          OmniIcons.themeSystem,
-          'System',
-          'Light or dark, as your phone is set',
-        ),
-        theme(
-          ThemeChoice.light,
-          OmniIcons.themeLight,
-          'Light',
-          'Light screens all the time',
-        ),
-        theme(
-          ThemeChoice.dark,
-          OmniIcons.themeDark,
-          'Dark',
-          'Dark screens all the time',
-        ),
-        const OmniSectionHeader('Colours'),
-        _Choice(
-          key: const ValueKey('appearance-teal'),
-          title: 'Teal',
-          subtitle: 'The Omni Den colours',
-          swatch: OmniPalette.of(context).accent,
-          selected: appearance.colours == ColourSource.teal,
-          onTap: () => pick(ColourSource.teal),
-        ),
-        _Choice(
-          key: const ValueKey('appearance-wallpaper'),
-          title: 'Wallpaper colours',
-          subtitle: switch (wallpaper) {
-            AsyncData(value: null) =>
-              'This phone does not share its wallpaper colours, so '
-                  'Omni Den stays teal. It needs Android 12 or later.',
-            _ =>
-              'Picks up the colours of your phone\'s wallpaper, so Omni Den '
-                  'matches the rest of your phone',
-          },
-          swatch: wallpaper?.value?.primary,
-          selected: appearance.colours == ColourSource.wallpaper,
-          onTap: () => pick(ColourSource.wallpaper),
-        ),
-        const OmniSectionHeader('Background'),
-        OmniListRow(
-          key: const ValueKey('appearance-pure-black'),
-          icon: OmniIcons.screen,
-          title: 'Pure black',
-          subtitle: _pureBlackWords,
-          subtitleLines: 3,
-          divider: false,
-          semanticLabel:
-              'Pure black, ${appearance.pureBlack ? 'on' : 'off'}. '
-              '$_pureBlackWords',
-          onTap: () => notifier.change(
-            appearance.copyWith(pureBlack: !appearance.pureBlack),
-          ),
-          trailing: ExcludeSemantics(
-            child: Switch(
-              key: const ValueKey('appearance-pure-black-switch'),
-              value: appearance.pureBlack,
-              onChanged: (v) =>
-                  notifier.change(appearance.copyWith(pureBlack: v)),
+        OmniSection(
+          title: 'Theme',
+          children: [
+            OmniListGroup(
+              children: [
+                theme(
+                  ThemeChoice.system,
+                  OmniIcons.themeSystem,
+                  'System',
+                  'Light or dark, as your phone is set',
+                ),
+                theme(
+                  ThemeChoice.light,
+                  OmniIcons.themeLight,
+                  'Light',
+                  'Light screens all the time',
+                ),
+                theme(
+                  ThemeChoice.dark,
+                  OmniIcons.themeDark,
+                  'Dark',
+                  'Dark screens all the time',
+                ),
+              ],
             ),
-          ),
+          ],
+        ),
+        OmniSection(
+          title: 'Colours',
+          children: [
+            OmniListGroup(
+              children: [
+                _Choice(
+                  key: const ValueKey('appearance-teal'),
+                  title: 'Teal',
+                  subtitle: 'The Omni Den colours',
+                  icon: OmniIcons.color,
+                  swatch: OmniPalette.of(context).accent,
+                  onSwatch: OmniPalette.of(context).onAccent,
+                  selected: appearance.colours == ColourSource.teal,
+                  onTap: () => pick(ColourSource.teal),
+                ),
+                _Choice(
+                  key: const ValueKey('appearance-wallpaper'),
+                  title: 'Wallpaper colours',
+                  subtitle: switch (wallpaper) {
+                    AsyncData(value: null) =>
+                      'This phone does not share its wallpaper colours, so '
+                          'Omni Den stays teal. It needs Android 12 or later.',
+                    _ =>
+                      'Picks up the colours of your phone\'s wallpaper, so '
+                          'Omni Den matches the rest of your phone',
+                  },
+                  icon: OmniIcons.color,
+                  swatch: wallpaper?.value?.primary,
+                  onSwatch: wallpaper?.value?.onPrimary,
+                  selected: appearance.colours == ColourSource.wallpaper,
+                  onTap: () => pick(ColourSource.wallpaper),
+                ),
+              ],
+            ),
+          ],
+        ),
+        OmniSection(
+          title: 'Background',
+          children: [
+            OmniListGroup(
+              children: [
+                OmniSwitchRow(
+                  key: const ValueKey('appearance-pure-black'),
+                  switchKey: const ValueKey('appearance-pure-black-switch'),
+                  icon: OmniIcons.screen,
+                  title: 'Pure black',
+                  subtitle: _pureBlackWords,
+                  subtitleLines: 3,
+                  value: appearance.pureBlack,
+                  onChanged: (v) =>
+                      notifier.change(appearance.copyWith(pureBlack: v)),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );
@@ -121,8 +138,8 @@ const _pureBlackWords =
     'Fully black screens in the dark theme. On many phones this saves '
     'battery';
 
-/// One choice: an [icon], or a round swatch of a colour, the words, and a
-/// tick when chosen.
+/// One choice: its [icon] in the icon box (filled with the [swatch] of a
+/// colour choice), the words, and a tick when chosen.
 class _Choice extends StatelessWidget {
   const _Choice({
     super.key,
@@ -130,16 +147,18 @@ class _Choice extends StatelessWidget {
     required this.subtitle,
     required this.selected,
     required this.onTap,
+    required this.icon,
     this.swatch,
-    this.icon,
+    this.onSwatch,
   });
 
   final String title;
   final String subtitle;
   final bool selected;
   final VoidCallback onTap;
+  final IconData icon;
   final Color? swatch;
-  final IconData? icon;
+  final Color? onSwatch;
 
   @override
   Widget build(BuildContext context) {
@@ -153,27 +172,11 @@ class _Choice extends StatelessWidget {
         subtitleLines: 3,
         semanticLabel: '$title. $subtitle',
         icon: icon,
-        leading: icon != null
-            ? null
-            : Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: swatch ?? palette.raised,
-                  border: Border.all(color: palette.line),
-                ),
-                child: swatch == null
-                    ? Icon(
-                        OmniIcons.color,
-                        size: 18,
-                        color: OmniPalette.of(context).text,
-                      )
-                    : null,
-              ),
+        iconBackground: swatch,
+        iconForeground: swatch == null ? null : onSwatch,
         trailing: selected
             ? Icon(OmniIcons.check, color: palette.accent)
-            : const SizedBox(width: 24),
+            : const SizedBox(width: OmniIconSize.standard),
         onTap: onTap,
       ),
     );

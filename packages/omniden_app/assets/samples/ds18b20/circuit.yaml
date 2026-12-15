@@ -1,0 +1,9 @@
+# The DS18B20 has no model yet, so only its 4.7k pull-up is wired and the program finds no sensor.
+format: 1
+title: DS18B20
+board: uno
+parts:
+  - {id: r1, kind: resistor, label: 4.7k, props: {ohms: 4700}}
+nets:
+  - [board.5V, r1.a]
+  - [r1.b, board.D2]

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/engine_calls.dart' show Json;
 import '../../api/message_calls.dart';
 import '../../state/clock.dart' show hour12Provider;
+import '../../state/removal.dart';
 import '../../state/providers.dart'
     show engineClientProvider, errorMessage, showMessage;
 import '../automations/form_parts.dart';
@@ -116,29 +117,31 @@ class _MqttBrokersPageState extends ConsumerState<MqttBrokersPage> {
           'Automations listen and send on these. Open one to see its topics.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.md),
-        for (final b in brokers ?? const <BrokerView>[])
-          OmniListRow(
-            key: ValueKey('mqtt-broker-${b.id}'),
-            icon: OmniIcons.hub,
-            title: b.name,
-            subtitle: _status(b),
-            subtitleLines: 2,
-            dot: b.problem != null
-                ? StatusKind.problem
-                : b.connected
-                ? StatusKind.online
-                : null,
-            chevron: true,
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => MqttBrowserPage(broker: b),
-                ),
-              );
-              await _load();
-            },
-          ),
+        OmniListGroup.collection(
+          children: [
+            for (final b in brokers ?? const <BrokerView>[])
+              OmniListRow(
+                key: ValueKey('mqtt-broker-${b.id}'),
+                icon: OmniIcons.hub,
+                title: b.name,
+                subtitle: _status(b),
+                dot: b.problem != null
+                    ? StatusKind.problem
+                    : b.connected
+                    ? StatusKind.online
+                    : null,
+                chevron: true,
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MqttBrowserPage(broker: b),
+                    ),
+                  );
+                  await _load();
+                },
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -580,31 +583,22 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
           key: const ValueKey('mqtt-remove'),
           icon: OmniIcons.delete,
           label: 'Remove this broker',
+          // Removed at once: Undo puts it back with its password.
           onPressed: () async {
-            final ok = await confirm(
-              context,
-              title: 'Remove ${widget.broker.name}?',
-              body:
-                  'Its password goes too. Automations that listen or send on '
-                  'it stop working until you add it again.',
-              action: 'Remove',
-              destructive: true,
+            final removed = await removeWithUndoOn(
+              _client,
+              command: MqttCalls.brokerRemove,
+              args: {'id': _id},
+              what: widget.broker.name,
             );
-            if (!ok || !context.mounted) return;
-            final r = await _client.call(MqttCalls.brokerRemove, {'id': _id});
-            if (!context.mounted) return;
-            if (r['ok'] != true) {
-              showMessage(errorMessage(r));
-              return;
-            }
-            Navigator.of(context).pop();
+            if (removed && context.mounted) Navigator.of(context).pop();
           },
         ),
       ],
-      search: TextField(
-        key: const ValueKey('mqtt-search'),
+      search: OmniSearchField(
+        fieldKey: const ValueKey('mqtt-search'),
         controller: _search,
-        decoration: const InputDecoration(hintText: 'Find a topic'),
+        hint: 'Find a topic',
         onChanged: (_) => setState(() {}),
       ),
       banners: [
@@ -637,35 +631,47 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
           key: const ValueKey('mqtt-status'),
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.sm),
-        if (query.isNotEmpty) ...[
-          OmniSectionHeader('Found', trailingText: '${found.length}'),
-          for (final t in found)
-            OmniListRow(
-              key: ValueKey('mqtt-found-${t.topic}'),
-              icon: OmniIcons.packets,
-              title: t.topic,
-              subtitle: t.payload.isEmpty ? '(empty)' : t.payload,
-              onTap: () => _open(t),
-            ),
-          if (found.isEmpty)
-            const OmniEmptyState(
-              icon: OmniIcons.search,
-              title: 'Nothing matches',
-              compact: true,
-            ),
-        ] else ...[
-          if (_path.isNotEmpty)
-            OmniListRow(
-              key: const ValueKey('mqtt-up'),
-              icon: OmniIcons.back,
-              title:
-                  'Up to ${_path.length == 1 ? 'all topics' : _path[_path.length - 2]}',
-              subtitle: _path.join('/'),
-              onTap: () => setState(() => _path.removeLast()),
-            ),
-          for (final l in levels) _row(l),
-        ],
+        if (query.isNotEmpty)
+          OmniSection(
+            title: 'Found',
+            count: '${found.length}',
+            children: [
+              if (found.isEmpty)
+                const OmniEmptyState(
+                  icon: OmniIcons.search,
+                  title: 'Nothing matches',
+                  compact: true,
+                )
+              else
+                OmniListGroup.collection(
+                  children: [
+                    for (final t in found)
+                      OmniListRow(
+                        key: ValueKey('mqtt-found-${t.topic}'),
+                        icon: OmniIcons.packets,
+                        title: t.topic,
+                        subtitle: t.payload.isEmpty ? '(empty)' : t.payload,
+                        onTap: () => _open(t),
+                      ),
+                  ],
+                ),
+            ],
+          )
+        else
+          OmniListGroup.collection(
+            children: [
+              if (_path.isNotEmpty)
+                OmniListRow(
+                  key: const ValueKey('mqtt-up'),
+                  icon: OmniIcons.back,
+                  title:
+                      'Up to ${_path.length == 1 ? 'all topics' : _path[_path.length - 2]}',
+                  subtitle: _path.join('/'),
+                  onTap: () => setState(() => _path.removeLast()),
+                ),
+              for (final l in levels) _row(l),
+            ],
+          ),
       ],
     );
   }

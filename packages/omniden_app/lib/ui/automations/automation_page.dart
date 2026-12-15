@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
+import '../../api/rule_calls.dart' show RuleCalls;
 import '../design/design.dart';
 import 'automations_state.dart';
 import 'diagram/run_view.dart' show LastRunSection;
@@ -94,20 +96,19 @@ class _LinkRunsPage extends ConsumerWidget {
   final String id;
   final String name;
 
+  /// Removes the link at once, as the Automations list does. The engine
+  /// keeps it in Recently removed, so Undo puts it back.
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
-    final ok = await confirm(
-      context,
-      title: 'Remove $name?',
-      body: 'It stops running and is deleted. This cannot be undone.',
-      action: 'Remove',
-      destructive: true,
+    final automations = ref.read(automationsProvider.notifier);
+    final removed = await removeWithUndo(
+      ref,
+      command: EngineCalls.automationRemove,
+      args: {'id': id},
+      what: name,
+      after: automations.refresh,
+      orUndo: (command: RuleCalls.unremove, args: {'id': id}),
     );
-    if (!ok || !context.mounted) return;
-    final reply = await ref.read(engineApiProvider).removeAutomation(id);
-    if (!reply.ok) return;
-    await ref.read(automationsProvider.notifier).refresh();
-    showMessage('Removed $name');
-    if (context.mounted) Navigator.of(context).pop();
+    if (removed && context.mounted) Navigator.of(context).pop();
   }
 
   @override

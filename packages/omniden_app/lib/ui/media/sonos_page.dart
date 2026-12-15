@@ -7,7 +7,9 @@ import '../../state/providers.dart'
     show callEngine, engineClientProvider, errorMessage, showMessage;
 import '../automations/form_parts.dart' show LabelledField;
 import '../design/design.dart';
-import 'cast_sheet.dart' show CastHands, CastKind, PhoneCastHands;
+import '../devices/device_sections.dart' show deviceSections, liveDevice;
+import 'cast_sheet.dart'
+    show CastHands, CastKind, PhoneCastHands, showCastSheet;
 import 'media_icons.dart';
 import 'now_playing_card.dart';
 
@@ -169,8 +171,19 @@ class _SonosPageState extends ConsumerState<SonosPage> {
     final groups = _groups;
     final mine = groups?.mine;
     final together = mine != null && mine.members.length > 1;
+    final device = liveDevice(ref, widget.id);
     return DetailPage(
       title: _name,
+      actions: [
+        OmniIconAction(
+          key: const ValueKey('sonos-cast'),
+          icon: MediaIcons.cast,
+          label: 'Cast a file or link to it',
+          onPressed: () =>
+              showCastSheet(context, deviceId: widget.id, hands: widget.hands),
+        ),
+      ],
+      sections: device == null ? null : (_) => deviceSections(ref, device),
       banners: [
         if (_announcing)
           const OmniBanner.info(
@@ -180,134 +193,145 @@ class _SonosPageState extends ConsumerState<SonosPage> {
       ],
       hero: NowPlayingCard(id: widget.id),
       children: (context) => [
-        const OmniSectionHeader('Group'),
-        if (_groupsError case final error?)
-          OmniBanner.error(
-            error,
-            actionLabel: 'Try again',
-            onAction: _loadGroups,
-          )
-        else if (groups == null)
-          const SizedBox(height: OmniSpace.row)
-        else ...[
-          OmniListRow(
-            key: const ValueKey('sonos-group'),
-            icon: MediaIcons.group,
-            title: together
-                ? mine.members.map((m) => m.name).join(', ')
-                : 'Plays on its own',
-            subtitle: together
-                ? 'Playing together, led by '
-                      '${mine.members.where((m) => m.coordinator).firstOrNull?.name ?? mine.name}'
-                : null,
-            subtitleLines: 2,
-          ),
-          const SizedBox(height: OmniSpace.sm),
-          Row(
-            children: [
-              Expanded(
-                child: OmniButton.ghost(
-                  key: const ValueKey('sonos-join'),
-                  label: 'Join a group',
-                  icon: MediaIcons.group,
-                  onPressed: _join,
-                ),
-              ),
-              if (together) ...[
-                const SizedBox(width: OmniSpace.sm),
-                Expanded(
-                  child: OmniButton.ghost(
-                    key: const ValueKey('sonos-leave'),
-                    label: 'Leave the group',
-                    onPressed: _leave,
+        OmniSection(
+          title: 'Group',
+          children: [
+            if (_groupsError case final error?)
+              OmniBanner.error(
+                error,
+                actionLabel: 'Try again',
+                onAction: _loadGroups,
+              )
+            else if (groups == null)
+              const OmniListSkeleton(rows: 1, label: 'Reading the groups')
+            else ...[
+              OmniListGroup.collection(
+                children: [
+                  OmniListRow(
+                    key: const ValueKey('sonos-group'),
+                    icon: MediaIcons.group,
+                    title: together
+                        ? mine.members.map((m) => m.name).join(', ')
+                        : 'Plays on its own',
+                    subtitle: together
+                        ? 'Playing together, led by '
+                              '${mine.members.where((m) => m.coordinator).firstOrNull?.name ?? mine.name}'
+                        : null,
                   ),
-                ),
-              ],
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OmniButton.ghost(
+                      key: const ValueKey('sonos-join'),
+                      label: 'Join a group',
+                      icon: MediaIcons.group,
+                      onPressed: _join,
+                    ),
+                  ),
+                  if (together) ...[
+                    const SizedBox(width: OmniGap.inline),
+                    Expanded(
+                      child: OmniButton.ghost(
+                        key: const ValueKey('sonos-leave'),
+                        label: 'Leave the group',
+                        onPressed: _leave,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
-          ),
-        ],
-        const SizedBox(height: OmniSpace.md),
-        ..._list(
+          ],
+        ),
+        _list(
           'Favourites',
           _favourites,
           MediaIcons.favourite,
-          'No Sonos favourites yet. Add them in the Sonos app.',
+          'No favourites yet. Add them in the speaker\'s own app.',
         ),
-        const SizedBox(height: OmniSpace.md),
-        ..._list(
+        _list(
           'Playlists',
           _playlists,
           MediaIcons.playlist,
-          'No saved Sonos playlists.',
+          'No saved playlists.',
         ),
-        const SizedBox(height: OmniSpace.md),
-        const OmniSectionHeader('Announce'),
-        Text(
-          'Plays on the whole group, then puts back what was playing.',
-          style: OmniText.captionOf(context),
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        OmniLabelledSlider(
-          key: const ValueKey('sonos-announce-volume'),
-          label: 'Announcement volume',
-          value: _announceVolume,
-          step: 1,
-          onChangeEnd: (v) => setState(() => _announceVolume = v),
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        StatefulBuilder(
-          builder: (context, setWordsState) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LabelledField(
-                key: const ValueKey('sonos-words'),
-                label: 'Words to say',
-                hint: 'Dinner is ready',
-                controller: _words,
-                onChanged: (_) => setWordsState(() {}),
+        OmniSection(
+          title: 'Announce',
+          children: [
+            Text(
+              'Plays on the whole group, then puts back what was playing.',
+              style: OmniText.captionOf(context),
+            ),
+            OmniLabelledSlider(
+              key: const ValueKey('sonos-announce-volume'),
+              label: 'Announcement volume',
+              value: _announceVolume,
+              step: 1,
+              onChangeEnd: (v) => setState(() => _announceVolume = v),
+            ),
+            StatefulBuilder(
+              builder: (context, setWordsState) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LabelledField(
+                    key: const ValueKey('sonos-words'),
+                    label: 'Words to say',
+                    hint: 'Dinner is ready',
+                    controller: _words,
+                    onChanged: (_) => setWordsState(() {}),
+                  ),
+                  const SizedBox(height: OmniGap.item),
+                  OmniButton(
+                    key: const ValueKey('sonos-say'),
+                    label: 'Say it',
+                    icon: MediaIcons.announce,
+                    onPressed: _announcing || _words.text.trim().isEmpty
+                        ? null
+                        : () => _announce(speech: _words.text.trim()),
+                  ),
+                ],
               ),
-              OmniButton(
-                key: const ValueKey('sonos-say'),
-                label: 'Say it',
-                icon: MediaIcons.announce,
-                onPressed: _announcing || _words.text.trim().isEmpty
-                    ? null
-                    : () => _announce(speech: _words.text.trim()),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        OmniButton.ghost(
-          key: const ValueKey('sonos-announce-file'),
-          label: 'Play a sound file',
-          icon: MediaIcons.music,
-          onPressed: _announcing ? null : _announceFile,
+            ),
+            OmniButton.ghost(
+              key: const ValueKey('sonos-announce-file'),
+              label: 'Play a sound file',
+              icon: MediaIcons.music,
+              onPressed: _announcing ? null : _announceFile,
+            ),
+          ],
         ),
       ],
     );
   }
 
-  List<Widget> _list(
+  OmniSection _list(
     String title,
     List<MediaItemView>? items,
     IconData icon,
     String empty,
-  ) => [
-    OmniSectionHeader(title),
-    if (items == null)
-      const SizedBox(height: OmniSpace.row)
-    else if (items.isEmpty)
-      Text(empty, style: OmniText.captionOf(context))
-    else
-      for (final item in items)
-        OmniListRow(
-          key: ValueKey('sonos-item-${item.id}'),
-          icon: item.kind == 'radio' ? OmniIcons.speaker : icon,
-          title: item.title,
-          subtitle: item.subtitle,
-          trailing: const Icon(MediaIcons.play),
-          onTap: () => _play(item),
+  ) => OmniSection(
+    title: title,
+    children: [
+      if (items == null)
+        OmniListSkeleton(rows: 2, label: 'Reading the ${title.toLowerCase()}')
+      else if (items.isEmpty)
+        Text(empty, style: OmniText.captionOf(context))
+      else
+        OmniListGroup.collection(
+          children: [
+            for (final item in items)
+              OmniListRow(
+                key: ValueKey('sonos-item-${item.id}'),
+                icon: item.kind == 'radio' ? OmniIcons.speaker : icon,
+                title: item.title,
+                subtitle: item.subtitle,
+                trailing: const Icon(MediaIcons.play),
+                onTap: () => _play(item),
+              ),
+          ],
         ),
-  ];
+    ],
+  );
 }

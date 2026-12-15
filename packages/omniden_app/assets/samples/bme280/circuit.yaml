@@ -1,0 +1,6 @@
+# The BME280 has no model yet, so the program runs and finds no sensor.
+format: 1
+title: BME280
+board: uno
+parts: []
+nets: []

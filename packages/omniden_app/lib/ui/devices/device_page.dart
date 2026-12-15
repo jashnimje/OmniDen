@@ -35,6 +35,16 @@ class DevicePage extends ConsumerWidget {
     _ => sceneChoicesOf(cap).isNotEmpty,
   };
 
+  /// Whether [cap] draws as a list row (a switch, an action, an event or
+  /// a reading) rather than a control of its own.
+  static bool _isRow(Json cap) => const {
+    'toggle',
+    'action',
+    'exec',
+    'event',
+    'sensor',
+  }.contains(cap['type']);
+
   static int _rank(Json cap) => switch (cap['type']) {
     'toggle' => 0,
     'event' => 2,
@@ -110,9 +120,29 @@ class DevicePage extends ConsumerWidget {
           'cool' => 'Cool white',
           _ => 'Neutral white',
         },
+      // A device with power and no white of its own says its main reading
+      // ("What is playing: Evening news"), so the hero says more than On.
+      if (k == null && d.hasPower) ?_mainReading(d),
       if (d.room != null) d.room!,
     ];
     return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  /// The first reading the device reports, in words.
+  static String? _mainReading(DeviceView d) {
+    for (final c in d.capabilities) {
+      if (c['type'] != 'sensor') continue;
+      final v = d.state[c['stateKey']];
+      if (v == null || '$v'.isEmpty) continue;
+      final unit = rangeOf(c).unit;
+      final value = switch (v) {
+        final bool b => b ? 'on' : 'off',
+        final num n => formatValue(n, unit),
+        _ => '$v',
+      };
+      return '${c['label']}: $value';
+    }
+    return null;
   }
 
   @override
@@ -168,6 +198,9 @@ class DevicePage extends ConsumerWidget {
               title: _heroTitle(d),
               subtitle: _heroSubtitle(d),
               tone: lit ? HeroTone.accent : HeroTone.plain,
+              // Power at the hero's lower edge, over the brightness slider,
+              // so the two controls used most sit in the middle band.
+              trailingBelow: true,
               trailing: d.hasPower && !phone
                   ? OmniPowerButton(
                       key: ValueKey('device-power-$id'),
@@ -178,50 +211,65 @@ class DevicePage extends ConsumerWidget {
                   : null,
             )
           // Not answering still shows where the control lives: the power
-          // button greyed out, with why it cannot be used.
-          : d.hasPower && !phone
-          ? OmniHeroCard(
-              key: ValueKey('device-hero-$id'),
-              title: 'Not answering',
-              subtitle:
-                  'It may be switched off at the wall, or on another Wi-Fi',
-              tone: HeroTone.problem,
-              trailing: OmniPowerButton(
-                key: ValueKey('device-power-$id'),
-                on: false,
-                label: '${d.name} power, not answering',
-                onPressed: null,
-              ),
-            )
-          : null,
+          // button greyed out beside why it cannot be used.
+          : offlineProblem(
+              context,
+              ref,
+              d,
+              trailing: d.hasPower && !phone
+                  ? OmniPowerButton(
+                      key: ValueKey('device-power-$id'),
+                      on: false,
+                      label: '${d.name} power, not answering',
+                      onPressed: null,
+                    )
+                  : null,
+            ),
       children: (context) => [
-        if (!d.online)
-          OfflineHelp(device: d, withReason: !d.hasPower || phone)
-        else ...[
+        if (d.online) ...[
           LightControls(device: d, modes: true),
           // Grouped by what each does, so a device with many (the phone)
           // reads as sections rather than one long stack.
           for (final (title, group) in _groups(others))
-            if (group.isNotEmpty) ...[
-              OmniSectionHeader(title),
-              if (title == 'Events')
-                Padding(
-                  padding: const EdgeInsets.only(bottom: OmniSpace.xs),
-                  child: Text(
-                    'Things it does. Each can start an automation.',
-                    style: OmniText.captionOf(context),
-                  ),
+            if (group.isNotEmpty)
+              OmniSection(
+                title: title,
+                children: [
+                  if (title == 'Events')
+                    Text(
+                      'Things it does. Each can start an automation.',
+                      style: OmniText.captionOf(context),
+                    ),
+                  // Controls that are not rows (a remote, a slider, a typed
+                  // command) first, then the rows as one run, divided
+                  // between rows and not after the last.
+                  for (final c in group)
+                    if (!_isRow(c))
+                      CapabilityControl(device: d.json, capability: c),
+                  if (group.any(_isRow))
+                    OmniListGroup.collection(
+                      children: [
+                        for (final c in group)
+                          if (_isRow(c))
+                            CapabilityControl(device: d.json, capability: c),
+                      ],
+                    ),
+                ],
+              ),
+          if (readings.isNotEmpty)
+            OmniSection(
+              title: 'Readings',
+              children: [
+                OmniListGroup.collection(
+                  children: [
+                    for (final c in readings)
+                      CapabilityControl(device: d.json, capability: c),
+                  ],
                 ),
-              for (final c in group)
-                CapabilityControl(device: d.json, capability: c),
-            ],
-          if (readings.isNotEmpty) ...[
-            const OmniSectionHeader('Readings'),
-            for (final c in readings)
-              CapabilityControl(device: d.json, capability: c),
-          ],
+              ],
+            ),
+          DeviceSmartSections(device: d),
         ],
-        if (d.online) DeviceSmartSections(device: d),
       ],
       sections: (_) => sections,
     );

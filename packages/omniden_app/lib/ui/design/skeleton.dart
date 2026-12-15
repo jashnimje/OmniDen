@@ -107,13 +107,15 @@ class OmniBone extends StatelessWidget {
   );
 }
 
-/// [rows] list rows' shapes while a list loads, read as [label].
+/// [rows] list rows' shapes while a list loads, read as [label]: flat
+/// rows like the [OmniListRow]s they stand for, a 40 dp icon box, a title
+/// and a subtitle line, divided at the text.
 class OmniListSkeleton extends StatelessWidget {
   const OmniListSkeleton({
     super.key,
     this.rows = 5,
     this.label = 'Loading',
-    this.rowHeight = 56,
+    this.rowHeight = OmniSpace.rowTwoLine,
   });
 
   final int rows;
@@ -132,20 +134,21 @@ class OmniListSkeleton extends StatelessWidget {
             for (var i = 0; i < rows; i++)
               Container(
                 height: rowHeight,
-                margin: const EdgeInsets.only(bottom: OmniSpace.sm),
-                padding: const EdgeInsets.symmetric(horizontal: OmniSpace.md),
                 decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: BorderRadius.circular(OmniRadii.card),
+                  border: i == rows - 1
+                      ? null
+                      : Border(
+                          bottom: BorderSide(color: palette.outlineVariant),
+                        ),
                 ),
                 child: Row(
                   children: [
                     const OmniBone(
-                      width: 32,
-                      height: 32,
+                      width: OmniIconSize.box,
+                      height: OmniIconSize.box,
                       radius: OmniRadii.iconBox,
                     ),
-                    const SizedBox(width: OmniSpace.md),
+                    const SizedBox(width: OmniGap.item),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -153,13 +156,15 @@ class OmniListSkeleton extends StatelessWidget {
                         children: [
                           FractionallySizedBox(
                             widthFactor: i.isEven ? 0.5 : 0.4,
-                            child: const OmniBone(height: 12),
+                            child: const OmniBone(height: OmniSpace.lg),
                           ),
-                          const SizedBox(height: 6),
-                          FractionallySizedBox(
-                            widthFactor: i.isEven ? 0.7 : 0.6,
-                            child: const OmniBone(height: 10),
-                          ),
+                          if (rowHeight >= OmniSpace.rowTwoLine) ...[
+                            const SizedBox(height: OmniGap.text),
+                            FractionallySizedBox(
+                              widthFactor: i.isEven ? 0.7 : 0.6,
+                              child: const OmniBone(height: OmniSpace.md),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -193,7 +198,7 @@ class OmniPageSkeleton extends StatelessWidget {
           const OmniShimmer(
             child: OmniBone(height: 140, radius: OmniRadii.hero),
           ),
-          const SizedBox(height: OmniSpace.lg),
+          const SizedBox(height: OmniGap.section),
           OmniListSkeleton(rows: rows, label: label),
         ],
       ),
@@ -224,12 +229,12 @@ class OmniTileGridSkeleton extends StatelessWidget {
         children: [
           for (var r = 0; r * columns < count; r++)
             Padding(
-              padding: const EdgeInsets.only(bottom: OmniSpace.md),
+              padding: const EdgeInsets.only(bottom: OmniGap.item),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var c = 0; c < columns; c++) ...[
-                    if (c > 0) const SizedBox(width: OmniSpace.md),
+                    if (c > 0) const SizedBox(width: OmniGap.item),
                     Expanded(
                       child: r * columns + c < count
                           ? const OmniTileSkeleton()

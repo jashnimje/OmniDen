@@ -49,15 +49,15 @@ class DiagramRunView extends ConsumerWidget {
         child: TextButton.icon(
           key: const ValueKey('diagram-open'),
           onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
+            ToolPageRoute(
               builder: (_) =>
                   DiagramRunPage(diagram: diagram, title: title, spec: spec),
             ),
           ),
-          icon: const Icon(OmniIcons.search, size: 18),
+          icon: const Icon(OmniIcons.search, size: OmniIconSize.control),
           label: const Text('Open to zoom'),
           style: TextButton.styleFrom(
-            minimumSize: const Size(OmniSpace.target, OmniSpace.target),
+            minimumSize: const Size(OmniTarget.min, OmniTarget.min),
           ),
         ),
       ),
@@ -79,12 +79,10 @@ class DiagramRunPage extends ConsumerWidget {
   final RuleSpec? spec;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => OmniPage(
+  Widget build(BuildContext context, WidgetRef ref) => ToolPage(
     title: title,
-    large: false,
-    // The canvas runs edge to edge. The viewer pads its own toolbar.
-    padded: false,
-    body: DiagramViewer(
+    // The canvas runs edge to edge. The viewer pads its own controls.
+    canvas: (context) => DiagramViewer(
       diagram: diagram,
       handlers: runHandlers(ref, diagram, spec: spec),
     ),
@@ -389,7 +387,7 @@ class _LastRunSectionState extends ConsumerState<LastRunSection> {
         OmniSectionHeader(live ? 'Running now' : 'Last run'),
         if (_caption case final caption? when !live)
           Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.sm),
+            padding: const EdgeInsets.only(bottom: OmniGap.inline),
             child: Text(
               caption,
               key: const ValueKey('last-run-caption'),

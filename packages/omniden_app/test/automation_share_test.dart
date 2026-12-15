@@ -333,14 +333,30 @@ void main() {
       expect(engine.callsOf('automation.save').last.$2['trusted'], isFalse);
     });
 
-    testWidgets('removing one asks first', (tester) async {
+    testWidgets('removing one acts at once, and Undo puts it back', (
+      tester,
+    ) async {
+      engine.answers['automation.template.remove'] = {
+        'ok': true,
+        'removed': 'my_night_light',
+        'undo': {
+          'command': 'removed.restore',
+          'args': {'kind': 'template', 'id': 'my_night_light'},
+        },
+      };
       await _pump(tester, engine, const TemplatePage(template: mine));
       await tapKey(tester, 'template-remove');
-      await tapKey(tester, 'confirm');
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
       expect(engine.callsOf('automation.template.remove').single.$2, {
         'id': 'my_night_light',
       });
       expect(find.byType(TemplatePage), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('removed.restore').single.$2, {
+        'kind': 'template',
+        'id': 'my_night_light',
+      });
     });
   });
 }

@@ -258,13 +258,15 @@ class PermissionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ok = granted == true || !needed;
     final accent = OmniPalette.of(context).accent;
+    // The state is said in the subtitle, so the right holds only the one
+    // action, and nothing once it is allowed.
     return OmniListRow(
       icon: icon,
       title: title,
       subtitle: '$why\n${stateText ?? accessWord(granted, needed: needed)}',
       subtitleLines: 6,
       trailing: ok
-          ? Icon(AreaIcons.ok, color: accent, semanticLabel: 'Allowed')
+          ? null
           : TextButton(
               key: ValueKey('grant-$id'),
               onPressed: onGrant,
@@ -395,35 +397,47 @@ class _PhoneAccessPageState extends ConsumerState<PhoneAccessPage> {
           'beacon. You can allow Nearby devices in the system settings.',
         ),
       ),
-    if (state.usageAccess != null) ...[
-      const OmniSectionHeader('Run from anywhere'),
-      OmniListRow(
-        key: const ValueKey('pick-tiles'),
-        subtitleLines: 3,
-        icon: OmniIcons.automations,
-        title: 'Quick Settings tiles',
-        subtitle:
-            'Pick what each of the three Omni Den tiles runs. A long press '
-            'on a tile opens this too.',
-        onTap: () => _askTrigger(
-          (a) => a.pickTiles(),
-          'Omni Den could not open the tile picker.',
-        ),
+  ];
+
+  /// Where an automation can be run from outside the app, once the phone
+  /// can run them.
+  List<Widget> _runFromAnywhere(PhoneAccessState state) => [
+    if (state.usageAccess != null)
+      OmniSection(
+        title: 'Run from anywhere',
+        children: [
+          OmniListGroup(
+            children: [
+              OmniListRow(
+                key: const ValueKey('pick-tiles'),
+                subtitleLines: 3,
+                icon: OmniIcons.automations,
+                title: 'Quick Settings tiles',
+                subtitle:
+                    'Pick what each of the three Omni Den tiles runs. A long press '
+                    'on a tile opens this too.',
+                onTap: () => _askTrigger(
+                  (a) => a.pickTiles(),
+                  'Omni Den could not open the tile picker.',
+                ),
+              ),
+              OmniListRow(
+                key: const ValueKey('pick-shortcuts'),
+                subtitleLines: 3,
+                icon: OmniIcons.star,
+                title: 'Launcher shortcuts',
+                subtitle:
+                    'Pick up to four favourites to show when you long press the '
+                    'Omni Den icon.',
+                onTap: () => _askTrigger(
+                  (a) => a.pickShortcuts(),
+                  'Omni Den could not open the shortcut picker.',
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
-      OmniListRow(
-        key: const ValueKey('pick-shortcuts'),
-        subtitleLines: 3,
-        icon: OmniIcons.star,
-        title: 'Launcher shortcuts',
-        subtitle:
-            'Pick up to four favourites to show when you long press the '
-            'Omni Den icon.',
-        onTap: () => _askTrigger(
-          (a) => a.pickShortcuts(),
-          'Omni Den could not open the shortcut picker.',
-        ),
-      ),
-    ],
   ];
 
   @override
@@ -440,132 +454,156 @@ class _PhoneAccessPageState extends ConsumerState<PhoneAccessPage> {
       ),
       children: (context) => [
         if (loaded.value case final state?) ...[
-          const OmniSectionHeader('Running in the background'),
-          if (!state.backgroundOk)
-            OmniBanner.warning(
-              state.running == false
-                  ? 'Omni Den is not running, so automations wait until you '
-                        'open the app.'
-                  : 'Android may stop Omni Den to save battery, and your '
-                        'automations stop with it.',
-              key: const ValueKey('background-warning'),
-              actionLabel: 'Fix',
-              onAction: () => _ask(
-                (a) => a.fixBattery(),
-                'Turn off battery optimisation for Omni Den in the list '
-                'Android showed.',
-              ),
-            ),
-          OmniListRow(
-            key: const ValueKey('background-state'),
-            icon: OmniIcons.settings,
-            title: state.running == false ? 'Not running' : 'Running',
-            subtitle: switch (state.batteryUnrestricted) {
-              true => 'Battery saver off for Omni Den',
-              false => 'Battery saver can stop it',
-              null => 'Battery saver state not known',
-            },
-            dot: state.backgroundOk ? StatusKind.online : StatusKind.warning,
-          ),
-          if (state.batteryUnrestricted == false)
-            Padding(
-              padding: const EdgeInsets.only(top: OmniSpace.sm),
-              child: OmniButton(
-                key: const ValueKey('fix-battery'),
-                label: 'Stop battery saver closing Omni Den',
-                onPressed: () => _ask(
-                  (a) => a.fixBattery(),
-                  'Turn off battery optimisation for Omni Den in the list '
-                  'Android showed.',
+          OmniSection(
+            title: 'Running in the background',
+            children: [
+              if (!state.backgroundOk)
+                OmniBanner.warning(
+                  state.running == false
+                      ? 'Omni Den is not running, so automations wait until '
+                            'you open the app.'
+                      : 'Android may stop Omni Den to save battery, and your '
+                            'automations stop with it.',
+                  key: const ValueKey('background-warning'),
+                  // The fix button below is the one action once battery
+                  // saver is known to be on.
+                  actionLabel: state.batteryUnrestricted == false
+                      ? null
+                      : 'Fix',
+                  onAction: () => _ask(
+                    (a) => a.fixBattery(),
+                    'Turn off battery optimisation for Omni Den in the list '
+                    'Android showed.',
+                  ),
                 ),
+              OmniListGroup(
+                children: [
+                  OmniListRow(
+                    key: const ValueKey('background-state'),
+                    icon: OmniIcons.settings,
+                    title: state.running == false ? 'Not running' : 'Running',
+                    subtitle: switch (state.batteryUnrestricted) {
+                      true => 'Battery saver off for Omni Den',
+                      false => 'Battery saver can stop it',
+                      null => 'Battery saver state not known',
+                    },
+                    dot: state.backgroundOk
+                        ? StatusKind.online
+                        : StatusKind.warning,
+                  ),
+                ],
               ),
-            ),
-          const OmniSectionHeader('Permissions'),
-          PermissionRow(
-            key: const ValueKey('permission-local-network'),
-            id: 'local-network',
-            icon: AreaIcons.nearby,
-            title: 'Nearby devices and local network',
-            why:
-                'Lets Omni Den find and control the lights, plugs, TVs and '
-                'boards on your Wi-Fi.',
-            granted: state.localNetwork,
-            needed: state.localNetworkNeeded,
-            onGrant: () => _ask(
-              (a) => a.askLocalNetwork(),
-              'Without it Omni Den cannot reach devices on your Wi-Fi. You '
-              'can allow it in the system settings.',
-            ),
+              if (state.batteryUnrestricted == false)
+                OmniButton(
+                  key: const ValueKey('fix-battery'),
+                  label: 'Stop battery saver closing Omni Den',
+                  onPressed: () => _ask(
+                    (a) => a.fixBattery(),
+                    'Turn off battery optimisation for Omni Den in the list '
+                    'Android showed.',
+                  ),
+                ),
+            ],
           ),
-          PermissionRow(
-            key: const ValueKey('permission-location'),
-            id: 'location',
-            icon: AreaIcons.location,
-            title: 'Location',
-            why:
-                'Android tells apps the Wi-Fi name only with location access. '
-                'Places use the name to know when you are home.',
-            granted: state.location,
-            onGrant: () => _ask(
-              (a) => a.askLocation(),
-              'Without location access Wi-Fi places cannot tell where you '
-              'are.',
-            ),
-          ),
-          if (state.location == true)
-            PermissionRow(
-              key: const ValueKey('permission-location-always'),
-              id: 'location-always',
-              icon: AreaIcons.location,
-              title: 'Location all the time',
-              why:
-                  'With the screen off Android hides the Wi-Fi name unless '
-                  'location is allowed all the time, so arriving home would '
-                  'go unnoticed. Choose "Allow all the time" on the page '
-                  'that opens.',
-              granted: state.locationAlways,
-              onGrant: () => _ask(
-                (a) => a.askLocationAlways(),
-                'Arriving home works only while Omni Den is open until '
-                'location is allowed all the time.',
+          OmniSection(
+            title: 'Permissions',
+            children: [
+              OmniListGroup(
+                children: [
+                  PermissionRow(
+                    key: const ValueKey('permission-local-network'),
+                    id: 'local-network',
+                    icon: AreaIcons.nearby,
+                    title: 'Nearby devices and local network',
+                    why:
+                        'Lets Omni Den find and control the lights, plugs, TVs '
+                        'and boards on your Wi-Fi.',
+                    granted: state.localNetwork,
+                    needed: state.localNetworkNeeded,
+                    onGrant: () => _ask(
+                      (a) => a.askLocalNetwork(),
+                      'Without it Omni Den cannot reach devices on your '
+                      'Wi-Fi. You can allow it in the system settings.',
+                    ),
+                  ),
+                  PermissionRow(
+                    key: const ValueKey('permission-location'),
+                    id: 'location',
+                    icon: AreaIcons.location,
+                    title: 'Location',
+                    why:
+                        'Android tells apps the Wi-Fi name only with location '
+                        'access. Places use the name to know when you are '
+                        'home.',
+                    granted: state.location,
+                    onGrant: () => _ask(
+                      (a) => a.askLocation(),
+                      'Without location access Wi-Fi places cannot tell where '
+                      'you are.',
+                    ),
+                  ),
+                  if (state.location == true)
+                    PermissionRow(
+                      key: const ValueKey('permission-location-always'),
+                      id: 'location-always',
+                      icon: AreaIcons.location,
+                      title: 'Location all the time',
+                      why:
+                          'With the screen off Android hides the Wi-Fi name '
+                          'unless location is allowed all the time, so '
+                          'arriving home would go unnoticed. Choose "Allow '
+                          'all the time" on the page that opens.',
+                      granted: state.locationAlways,
+                      onGrant: () => _ask(
+                        (a) => a.askLocationAlways(),
+                        'Arriving home works only while Omni Den is open '
+                        'until location is allowed all the time.',
+                      ),
+                    ),
+                  PermissionRow(
+                    key: const ValueKey('permission-nfc'),
+                    id: 'nfc',
+                    icon: OmniIcons.tag,
+                    title: 'NFC',
+                    why: 'Reads and writes the tags that start automations.',
+                    granted: state.nfc,
+                    stateText: switch (state.nfc) {
+                      true => 'On',
+                      false => 'Off, or this phone has no NFC',
+                      null => 'Not known',
+                    },
+                    grantLabel: 'Settings',
+                    onGrant: access.openAppSettings,
+                  ),
+                  PermissionRow(
+                    key: const ValueKey('permission-notifications'),
+                    id: 'notifications',
+                    icon: AreaIcons.notify,
+                    title: 'Notifications',
+                    why:
+                        'Shows that Omni Den is running, and what your '
+                        'automations announce.',
+                    granted: state.notifications,
+                    onGrant: () => _ask(
+                      (a) => a.askNotifications(),
+                      'Without notifications you will not see what '
+                      'automations announce.',
+                    ),
+                  ),
+                  ..._triggerRows(state),
+                ],
               ),
-            ),
-          PermissionRow(
-            key: const ValueKey('permission-nfc'),
-            id: 'nfc',
-            icon: OmniIcons.tag,
-            title: 'NFC',
-            why: 'Reads and writes the tags that start automations.',
-            granted: state.nfc,
-            stateText: switch (state.nfc) {
-              true => 'On',
-              false => 'Off, or this phone has no NFC',
-              null => 'Not known',
-            },
-            grantLabel: 'Settings',
-            onGrant: access.openAppSettings,
+            ],
           ),
-          PermissionRow(
-            key: const ValueKey('permission-notifications'),
-            id: 'notifications',
-            icon: AreaIcons.notify,
-            title: 'Notifications',
-            why:
-                'Shows that Omni Den is running, and what your automations '
-                'announce.',
-            granted: state.notifications,
-            onGrant: () => _ask(
-              (a) => a.askNotifications(),
-              'Without notifications you will not see what automations '
-              'announce.',
-            ),
-          ),
-          ..._triggerRows(state),
-          const SizedBox(height: OmniSpace.lg),
-          OmniButton.ghost(
-            key: const ValueKey('open-app-settings'),
-            label: 'Open Omni Den in system settings',
-            onPressed: access.openAppSettings,
+          ..._runFromAnywhere(state),
+          OmniSection(
+            children: [
+              OmniButton.ghost(
+                key: const ValueKey('open-app-settings'),
+                label: 'Open Omni Den in system settings',
+                onPressed: access.openAppSettings,
+              ),
+            ],
           ),
         ],
       ],

@@ -3,22 +3,44 @@ import '../../api/plain_error.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:omniden_engine/omniden_engine.dart' show tvKeyCodes;
 
 import '../../api/engine_client.dart';
 import '../../api/tv_calls.dart';
 import '../../state/providers.dart';
 import 'tv_widgets.dart' show appNameOf;
 
+/// The engine's name for each Android key code, the first its catalog
+/// gives, so a key goes over the remote protocol by the name it takes.
+final Map<int, String> engineKeyNames = () {
+  final names = <int, String>{};
+  for (final MapEntry(:key, :value) in tvKeyCodes.entries) {
+    names.putIfAbsent(value, () => key);
+  }
+  return names;
+}();
+
+/// An app the TV can open, for the remote's app row.
+typedef LaunchableApp = ({String package, String? label});
+
 /// One open TV control centre: the TV's live state, its key catalog and
 /// the progress of whatever transfer runs, shared by the header and every
 /// tab. Engine errors from user actions show as snackbars.
+///
+/// An Android TV has up to two routes. ADB needs developer mode and does
+/// everything. The remote protocol is paired with the code the TV shows and
+/// needs no developer mode, but only takes keys, typing, apps and power.
+/// Each action takes the remote when it is paired and ADB for the rest.
 class TvController extends ChangeNotifier {
   TvController({
     required this.client,
     required this.id,
     required this.poll,
     this.isPhone = false,
-  });
+    Json? device,
+  }) {
+    if (device != null) _readRoutes(device);
+  }
 
   final EngineClient client;
   final String id;
@@ -30,6 +52,53 @@ class TvController extends ChangeNotifier {
 
   /// What the page calls the device in its messages.
   String get noun => isPhone ? 'phone' : 'TV';
+
+  /// Whether the TV takes ADB. A TV added by the code it shows does not,
+  /// until network debugging is set up on it.
+  var adb = true;
+
+  /// Whether the TV's remote protocol is paired: the only route of a TV
+  /// added by its code, a second route of one over ADB.
+  var remote = false;
+
+  /// The TV no longer trusts this phone, though it answers.
+  var remoteLost = false;
+
+  /// Keys, typing, power and apps go over the remote protocol: always on a
+  /// TV with no ADB, and on one over ADB once its remote is paired.
+  bool get viaRemote => !isPhone && (remote || !adb);
+
+  /// A TV over ADB whose remote could be paired too.
+  bool get remotePairable => !isPhone && adb && !remote;
+
+  /// Only ADB sets the volume to a level. The remote steps it.
+  bool get setsVolume => adb;
+
+  /// The TV takes nothing until it is paired: a TV added by its code
+  /// that is not paired, or no longer trusts this phone.
+  bool get unpaired => !adb && needsPairing;
+
+  /// Takes the routes from the device as device.list gives it, so the page
+  /// follows a TV that gained ADB or a paired remote.
+  void updateDevice(Json device) {
+    final before = (adb, remote, remoteLost, needsPairing);
+    _readRoutes(device);
+    if (before != (adb, remote, remoteLost, needsPairing)) {
+      if (!before.$1 && adb) unawaited(_loadKeys());
+      _changed();
+    }
+  }
+
+  void _readRoutes(Json device) {
+    if (isPhone) return;
+    adb = TvCalls.takesAdb(device);
+    final paired = RemoteCalls.pairedOf(device);
+    remoteLost = RemoteCalls.lostOf(device);
+    // A TV added by its code has the remote as its route, unless the
+    // engine says it is not paired.
+    remote = adb ? paired == true : paired != false;
+    if (!adb) needsPairing = paired == false;
+  }
 
   TvState state = const TvState();
 
@@ -58,7 +127,7 @@ class TvController extends ChangeNotifier {
 
   void start() {
     unawaited(refresh());
-    unawaited(_loadKeys());
+    if (adb) unawaited(_loadKeys());
     _resume();
     _events = client.events.listen(_onEvent);
     // No reads while the app is in the background: the hub keeps its own
@@ -87,7 +156,8 @@ class TvController extends ChangeNotifier {
   /// cannot put the old value back.
   var _generation = 0;
 
-  /// The TV is reachable but has not allowed this phone's key.
+  /// The TV is reachable but has not allowed this phone's key, or, for a
+  /// TV added by its code, is not paired.
   var needsPairing = false;
 
   @override
@@ -117,17 +187,26 @@ class TvController extends ChangeNotifier {
     final generation = _generation;
     final Json result;
     try {
-      result = await client.call(TvCalls.state, {
-        ...TvCalls.idArgs(id),
-        'allowPairing': false,
-      });
+      // ADB reads the most (what plays, the volume's top); a TV with only
+      // its remote reads what the remote says.
+      result = await client.call(
+        adb ? TvCalls.state : RemoteCalls.state,
+        adb ? TvCalls.readArgs(id) : TvCalls.idArgs(id),
+      );
     } finally {
       _reading = false;
     }
     if (_disposed || generation != _generation) return;
     loaded = true;
     needsPairing = false;
-    if (result['ok'] == true) {
+    if (!adb && RemoteCalls.needsPairing(result)) {
+      // It answered on its remote port: it is on, and pairing is the way
+      // back, never "not answering".
+      needsPairing = true;
+      remote = false;
+      offline = null;
+    } else if (result['ok'] == true) {
+      if (!adb) remote = true;
       state = TvCalls.stateOf(result);
       offline = result['reachable'] == false
           ? '${result['message'] ?? 'The $noun did not answer.'}'
@@ -146,6 +225,7 @@ class TvController extends ChangeNotifier {
   }
 
   Future<void> _loadKeys() async {
+    if (!adb) return;
     final result = await client.call(TvCalls.keys, TvCalls.idArgs(id));
     if (_disposed || result['ok'] != true) return;
     keyGroups = TvCalls.keyGroupsOf(result);
@@ -165,9 +245,14 @@ class TvController extends ChangeNotifier {
   Future<Json> call(String command, Json args) =>
       callClient(client, command, args);
 
+  /// The name `remote.key` takes for [keycode]: the TV's catalog, else the
+  /// engine's, else the code itself, which the engine also takes.
+  String keyName(int keycode) =>
+      catalogKey(keycode)?.key ?? engineKeyNames[keycode] ?? '$keycode';
+
   Future<bool> key(int keycode, {bool longPress = false, int repeat = 1}) =>
       sendKey(
-        name: catalogKey(keycode)?.key,
+        name: viaRemote ? keyName(keycode) : catalogKey(keycode)?.key,
         keycode: keycode,
         longPress: longPress,
         repeat: repeat,
@@ -179,6 +264,18 @@ class TvController extends ChangeNotifier {
     bool longPress = false,
     int repeat = 1,
   }) async {
+    if (viaRemote) {
+      final key = name ?? keyName(keycode!);
+      // The remote presses one key a call.
+      for (var i = 0; i < repeat.clamp(1, TvCalls.maxRepeat); i++) {
+        final result = await call(
+          RemoteCalls.key,
+          RemoteCalls.keyArgs(id, key, longPress: longPress),
+        );
+        if (result['ok'] != true) return false;
+      }
+      return true;
+    }
     final result = await call(
       TvCalls.key,
       TvCalls.keyArgs(
@@ -192,7 +289,57 @@ class TvController extends ChangeNotifier {
     return result['ok'] == true;
   }
 
+  /// Types [text] into the box in focus on the TV: over the remote in any
+  /// language, else over ADB.
+  Future<bool> typeText(String text) async {
+    final result = viaRemote
+        ? await call(RemoteCalls.text, RemoteCalls.textArgs(id, text))
+        : await call(TvCalls.text, TvCalls.textArgs(id, text));
+    return result['ok'] == true;
+  }
+
+  /// Wakes a TV that is not on and puts one that is on to sleep. Over the
+  /// remote the engine picks the key, or wakes it over the network.
+  Future<bool> togglePower() async {
+    if (!viaRemote) {
+      return key(state.isOn ? _sleep : _wakeup);
+    }
+    final result = await call(
+      RemoteCalls.power,
+      RemoteCalls.powerArgs(id, on: !state.isOn),
+    );
+    return result['ok'] == true;
+  }
+
+  static const _sleep = 223;
+  static const _wakeup = 224;
+
+  /// Opens [package] on the TV.
+  Future<bool> launch(String package) async {
+    final result = viaRemote
+        ? await call(RemoteCalls.launch, RemoteCalls.launchArgs(id, package))
+        : await call(TvCalls.app, TvCalls.appArgs(id, package, AppAction.open));
+    return result['ok'] == true;
+  }
+
+  /// The apps the TV can open, by name: every app over ADB, the ones seen
+  /// on screen over the remote. Null when the TV did not say.
+  Future<List<LaunchableApp>?> launchable() async {
+    if (viaRemote) {
+      final result = await client.call(RemoteCalls.apps, TvCalls.idArgs(id));
+      if (result['ok'] != true) return null;
+      return RemoteCalls.appsOf(result);
+    }
+    final result = await client.call(TvCalls.apps, TvCalls.launchableArgs(id));
+    if (result['ok'] != true) return null;
+    return [
+      for (final a in TvCalls.appsOf(result))
+        if (a.launchable && a.enabled) (package: a.package, label: a.label),
+    ];
+  }
+
   Future<bool> setVolume(int level) async {
+    if (!setsVolume) return false;
     _generation++;
     final result = await call(TvCalls.volume, TvCalls.volumeArgs(id, level));
     if (result['ok'] == true) {
@@ -258,6 +405,15 @@ class TvController extends ChangeNotifier {
         _changed();
       case 'device.offline' || 'device.pollFailed':
         if (event['device'] != id) return;
+        if (!adb &&
+            RemoteCalls.needsPairing({
+              'error': {'type': event['errorType']},
+            })) {
+          needsPairing = true;
+          offline = null;
+          _changed();
+          return;
+        }
         offline = plainError(
           '${event['errorType'] ?? 'timeout'}',
           event['error'] as String?,

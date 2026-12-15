@@ -1,0 +1,6 @@
+# The NFC reader has no model yet, so the program runs and finds no reader.
+format: 1
+title: NFC reader
+board: uno
+parts: []
+nets: []

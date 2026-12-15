@@ -117,7 +117,7 @@ void main() {
   });
 
   group('Add, design v2', () {
-    testWidgets('the kinds are big tiles in front, the rarer ways behind '
+    testWidgets('the kinds are tiles in front, the rarer ways behind '
         'More ways to add', (tester) async {
       await pumpScreen(tester, FakeEngine(), const AddPage());
       for (final tile in ['manual-tag', 'manual-place']) {
@@ -129,7 +129,11 @@ void main() {
           reason: tile,
         );
       }
-      expect(tester.getSize(_key('manual-tag')).height, greaterThan(100));
+      // A compact tile: the 40 dp icon box with the card inset round it.
+      expect(
+        tester.getSize(_key('manual-tag')).height,
+        greaterThanOrEqualTo(72),
+      );
       const behind = [
         'manual-weather',
         'manual-usb-board',

@@ -571,7 +571,7 @@ void main() {
         ],
       );
       expect(find.text('Check for updates'), findsOneWidget);
-      expect(find.text('Opens the releases page on GitHub'), findsOneWidget);
+      expect(find.text('Opens the releases page'), findsOneWidget);
       expect(find.byKey(const ValueKey('about-update-auto')), findsNothing);
     });
   });

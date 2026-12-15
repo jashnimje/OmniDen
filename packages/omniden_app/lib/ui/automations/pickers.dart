@@ -108,12 +108,9 @@ class _PickerPageState extends State<_PickerPage> {
     ].where((s) => s.$2.isNotEmpty).toList();
     return ListPage(
       title: widget.title,
-      search: TextField(
-        key: const ValueKey('picker-search'),
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          prefixIcon: const Icon(OmniIcons.search),
-        ),
+      search: OmniSearchField(
+        fieldKey: const ValueKey('picker-search'),
+        hint: widget.hint,
         onChanged: (v) => setState(() => _query = v),
       ),
       state: shown.isEmpty ? const OmniLoad.empty() : const OmniLoad.data(),
@@ -124,19 +121,25 @@ class _PickerPageState extends State<_PickerPage> {
         compact: true,
       ),
       children: (context) => [
-        for (final (title, choices) in shown) ...[
-          OmniSectionHeader(title),
-          for (final c in choices)
-            OmniListRow(
-              key: ValueKey(c.key),
-              icon: c.icon,
-              title: c.title,
-              subtitle: c.subtitle,
-              subtitleLines: 2,
-              chevron: c.onTap != null,
-              onTap: c.onTap == null ? null : () => c.onTap!(context),
-            ),
-        ],
+        for (final (title, choices) in shown)
+          OmniSection(
+            title: title,
+            children: [
+              OmniListGroup.collection(
+                children: [
+                  for (final c in choices)
+                    OmniListRow(
+                      key: ValueKey(c.key),
+                      icon: c.icon,
+                      title: c.title,
+                      subtitle: c.subtitle,
+                      chevron: c.onTap != null,
+                      onTap: c.onTap == null ? null : () => c.onTap!(context),
+                    ),
+                ],
+              ),
+            ],
+          ),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../banner.dart';
+import '../fields.dart';
 import '../headers.dart';
 import '../icons.dart';
 import '../list_row.dart';
@@ -139,14 +140,11 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
       subtitle: widget.subtitle,
       state: state,
       pinned: searchable && widget.state.isData
-          ? TextField(
-              key: const ValueKey('picker-search'),
+          ? OmniSearchField(
+              fieldKey: const ValueKey('picker-search'),
               controller: _search,
+              hint: 'Search',
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(OmniIcons.search),
-                hintText: 'Search',
-              ),
             )
           : null,
       children: (context) => [

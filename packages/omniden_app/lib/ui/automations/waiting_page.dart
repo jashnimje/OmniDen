@@ -44,24 +44,27 @@ class WaitingPage extends ConsumerWidget {
             'It does not run before that.',
       ),
       children: (context) => [
-        for (final a in waiting)
-          OmniListRow(
-            key: ValueKey('waiting-${a.id}'),
-            leading: AutomationBadge(
-              icon: automationIconFor(a),
-              color: a.color,
-              size: 32,
-            ),
-            title: a.name,
-            subtitle: a.sentence.isEmpty
-                ? 'Made by an agent'
-                : a.sentence.map((p) => p.text).join(),
-            subtitleLines: 2,
-            trailing: const StatusDot(StatusKind.warning),
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => ReviewPage(id: a.id)),
-            ),
-          ),
+        OmniListGroup.collection(
+          children: [
+            for (final a in waiting)
+              OmniListRow(
+                key: ValueKey('waiting-${a.id}'),
+                leading: AutomationBadge(
+                  icon: automationIconFor(a),
+                  color: a.color,
+                  size: OmniIconSize.box,
+                ),
+                title: a.name,
+                subtitle: a.sentence.isEmpty
+                    ? 'Made by an agent'
+                    : a.sentence.map((p) => p.text).join(),
+                trailing: const StatusDot(StatusKind.warning),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => ReviewPage(id: a.id)),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -205,53 +205,60 @@ class _LinkSheetState extends ConsumerState<LinkSheet> {
             message: 'Add a device that reports something, like a button.',
             compact: true,
           ),
-        DropdownButtonFormField<String>(
+        OmniFormRow(
           key: const ValueKey('link-from'),
-          initialValue: _from,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'When this changes'),
-          items: [
-            for (final s in all)
-              if (_more || s.capability || s.value == _from)
-                DropdownMenuItem(value: s.value, child: Text(s.label)),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => _choose(v));
-          },
+          label: 'When this changes',
+          value:
+              all.where((s) => s.value == _from).firstOrNull?.label ??
+              'Pick one',
+          onTap: all.isEmpty
+              ? null
+              : () async {
+                  final v = await showPickerSheet<String>(
+                    context,
+                    title: 'When this changes',
+                    selected: _from,
+                    sections: [
+                      PickerSection([
+                        for (final s in all)
+                          if (_more || s.capability || s.value == _from)
+                            PickerItem(value: s.value, title: s.label),
+                      ]),
+                    ],
+                  );
+                  if (v != null && mounted) setState(() => _choose(v));
+                },
         ),
-        OmniListRow(
+        OmniSwitchRow(
           key: const ValueKey('link-more'),
           title: 'Show every state key',
-          subtitle: 'raw values the driver reports',
-          divider: false,
-          onTap: () => setState(() => _more = !_more),
-          trailing: Switch(
-            value: _more,
-            onChanged: (v) => setState(() => _more = v),
-          ),
+          subtitle: 'Raw values the driver reports',
+          value: _more,
+          onChanged: (v) => setState(() => _more = v),
         ),
         if (options?.failure case final f?)
           OmniBanner.error(f.message, key: const ValueKey('link-error')),
-        const SizedBox(height: OmniSpace.sm),
-        KeyedSubtree(
+        OmniFormRow(
           key: const ValueKey('link-to'),
-          // A new key resets the field when its choices change under it.
-          child: DropdownButtonFormField<String>(
-            key: ValueKey(to.join(',')),
-            initialValue: _to,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Drive this'),
-            items: [
-              for (final t in to)
-                DropdownMenuItem(
-                  value: t,
-                  child: Text(targetLabel(devices, t)),
-                ),
-            ],
-            onChanged: (v) => setState(() => _to = v),
-          ),
+          label: 'Drive this',
+          value: _to == null ? 'Pick one' : targetLabel(devices, _to!),
+          onTap: to.isEmpty
+              ? null
+              : () async {
+                  final v = await showPickerSheet<String>(
+                    context,
+                    title: 'Drive this',
+                    selected: _to,
+                    sections: [
+                      PickerSection([
+                        for (final t in to)
+                          PickerItem(value: t, title: targetLabel(devices, t)),
+                      ]),
+                    ],
+                  );
+                  if (v != null && mounted) setState(() => _to = v);
+                },
         ),
-        const SizedBox(height: OmniSpace.md),
         if (modes.isNotEmpty && _mode != null) ...[
           OmniSegmented<String>(
             key: const ValueKey('link-mode'),
@@ -262,7 +269,6 @@ class _LinkSheetState extends ConsumerState<LinkSheet> {
           Text(modeHelp[_mode] ?? '', style: OmniText.captionOf(context)),
         ],
         if (_mode == 'threshold') ...[
-          const SizedBox(height: OmniSpace.sm),
           OmniSegmented<String>(
             segments: const [
               OmniSegment('above', 'Goes above'),
@@ -271,17 +277,13 @@ class _LinkSheetState extends ConsumerState<LinkSheet> {
             selected: _direction,
             onChanged: (v) => setState(() => _direction = v),
           ),
-          TextField(
-            key: const ValueKey('link-limit'),
+          OmniTextField(
+            label: 'Number',
+            fieldKey: const ValueKey('link-limit'),
             controller: _limit,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-              signed: true,
-            ),
-            decoration: const InputDecoration(labelText: 'Number'),
+            kind: OmniFieldKind.number,
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: OmniSpace.sm),
           Text('Then', style: OmniText.captionOf(context)),
           OmniSegmented<String>(
             key: const ValueKey('link-set-to'),
@@ -294,14 +296,11 @@ class _LinkSheetState extends ConsumerState<LinkSheet> {
             onChanged: (v) => setState(() => _setTo = v),
           ),
           if (_setTo == 'number')
-            TextField(
-              key: const ValueKey('link-set'),
+            OmniTextField(
+              label: 'Set it to',
+              fieldKey: const ValueKey('link-set'),
               controller: _set,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Set it to'),
+              kind: OmniFieldKind.number,
               onChanged: (_) => setState(() {}),
             ),
         ],

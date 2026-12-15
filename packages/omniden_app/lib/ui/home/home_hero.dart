@@ -22,80 +22,72 @@ class HomeHero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = OmniPalette.of(context);
     final radius = BorderRadius.circular(OmniRadii.hero);
-    return Padding(
-      padding: const EdgeInsets.only(top: OmniSpace.xs, bottom: OmniSpace.md),
-      child: DecoratedBox(
-        key: const ValueKey('home-hero'),
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: LinearGradient(
-            begin: const Alignment(-0.35, -1),
-            end: const Alignment(0.35, 1),
-            colors: [palette.heroTop, palette.heroBottom],
-          ),
-          border: Border.all(color: palette.accentLine),
+    return DecoratedBox(
+      key: const ValueKey('home-hero'),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: const Alignment(-0.35, -1),
+          end: const Alignment(0.35, 1),
+          colors: [palette.heroTop, palette.heroBottom],
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          shape: RoundedRectangleBorder(borderRadius: radius),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              Positioned(
-                right: -40,
-                top: -40,
-                child: IgnorePointer(
-                  child: Container(
-                    width: glowSize,
-                    height: glowSize,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          palette.accent.withValues(alpha: glow),
-                          palette.accent.withValues(alpha: 0),
-                        ],
-                        stops: const [0, 0.7],
-                      ),
+        border: Border.all(color: palette.accentLine),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -40,
+              top: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: glowSize,
+                  height: glowSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        palette.accent.withValues(alpha: glow),
+                        palette.accent.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.7],
                     ),
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  OmniSpace.lg,
-                  OmniSpace.lg,
-                  OmniSpace.lg,
-                  14,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const HouseSwitcher(),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        key: const ValueKey('home-greeting'),
-                        style: OmniText.largeTitle,
+            ),
+            Padding(
+              padding: OmniInset.card,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const HouseSwitcher(),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      key: const ValueKey('home-greeting'),
+                      style: OmniText.largeTitle,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: OmniGap.text),
+                    Text(
+                      subtitle!,
+                      key: const ValueKey('home-status'),
+                      style: OmniText.caption.copyWith(
+                        color: palette.onAccentSoft,
                       ),
                     ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        key: const ValueKey('home-status'),
-                        style: OmniText.caption.copyWith(
-                          color: palette.onAccentSoft,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

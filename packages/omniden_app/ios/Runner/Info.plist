@@ -24,6 +24,17 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.jashnm.omnidenApp</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>omniden</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Omni Den finds and controls the lights, TVs and boards on your home network.</string>
 	<key>NSBonjourServices</key>

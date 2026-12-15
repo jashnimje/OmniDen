@@ -121,35 +121,49 @@ class WeatherPage extends ConsumerWidget {
         ].join(', '),
       ),
       children: (context) => [
-        const OmniSectionHeader('Next hour'),
-        OmniListRow(
-          key: const ValueKey('weather-rain'),
-          title: w.rainExpected ? 'Rain is likely' : 'Rain is unlikely',
-          subtitle:
-              '${w.rainChance == null ? '-' : '${w.rainChance!.round()}%'} '
-              'chance, ${w.rainMm == null ? '-' : '${w.rainMm} mm'}',
-        ),
-        const OmniSectionHeader('Today'),
-        OmniListRow(
-          title: 'High and low',
-          value:
-              '${WeatherView.degrees(w.high)} / ${WeatherView.degrees(w.low)}',
-        ),
-        OmniListRow(title: 'Humidity', value: number(w.humidity, '%')),
-        OmniListRow(title: 'Wind', value: number(w.wind, ' km/h')),
-        OmniListRow(
-          title: 'UV index',
-          value: w.uv == null ? '-' : w.uv!.toStringAsFixed(1),
-        ),
-        if (w.updated case final at?)
-          Padding(
-            padding: const EdgeInsets.only(top: OmniSpace.md),
-            child: Text(
-              'Updated ${TimeOfDay.fromDateTime(at.toLocal()).format(context)}. '
-              'From Open-Meteo, read every hour near your home.',
-              style: OmniText.captionOf(context),
+        OmniSection(
+          title: 'Next hour',
+          children: [
+            OmniListGroup.collection(
+              children: [
+                OmniListRow(
+                  key: const ValueKey('weather-rain'),
+                  title: w.rainExpected ? 'Rain is likely' : 'Rain is unlikely',
+                  subtitle:
+                      '${w.rainChance == null ? '-' : '${w.rainChance!.round()}%'} '
+                      'chance, ${w.rainMm == null ? '-' : '${w.rainMm} mm'}',
+                ),
+              ],
             ),
-          ),
+          ],
+        ),
+        OmniSection(
+          title: 'Today',
+          children: [
+            OmniListGroup.collection(
+              children: [
+                OmniListRow(
+                  title: 'High and low',
+                  value:
+                      '${WeatherView.degrees(w.high)} / '
+                      '${WeatherView.degrees(w.low)}',
+                ),
+                OmniListRow(title: 'Humidity', value: number(w.humidity, '%')),
+                OmniListRow(title: 'Wind', value: number(w.wind, ' km/h')),
+                OmniListRow(
+                  title: 'UV index',
+                  value: w.uv == null ? '-' : w.uv!.toStringAsFixed(1),
+                ),
+              ],
+            ),
+            if (w.updated case final at?)
+              Text(
+                'Updated ${TimeOfDay.fromDateTime(at.toLocal()).format(context)}. '
+                'From Open-Meteo, read every hour near your home.',
+                style: OmniText.captionOf(context),
+              ),
+          ],
+        ),
       ],
       sections: sections == null ? null : (_) => sections,
     );

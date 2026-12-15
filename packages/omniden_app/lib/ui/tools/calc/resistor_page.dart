@@ -124,13 +124,15 @@ class _ResistorPageState extends State<ResistorPage> {
     final bands = _bands[_count]!;
     final roles = bandRoles(_count);
     return [
-      CalcResult<ResistorReading>(
-        key: const ValueKey('calc-resistor-result'),
-        outcome: readBands(bands),
-        ok: (r) => OmniHeroCard(
-          title: r.value,
-          subtitle: r.detail,
-          child: ResistorPicture(bands),
+      OmniBlock.hero(
+        child: CalcResult<ResistorReading>(
+          key: const ValueKey('calc-resistor-result'),
+          outcome: readBands(bands),
+          ok: (r) => OmniHeroCard(
+            title: r.value,
+            subtitle: r.detail,
+            child: ResistorPicture(bands),
+          ),
         ),
       ),
       OmniSegmented<int>(
@@ -170,17 +172,19 @@ class _ResistorPageState extends State<ResistorPage> {
     );
     final tolerance = _tolerance[_valueCount]!;
     return [
-      CalcResult<ResistorBands>(
-        key: const ValueKey('calc-resistor-result'),
-        outcome: outcome,
-        ok: (b) => OmniHeroCard(
-          title: formatOhms(b.ohms, digits: 4),
-          subtitle: b.names,
-          footer: b.exact
-              ? null
-              : 'Rounded to ${_valueCount == 4 ? 'two' : 'three'} digits, '
-                    'the most $_valueCount bands hold',
-          child: ResistorPicture(b.bands),
+      OmniBlock.hero(
+        child: CalcResult<ResistorBands>(
+          key: const ValueKey('calc-resistor-result'),
+          outcome: outcome,
+          ok: (b) => OmniHeroCard(
+            title: formatOhms(b.ohms, digits: 4),
+            subtitle: b.names,
+            footer: b.exact
+                ? null
+                : 'Rounded to ${_valueCount == 4 ? 'two' : 'three'} digits, '
+                      'the most $_valueCount bands hold',
+            child: ResistorPicture(b.bands),
+          ),
         ),
       ),
       CalcField(
@@ -217,14 +221,16 @@ class _ResistorPageState extends State<ResistorPage> {
   }
 
   List<Widget> _readSmd() => [
-    CalcResult<SmdReading>(
-      key: const ValueKey('calc-resistor-result'),
-      outcome: readSmdCode(_smd.text),
-      ok: (s) => OmniHeroCard(
-        title: s.value,
-        subtitle: s.tolerance == null
-            ? s.kind
-            : '${s.kind}, usually ${toleranceLabel(s.tolerance!)}',
+    OmniBlock.hero(
+      child: CalcResult<SmdReading>(
+        key: const ValueKey('calc-resistor-result'),
+        outcome: readSmdCode(_smd.text),
+        ok: (s) => OmniHeroCard(
+          title: s.value,
+          subtitle: s.tolerance == null
+              ? s.kind
+              : '${s.kind}, usually ${toleranceLabel(s.tolerance!)}',
+        ),
       ),
     ),
     CalcField(
@@ -270,7 +276,11 @@ class BandSwatch extends StatelessWidget {
           border: Border.all(color: palette.muted),
         ),
         child: swatch == null
-            ? Icon(OmniIcons.close, size: 20, color: palette.muted)
+            ? Icon(
+                OmniIcons.close,
+                size: OmniIconSize.control,
+                color: palette.muted,
+              )
             : null,
       ),
     );

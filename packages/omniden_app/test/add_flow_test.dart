@@ -592,6 +592,56 @@ void main() {
       expect(engine.callsOf('device.pair'), isEmpty);
       expect(find.byKey(const ValueKey('setup-pair')), findsOneWidget);
     });
+
+    testWidgets('a TV that pairs by code gets a box for the code it shows', (
+      tester,
+    ) async {
+      var paired = false;
+      engine.answerers['thing.next'] = (_) => {
+        'ok': true,
+        'next': paired
+            ? {'step': 'done', 'remaining': <String>[]}
+            : {
+                'step': 'pair',
+                'method': 'code',
+                'instruction':
+                    'Keep the TV on. Start pairing, then type the code the '
+                    'TV shows into Omni Den',
+                'remaining': ['pair'],
+              },
+      };
+      engine.answerers['device.pair'] = (args) {
+        if (args['code'] == null) {
+          return {
+            'ok': true,
+            'paired': false,
+            'needsCode': true,
+            'message': 'Test TV shows a code of six letters and digits',
+          };
+        }
+        paired = true;
+        return {'ok': true, 'paired': true, 'message': 'Test TV is paired'};
+      };
+      await pumpScreen(
+        tester,
+        engine,
+        const GuidedStepsPage(id: 'test_tv', name: 'Test TV', stepsBefore: 1),
+      );
+      expect(find.byKey(const ValueKey('pair-code')), findsNothing);
+      await tapKey(tester, 'setup-pair');
+      expect(engine.callsOf('device.pair').single.$2, {'id': 'test_tv'});
+      expect(find.byKey(const ValueKey('pair-code')), findsOneWidget);
+      expect(find.text('Type the code Test TV shows'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('pair-code')), 'df5e2a');
+      await tester.pump();
+      await tapKey(tester, 'setup-pair-code');
+      expect(engine.callsOf('device.pair').last.$2, {
+        'id': 'test_tv',
+        'code': 'DF5E2A',
+      });
+      expect(find.byKey(const ValueKey('pair-code')), findsNothing);
+      expect(find.byKey(const ValueKey('setup-close')), findsOneWidget);
+    });
   });
 
   group('add by hand', () {

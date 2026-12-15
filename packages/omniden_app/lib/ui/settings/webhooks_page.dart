@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/engine_calls.dart' show Json;
 import '../../api/message_calls.dart';
 import '../../state/clock.dart' show hour12Provider;
+import '../../state/removal.dart';
 import '../../state/providers.dart'
     show engineClientProvider, errorMessage, showMessage;
 import '../automations/form_parts.dart';
@@ -114,22 +115,17 @@ class _WebhooksPageState extends ConsumerState<WebhooksPage> {
     await showTokenOnce(context, url: '${r['url']}', token: '${r['token']}');
   }
 
-  Future<void> _remove(WebhookView h) async {
-    final ok = await confirm(
-      context,
-      title: 'Remove ${h.name}?',
-      body:
-          'The service that calls it is turned away from now on, and '
-          'automations that start on it no longer do.',
-      action: 'Remove',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    final r = await _client.call(WebhookCalls.remove, {'id': h.id});
-    if (!mounted) return;
-    if (r['ok'] != true) showMessage(errorMessage(r));
-    await _load();
-  }
+  /// Removes [h] at once. Undo puts it back at the same address with the
+  /// same token, so the service that calls it works again.
+  Future<void> _remove(WebhookView h) => removeWithUndoOn(
+    _client,
+    command: WebhookCalls.remove,
+    args: {'id': h.id},
+    what: h.name,
+    after: () async {
+      if (mounted) await _load();
+    },
+  );
 
   String get _where {
     final address = '${_listen['address'] ?? '127.0.0.1'}';
@@ -172,13 +168,12 @@ class _WebhooksPageState extends ConsumerState<WebhooksPage> {
           'automations that start on it run. Webhooks run on your hub.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.sm),
+        const SizedBox(height: OmniGap.inline),
         Text(
           _where,
           key: const ValueKey('webhook-where'),
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.md),
         if (hooks != null && hooks.isEmpty)
           const OmniEmptyState(
             key: ValueKey('webhook-empty'),
@@ -189,38 +184,41 @@ class _WebhooksPageState extends ConsumerState<WebhooksPage> {
                 'calls in".',
             compact: true,
           ),
-        for (final h in hooks ?? const <WebhookView>[])
-          OmniListRow(
-            key: ValueKey('webhook-${h.id}'),
-            icon: OmniIcons.openLink,
-            title: h.name,
-            subtitle: [
-              h.url,
-              if (h.lastAt case final at?)
-                'last called ${when(at, hour12: hour12)}'
-              else
-                'not called yet',
-            ].join(' · '),
-            subtitleLines: 2,
-            onTap: () => _copy(h.url, 'Address copied'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OmniIconAction(
-                  key: ValueKey('webhook-rotate-${h.id}'),
-                  icon: OmniIcons.retry,
-                  label: 'New token for ${h.name}',
-                  onPressed: () => _rotate(h),
+        OmniListGroup.collection(
+          children: [
+            for (final h in hooks ?? const <WebhookView>[])
+              OmniListRow(
+                key: ValueKey('webhook-${h.id}'),
+                icon: OmniIcons.openLink,
+                title: h.name,
+                subtitle: [
+                  h.url,
+                  if (h.lastAt case final at?)
+                    'last called ${when(at, hour12: hour12)}'
+                  else
+                    'not called yet',
+                ].join(' · '),
+                onTap: () => _copy(h.url, 'Address copied'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OmniIconAction(
+                      key: ValueKey('webhook-rotate-${h.id}'),
+                      icon: OmniIcons.retry,
+                      label: 'New token for ${h.name}',
+                      onPressed: () => _rotate(h),
+                    ),
+                    OmniIconAction(
+                      key: ValueKey('webhook-remove-${h.id}'),
+                      icon: OmniIcons.delete,
+                      label: 'Remove ${h.name}',
+                      onPressed: () => _remove(h),
+                    ),
+                  ],
                 ),
-                OmniIconAction(
-                  key: ValueKey('webhook-remove-${h.id}'),
-                  icon: OmniIcons.delete,
-                  label: 'Remove ${h.name}',
-                  onPressed: () => _remove(h),
-                ),
-              ],
-            ),
-          ),
+              ),
+          ],
+        ),
       ],
     );
   }

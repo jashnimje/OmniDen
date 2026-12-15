@@ -158,6 +158,48 @@ void main() {
     );
   });
 
+  for (final grouped in [false, true]) {
+    testWidgets('selecting a ${grouped ? 'grouped' : 'plain'} row never '
+        'moves its content', (tester) async {
+      Future<Map<String, Rect>> layout({required bool selected}) async {
+        final rows = [
+          OmniListRow(
+            icon: OmniIcons.tv,
+            title: 'Living room TV',
+            subtitle: 'On',
+            chevron: true,
+            selected: selected,
+          ),
+          const OmniListRow(title: 'Hall'),
+        ];
+        await pumpDesign(
+          tester,
+          Column(
+            children: [
+              grouped
+                  ? OmniListGroup(children: rows)
+                  : OmniListGroup.collection(children: rows),
+            ],
+          ),
+        );
+        return {
+          for (final f in [
+            find.byIcon(OmniIcons.tv),
+            find.text('Living room TV'),
+            find.text('On'),
+            find.byIcon(OmniIcons.chevron),
+            find.text('Hall'),
+          ])
+            f.describeMatch(Plurality.one): tester.getRect(f),
+        };
+      }
+
+      final plain = await layout(selected: false);
+      final picked = await layout(selected: true);
+      expect(picked, plain);
+    });
+  }
+
   group('chips', () {
     testWidgets('a filter chip has a 48 dp target and says it is selected', (
       tester,

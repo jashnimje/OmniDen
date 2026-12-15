@@ -173,31 +173,32 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
     final desktop = !places.contains('device_folder');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const OmniSectionHeader('Automatic backup'),
-        OmniListRow(
-          key: const ValueKey('backup-status'),
-          icon: problem ? OmniIcons.warning : OmniIcons.backup,
-          iconForeground: problem ? palette.warn : null,
-          title: problem ? 'Needs a look' : (on ? 'On' : 'Off'),
-          subtitle: autoBackupStatus(s, hour12: hour12),
-          subtitleLines: 3,
-          dot: !on ? null : (problem ? StatusKind.warning : StatusKind.online),
-          divider: false,
-        ),
-        OmniListRow(
-          key: const ValueKey('backup-auto-on'),
-          icon: OmniIcons.repeat,
-          title: 'Back up by itself',
-          subtitle: on ? 'A copy of the whole home, kept for you' : 'Off',
-          trailing: Switch(
-            value: on,
-            onChanged: _busy ? null : (v) => _set({'on': v}),
-          ),
-          onTap: _busy ? null : () => _set({'on': !on}),
+      mainAxisSize: MainAxisSize.min,
+      children: omniFlow(context, [
+        OmniListGroup(
+          children: [
+            OmniListRow(
+              key: const ValueKey('backup-status'),
+              icon: problem ? OmniIcons.warning : OmniIcons.backup,
+              iconForeground: problem ? palette.warn : null,
+              title: problem ? 'Needs a look' : (on ? 'On' : 'Off'),
+              subtitle: autoBackupStatus(s, hour12: hour12),
+              subtitleLines: 3,
+              dot: !on
+                  ? null
+                  : (problem ? StatusKind.warning : StatusKind.online),
+            ),
+            OmniSwitchRow(
+              key: const ValueKey('backup-auto-on'),
+              icon: OmniIcons.repeat,
+              title: 'Back up by itself',
+              subtitle: on ? 'A copy of the whole home, kept for you' : 'Off',
+              value: on,
+              onChanged: _busy ? null : (v) => _set({'on': v}),
+            ),
+          ],
         ),
         if (on) ...[
-          const SizedBox(height: OmniSpace.sm),
           OmniSegmented<String>(
             key: const ValueKey('backup-every'),
             segments: const [
@@ -217,7 +218,6 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
               if (v != every) _set({'every': v});
             },
           ),
-          const SizedBox(height: OmniSpace.md),
           OmniLabelledSlider(
             key: const ValueKey('backup-keep'),
             label: 'Backups kept',
@@ -233,36 +233,41 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
             },
           ),
           const OmniSectionHeader('Where they go'),
-          for (final place in places)
-            ChoiceRow(
-              key: ValueKey('backup-to-$place'),
-              title: switch (place) {
-                'device_folder' || 'folder' => 'A folder you pick',
-                'share' => 'Share each one',
-                _ => desktop ? 'Omni Den\'s own folder' : 'On this phone',
-              },
-              subtitle: switch (place) {
-                'device_folder' when kind == place =>
-                  '${target['label']}. Tap to pick another',
-                'device_folder' =>
-                  'Pick it once, such as Download or a memory card',
-                'folder' when kind == place =>
-                  '${target['label'] ?? target['path']}. Tap to pick another',
-                'folder' => 'A folder of yours on this computer',
-                'share' => 'A notification offers each one, to send to any app',
-                _ =>
-                  desktop
-                      ? 'Kept with Omni Den\'s own files'
-                      : 'Kept in Omni Den\'s own storage. Removing the app '
-                            'removes them',
-              },
-              selected: kind == place,
-              onTap: _busy ? null : () => _pick(place, s),
-            ),
+          OmniListGroup(
+            children: [
+              for (final place in places)
+                ChoiceRow(
+                  key: ValueKey('backup-to-$place'),
+                  title: switch (place) {
+                    'device_folder' || 'folder' => 'A folder you pick',
+                    'share' => 'Share each one',
+                    _ => desktop ? 'Omni Den\'s own folder' : 'On this phone',
+                  },
+                  subtitle: switch (place) {
+                    'device_folder' when kind == place =>
+                      '${target['label']}. Tap to pick another',
+                    'device_folder' =>
+                      'Pick it once, such as Download or a memory card',
+                    'folder' when kind == place =>
+                      '${target['label'] ?? target['path']}. Tap to pick another',
+                    'folder' => 'A folder of yours on this computer',
+                    'share' =>
+                      'A notification offers each one, to send to any app',
+                    _ =>
+                      desktop
+                          ? 'Kept with Omni Den\'s own files'
+                          : 'Kept in Omni Den\'s own storage. Removing the app '
+                                'removes them',
+                  },
+                  selected: kind == place,
+                  onTap: _busy ? null : () => _pick(place, s),
+                ),
+            ],
+          ),
         ],
         if (_error case final e?)
           OmniBanner.error(e, key: const ValueKey('backup-auto-set-error')),
-      ],
+      ]),
     );
   }
 }

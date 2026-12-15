@@ -633,13 +633,13 @@ void main() {
       await pump(tester, engine);
       await openSearch(tester);
       expect(find.text('Try'), findsOneWidget);
-      await tapKey(tester, 'try-desk lamp 50%');
+      await tapKey(tester, 'try-Desk lamp 50%');
       expect(
         tester
             .widget<TextField>(find.byKey(const ValueKey('command-bar')))
             .controller!
             .text,
-        'desk lamp 50%',
+        'Desk lamp 50%',
       );
     });
 
@@ -685,13 +685,13 @@ void main() {
       expect(chips, isNotEmpty);
       for (final c in chips) {
         expect(
-          RegExp(r'^(run .+|.+ 50%|.+ off)$').hasMatch(c),
+          RegExp(r'^(Run .+|.+ 50%|.+ off)$').hasMatch(c),
           isTrue,
           reason: c,
         );
       }
-      expect(chips.where((c) => c.contains('tv')), isEmpty);
-      expect(chips.where((c) => c.contains('phone')), isEmpty);
+      expect(chips.where((c) => c.toLowerCase().contains('tv')), isEmpty);
+      expect(chips.where((c) => c.toLowerCase().contains('phone')), isEmpty);
     });
 
     testWidgets('a thing in the results opens its page', (tester) async {
@@ -923,7 +923,8 @@ void main() {
       };
       await pump(tester, engine);
       await openDevicePage(tester, 'hall_bulb');
-      expect(find.textContaining('Not answering since'), findsOneWidget);
+      expect(find.text('Not answering'), findsOneWidget);
+      expect(find.textContaining('Since 8 Nov'), findsOneWidget);
       await openSectionKey(tester, 'device-automations-hall_bulb');
       expect(
         find.text('Steps on it fail while it is not answering'),
@@ -1058,22 +1059,15 @@ void main() {
       );
     });
 
-    testWidgets('Rooms: a removal asks first and says devices stay', (
-      tester,
-    ) async {
+    testWidgets('Rooms: a removal acts at once, with Undo', (tester) async {
       await pump(tester, engine);
       await openTab(tester, 'Settings');
       await tapKey(tester, 'settings-rooms');
       expect(find.byType(RoomsPage), findsOneWidget);
       await tapKey(tester, 'room-remove-study');
-      expect(find.text('Remove Study?'), findsOneWidget);
-      expect(find.text('Its 2 devices stay, in no room.'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(engine.callsOf('room.remove'), isEmpty);
-      await tapKey(tester, 'room-remove-study');
-      await tapKey(tester, 'confirm');
+      expect(find.text('Remove Study?'), findsNothing);
       expect(engine.callsOf('room.remove').single.$2, {'id': 'study'});
+      expect(find.text('Removed Study'), findsOneWidget);
     });
 
     testWidgets('Rooms: a new room is saved by name', (tester) async {

@@ -1,0 +1,8 @@
+format: 1
+title: Buzzer melody
+board: uno
+parts:
+  - {id: buzz, kind: buzzer, label: Buzzer}
+nets:
+  - [board.D2, buzz.pos]
+  - [buzz.neg, board.GND]

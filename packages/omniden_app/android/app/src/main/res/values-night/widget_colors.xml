@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Favourites widget in the dark theme. -->
+<resources>
+    <color name="widget_surface">#F20D0F12</color>
+    <color name="widget_card">#1A1E24</color>
+    <color name="widget_on">#12403A</color>
+    <color name="widget_text">#E8ECF1</color>
+    <color name="widget_muted">#959FAD</color>
+    <color name="widget_text_on">#9FF3E6</color>
+    <color name="widget_muted_on">#9FF3E6</color>
+</resources>

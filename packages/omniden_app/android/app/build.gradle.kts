@@ -74,3 +74,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// The Favourites rules (FavouriteTiles.kt) run as plain JVM tests, with the
+// real org.json in place of Android's stub.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20180813")
+}

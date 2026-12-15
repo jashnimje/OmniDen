@@ -1,0 +1,6 @@
+# The 433 MHz modules have no model yet, so the program runs on the board alone.
+format: 1
+title: 433 MHz radio
+board: uno
+parts: []
+nets: []

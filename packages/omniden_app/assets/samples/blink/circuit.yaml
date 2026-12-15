@@ -1,0 +1,10 @@
+format: 1
+title: Blink an LED
+board: uno
+parts:
+  - {id: r1, kind: resistor, label: 220 Ohm, props: {ohms: 220}}
+  - {id: led1, kind: led, props: {color: red}}
+nets:
+  - [board.D2, r1.a]
+  - [r1.b, led1.anode]
+  - [led1.cathode, board.GND]

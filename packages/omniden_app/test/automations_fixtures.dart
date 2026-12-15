@@ -70,6 +70,14 @@ Future<void> tapIn(WidgetTester tester, String block, String text) async {
 
 Future<void> tapKey(WidgetTester tester, String key) async {
   final finder = find.byKey(ValueKey(key));
+  // A lazy list builds only what is near the screen.
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await tester.ensureVisible(finder.first);
   // Lays the scroll out where it moved, so the tap lands on the target.
   await tester.pump();

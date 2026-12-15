@@ -220,32 +220,25 @@ class _UsbBoardSheetState extends ConsumerState<_UsbBoardSheet> {
                   : null,
               onTap: () => setState(() => _picked = b),
             ),
-          const SizedBox(height: OmniSpace.sm),
-          TextField(
-            key: const ValueKey('usb-name'),
+          OmniTextField(
+            label: 'Name',
+            hint: 'desk_board',
+            fieldKey: const ValueKey('usb-name'),
             controller: _name,
-            decoration: const InputDecoration(
-              labelText: 'Name, like desk_board',
-            ),
+            autocorrect: false,
           ),
-          const SizedBox(height: OmniSpace.sm),
-          TextField(
-            key: const ValueKey('usb-ssid'),
+          OmniTextField(
+            label: 'Wi-Fi network (2.4 GHz)',
+            fieldKey: const ValueKey('usb-ssid'),
             controller: _ssid,
-            decoration: const InputDecoration(
-              labelText: 'Wi-Fi network (2.4 GHz)',
-              prefixIcon: Icon(OmniIcons.wifi),
-            ),
+            autocorrect: false,
           ),
-          const SizedBox(height: OmniSpace.sm),
-          TextField(
-            key: const ValueKey('usb-password'),
+          OmniTextField(
+            label: 'Wi-Fi password',
+            helper: 'Goes to the board only. Omni Den does not keep it.',
+            fieldKey: const ValueKey('usb-password'),
             controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Wi-Fi password',
-              helperText: 'Goes to the board only. Omni Den does not keep it.',
-            ),
+            kind: OmniFieldKind.secret,
           ),
         ],
       ],

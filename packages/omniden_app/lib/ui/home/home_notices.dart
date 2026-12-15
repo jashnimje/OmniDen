@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
 import '../../service/permissions.dart';
+import '../../state/notices.dart';
 import '../design/design.dart';
 import '../settings/places_page.dart' show PlacesPage, zonesProvider;
 import 'home_presence.dart';
@@ -47,8 +48,8 @@ final phoneSwitchStatusProvider = FutureProvider<Map<String, Object?>?>((
   }
 });
 
-/// One thing on Home that stops part of Omni Den from working, with the
-/// button that fixes it.
+/// One thing on Home that stops part of Omni Den from working, or that it
+/// cannot do yet, with the button that fixes it.
 class HomeNotice {
   const HomeNotice({
     required this.id,
@@ -58,6 +59,10 @@ class HomeNotice {
     this.warning = true,
     this.short,
   });
+
+  /// Whether Not now can put it away: a notice that does not block use. A
+  /// warning says something has stopped working, so it stays until fixed.
+  bool get canPutAway => !warning;
 
   final String id;
   final String message;
@@ -153,17 +158,26 @@ class _HomeNoticesState extends ConsumerState<HomeNotices> {
       turnOnLocation: switches.openLocationSwitch,
       allowAlarms: switches.openExactAlarms,
     );
-    if (notices.isEmpty) return const SizedBox.shrink();
+    final putAway = ref.watch(putAwayNoticesProvider).value ?? const {};
+    final shown = [
+      for (final n in notices)
+        if (!n.canPutAway || !putAway.contains(n.id)) n,
+    ];
+    if (shown.isEmpty) return const SizedBox.shrink();
+    void notNow(HomeNotice n) =>
+        ref.read(putAwayNoticesProvider.notifier).putAway(n.id);
     // One notice at a time, the one that matters most, so Home stays calm.
-    // The next shows once it is fixed. At large text it says it in a line.
+    // The next shows once it is fixed or put away. At large text it says
+    // it in a line.
     final large =
         MediaQuery.textScalerOf(context).scale(16) / 16 >=
         HomeNotices.compactFrom;
     String words(HomeNotice n) => large ? n.short ?? n.message : n.message;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Through a flow, so the banner is placed and keeps no margin of its
+    // own: Home puts the gap.
+    return OmniFlow(
       children: [
-        for (final n in notices.take(1))
+        for (final n in shown.take(1))
           n.warning
               ? OmniBanner.warning(
                   words(n),
@@ -176,6 +190,9 @@ class _HomeNoticesState extends ConsumerState<HomeNotices> {
                   key: ValueKey('home-notice-${n.id}'),
                   actionLabel: n.action,
                   onAction: n.onAction,
+                  secondaryLabel: n.canPutAway ? 'Not now' : null,
+                  secondaryKey: ValueKey('home-notice-not-now-${n.id}'),
+                  onSecondary: n.canPutAway ? () => notNow(n) : null,
                   showIcon: true,
                   icon: OmniIcons.place,
                 ),

@@ -77,26 +77,37 @@ void main() {
   setUp(() => engine = FakeEngine());
 
   testWidgets('not set up: the arm buttons wait for a sensor, and settings '
-      'are behind a closed section', (tester) async {
+      'open from Choose sensors', (tester) async {
     engine.answers['security.get'] = _status();
     await pumpScreen(tester, engine, const SecurityPage());
-    expect(find.text('Off'), findsOneWidget);
     expect(find.byKey(const ValueKey('security-not-set-up')), findsOneWidget);
-    await tapKey(tester, 'security-arm-away');
-    expect(engine.calls.where((c) => c.$1 == 'security.arm'), isEmpty);
+    // One thing to do first, in place of three buttons that are all off.
+    expect(find.byKey(const ValueKey('security-arm-away')), findsNothing);
+    expect(find.byKey(const ValueKey('security-disarm')), findsNothing);
     // Closed: the sensors are not shown until it opens.
     expect(find.text('Hall sensor'), findsNothing);
-    await tapKey(tester, 'security-settings');
+    await tapKey(tester, 'security-choose-sensors');
     expect(find.text('Hall sensor'), findsOneWidget);
     expect(find.text('Doors and windows'), findsOneWidget);
     expect(find.text('Motion'), findsWidgets);
+  });
+
+  testWidgets('not set up: Choose sensors opens the sensors section', (
+    tester,
+  ) async {
+    engine.answers['security.get'] = _status();
+    await pumpScreen(tester, engine, const SecurityPage());
+    expect(find.text('Hall sensor'), findsNothing);
+    await tapKey(tester, 'security-choose-sensors');
+    expect(find.text('Hall sensor'), findsOneWidget);
+    expect(engine.calls.where((c) => c.$1 == 'security.arm'), isEmpty);
   });
 
   testWidgets('choosing a sensor saves it, a door counting at home too, '
       'and a siren is a switch', (tester) async {
     engine.answers['security.get'] = _status();
     await pumpScreen(tester, engine, const SecurityPage());
-    await tapKey(tester, 'security-settings');
+    await tapKey(tester, 'security-choose-sensors');
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('security-sensor-front.contact')),

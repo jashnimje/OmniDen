@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,8 +31,14 @@ class _OmniDenAppState extends ConsumerState<OmniDenApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final route = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    // Desktop apps have no launch route, so the place to open can come in
+    // the OMNIDEN_OPEN environment variable: /make/sample/blink/simulate.
+    final desktopRoute = Platform.isAndroid || Platform.isIOS
+        ? null
+        : Platform.environment['OMNIDEN_OPEN'];
     final launched = ShellLink.parse(
-      WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+      route == '/' && desktopRoute != null ? desktopRoute : route,
     );
     if (launched != null && launched is! TabLink) {
       unawaited(ref.read(shellControllerProvider).open(launched));

@@ -74,39 +74,45 @@ class _WakePageState extends ConsumerState<WakePage> {
           'a device so automations know when it stops answering.',
           style: OmniText.captionOf(context),
         ),
-        const OmniSectionHeader('Your things'),
-        for (final (i, t) in things!.indexed)
-          OmniListRow(
-            key: ValueKey('wake-${t.id}'),
-            icon: OmniIcons.computer,
-            title: t.name,
-            subtitle: [
-              t.mac == null ? 'No MAC address yet' : t.mac!,
-              if (t.watched)
-                switch (t.reachable) {
-                  true => 'answering',
-                  false => 'not answering',
-                  null => 'watched',
-                },
-            ].join(', '),
-            dot: t.watched
-                ? (t.reachable == false
-                      ? StatusKind.offline
-                      : StatusKind.online)
-                : null,
-            trailing: t.mac == null
-                ? null
-                : OmniButton.ghost(
-                    key: ValueKey('wake-now-${t.id}'),
-                    label: 'Wake',
-                    expand: false,
-                    onPressed: () => _wake(t),
+        OmniSection(
+          title: 'Your things',
+          children: [
+            OmniListGroup.collection(
+              children: [
+                for (final t in things!)
+                  OmniListRow(
+                    key: ValueKey('wake-${t.id}'),
+                    icon: OmniIcons.computer,
+                    title: t.name,
+                    subtitle: [
+                      t.mac == null ? 'No MAC address yet' : t.mac!,
+                      if (t.watched)
+                        switch (t.reachable) {
+                          true => 'answering',
+                          false => 'not answering',
+                          null => 'watched',
+                        },
+                    ].join(', '),
+                    dot: t.watched
+                        ? (t.reachable == false
+                              ? StatusKind.offline
+                              : StatusKind.online)
+                        : null,
+                    trailing: t.mac == null
+                        ? null
+                        : OmniButton.ghost(
+                            key: ValueKey('wake-now-${t.id}'),
+                            label: 'Wake',
+                            expand: false,
+                            onPressed: () => _wake(t),
+                          ),
+                    chevron: t.mac == null,
+                    onTap: () => _open(t),
                   ),
-            subtitleLines: 2,
-            chevron: t.mac == null,
-            divider: i < things.length - 1,
-            onTap: () => _open(t),
-          ),
+              ],
+            ),
+          ],
+        ),
       ],
     );
   }

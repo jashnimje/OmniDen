@@ -7,11 +7,14 @@ import '../../state/providers.dart';
 import '../add/pair_sheet.dart';
 import '../design/design.dart';
 import '../devices/device_sections.dart';
+import '../media/cast_sheet.dart' show showCastSheet;
+import '../media/media_icons.dart';
 import 'phone_remote.dart';
 import 'tv_apps.dart';
 import 'tv_console.dart';
 import 'tv_controller.dart';
 import 'tv_files.dart';
+import 'tv_mirror.dart' show TvMirrorPage;
 import 'tv_remote.dart';
 import 'tv_screen.dart';
 import 'tv_system.dart';
@@ -49,7 +52,12 @@ enum TvTab {
   bool isMainFor({required bool phone}) =>
       phone ? phoneMain.contains(this) : isMain;
 
-  static List<TvTab> mainFor({required bool phone}) => phone ? phoneMain : main;
+  static List<TvTab> mainFor({required bool phone, bool adb = true}) => phone
+      ? phoneMain
+      : adb
+      ? main
+      // Apps and Screen need ADB: the remote's app row opens apps.
+      : const [remote];
 
   static List<TvTab> moreFor({required bool phone}) => phone
       ? phoneMore
@@ -97,7 +105,11 @@ class _TvPageState extends ConsumerState<TvPage> {
     id: widget.id,
     poll: ref.read(tvPollProvider),
     isPhone: widget.phone,
+    device: _deviceIn(ref.read(devicesProvider)),
   )..start();
+
+  Json? _deviceIn(AsyncValue<List<Json>> devices) =>
+      devices.value?.where((d) => d['id'] == widget.id).firstOrNull;
 
   bool get _phone => widget.phone;
 
@@ -180,9 +192,102 @@ class _TvPageState extends ConsumerState<TvPage> {
           ? (on ? 'Lock the phone' : 'Wake the phone')
           : (on ? 'Put the TV to sleep' : 'Wake the TV'),
       color: on ? palette.accent : palette.muted,
-      onPressed: () => tv.key(on ? Keycodes.sleep : Keycodes.wakeup),
+      onPressed: _phone
+          ? () => tv.key(on ? Keycodes.sleep : Keycodes.wakeup)
+          : tv.togglePower,
     );
   }
+
+  /// On a TV with only its remote, the tools that need ADB, said once,
+  /// with the step that adds it.
+  Widget _adbCard() => OmniCard(
+    key: const ValueKey('tv-adb-card'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Turn on network debugging on the TV to also get files, '
+          'mirroring and the console.',
+          style: OmniText.bodyStrong,
+        ),
+        const SizedBox(height: OmniSpace.xs),
+        Text(
+          'Its screen, apps list, system and settings need it too. The '
+          'remote keeps working as it does now.',
+          style: OmniText.captionOf(context),
+        ),
+        const SizedBox(height: OmniSpace.md),
+        OmniButton.ghost(
+          key: const ValueKey('tv-adb-pair'),
+          label: 'Set up network debugging',
+          onPressed: () => showPairDevice(
+            context,
+            _device ?? {'id': widget.id, 'name': widget.name},
+            route: PairRoute.adb,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// On a TV over ADB, pairing its remote as a second route.
+  Widget _remotePairCard() => OmniCard(
+    key: const ValueKey('tv-remote-pair-card'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Pair the remote too', style: OmniText.bodyStrong),
+        const SizedBox(height: OmniSpace.xs),
+        Text(
+          'Keys and typing then work in any language, and keep working when '
+          'developer mode is off.',
+          style: OmniText.captionOf(context),
+        ),
+        const SizedBox(height: OmniSpace.md),
+        OmniButton.ghost(
+          key: const ValueKey('tv-remote-pair'),
+          label: 'Pair the remote',
+          onPressed: () => showPairDevice(
+            context,
+            _device ?? {'id': widget.id, 'name': widget.name},
+            route: PairRoute.remote,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// A TV added by its code that is not paired: pairing is the one thing
+  /// to do, so it is all the remote shows.
+  Widget _pairFirst(List<Widget> sections) => ListView(
+    key: const ValueKey('tv-pair-first'),
+    padding: omniBodyPadding(OmniInsets.bottom(context)),
+    children: [
+      OmniHeroCard(
+        title: tv.remoteLost
+            ? 'Pair ${widget.name} again'
+            : 'Pair ${widget.name}',
+        subtitle: tv.remoteLost
+            ? 'The TV is on but no longer knows this phone. Pair it again '
+                  'with the code it shows.'
+            : 'Keep the TV on. Tap Pair, then type the code the TV shows.',
+        icon: OmniIcons.tv,
+        centered: true,
+        tone: HeroTone.plain,
+      ),
+      OmniButton(
+        key: const ValueKey('tv-pair'),
+        label: tv.remoteLost ? 'Pair again' : 'Pair',
+        icon: OmniIcons.remote,
+        onPressed: () => showPairDevice(
+          context,
+          _device ?? {'id': widget.id, 'name': widget.name},
+        ),
+      ),
+      const SizedBox(height: OmniSpace.lg),
+      ...sections,
+    ],
+  );
 
   /// A phone's tools, as a sheet to pick one from.
   Future<void> _phoneTools() async {
@@ -213,31 +318,53 @@ class _TvPageState extends ConsumerState<TvPage> {
     title: 'TV tools',
     summary: 'System, files, TV settings',
     children: [
-      for (final (i, t) in TvTab.moreFor(phone: _phone).indexed)
+      for (final t in TvTab.moreFor(phone: _phone))
         OmniListRow(
           key: ValueKey('tv-more-${t.name}'),
           icon: _toolIcon(t),
           title: _toolTitle(t),
           subtitle: _toolLine(t),
           chevron: true,
-          divider: i < TvTab.moreFor(phone: _phone).length - 1,
           onTap: () => _openTool(t),
         ),
+      OmniListRow(
+        key: const ValueKey('tv-more-mirror'),
+        icon: OmniIcons.tv,
+        title: 'Mirror the screen',
+        subtitle: 'See the ${tv.noun} live here, and touch it',
+        chevron: true,
+        onTap: () => Navigator.of(context)
+            .push(ToolPageRoute<void>(builder: (_) => TvMirrorPage(tv: tv))),
+      ),
+      OmniListRow(
+        key: const ValueKey('tv-more-cast'),
+        icon: MediaIcons.cast,
+        title: 'Cast a photo, video or link',
+        subtitle: 'To a TV or speaker that plays them',
+        chevron: true,
+        divider: false,
+        onTap: () => showCastSheet(context),
+      ),
     ],
   );
 
   Widget _body(TvTab tab, {bool active = false}) => switch (tab) {
     TvTab.remote when _phone => PhoneRemoteTab(tv: tv),
     TvTab.remote => Consumer(
-      builder: (context, ref, _) => TvRemoteTab(
-        tv: tv,
-        active: active || _tab == TvTab.remote,
-        sections: [
-          _tvTools(),
+      builder: (context, ref, _) {
+        final sections = [
+          if (tv.remotePairable) _remotePairCard(),
+          if (tv.adb) _tvTools() else _adbCard(),
           if (_device case final device?)
             ...deviceSections(ref, DeviceView(device)),
-        ],
-      ),
+        ];
+        if (tv.unpaired) return _pairFirst(sections);
+        return TvRemoteTab(
+          tv: tv,
+          active: active || _tab == TvTab.remote,
+          sections: sections,
+        );
+      },
     ),
     TvTab.screen => TvScreenTab(tv: tv, active: active || _tab == tab),
     TvTab.apps => TvAppsTab(tv: tv),
@@ -255,82 +382,107 @@ class _TvPageState extends ConsumerState<TvPage> {
 
   /// The app can pair it again itself (not a code shown on the TV).
   bool get _pairable => switch (_device) {
-    final d? => pairsInApp(d) && !TvCalls.pairsWithCode(d),
+    // A TV added by its code that does not answer is off or away: a code
+    // would not show, so it offers Retry.
+    final d? =>
+      pairsInApp(d) &&
+          !TvCalls.pairsWithCode(d) &&
+          d['driver'] != TvCalls.remoteDriver,
     null => false,
   };
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: tv,
-    builder: (context, _) {
-      return DetailPage.custom(
-        title: widget.name,
-        actions: [
-          _powerAction(context),
-          if (_phone)
-            OmniIconAction(
-              key: const ValueKey('tv-tab-more'),
-              icon: OmniIcons.handyman,
-              label: 'Phone tools',
-              onPressed: _phoneTools,
-            ),
-          if (_device case final device?)
-            OmniIconAction(
-              key: const ValueKey('tv-header-device'),
-              icon: OmniIcons.more,
-              label: 'Room, name and settings',
-              onPressed: () => SheetTemplate.show<void>(
-                context,
-                builder: (_) => SheetTemplate(
-                  title: widget.name,
-                  children: (_) => [
-                    UsedInSection(device: DeviceView(device)),
-                    DeviceSection(device: DeviceView(device)),
-                  ],
+  Widget build(BuildContext context) {
+    // A TV that gains ADB or a paired remote, or loses its pairing, takes
+    // its new routes at once.
+    ref.listen(devicesProvider, (_, next) {
+      if (_deviceIn(next) case final device?) tv.updateDevice(device);
+    });
+    return ListenableBuilder(
+      listenable: tv,
+      builder: (context, _) {
+        final mains = TvTab.mainFor(phone: _phone, adb: tv.adb);
+        if (!mains.contains(_tab)) _tab = mains.first;
+        return DetailPage.custom(
+          title: widget.name,
+          actions: [
+            _powerAction(context),
+            if (_phone)
+              OmniIconAction(
+                key: const ValueKey('tv-tab-more'),
+                icon: OmniIcons.handyman,
+                label: 'Phone tools',
+                onPressed: _phoneTools,
+              ),
+            if (_device case final device?)
+              OmniIconAction(
+                key: const ValueKey('tv-header-device'),
+                icon: OmniIcons.more,
+                label: 'Room, name and settings',
+                onPressed: () => SheetTemplate.show<void>(
+                  context,
+                  builder: (_) => SheetTemplate(
+                    title: widget.name,
+                    children: (context) => [
+                      if (pairsInApp(device))
+                        OmniListRow(
+                          key: const ValueKey('tv-pair-again'),
+                          icon: OmniIcons.remote,
+                          title: 'Pair',
+                          subtitle: 'Pair it again if it stops taking commands',
+                          chevron: true,
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            showPairDevice(this.context, device);
+                          },
+                        ),
+                      UsedInSection(device: DeviceView(device)),
+                      DeviceSection(device: DeviceView(device)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
-        banners: [
-          // One banner, one action: Pair again when the app can pair it,
-          // else Retry.
-          if (tv.offline case final reason?)
-            OmniBanner.error(
-              key: const ValueKey('tv-offline'),
-              tv.needsPairing
-                  ? reason
-                  : _phone
-                  ? '$reason Wireless debugging turns off when the '
-                        'phone restarts or changes Wi-Fi, so turn it '
-                        'on again on that phone.'
-                  : '$reason It may be asleep, switched off at the '
-                        'wall, or on another Wi-Fi.',
-              actionLabel: _pairable ? 'Pair again' : 'Retry',
-              onAction: _pairable
-                  ? () => showPairDevice(context, _device!)
-                  : tv.refresh,
-            ),
-        ],
-        hero: TvHeader(tv: tv),
-        tabs: OmniSegmented<TvTab>(
-          key: const ValueKey('tv-tabs'),
-          segments: [
-            for (final t in TvTab.mainFor(phone: _phone))
-              OmniSegment(t, t.label),
           ],
-          selected: _tab,
-          onChanged: _open,
-        ),
-        body: (context) => IndexedStack(
-          index: _tab.index,
-          children: [
-            for (final t in TvTab.values)
-              _opened.contains(t) ? _body(t) : const SizedBox.shrink(),
+          banners: [
+            // One banner, one action: Pair again when the app can pair it,
+            // else Retry.
+            if (tv.offline case final reason?)
+              OmniBanner.error(
+                key: const ValueKey('tv-offline'),
+                tv.needsPairing
+                    ? reason
+                    : _phone
+                    ? '$reason Wireless debugging turns off when the '
+                          'phone restarts or changes Wi-Fi, so turn it '
+                          'on again on that phone.'
+                    : '$reason It may be asleep, switched off at the '
+                          'wall, or on another Wi-Fi.',
+                actionLabel: _pairable ? 'Pair again' : 'Retry',
+                onAction: _pairable
+                    ? () => showPairDevice(context, _device!)
+                    : tv.refresh,
+              ),
           ],
-        ),
-      );
-    },
-  );
+          hero: TvHeader(tv: tv),
+          tabs: mains.length < 2
+              ? null
+              : OmniSegmented<TvTab>(
+                  key: const ValueKey('tv-tabs'),
+                  segments: [for (final t in mains) OmniSegment(t, t.label)],
+                  selected: _tab,
+                  onChanged: _open,
+                ),
+          body: (context) => IndexedStack(
+            index: _tab.index,
+            children: [
+              for (final t in TvTab.values)
+                _opened.contains(t) ? _body(t) : const SizedBox.shrink(),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// The app in front with its playing state, the volume and mute, read
@@ -368,11 +520,11 @@ class TvHeader extends StatelessWidget {
         child: Row(
           children: [
             if (app != null && name != null && s.isOn && !silent)
-              AppBadge(package: app, name: name, size: 40)
+              AppBadge(package: app, name: name)
             else
               OmniIconBox(
                 icon: tv.isPhone ? OmniIcons.phone : OmniIcons.tv,
-                size: 40,
+                size: OmniIconSize.box,
               ),
             const SizedBox(width: OmniSpace.md),
             Expanded(
@@ -409,7 +561,9 @@ class TvHeader extends StatelessWidget {
                     )
                   else
                     Text(
-                      silent
+                      tv.unpaired
+                          ? 'Not paired yet'
+                          : silent
                           ? 'Not answering'
                           : powerLabel(
                               s.power,
@@ -432,11 +586,15 @@ class TvHeader extends StatelessWidget {
                           value: (s.volume ?? 0).clamp(0, max).toDouble(),
                           format: (v) =>
                               s.volume == null ? '-' : '${v.round()}',
-                          onChangeEnd: (v) {
-                            if (v.round() != s.volume) {
-                              tv.setVolume(v.round());
-                            }
-                          },
+                          // The remote only steps the volume: its keys
+                          // are on the remote.
+                          onChangeEnd: tv.setsVolume
+                              ? (v) {
+                                  if (v.round() != s.volume) {
+                                    tv.setVolume(v.round());
+                                  }
+                                }
+                              : null,
                         ),
                       ),
                       OmniIconAction(

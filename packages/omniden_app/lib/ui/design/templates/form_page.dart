@@ -4,6 +4,7 @@ import '../action_bar.dart';
 import '../buttons.dart';
 import '../confirm.dart';
 import '../headers.dart';
+import '../layout.dart';
 import '../tokens.dart';
 import 'load_state.dart';
 
@@ -155,6 +156,7 @@ class FormPage extends StatelessWidget {
       isNew: discardNew,
       onDiscard: onDiscard,
       child: OmniPage(
+        width: OmniContentWidth.reading,
         title: title,
         close: close,
         actions: actions,
@@ -163,7 +165,7 @@ class FormPage extends StatelessWidget {
         body: Builder(
           builder: (context) => ListView(
             controller: controller,
-            padding: omniBodyPadding(OmniInsets.bottom(context)),
+            padding: omniPagePadding(context, OmniInsets.bottom(context)),
             children: omniStateChildren(
               context,
               state: state,

@@ -74,16 +74,20 @@ class CalculatorsPage extends StatelessWidget {
   Widget build(BuildContext context) => ListPage(
     title: 'Calculators',
     children: (context) => [
-      for (final (i, c) in _calculators.indexed)
-        OmniListRow(
-          key: ValueKey('calc-open-${c.id}'),
-          icon: c.icon,
-          title: c.title,
-          subtitle: c.subtitle,
-          chevron: true,
-          divider: i < _calculators.length - 1,
-          onTap: () => OmniContainerRoute.open<void>(context, builder: c.page),
-        ),
+      OmniListGroup.collection(
+        children: [
+          for (final c in _calculators)
+            OmniListRow(
+              key: ValueKey('calc-open-${c.id}'),
+              icon: c.icon,
+              title: c.title,
+              subtitle: c.subtitle,
+              chevron: true,
+              onTap: () =>
+                  OmniContainerRoute.open<void>(context, builder: c.page),
+            ),
+        ],
+      ),
     ],
   );
 }

@@ -71,7 +71,10 @@ class SuggestionTile extends ConsumerWidget {
               child: Text(title!, style: OmniText.bodyStrong),
             ),
           Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: OmniSpace.sm),
+            padding: const EdgeInsets.only(
+              top: OmniGap.text,
+              bottom: OmniGap.inline,
+            ),
             child: Text(
               s.words,
               key: ValueKey('suggestion-words-${s.id}'),

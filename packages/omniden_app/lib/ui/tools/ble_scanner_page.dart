@@ -118,17 +118,14 @@ class _BleScannerPageState extends ConsumerState<BleScannerPage> {
     final shown = _shown;
     return ListPage.builder(
       title: 'Bluetooth scanner',
-      search: TextField(
-        key: const ValueKey('ble-search'),
+      search: OmniSearchField(
+        fieldKey: const ValueKey('ble-search'),
         controller: _query,
         onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          hintText: 'Search by name or address',
-          prefixIcon: Icon(OmniIcons.search),
-        ),
+        hint: 'Search by name or address',
       ),
-      filters: Wrap(
-        spacing: OmniSpace.sm,
+      // Three choices that all show: two sorts and one filter.
+      filters: OmniChipRow.wraps(
         children: [
           OmniFilterChip(
             key: const ValueKey('ble-sort-signal'),
@@ -254,7 +251,7 @@ class BleDevicePage extends ConsumerWidget {
                 label: 'Open the terminal',
                 icon: OmniIcons.terminal,
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  ToolPageRoute<void>(
                     builder: (_) => TerminalScreen(
                       title: _nameOf(advert),
                       subtitle: 'Serial over BLE',

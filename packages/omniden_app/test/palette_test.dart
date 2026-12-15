@@ -44,7 +44,7 @@ void main() {
   }
 
   test('white reads at AA on every automation card colour', () {
-    expect(OmniCardColors.all, hasLength(7));
+    expect(OmniCardColors.all, hasLength(8));
     for (final c in OmniCardColors.all) {
       expect(
         contrastRatio(OmniCardColors.onCard, c),

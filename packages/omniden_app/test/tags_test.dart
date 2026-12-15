@@ -130,7 +130,7 @@ void main() {
         'and the recent scans', (tester) async {
       await pumpTag(tester);
       expect(find.text('Scanned $scannedAgo'), findsOneWidget);
-      expect(find.text('by this phone'), findsOneWidget);
+      expect(find.text('By this phone'), findsOneWidget);
       // The card id is a developer detail, inside More settings.
       expect(find.textContaining('04:A1:B2:C3'), findsNothing);
       expect(engine.callsOf('automation.list').single.$2, {

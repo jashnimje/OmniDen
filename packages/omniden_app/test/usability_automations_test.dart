@@ -234,8 +234,8 @@ void main() {
       expect(find.byKey(const ValueKey('automations-removed')), findsOneWidget);
     });
 
-    testWidgets('removing a rule says it can be put back from Recently '
-        'removed', (tester) async {
+    testWidgets('removing a rule acts at once and offers Undo, asking '
+        'nothing', (tester) async {
       engine.answers['automation.get'] = _stored({
         ..._lampAtSeven,
         'name': 'Arrive home',
@@ -243,24 +243,18 @@ void main() {
       await _pushed(tester, engine, const RuleEditorPage(id: 'arrive_home'));
       await tapKey(tester, 'rule-menu');
       await tapText(tester, 'Remove');
-      expect(
-        find.textContaining('You can put it back from Recently removed'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('for a moment'), findsNothing);
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
+      expect(find.text('Removed Arrive home'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
     });
 
-    testWidgets('removing a scene says the same and Undo puts it back', (
+    testWidgets('removing a scene does the same and Undo puts it back', (
       tester,
     ) async {
       await _pushed(tester, engine, const SceneEditorPage(id: 'movie'));
       await tapKey(tester, 'scene-menu');
       await tapKey(tester, 'scene-remove');
-      expect(
-        find.textContaining('You can put it back from Recently removed'),
-        findsOneWidget,
-      );
-      await tapKey(tester, 'confirm');
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
       expect(engine.callsOf('scene.remove').single.$2, {'id': 'movie'});
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();

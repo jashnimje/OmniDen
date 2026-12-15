@@ -393,21 +393,23 @@ void main() {
     expect(engine.callsOf('automation.dry_run').last.$2, {'id': 'desk_button'});
   });
 
-  testWidgets('removing a link asks first, and Cancel keeps it', (
+  testWidgets('removing a link acts at once with Undo, as the list does', (
     tester,
   ) async {
     await pumpPage(tester, engine, const AutomationsScreen());
     await tapText(tester, 'Desk button');
     await tapKey(tester, 'automation-remove');
-    expect(find.text('Remove Desk button?'), findsOneWidget);
-    await tapKey(tester, 'confirm-cancel');
-    expect(engine.callsOf('automation.remove'), isEmpty);
-    await tapKey(tester, 'automation-remove');
-    await tapKey(tester, 'confirm');
+    expect(find.byKey(const ValueKey('confirm')), findsNothing);
+    expect(find.textContaining('cannot be undone'), findsNothing);
     expect(engine.callsOf('automation.remove').single.$2, {
       'id': 'desk_button',
     });
     expect(find.byType(TestRunPage), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(engine.callsOf('automation.unremove').single.$2, {
+      'id': 'desk_button',
+    });
   });
 
   group('New', () {

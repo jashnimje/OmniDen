@@ -110,31 +110,29 @@ class _TypeItSheetState extends ConsumerState<TypeItSheet> {
           ? () => Navigator.of(context).pop(spec)
           : null,
       children: (context) => [
-        TextField(
-          key: const ValueKey('type-it-field'),
+        OmniTextField(
+          label: 'What should happen',
+          fieldKey: const ValueKey('type-it-field'),
           controller: _text,
           autofocus: true,
-          minLines: 2,
-          maxLines: 4,
+          kind: OmniFieldKind.multiline,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            hintText: 'Like "turn off the lights when I leave"',
-          ),
+          hint: 'Like "turn off the lights when I leave"',
           onChanged: _changed,
         ),
-        const SizedBox(height: OmniSpace.md),
-        if (_text.text.trim().isEmpty) ...[
-          Text('Try one of these', style: OmniText.captionOf(context)),
-          const SizedBox(height: OmniSpace.xs),
-          Wrap(
-            spacing: OmniSpace.sm,
-            runSpacing: OmniSpace.sm,
+        if (_text.text.trim().isEmpty)
+          OmniSection(
+            title: 'Try one of these',
             children: [
-              for (final e in _examples)
-                OmniFilterChip(label: e, onTap: () => _example(e)),
+              OmniChipRow.wraps(
+                children: [
+                  for (final e in _examples)
+                    OmniFilterChip(label: e, onTap: () => _example(e)),
+                ],
+              ),
             ],
-          ),
-        ] else if (_silent)
+          )
+        else if (_silent)
           OmniBanner.error(
             'Omni Den did not answer. Try again in a moment.',
             key: const ValueKey('type-it-silent'),
@@ -142,14 +140,17 @@ class _TypeItSheetState extends ConsumerState<TypeItSheet> {
             onAction: () => _changed(_text.text),
           )
         else if (parsed != null) ...[
-          if (spec != null) ...[
-            Text('It reads as', style: OmniText.captionOf(context)),
-            const SizedBox(height: OmniSpace.xs),
-            KeyedSubtree(
-              key: const ValueKey('type-it-sentence'),
-              child: AutomationSentence(parsed.sentence),
-            ),
-          ] else
+          if (spec != null)
+            OmniSection(
+              title: 'It reads as',
+              children: [
+                KeyedSubtree(
+                  key: const ValueKey('type-it-sentence'),
+                  child: AutomationSentence(parsed.sentence),
+                ),
+              ],
+            )
+          else
             Text(
               parsed.problem ?? 'That does not make a rule yet.',
               key: const ValueKey('type-it-problem'),
@@ -157,13 +158,12 @@ class _TypeItSheetState extends ConsumerState<TypeItSheet> {
                 color: OmniPalette.of(context).warn,
               ),
             ),
-          if (parsed.unknown.isNotEmpty) ...[
-            const SizedBox(height: OmniSpace.sm),
-            UnknownWords(text: _readText, unknown: parsed.unknown),
-          ],
+          if (parsed.unknown.isNotEmpty)
+            OmniBlock.item(
+              child: UnknownWords(text: _readText, unknown: parsed.unknown),
+            ),
           for (final c in parsed.choices)
-            Padding(
-              padding: const EdgeInsets.only(top: OmniSpace.sm),
+            OmniBlock.item(
               child: Text(
                 '"${c.text}" is ${c.chosen}. It could also be '
                 '${c.others.join(' or ')}: change it in the editor.',
@@ -171,14 +171,10 @@ class _TypeItSheetState extends ConsumerState<TypeItSheet> {
               ),
             ),
           for (final n in parsed.notes)
-            Padding(
-              padding: const EdgeInsets.only(top: OmniSpace.sm),
-              child: Text(n, style: OmniText.captionOf(context)),
-            ),
+            OmniBlock.item(child: Text(n, style: OmniText.captionOf(context))),
         ],
         if (_reading)
-          Padding(
-            padding: const EdgeInsets.only(top: OmniSpace.sm),
+          OmniBlock.item(
             child: Text(
               'Reading…',
               key: const ValueKey('type-it-reading'),

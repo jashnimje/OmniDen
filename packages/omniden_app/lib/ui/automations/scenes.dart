@@ -7,6 +7,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../api/engine_calls.dart';
 import '../../rules/rule_spec.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
+import '../../api/rule_calls.dart' show RuleCalls;
 import '../design/automation_look.dart';
 import '../design/design.dart';
 import 'automations_state.dart';
@@ -170,8 +172,9 @@ class ScenesPage extends ConsumerWidget {
           alignment: AlignmentDirectional.centerStart,
           child: CaptureSceneAction(),
         ),
-        const SizedBox(height: OmniSpace.sm),
-        for (final s in scenes) SceneRow(scene: s),
+        OmniListGroup.collection(
+          children: [for (final s in scenes) SceneRow(scene: s)],
+        ),
       ],
     );
   }
@@ -193,7 +196,7 @@ class SceneRow extends ConsumerWidget {
         key: ValueKey('badge-${s.id}'),
         icon: sceneIconFor(s.icon),
         color: s.color,
-        size: 32,
+        size: OmniIconSize.box,
       ),
       title: s.name,
       subtitle: s.needsApproval
@@ -202,7 +205,6 @@ class SceneRow extends ConsumerWidget {
                 .where((p) => p.kind != SentenceKind.text)
                 .map((p) => p.text)
                 .join(', '),
-      subtitleLines: 2,
       onTap: () => s.needsApproval
           ? Navigator.of(context).push<void>(
               MaterialPageRoute(builder: (_) => ReviewPage(id: s.id)),
@@ -342,38 +344,22 @@ class _SceneEditorPageState extends ConsumerState<SceneEditorPage> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Removes the scene at once. The devices stay as they are, and the
+  /// engine keeps the scene in Recently removed, so Undo puts it back.
   Future<void> _remove() async {
-    final name = _name.text.trim();
-    final ok = await confirm(
-      context,
-      title: 'Remove $name?',
-      body:
-          'The devices stay as they are. You can put it back from Recently '
-          'removed.',
-      action: 'Remove',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    final api = ref.read(engineApiProvider);
     final automations = ref.read(automationsProvider.notifier);
     final id = widget.id!;
-    final reply = await api.removeScene(id);
-    if (!reply.ok || !mounted) return;
-    _dirty = false;
-    await automations.refresh();
-    // The engine keeps a removed scene in Recently removed, so Undo is the
-    // same put back as Restore there.
-    showMessage(
-      'Removed $name',
-      action: 'Undo',
-      onAction: () async {
-        if (!(await api.unremoveAutomation(id)).ok) {
-          showMessage('$name could not be put back');
-        }
-        await automations.refresh();
-      },
+    final removed = await removeWithUndo(
+      ref,
+      command: EngineCalls.sceneRemove,
+      args: {'id': id},
+      what: _name.text.trim(),
+      after: automations.refresh,
+      orUndo: (command: RuleCalls.unremove, args: {'id': id}),
     );
-    if (mounted) Navigator.of(context).pop();
+    if (!removed || !mounted) return;
+    _dirty = false;
+    Navigator.of(context).pop();
   }
 
   @override

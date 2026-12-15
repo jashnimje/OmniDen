@@ -3,30 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../tools/terminal/terminal_text.dart';
+import '../design/canvas/plot_colors.dart';
 import '../design/design.dart';
 
-/// The colours of the plotter's lines, in series order: lighter tones on
-/// the dark card, deeper ones on the light card, each 4:1 or more there.
+/// The colours of the plotter's lines, in series order, for the theme.
 List<Color> plotColoursOf(BuildContext context) =>
-    OmniPalette.of(context).isDark ? _darkLines : _lightLines;
-
-const _darkLines = [
-  Color(0xFF64B5F6),
-  Color(0xFFFFB74D),
-  Color(0xFF81C784),
-  Color(0xFFF48FB1),
-  Color(0xFFB39DDB),
-  Color(0xFF4DD0E1),
-];
-
-const _lightLines = [
-  Color(0xFF1565C0),
-  Color(0xFFC43E00),
-  Color(0xFF2E7D32),
-  Color(0xFFAD1457),
-  Color(0xFF5E35B1),
-  Color(0xFF00737D),
-];
+    OmniPalette.of(context).isDark ? PlotColors.dark : PlotColors.light;
 
 /// A live chart of the numbers a board prints, one line per series, with
 /// its latest value in the legend.
@@ -66,7 +48,7 @@ class Plotter extends StatelessWidget {
               color: palette.card,
               radius: BorderRadius.circular(OmniRadii.card),
             ),
-            padding: const EdgeInsets.all(OmniSpace.md),
+            padding: OmniInset.card,
             child: CustomPaint(
               painter: _PlotPainter(
                 data,
@@ -79,7 +61,7 @@ class Plotter extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: OmniSpace.sm),
+        const SizedBox(height: OmniGap.inline),
         Wrap(
           spacing: OmniSpace.md,
           runSpacing: OmniSpace.xs,
@@ -97,7 +79,7 @@ class Plotter extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: OmniSpace.xs),
+                  const SizedBox(width: OmniGap.text),
                   Text(
                     '$name ${_num(data.series[name]!.last)}',
                     style: OmniText.label,

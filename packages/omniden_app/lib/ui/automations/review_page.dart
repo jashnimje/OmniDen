@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
+import '../../api/removed_calls.dart' show undoOf;
+import '../../api/rule_calls.dart' show RuleCalls;
 import '../design/design.dart';
 import 'automations_state.dart';
 import 'rule_words.dart';
@@ -79,24 +82,36 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Rejects it at once: it never runs, and the engine keeps it in
+  /// Recently removed, so Undo brings it back still waiting for review.
   Future<void> _reject() async {
-    final ok = await confirm(
-      context,
-      title: 'Reject $_name?',
-      body:
-          'It is deleted and never runs. The agent can make it again if you '
-          'ask it to.',
-      action: 'Reject',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
     setState(() => _busy = true);
-    final reply = await ref.read(engineApiProvider).removeAutomation(widget.id);
+    final automations = ref.read(automationsProvider.notifier);
+    final client = ref.read(engineClientProvider);
+    final id = widget.id;
+    final name = _name;
+    final Json reply;
+    try {
+      reply = await client.call(EngineCalls.automationRemove, {'id': id});
+    } on Object {
+      if (mounted) setState(() => _busy = false);
+      showMessage('$name was not rejected. Try again.');
+      return;
+    }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (!reply.ok) return;
-    await ref.read(automationsProvider.notifier).refresh();
-    showMessage('Rejected $_name');
+    if (reply['ok'] != true) {
+      showMessage(errorMessage(reply));
+      return;
+    }
+    await automations.refresh();
+    showUndo(
+      'Rejected $name',
+      undoOf(reply) ?? (command: RuleCalls.unremove, args: {'id': id}),
+      client: client,
+      what: name,
+      after: automations.refresh,
+    );
     if (mounted) Navigator.of(context).pop();
   }
 

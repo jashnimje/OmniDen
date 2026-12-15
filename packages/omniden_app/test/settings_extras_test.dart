@@ -57,8 +57,6 @@ void main() {
         'value': false,
       });
       await tapKey(tester, 'var-clear-Away');
-      await tester.tap(find.text('Clear'));
-      await tester.pumpAndSettle();
       expect(engine.callsOf('var.remove').single.$2, {'name': 'Away'});
     });
   });
@@ -73,8 +71,8 @@ void main() {
       'matches': args['action'] == 'accept' ? true : false,
     };
     final mac = DeviceView({
-      'id': 'mac_mini',
-      'name': 'Mac mini',
+      'id': 'den_computer',
+      'name': 'Den computer',
       'host': '192.168.1.20',
       'capabilities': [
         {'id': 'shell', 'type': 'exec'},

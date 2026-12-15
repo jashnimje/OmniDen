@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/security_calls.dart';
 import '../../state/providers.dart';
+import '../automations/form_parts.dart' show capitalised;
 import '../design/design.dart';
 import '../home/home_data.dart' show summariesProvider;
 
@@ -80,8 +81,19 @@ class SecuritySettingsRow extends ConsumerWidget {
 /// Security: arm away, arm at home and disarm in front, the state in plain
 /// words with the delay counting down, and which sensors and sirens it uses
 /// behind a section.
-class SecurityPage extends ConsumerWidget {
+class SecurityPage extends ConsumerStatefulWidget {
   const SecurityPage({super.key});
+
+  /// The name of the automation the page offers, as its template gives it.
+  static const autoArmName = 'Arm security when everyone leaves';
+
+  @override
+  ConsumerState<SecurityPage> createState() => _SecurityPageState();
+}
+
+class _SecurityPageState extends ConsumerState<SecurityPage> {
+  /// Choose sensors opened the sensors section.
+  var _choosing = false;
 
   static const _kindTitles = {
     'motion': 'Motion',
@@ -99,7 +111,7 @@ class SecurityPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final value = ref.watch(securityProvider);
     final status = value.value;
     return FormPage.instant(
@@ -111,20 +123,17 @@ class SecurityPage extends ConsumerWidget {
       ),
       children: (context) {
         final s = status!;
+        // Until a sensor counts there is nothing to arm, so the page teaches
+        // the one step that fills it. The chooser opens under it.
+        if (s.sensors.isEmpty) {
+          return [
+            OmniSection(children: [_notSetUp(s)]),
+            if (_choosing) _settings(context, ref, s),
+          ];
+        }
         return [
-          _StateCard(s),
-          const SizedBox(height: OmniSpace.md),
-          if (s.sensors.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: OmniSpace.md),
-              child: OmniBanner.info(
-                key: ValueKey('security-not-set-up'),
-                'Choose the sensors that count first, under Sensors and '
-                'sirens below.',
-              ),
-            ),
-          ..._buttons(ref, s),
-          const SizedBox(height: OmniSpace.lg),
+          OmniSection(children: [_StateCard(s)]),
+          OmniSection(children: _buttons(ref, s)),
           _settings(context, ref, s),
           _automations(context, ref),
         ];
@@ -132,39 +141,58 @@ class SecurityPage extends ConsumerWidget {
     );
   }
 
+  /// What Security does and the one step that starts it: choosing the
+  /// sensors that count.
+  Widget _notSetUp(SecurityStatus s) => OmniEmptyState(
+    key: const ValueKey('security-not-set-up'),
+    icon: OmniIcons.permissions,
+    title: 'Nothing is watched yet',
+    message: s.sensorChoices.isEmpty
+        ? 'Security watches the motion and door sensors you choose. Nothing '
+              'here reports motion or a door yet, so add a sensor first.'
+        : 'Security watches the motion and door sensors you choose, and '
+              'arms when you leave. Choose the sensors that count first.',
+    action: OmniButton(
+      key: const ValueKey('security-choose-sensors'),
+      label: 'Choose sensors',
+      icon: OmniIcons.sensor,
+      expand: false,
+      onPressed: _choosing ? null : () => setState(() => _choosing = true),
+    ),
+  );
+
   List<Widget> _buttons(WidgetRef ref, SecurityStatus s) {
-    final ready = s.sensors.isNotEmpty;
+    // Arm away is the one primary. Disarm leads, filled red, only while the
+    // alarm counts down or sounds.
     final disarm = OmniButton(
       key: const ValueKey('security-disarm'),
       label: 'Disarm',
       icon: OmniIcons.check,
       kind: s.alarm || s.waiting
           ? OmniButtonKind.destructive
-          : OmniButtonKind.danger,
+          : OmniButtonKind.ghost,
       onPressed: s.disarmed ? null : () => _call(ref, (api) => api.disarm()),
     );
     final busy = s.alarm || s.waiting;
     return [
       if (busy) disarm,
-      if (busy) const SizedBox(height: OmniSpace.md),
       OmniButton(
         key: const ValueKey('security-arm-away'),
         label: 'Arm away',
         icon: OmniIcons.permissions,
-        onPressed: ready && !busy && s.mode != 'away'
+        onPressed: !busy && s.mode != 'away'
             ? () => _call(ref, (api) => api.arm('away'))
             : null,
       ),
-      const SizedBox(height: OmniSpace.md),
       OmniButton.ghost(
         key: const ValueKey('security-arm-home'),
         label: 'Arm at home',
         icon: OmniIcons.home,
-        onPressed: ready && !busy && s.mode != 'home'
+        onPressed: !busy && s.mode != 'home'
             ? () => _call(ref, (api) => api.arm('home'))
             : null,
       ),
-      if (!busy) ...[const SizedBox(height: OmniSpace.md), disarm],
+      if (!busy) disarm,
     ];
   }
 
@@ -175,11 +203,16 @@ class SecurityPage extends ConsumerWidget {
       groups.putIfAbsent(c.kind, () => []).add(c);
     }
     return OmniDisclosure(
-      key: const ValueKey('security-settings'),
+      // Choose sensors opens it: a new key starts it open.
+      key: _choosing
+          ? const ValueKey('security-settings-chosen')
+          : const ValueKey('security-settings'),
+      initiallyOpen: _choosing,
       icon: OmniIcons.sensor,
       title: 'Sensors and sirens',
-      summary:
-          '${_count(s.sensors.length, 'sensor')}, ${_count(sirens, 'siren')}',
+      summary: capitalised(
+        '${_count(s.sensors.length, 'sensor')}, ${_count(sirens, 'siren')}',
+      ),
       children: [
         if (s.sensorChoices.isEmpty)
           Padding(
@@ -219,14 +252,12 @@ class SecurityPage extends ConsumerWidget {
               _call(ref, (api) => api.set(exitDelaySeconds: v.round())),
         ),
         const OmniSectionHeader('When the alarm goes off'),
-        OmniListRow(
+        OmniSwitchRow(
           key: const ValueKey('security-notify'),
           icon: OmniIcons.notifications,
           title: 'Send a notification',
-          trailing: Switch(
-            value: s.notify,
-            onChanged: (on) => _call(ref, (api) => api.set(notify: on)),
-          ),
+          value: s.notify,
+          onChanged: (on) => _call(ref, (api) => api.set(notify: on)),
         ),
         if (s.sirenChoices.isEmpty)
           Padding(
@@ -237,22 +268,20 @@ class SecurityPage extends ConsumerWidget {
             ),
           ),
         for (final c in s.sirenChoices)
-          OmniListRow(
+          OmniSwitchRow(
             key: ValueKey('security-siren-${c.ref}'),
             icon: OmniIcons.plug,
             title: c.name,
             subtitle: 'Turns on, and off when you disarm',
-            trailing: Switch(
-              value: s.sirens.contains(c.ref),
-              onChanged: (on) => _call(
-                ref,
-                (api) => api.set(
-                  sirens: [
-                    for (final r in s.sirens)
-                      if (r != c.ref) r,
-                    if (on) c.ref,
-                  ],
-                ),
+            value: s.sirens.contains(c.ref),
+            onChanged: (on) => _call(
+              ref,
+              (api) => api.set(
+                sirens: [
+                  for (final r in s.sirens)
+                    if (r != c.ref) r,
+                  if (on) c.ref,
+                ],
               ),
             ),
           ),
@@ -322,32 +351,28 @@ class SecurityPage extends ConsumerWidget {
               title: choice?.name ?? id,
               subtitle: choice?.label,
               children: [
-                OmniListRow(
-                  key: const ValueKey('security-sensor-away'),
-                  title: 'Counts when armed away',
-                  trailing: Switch(
-                    value: sensor.away,
-                    onChanged: (on) => change(sensor.copyWith(away: on)),
-                  ),
-                ),
-                OmniListRow(
-                  key: const ValueKey('security-sensor-home'),
-                  title: 'Counts when armed at home',
-                  trailing: Switch(
-                    value: sensor.home,
-                    onChanged: (on) => change(sensor.copyWith(home: on)),
-                  ),
-                ),
-                OmniListRow(
-                  key: const ValueKey('security-sensor-instant'),
-                  title: 'Sets the alarm off at once',
-                  subtitle: 'No time to disarm, for a door nobody uses',
-                  subtitleLines: 2,
-                  divider: false,
-                  trailing: Switch(
-                    value: sensor.instant,
-                    onChanged: (on) => change(sensor.copyWith(instant: on)),
-                  ),
+                OmniListGroup(
+                  children: [
+                    OmniSwitchRow(
+                      key: const ValueKey('security-sensor-away'),
+                      title: 'Counts when armed away',
+                      value: sensor.away,
+                      onChanged: (on) => change(sensor.copyWith(away: on)),
+                    ),
+                    OmniSwitchRow(
+                      key: const ValueKey('security-sensor-home'),
+                      title: 'Counts when armed at home',
+                      value: sensor.home,
+                      onChanged: (on) => change(sensor.copyWith(home: on)),
+                    ),
+                    OmniSwitchRow(
+                      key: const ValueKey('security-sensor-instant'),
+                      title: 'Sets the alarm off at once',
+                      subtitle: 'No time to disarm, for a door nobody uses',
+                      value: sensor.instant,
+                      onChanged: (on) => change(sensor.copyWith(instant: on)),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -382,8 +407,7 @@ class SecurityPage extends ConsumerWidget {
     );
   }
 
-  /// The name of the automation the page offers, as its template gives it.
-  static const autoArmName = 'Arm security when everyone leaves';
+  static const autoArmName = SecurityPage.autoArmName;
 
   Future<void> _addAutoArm(WidgetRef ref) async {
     final api = ref.read(engineApiProvider);
@@ -476,6 +500,7 @@ class _StateCardState extends State<_StateCard> {
       liveRegion: true,
       child: OmniHeroCard(
         key: const ValueKey('security-state'),
+        margin: EdgeInsets.zero,
         title: s.words,
         subtitle: subtitle,
         icon: OmniIcons.permissions,

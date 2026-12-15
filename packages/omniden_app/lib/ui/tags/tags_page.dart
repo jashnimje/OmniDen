@@ -65,6 +65,7 @@ class TagsPage extends ConsumerWidget {
             null => 'not scanned yet',
           },
           chevron: true,
+          divider: i < tags.length - 1,
           onTap: () => openTag(context, t.id),
         );
       },

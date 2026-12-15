@@ -37,19 +37,15 @@ class _PingPageState extends ConsumerState<PingPage> {
           'The port check is for devices on your own network.',
           style: OmniText.captionOf(context),
         ),
-        const SizedBox(height: OmniSpace.md),
-        TextField(
-          key: const ValueKey('ping-address'),
+        OmniTextField(
+          fieldKey: const ValueKey('ping-address'),
+          label: 'Address or name',
           controller: _field,
           keyboardType: TextInputType.url,
           autocorrect: false,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: 'Address or name',
-            hintText: '192.168.1.20 or nas.local',
-          ),
+          hint: '192.168.1.20 or nas.local',
         ),
-        const SizedBox(height: OmniSpace.md),
         NetCheckPanel(address: address),
       ],
     );

@@ -317,7 +317,11 @@ class _Artwork extends StatelessWidget {
       height: size,
       color: palette.raised,
       alignment: Alignment.center,
-      child: Icon(MediaIcons.music, color: palette.muted, size: 32),
+      child: Icon(
+        MediaIcons.music,
+        color: palette.muted,
+        size: OmniIconSize.powerGlyph,
+      ),
     );
     final link = url;
     final uri = link == null ? null : Uri.tryParse(link);

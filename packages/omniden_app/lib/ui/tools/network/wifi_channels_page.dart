@@ -130,22 +130,35 @@ class _WifiChannelsPageState extends ConsumerState<WifiChannelsPage> {
       ],
       children: (context) => [
         for (final b in bands) _BandCard(band: b),
-        OmniSectionHeader('Networks', trailingText: '${networks.length}'),
-        if (networks.isEmpty)
-          Text('No network is in reach.', style: OmniText.captionOf(context)),
-        for (final (i, n) in networks.indexed)
-          OmniListRow(
-            key: ValueKey('wifi-net-$i'),
-            icon: OmniIcons.wifi,
-            title: '${n['ssid']}'.isEmpty ? 'Hidden network' : '${n['ssid']}',
-            subtitle: [
-              'Channel ${n['channel']}, ${n['band']}',
-              '${n['signalWords']}',
-              if (n['current'] == true) 'you are on it',
-            ].join(', '),
-            value: n['signal'] == null ? null : '${n['signal']} dBm',
-            divider: i < networks.length - 1,
-          ),
+        OmniSection(
+          title: 'Networks',
+          count: '${networks.length}',
+          children: [
+            if (networks.isEmpty)
+              Text(
+                'No network is in reach.',
+                style: OmniText.captionOf(context),
+              ),
+            OmniListGroup.collection(
+              children: [
+                for (final (i, n) in networks.indexed)
+                  OmniListRow(
+                    key: ValueKey('wifi-net-$i'),
+                    icon: OmniIcons.wifi,
+                    title: '${n['ssid']}'.isEmpty
+                        ? 'Hidden network'
+                        : '${n['ssid']}',
+                    subtitle: [
+                      'Channel ${n['channel']}, ${n['band']}',
+                      '${n['signalWords']}',
+                      if (n['current'] == true) 'you are on it',
+                    ].join(', '),
+                    value: n['signal'] == null ? null : '${n['signal']} dBm',
+                  ),
+              ],
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -206,7 +219,9 @@ class _BandCard extends StatelessWidget {
                           const SizedBox(height: OmniSpace.xs),
                           Container(
                             height: 8 + 40 * (counts[c] ?? 0) / most,
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: OmniSpace.xs,
+                            ),
                             decoration: BoxDecoration(
                               color: c == suggestion
                                   ? palette.accent

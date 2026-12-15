@@ -8,7 +8,6 @@ import '../../state/providers.dart';
 import '../design/design.dart';
 import '../home/home_data.dart' show roomsProvider;
 
-const _newRoom = '\u0000new';
 const _noRoom = '';
 
 /// The room picker of the add flow and the board and tag pages: the rooms
@@ -54,51 +53,43 @@ class _RoomFieldState extends ConsumerState<RoomField> {
     }
   }
 
+  Future<void> _pick(List<Room> rooms, String value) async {
+    var add = false;
+    final picked = await showPickerSheet<String>(
+      context,
+      title: 'Room',
+      selected: value,
+      sections: [
+        PickerSection([
+          const PickerItem(
+            value: _noRoom,
+            title: 'No room',
+            icon: OmniIcons.remove,
+          ),
+          for (final r in rooms)
+            PickerItem(value: r.id, title: r.name, icon: OmniIcons.room),
+        ]),
+      ],
+      addLabel: 'New room',
+      onAdd: () => add = true,
+    );
+    if (!mounted) return;
+    if (add) {
+      await _create();
+    } else if (picked != null) {
+      widget.onChanged(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final rooms = _rooms ?? const <Room>[];
-    final known = rooms.any((r) => r.id == widget.value);
-    return KeyedSubtree(
+    final room = rooms.where((r) => r.id == widget.value).firstOrNull;
+    return OmniFormRow(
       key: const ValueKey('room-field'),
-      child: _dropdown(rooms, known),
-    );
-  }
-
-  Widget _dropdown(List<Room> rooms, bool known) {
-    final value = known ? widget.value : _noRoom;
-    // A form field reads its value once, so a new room or a late room list
-    // builds a fresh one.
-    return DropdownButtonFormField<String>(
-      key: ValueKey('room-$value-${rooms.length}'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Room'),
-      items: [
-        const DropdownMenuItem(value: _noRoom, child: Text('No room')),
-        for (final r in rooms)
-          DropdownMenuItem(value: r.id, child: Text(r.name)),
-        DropdownMenuItem(
-          value: _newRoom,
-          child: Row(
-            children: [
-              Icon(
-                OmniIcons.add,
-                size: 18,
-                color: OmniPalette.of(context).accent,
-              ),
-              const SizedBox(width: OmniSpace.sm),
-              const Text('New room'),
-            ],
-          ),
-        ),
-      ],
-      onChanged: (v) {
-        if (v == _newRoom) {
-          unawaited(_create());
-        } else if (v != null) {
-          widget.onChanged(v);
-        }
-      },
+      label: 'Room',
+      value: room?.name ?? 'No room',
+      onTap: () => _pick(rooms, room?.id ?? _noRoom),
     );
   }
 }
@@ -158,14 +149,19 @@ class _OrganizeSheetState extends ConsumerState<_OrganizeSheet> {
     onPrimary: _saving || _name.text.trim().isEmpty ? null : _save,
     missing: 'Give it a name first.',
     children: (context) => [
-      TextField(
-        key: const ValueKey('organize-name'),
+      OmniTextField(
+        label: 'Name',
+        fieldKey: const ValueKey('organize-name'),
         controller: _name,
-        decoration: const InputDecoration(labelText: 'Name'),
+        textCapitalization: TextCapitalization.sentences,
         onChanged: (_) => setState(() {}),
       ),
-      const SizedBox(height: OmniSpace.sm),
-      RoomField(value: _room, onChanged: (r) => setState(() => _room = r)),
+      OmniBlock.field(
+        child: RoomField(
+          value: _room,
+          onChanged: (r) => setState(() => _room = r),
+        ),
+      ),
     ],
   );
 }

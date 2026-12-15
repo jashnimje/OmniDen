@@ -5,6 +5,7 @@ import '../../api/engine_calls.dart';
 import '../../api/share_calls.dart';
 import '../../rules/things.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
 import '../design/automation_look.dart';
 import '../design/design.dart';
 import '../onboarding/home_setup.dart' show SetupStep, openHomeSetup;
@@ -90,58 +91,57 @@ class _NewSheet extends ConsumerWidget {
       title: 'New automation',
       subtitle: 'Each runs on the phone, even with the screen off.',
       children: (context) => [
-        // Saying it is the easiest start, so it comes first.
-        OmniListRow(
-          key: const ValueKey('type-it'),
-          icon: OmniIcons.edit,
-          title: 'Type what you want',
-          subtitle: 'Say it in a sentence, then check it in the editor',
-          subtitleLines: 2,
-          chevron: true,
-          onTap: () => pick(const _NewTypeIt()),
-        ),
-        OmniListRow(
-          key: const ValueKey('new-blank-rule'),
-          icon: AutomationIcons.rule,
-          title: 'A rule',
-          subtitle: 'When something happens, only if it fits, do these steps',
-          subtitleLines: 2,
-          chevron: true,
-          onTap: () => pick(const _NewRule()),
-        ),
-        OmniListRow(
-          key: const ValueKey('new-link'),
-          icon: AutomationIcons.link,
-          title: 'A quick link',
-          subtitle: 'This to that: a button toggles a light',
-          chevron: true,
-          onTap: () => pick(const _NewLink()),
-        ),
-        OmniListRow(
-          key: const ValueKey('new-scene'),
-          icon: OmniIcons.scene,
-          title: 'A scene',
-          subtitle: 'Several things set at once, run with one tap',
-          chevron: true,
-          onTap: () => pick(const _NewScene()),
-        ),
-        OmniListRow(
-          key: const ValueKey('new-import'),
-          icon: OmniIcons.upload,
-          title: 'From a file someone shared',
-          subtitle: 'An automation or a template, from a file or text',
-          subtitleLines: 2,
-          chevron: true,
-          onTap: () => pick(const _NewImport()),
+        OmniListGroup(
+          children: [
+            // Saying it is the easiest start, so it comes first.
+            OmniListRow(
+              key: const ValueKey('type-it'),
+              icon: OmniIcons.edit,
+              title: 'Type what you want',
+              subtitle: 'Say it in a sentence, then check it in the editor',
+              subtitleLines: 2,
+              chevron: true,
+              onTap: () => pick(const _NewTypeIt()),
+            ),
+            OmniListRow(
+              key: const ValueKey('new-blank-rule'),
+              icon: AutomationIcons.rule,
+              title: 'A rule',
+              subtitle:
+                  'When something happens, only if it fits, do these steps',
+              subtitleLines: 2,
+              chevron: true,
+              onTap: () => pick(const _NewRule()),
+            ),
+            OmniListRow(
+              key: const ValueKey('new-link'),
+              icon: AutomationIcons.link,
+              title: 'A quick link',
+              subtitle: 'This to that: a button toggles a light',
+              chevron: true,
+              onTap: () => pick(const _NewLink()),
+            ),
+            OmniListRow(
+              key: const ValueKey('new-scene'),
+              icon: OmniIcons.scene,
+              title: 'A scene',
+              subtitle: 'Several things set at once, run with one tap',
+              chevron: true,
+              onTap: () => pick(const _NewScene()),
+            ),
+            OmniListRow(
+              key: const ValueKey('new-import'),
+              icon: OmniIcons.upload,
+              title: 'From a file someone shared',
+              subtitle: 'An automation or a template, from a file or text',
+              subtitleLines: 2,
+              chevron: true,
+              onTap: () => pick(const _NewImport()),
+            ),
+          ],
         ),
         // A caption, so it does not stack on the first group's heading.
-        Padding(
-          padding: const EdgeInsets.only(top: OmniSpace.md),
-          child: Text(
-            'Or start from a template',
-            style: OmniText.captionOf(context),
-          ),
-        ),
+        Text('Or start from a template', style: OmniText.captionOf(context)),
         switch (templates) {
           AsyncData(:final value) when value.ok => TemplateGallery(
             templates: value.value!,
@@ -272,7 +272,7 @@ class _TemplateCard extends StatelessWidget {
                     fallback: AutomationIcons.template,
                   ),
                   color: t.color,
-                  size: 44,
+                  size: OmniIconSize.feature,
                 ),
                 const SizedBox(height: OmniSpace.md),
                 Text(t.name, style: OmniText.bodyStrong),
@@ -339,28 +339,19 @@ class _TemplatePageState extends ConsumerState<TemplatePage> {
     );
   }
 
+  /// Removes the template at once. Automations made from it stay, and Undo
+  /// puts the template back.
   Future<void> _remove() async {
     final t = widget.template;
-    final ok = await confirm(
-      context,
-      title: 'Remove ${t.name}?',
-      body:
-          'The template goes. Automations you made from it stay as they '
-          'are.',
-      action: 'Remove',
-      destructive: true,
+    final container = ProviderScope.containerOf(context, listen: false);
+    final removed = await removeWithUndo(
+      ref,
+      command: ShareCalls.templateRemove,
+      args: {'id': t.id},
+      what: t.name,
+      after: () async => container.invalidate(_templatesProvider),
     );
-    if (!ok || !mounted) return;
-    final reply = await ShareApi(ref.read(engineClientProvider))
-        .removeTemplate(t.id);
-    if (!mounted) return;
-    if (reply.failure case final f?) {
-      setState(() => _error = f.message);
-      return;
-    }
-    ref.invalidate(_templatesProvider);
-    showMessage('Removed ${t.name}');
-    Navigator.of(context).pop();
+    if (removed && mounted) Navigator.of(context).pop();
   }
 
   @override

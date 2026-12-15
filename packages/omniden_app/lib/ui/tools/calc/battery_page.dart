@@ -43,23 +43,26 @@ class _BatteryLifePageState extends State<BatteryLifePage> {
   Widget build(BuildContext context) => FormPage.instant(
     title: 'Battery life',
     children: (context) => [
-      CalcResult<BatteryLife>(
-        key: const ValueKey('calc-battery-result'),
-        outcome: checked(
-          _inputs,
-          () => batteryLife(
-            capacityMah: _capacity.value,
-            awakeMilliamps: _awake.value,
-            sleepMicroamps: _sleep.value,
-            awakeSeconds: _awakeFor.value,
-            cycleSeconds: _cycle.value,
-            marginPercent: _margin.value ?? 0,
+      OmniBlock.hero(
+        child: CalcResult<BatteryLife>(
+          key: const ValueKey('calc-battery-result'),
+          outcome: checked(
+            _inputs,
+            () => batteryLife(
+              capacityMah: _capacity.value,
+              awakeMilliamps: _awake.value,
+              sleepMicroamps: _sleep.value,
+              awakeSeconds: _awakeFor.value,
+              cycleSeconds: _cycle.value,
+              marginPercent: _margin.value ?? 0,
+            ),
           ),
-        ),
-        ok: (b) => OmniHeroCard(
-          title: _lifeTitle(b),
-          subtitle: _lifeDetail(b),
-          footer: 'Average current ${formatSi(b.averageMilliamps / 1000, 'A')}',
+          ok: (b) => OmniHeroCard(
+            title: _lifeTitle(b),
+            subtitle: _lifeDetail(b),
+            footer:
+                'Average current ${formatSi(b.averageMilliamps / 1000, 'A')}',
+          ),
         ),
       ),
       const CalcHint(

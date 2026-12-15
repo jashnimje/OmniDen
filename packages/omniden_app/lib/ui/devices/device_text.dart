@@ -15,6 +15,7 @@ import '../design/icons.dart';
 /// Glyphs these screens need beyond OmniIcons, from the same rounded set.
 abstract final class AreaIcons {
   static const volume = Symbols.volume_up_rounded;
+  static const volumeDown = Symbols.volume_down_rounded;
   static const mute = Symbols.volume_off_rounded;
   static const up = Symbols.keyboard_arrow_up_rounded;
   static const down = Symbols.keyboard_arrow_down_rounded;
@@ -179,6 +180,34 @@ String? _lightLine(DeviceView d) {
 /// The one name for a device the engine cannot reach, on every screen.
 const notAnswering = 'Not answering';
 
+/// What a TV added by its code says until it is paired.
+const notPaired = 'Not paired yet';
+
+/// A TV added by its code that is not paired, or no longer trusts this
+/// phone: it needs Pair, whether or not it answers.
+bool tvNeedsPairing(DeviceView d) =>
+    d.driver == TvCalls.remoteDriver && RemoteCalls.pairedOf(d.json) == false;
+
+/// Whether a list shows [d] with the devices that answer: a TV waiting to
+/// be paired is listed by its name and Pair, not with what is not
+/// answering.
+bool listedOnline(DeviceView d) => d.online || tvNeedsPairing(d);
+
+/// Whether [d] counts as not answering in the bell, Devices' Needs a look
+/// and Home's not answering row: it is not answering, it was not set to
+/// stay quiet in its More settings, and it has been quiet for its own
+/// minutes when it has them. A lamp on a wall switch set to stay quiet
+/// still reads "Not answering" on its tile and row, and leaves the counts.
+bool countsAsNotAnswering(DeviceView d, {DateTime? now}) {
+  if (listedOnline(d) || d.alertsOffline == false) return false;
+  final minutes = d.alertsMinutes;
+  final seen = d.lastSeen;
+  if (minutes == null || seen == null) return true;
+  return !(now ?? DateTime.now()).isBefore(
+    seen.add(Duration(minutes: minutes)),
+  );
+}
+
 /// A TV app's name from its package, the engine's way: com.netflix.ninja
 /// reads "Netflix".
 String appName(String package) => appLabelFor(package);
@@ -236,6 +265,7 @@ bool isLit(DeviceView d) => switch (kindOf(d)) {
 /// The one line under a tile's name: "80% · warm", "Netflix · vol 35",
 /// "Off", "Not answering", "2 h ago".
 String stateLine(DeviceView d, {DateTime? now}) {
+  if (tvNeedsPairing(d)) return notPaired;
   if (!d.online) return notAnswering;
   switch (kindOf(d)) {
     case DeviceKind.tv:
@@ -307,7 +337,7 @@ String rowSubtitle(
   bool hour12 = false,
 }) {
   final String detail;
-  if (!d.online) {
+  if (!d.online && !tvNeedsPairing(d)) {
     final seen = d.lastSeen;
     detail = seen == null
         ? 'not answering'

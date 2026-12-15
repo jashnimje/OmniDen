@@ -5,6 +5,11 @@ import 'engine_calls.dart' show Json;
 /// results. When the engine's shape changes, the change is made here and
 /// nowhere else.
 abstract final class MediaCalls {
+  /// The driver of a speaker that joins groups, and the drivers of a media
+  /// server, so each opens its own page from the device list.
+  static const speakerDriver = 'sonos_upnp';
+  static const serverDrivers = {'plex_server', 'jellyfin_server'};
+
   static const state = 'media.state';
   static const control = 'media.control';
   static const volume = 'media.volume';

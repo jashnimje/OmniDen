@@ -114,22 +114,17 @@ class _TvAppsTabState extends ConsumerState<TvAppsTab> {
       onRefresh: _load,
       child: ListView(
         key: const ValueKey('apps-list'),
-        padding: omniBodyPadding(OmniInsets.bottom(context)),
-        children: [
-          TextField(
-            key: const ValueKey('apps-search'),
+        padding: omniPagePadding(context, OmniInsets.bottom(context)),
+        children: omniFlow(context, [
+          OmniSearchField(
+            fieldKey: const ValueKey('apps-search'),
             controller: _search,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(OmniIcons.search),
-              hintText: all == null
-                  ? 'Search apps'
-                  : 'Search ${all.length} app${all.length == 1 ? '' : 's'}',
-            ),
+            hint: all == null
+                ? 'Search apps'
+                : 'Search ${all.length} app${all.length == 1 ? '' : 's'}',
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: OmniSpace.xs),
-          Wrap(
-            spacing: OmniSpace.xs,
+          OmniChipRow(
             children: [
               for (final (f, label) in const [
                 (AppFilter.user, 'Installed'),
@@ -142,10 +137,18 @@ class _TvAppsTabState extends ConsumerState<TvAppsTab> {
                   selected: _filter == f,
                   onTap: () => _setFilter(f),
                 ),
-              OmniFilterChip(
+            ],
+          ),
+          // An action, not a filter, so it is a row of its own above the
+          // apps rather than a chip among the filters.
+          OmniListGroup.collection(
+            children: [
+              OmniListRow(
                 key: const ValueKey('apps-install'),
-                label: 'Install APK',
                 icon: OmniIcons.add,
+                title: 'Install APK',
+                subtitle: 'An app file from this phone',
+                enabled: !_installing,
                 onTap: _installing ? null : _install,
               ),
             ],
@@ -170,15 +173,26 @@ class _TvAppsTabState extends ConsumerState<TvAppsTab> {
               compact: query.isNotEmpty,
             )
           else ...[
-            for (final a in apps)
-              if (!a.system || _filter != AppFilter.all) _row(a),
-            if (_filter == AppFilter.all && apps.any((a) => a.system)) ...[
-              const OmniSectionHeader('System apps'),
-              for (final a in apps)
-                if (a.system) _row(a),
-            ],
+            OmniListGroup.collection(
+              children: [
+                for (final a in apps)
+                  if (!a.system || _filter != AppFilter.all) _row(a),
+              ],
+            ),
+            if (_filter == AppFilter.all && apps.any((a) => a.system))
+              OmniSection(
+                title: 'System apps',
+                children: [
+                  OmniListGroup.collection(
+                    children: [
+                      for (final a in apps)
+                        if (a.system) _row(a),
+                    ],
+                  ),
+                ],
+              ),
           ],
-        ],
+        ]),
       ),
     );
   }
@@ -192,9 +206,9 @@ class _TvAppsTabState extends ConsumerState<TvAppsTab> {
       title: name,
       subtitle: [a.package, ?a.versionName].join(' · '),
       value: running
-          ? 'running'
+          ? 'Running'
           : !a.enabled
-          ? 'disabled'
+          ? 'Disabled'
           : null,
       valueColor: running
           ? OmniPalette.of(context).accent
@@ -296,10 +310,11 @@ class _AppSheetState extends State<AppSheet> {
       String label,
       VoidCallback onTap, {
       bool danger = false,
-    }) => TvKeyButton(
+    }) => OmniRemoteKey(
       key: ValueKey('app-$key'),
       label: label,
       icon: icon,
+      text: label,
       foreground: danger
           ? OmniPalette.of(context).bad
           : OmniPalette.of(context).text,
@@ -322,7 +337,7 @@ class _AppSheetState extends State<AppSheet> {
             child: OmniProgressBar(height: 4, semanticLabel: 'Working'),
           ),
         const SizedBox(height: OmniSpace.xs),
-        TvKeyGrid(
+        OmniRemoteKeyGrid(
           columns: 3,
           children: [
             action(

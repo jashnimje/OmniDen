@@ -1,0 +1,11 @@
+# The relay module is shown as its input: the LED inside it, which lights when the pin goes low and the relay is on.
+format: 1
+title: Relay module
+board: uno
+parts:
+  - {id: r1, kind: resistor, label: 1k, props: {ohms: 1000}}
+  - {id: relay_in, kind: led, label: Relay on, props: {color: green}}
+nets:
+  - [board.5V, r1.a]
+  - [r1.b, relay_in.anode]
+  - [relay_in.cathode, board.D2]

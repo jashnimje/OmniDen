@@ -33,7 +33,7 @@ class HubConnectException implements Exception {
   String toString() => 'HubConnectException($type): $message';
 }
 
-/// One connection to `omni hub attach` on the Mac mini: newline JSON over
+/// One connection to `omni hub attach` on the hub computer: newline JSON over
 /// an SSH exec channel. A new one is made for each attempt.
 abstract interface class HubSession {
   /// Connects, says hello with this phone's id, and checks the version.

@@ -190,7 +190,7 @@ object RunTargets {
     }
 
     /** Waits up to [START_WAIT_MS] for the engine to answer on its socket. */
-    private fun waitForEngine(app: Context): Boolean {
+    fun waitForEngine(app: Context): Boolean {
         val until = SystemClock.elapsedRealtime() + START_WAIT_MS
         while (SystemClock.elapsedRealtime() < until) {
             try {

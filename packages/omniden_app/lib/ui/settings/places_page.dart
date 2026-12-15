@@ -201,11 +201,13 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
                 presenceShown(presence, zones.value) == PresenceShown.notSetUp
             ? 'Add your home Wi-Fi or a beacon below, and Omni Den can '
                   'tell when you are home'
-            : [
-                if (presence.since != null)
-                  'since ${when(presence.since!, hour12: ref.watch(hour12Provider))}',
-                'seen by ${sourceWord(presence.source)}',
-              ].join(' · '),
+            : _sentence(
+                [
+                  if (presence.since != null)
+                    'since ${when(presence.since!, hour12: ref.watch(hour12Provider))}',
+                  'seen by ${sourceWord(presence.source)}',
+                ].join(' · '),
+              ),
         tone: presence?.home == true ? HeroTone.accent : HeroTone.plain,
       ),
       children: (context) => [
@@ -222,108 +224,133 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
               ref.invalidate(phoneAccessStateProvider);
             },
           ),
-        const OmniSectionHeader('How Omni Den knows you are here'),
-        if (zones.isLoading && zones.value == null)
-          const OmniListSkeleton(rows: 2, label: 'Loading your places')
-        else ...[
-          for (final ssid in {...ssids, ..._offNetworks})
-            OmniListRow(
-              key: ValueKey('network-$ssid'),
-              icon: OmniIcons.wifi,
-              title: 'Wi-Fi $ssid',
-              subtitle: 'this phone joins it',
-              trailing: Switch(
-                value: ssids.contains(ssid),
-                onChanged: (on) => _setNetwork(zone, ssid, on),
+        OmniSection(
+          title: 'How Omni Den knows you are here',
+          children: [
+            if (zones.isLoading && zones.value == null)
+              const OmniListSkeleton(rows: 2, label: 'Loading your places')
+            else ...[
+              // What it listens for, each on or off.
+              OmniListGroup(
+                children: [
+                  for (final ssid in {...ssids, ..._offNetworks})
+                    OmniSwitchRow(
+                      key: ValueKey('network-$ssid'),
+                      icon: OmniIcons.wifi,
+                      title: 'Wi-Fi $ssid',
+                      subtitle: 'This phone joins it',
+                      value: ssids.contains(ssid),
+                      onChanged: (on) => _setNetwork(zone, ssid, on),
+                    ),
+                  if (currentSsid is String &&
+                      currentSsid.isNotEmpty &&
+                      !ssids.contains(currentSsid) &&
+                      !_offNetworks.contains(currentSsid))
+                    OmniListRow(
+                      key: const ValueKey('network-add-current'),
+                      icon: OmniIcons.add,
+                      title: 'Use $currentSsid',
+                      subtitle: 'The Wi-Fi this phone is on now',
+                      onTap: () => _addCurrentWifi(zone, currentSsid),
+                    ),
+                  OmniSwitchRow(
+                    key: const ValueKey('presence-beacon'),
+                    icon: OmniIcons.bluetooth,
+                    title: 'Bluetooth beacon',
+                    subtitle: ble == null
+                        ? 'A small beacon near the door or desk'
+                        : '${ble['matchName']}',
+                    value: ble != null,
+                    onChanged: (on) => _setBeacon(zone, on),
+                  ),
+                ],
               ),
-            ),
-          if (currentSsid is String &&
-              currentSsid.isNotEmpty &&
-              !ssids.contains(currentSsid) &&
-              !_offNetworks.contains(currentSsid))
-            OmniListRow(
-              key: const ValueKey('network-add-current'),
-              icon: OmniIcons.add,
-              title: 'Use $currentSsid',
-              subtitle: 'the Wi-Fi this phone is on now',
-              onTap: () => _addCurrentWifi(zone, currentSsid),
-            ),
-          OmniListRow(
-            key: const ValueKey('presence-beacon'),
-            icon: OmniIcons.bluetooth,
-            title: 'Bluetooth beacon',
-            subtitle: ble == null
-                ? 'a small beacon near the door or desk'
-                : '${ble['matchName']}',
-            trailing: Switch(
-              value: ble != null,
-              onChanged: (on) => _setBeacon(zone, on),
-            ),
-          ),
-          OmniListRow(
-            key: const ValueKey('presence-geo'),
-            icon: OmniIcons.place,
-            title: GeoPlacePage.title,
-            subtitle: area == null
-                ? 'counts you here from the street, before the Wi-Fi joins'
-                : areaSummary(area),
-            value: area == null ? 'Set up' : null,
-            chevron: true,
-            onTap: () async {
-              final saved = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(builder: (_) => GeoPlacePage(zone: zone)),
-              );
-              if (saved == true) ref.invalidate(zonesProvider);
-            },
-          ),
-          OmniListRow(
-            key: ValueKey('presence-hub'),
-            icon: OmniIcons.hub,
-            title: 'Seen by a hub',
-            subtitle: 'Coming later',
-            value: 'Not yet',
-            valueColor: OmniPalette.of(context).muted,
-          ),
-        ],
-        const SizedBox(height: OmniSpace.md),
-        OmniListRow(
-          key: const ValueKey('away-wait'),
-          icon: OmniIcons.time,
-          title: 'Wait before "away"',
-          subtitle: ssids.isEmpty
-              ? (exitMs == null
-                    ? 'Set up Wi-Fi or a beacon first'
-                    : 'The beacon stays quiet ${_duration(exitMs)} first')
-              : 'Off the Wi-Fi this long first, so a router restart is not '
-                    'leaving',
-          subtitleLines: 2,
-          value: ssids.isEmpty ? null : _duration(awayMs),
-          chevron: ssids.isNotEmpty,
-          onTap: ssids.isEmpty ? null : () => _editAwayWait(zone, awayMs),
+              // What opens a page of its own.
+              OmniListGroup(
+                children: [
+                  OmniListRow(
+                    key: const ValueKey('presence-geo'),
+                    icon: OmniIcons.place,
+                    title: GeoPlacePage.title,
+                    subtitle: area == null
+                        ? 'Counts you here from the street, before the Wi-Fi '
+                              'joins'
+                        : areaSummary(area),
+                    value: area == null ? 'Set up' : null,
+                    chevron: true,
+                    onTap: () async {
+                      final saved = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => GeoPlacePage(zone: zone),
+                        ),
+                      );
+                      if (saved == true) ref.invalidate(zonesProvider);
+                    },
+                  ),
+                  OmniListRow(
+                    key: const ValueKey('away-wait'),
+                    icon: OmniIcons.time,
+                    title: 'Wait before "away"',
+                    subtitle: ssids.isEmpty
+                        ? (exitMs == null
+                              ? 'Set up Wi-Fi or a beacon first'
+                              : 'The beacon stays quiet ${_duration(exitMs)} '
+                                    'first')
+                        : 'Off the Wi-Fi this long first, so a router '
+                              'restart is not leaving',
+                    value: ssids.isEmpty ? null : _duration(awayMs),
+                    chevron: ssids.isNotEmpty,
+                    onTap: ssids.isEmpty
+                        ? null
+                        : () => _editAwayWait(zone, awayMs),
+                  ),
+                  const OmniListRow(
+                    key: ValueKey('presence-hub'),
+                    icon: OmniIcons.hub,
+                    title: 'Seen by a hub',
+                    subtitle: 'Coming later',
+                    enabled: false,
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
-        const OmniSectionHeader('People'),
-        for (final p in people)
-          OmniListRow(
-            key: ValueKey('person-${p.id}'),
-            icon: OmniIcons.person,
-            title: p.name,
-            subtitle: personPhonesWords(p, devices, person?.id),
-            value: personPlaceWords(p, devices),
-            chevron: true,
-            onTap: () => showOrganizeSheet(context, p.json),
-          ),
-        if (people.isEmpty)
-          OmniListRow(
-            key: const ValueKey('add-person'),
-            icon: OmniIcons.person,
-            title: 'Add a person',
-            subtitle: 'Who this phone belongs to',
-            chevron: true,
-            onTap: () => _addByHand(context, 'person'),
-          ),
+        OmniSection(
+          title: 'People',
+          children: [
+            OmniListGroup(
+              children: [
+                for (final p in people)
+                  OmniListRow(
+                    key: ValueKey('person-${p.id}'),
+                    icon: OmniIcons.person,
+                    title: p.name,
+                    subtitle: personPhonesWords(p, devices, person?.id),
+                    value: personPlaceWords(p, devices),
+                    chevron: true,
+                    onTap: () => showOrganizeSheet(context, p.json),
+                  ),
+                if (people.isEmpty)
+                  OmniListRow(
+                    key: const ValueKey('add-person'),
+                    icon: OmniIcons.person,
+                    title: 'Add a person',
+                    subtitle: 'Who this phone belongs to',
+                    chevron: true,
+                    onTap: () => _addByHand(context, 'person'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ],
     );
   }
+
+  /// [s] with its first letter a capital, for a line built from parts.
+  static String _sentence(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   static Future<void> _addByHand(BuildContext context, String driver) =>
       Navigator.of(context).push(

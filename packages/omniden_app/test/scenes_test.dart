@@ -149,18 +149,18 @@ void main() {
     expect(find.byType(SceneEditorPage), findsOneWidget);
   });
 
-  testWidgets('Remove asks first, and Cancel keeps the scene', (tester) async {
+  testWidgets('Remove acts at once, and Undo puts the scene back', (
+    tester,
+  ) async {
     await pumpPushed(tester, engine, const SceneEditorPage(id: 'movie'));
     await tapKey(tester, 'scene-menu');
     await tapKey(tester, 'scene-remove');
-    expect(find.text('Remove Movie?'), findsOneWidget);
-    await tapKey(tester, 'confirm-cancel');
-    expect(engine.callsOf('scene.remove'), isEmpty);
-    await tapKey(tester, 'scene-menu');
-    await tapKey(tester, 'scene-remove');
-    await tapKey(tester, 'confirm');
+    expect(find.text('Remove Movie?'), findsNothing);
     expect(engine.callsOf('scene.remove').single.$2, {'id': 'movie'});
     expect(find.byType(SceneEditorPage), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(engine.callsOf('automation.unremove').single.$2, {'id': 'movie'});
   });
 
   testWidgets('leaving a changed scene asks first', (tester) async {

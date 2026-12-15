@@ -1,6 +1,6 @@
 import 'engine_client.dart';
 
-/// The app's own messages about the link to the Mac mini hub, between the
+/// The app's own messages about the link to the hub computer, between the
 /// service's hub client and the UI. The engine never sends or answers them.
 abstract final class HubLink {
   /// Answered by the service's hub client with the link's [HubLinkView]

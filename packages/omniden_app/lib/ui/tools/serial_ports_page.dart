@@ -79,7 +79,7 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
 
   Future<void> _open(SerialPortInfo p) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      ToolPageRoute<void>(
         builder: (_) => TerminalScreen(
           title: p.name ?? _short(p.path),
           subtitle: p.kind == 'bluetooth' ? 'Bluetooth' : 'USB',
@@ -144,36 +144,51 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
           style: OmniText.captionOf(context),
         ),
         if (usb.isNotEmpty)
-          OmniSectionHeader('On USB', trailingText: '${usb.length}'),
-        for (final p in usb)
-          OmniListRow(
-            key: ValueKey('port-${p.path}'),
-            icon: OmniIcons.board,
-            title: p.name ?? _short(p.path),
-            subtitle: [?p.maker, _short(p.path)].join(', '),
-            chevron: true,
-            onTap: () => _open(p),
+          OmniSection(
+            title: 'On USB',
+            count: '${usb.length}',
+            children: [
+              OmniListGroup.collection(
+                children: [
+                  for (final p in usb)
+                    OmniListRow(
+                      key: ValueKey('port-${p.path}'),
+                      icon: OmniIcons.board,
+                      title: p.name ?? _short(p.path),
+                      subtitle: [?p.maker, _short(p.path)].join(', '),
+                      chevron: true,
+                      onTap: () => _open(p),
+                    ),
+                ],
+              ),
+              if (bluetooth.isEmpty)
+                Text(
+                  'A Bluetooth serial board (HC-05, an ESP32 running '
+                  'BluetoothSerial) shows here once it is paired in the '
+                  'Bluetooth settings.',
+                  style: OmniText.captionOf(context),
+                ),
+            ],
           ),
         if (bluetooth.isNotEmpty)
-          OmniSectionHeader('Bluetooth', trailingText: '${bluetooth.length}'),
-        for (final p in bluetooth)
-          OmniListRow(
-            key: ValueKey('port-${p.path}'),
-            icon: OmniIcons.bluetooth,
-            title: p.name ?? _short(p.path),
-            subtitle: 'Paired Bluetooth serial board',
-            chevron: true,
-            onTap: () => _open(p),
-          ),
-        if (bluetooth.isEmpty && usb.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: OmniSpace.md),
-            child: Text(
-              'A Bluetooth serial board (HC-05, an ESP32 running '
-              'BluetoothSerial) shows here once it is paired in the '
-              'Bluetooth settings.',
-              style: OmniText.captionOf(context),
-            ),
+          OmniSection(
+            title: 'Bluetooth',
+            count: '${bluetooth.length}',
+            children: [
+              OmniListGroup.collection(
+                children: [
+                  for (final p in bluetooth)
+                    OmniListRow(
+                      key: ValueKey('port-${p.path}'),
+                      icon: OmniIcons.bluetooth,
+                      title: p.name ?? _short(p.path),
+                      subtitle: 'Paired Bluetooth serial board',
+                      chevron: true,
+                      onTap: () => _open(p),
+                    ),
+                ],
+              ),
+            ],
           ),
       ],
     );

@@ -20,8 +20,8 @@ const firmwareChips = {
     name: 'ESP8266 (NodeMCU, Wemos D1)',
     asset: 'assets/firmware/esp8266.bin',
   ),
-  'uno': (name: 'Arduino Uno or Nano', asset: 'assets/firmware/uno.hex'),
-  'pico_w': (name: 'Raspberry Pi Pico W', asset: picoFirmwareAsset),
+  'uno': (name: 'Uno or Nano', asset: 'assets/firmware/uno.hex'),
+  'pico_w': (name: 'Pico W', asset: picoFirmwareAsset),
 };
 
 /// Where writing a Pico W's program stands. It is written to the drive
@@ -347,7 +347,7 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
             icon: OmniIcons.edit,
             title: _own == null ? 'The Omni Den program' : _own!.name,
             subtitle: _own == null
-                ? 'Or tap to write your own ${_chip == 'uno' ? '.hex' : '.bin'}, built with the Arduino IDE or arduino-cli'
+                ? 'Or tap to write your own ${_chip == 'uno' ? '.hex' : '.bin'}, compiled on a computer'
                 : _chip == 'esp32'
                 ? 'Your own program, for an ESP32, S2, S3, C3 or C6. Tap to '
                       'choose another'

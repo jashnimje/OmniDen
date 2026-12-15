@@ -104,7 +104,6 @@ Future<CompareCondition?> modeConditionForm(
         selected: isNot,
         onChanged: (v) => setState(() => isNot = v),
       ),
-      const SizedBox(height: OmniSpace.sm),
       ..._modeRows(modes, mode, (m) => setState(() => mode = m)),
     ],
   );
@@ -148,10 +147,12 @@ Future<OnTrigger?> timerTriggerForm(
       );
     },
     build: (context, setState) => [
-      TextField(
-        key: const ValueKey('timer-trigger-name'),
+      OmniTextField(
+        label: 'Timer name',
+        hint: 'Pasta',
+        fieldKey: const ValueKey('timer-trigger-name'),
         controller: name,
-        decoration: const InputDecoration(labelText: 'Timer name, like Pasta'),
+        textCapitalization: TextCapitalization.sentences,
         onChanged: (_) => setState(() {}),
       ),
     ],
@@ -212,19 +213,22 @@ Future<DoStep?> timerStepForm(BuildContext context, [DoStep? current]) {
         selected: action,
         onChanged: (v) => setState(() => action = v),
       ),
-      const SizedBox(height: OmniSpace.sm),
-      TextField(
-        key: const ValueKey('timer-step-name'),
+      OmniTextField(
+        label: 'Timer name',
+        hint: 'Pasta',
+        fieldKey: const ValueKey('timer-step-name'),
         controller: name,
-        decoration: const InputDecoration(labelText: 'Timer name, like Pasta'),
+        textCapitalization: TextCapitalization.sentences,
         onChanged: (_) => setState(() {}),
       ),
       if (action == 'start')
-        TextField(
-          key: const ValueKey('timer-step-minutes'),
+        OmniTextField(
+          label: 'Minutes',
+          fieldKey: const ValueKey('timer-step-minutes'),
           controller: minutes,
+          kind: OmniFieldKind.number,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Minutes'),
+          unit: 'min',
           onChanged: (_) => setState(() {}),
         ),
     ],

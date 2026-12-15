@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favourites_widget_label">Omni Den, Favourites</string>
+    <string name="favourites_widget_description">Your favourites with their state, switched with a tap</string>
+    <string name="favourites_title">Favourites</string>
+    <string name="favourites_empty">Star a device in Omni Den to see it here</string>
+    <string name="favourites_config_title">What this widget shows</string>
+    <string name="favourites_follow">Follow Home\'s Favourites</string>
+    <string name="favourites_choose">Choose for this widget</string>
+    <string name="favourites_unlock_title">Switch %1$s?</string>
+    <string name="favourites_unlock_body">Unlock to open or close it</string>
+    <string name="favourites_tile_1">Favourite 1</string>
+    <string name="favourites_tile_2">Favourite 2</string>
+    <string name="favourites_tile_3">Favourite 3</string>
+    <string name="favourites_tile_empty">No favourite here</string>
+    <string name="favourites_tile_star">Star a device in Omni Den</string>
+    <string name="controls_label">Omni Den favourites</string>
+    <string name="shortcut_add_device">Add a device</string>
+    <string name="shortcut_new_automation">New automation</string>
+    <string name="shortcut_new_scene">New scene</string>
+</resources>

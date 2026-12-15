@@ -276,18 +276,16 @@ class _TuyaCloudPageState extends ConsumerState<TuyaCloudPage> {
             subtitleLines: 2,
           ),
           const OmniSectionHeader('Before you start'),
-          const Padding(
+          const Text(
             key: ValueKey('tuya-steps'),
-            padding: EdgeInsets.only(bottom: OmniSpace.md),
-            child: Text(
-              '1. On a computer, make a free account at iot.tuya.com and '
-              'open Cloud, Development, Create Cloud Project. Pick Smart Home '
-              'and the data centre for your country.\n'
-              '2. In the project open Devices, Link App Account, and scan '
-              'the code with the Smart Life or Wipro app.\n'
-              '3. Copy the Access ID and Access Secret from the project '
-              'Overview.',
-            ),
+            '1. On a computer, make a free account at iot.tuya.com and '
+            'open Cloud, Development, Create Cloud Project. Pick Smart Home '
+            'and the data centre for your country.\n'
+            '2. In the project open Devices, Link App Account, and scan '
+            'the code with the Smart Life or Wipro app.\n'
+            '3. Copy the Access ID and Access Secret from the project '
+            'Overview.',
+            style: OmniText.body,
           ),
         ],
       ),
@@ -306,51 +304,55 @@ class _TuyaCloudPageState extends ConsumerState<TuyaCloudPage> {
         onBack: _busy ? null : () => setState(() => _step = _Step.why),
         children: (context) => [
           const OmniSectionHeader('Data centre'),
-          for (final (id, name, note) in TuyaCloudCalls.regions)
-            OmniListRow(
-              key: ValueKey('tuya-region-$id'),
-              icon: OmniIcons.network,
-              title: name,
-              subtitle: note,
-              selected: id == _region,
-              trailing: id == _region
-                  ? Icon(OmniIcons.check, color: OmniPalette.of(context).accent)
-                  : null,
-              onTap: () => setState(() => _region = id),
-            ),
-          const SizedBox(height: OmniSpace.md),
-          TextField(
-            key: const ValueKey('tuya-access-id'),
+          OmniListGroup(
+            children: [
+              for (final (id, name, note) in TuyaCloudCalls.regions)
+                OmniListRow(
+                  key: ValueKey('tuya-region-$id'),
+                  icon: OmniIcons.network,
+                  title: name,
+                  subtitle: note,
+                  selected: id == _region,
+                  trailing: id == _region
+                      ? Icon(
+                          OmniIcons.check,
+                          color: OmniPalette.of(context).accent,
+                        )
+                      : null,
+                  onTap: () => setState(() => _region = id),
+                ),
+            ],
+          ),
+          const OmniSectionHeader('The project\'s keys'),
+          OmniTextField(
+            label: 'Access ID',
+            fieldKey: const ValueKey('tuya-access-id'),
             controller: _accessId,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: const InputDecoration(labelText: 'Access ID'),
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: OmniSpace.sm),
-          TextField(
-            key: const ValueKey('tuya-access-secret'),
+          OmniTextField(
+            label: 'Access Secret',
+            fieldKey: const ValueKey('tuya-access-secret'),
             controller: _secret,
-            obscureText: true,
+            kind: OmniFieldKind.secret,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Access Secret',
-              helperText: 'Kept only in this phone\'s secret store',
-            ),
+            helper: 'Kept only in this phone\'s secret store',
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: OmniSpace.sm),
-          OmniListRow(
-            key: const ValueKey('tuya-keep'),
-            title: 'Keep the sign-in',
-            subtitle: 'Off deletes it right after the keys are fetched',
-            trailing: Switch(
-              key: const ValueKey('tuya-keep-switch'),
-              value: _keep,
-              onChanged: (v) => setState(() => _keep = v),
-            ),
-            onTap: () => setState(() => _keep = !_keep),
+          OmniListGroup(
+            children: [
+              OmniSwitchRow(
+                key: const ValueKey('tuya-keep'),
+                switchKey: const ValueKey('tuya-keep-switch'),
+                title: 'Keep the sign-in',
+                subtitle: 'Off deletes it right after the keys are fetched',
+                value: _keep,
+                onChanged: (v) => setState(() => _keep = v),
+              ),
+            ],
           ),
         ],
       ),
@@ -390,7 +392,6 @@ class _TuyaCloudPageState extends ConsumerState<TuyaCloudPage> {
           for (final d in _devices ?? const <TuyaCloudDevice>[])
             _deviceRow(context, d),
           if (_wasKept) ...[
-            const SizedBox(height: OmniSpace.md),
             OmniButton.ghost(
               key: const ValueKey('tuya-forget'),
               label: 'Forget the kept sign-in',
@@ -497,7 +498,6 @@ class _TuyaCloudPageState extends ConsumerState<TuyaCloudPage> {
           subtitle: '${f['reason']}',
           subtitleLines: 3,
         ),
-      const SizedBox(height: OmniSpace.md),
       OmniBanner.info(
         key: const ValueKey('tuya-signin-after'),
         result['forgotten'] == true

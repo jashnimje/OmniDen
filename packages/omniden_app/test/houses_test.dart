@@ -517,6 +517,12 @@ void main() {
       };
       await pumpHouses(tester, engine);
       await openSectionKey(tester, 'home-activity');
+      // Home's sections sit further apart now, so the row scrolls into
+      // view before the tap.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('home-activity-week')),
+      );
+      await tester.pumpAndSettle();
       await tapKey(tester, 'home-activity-week');
       expect(find.byType(YourHomePage), findsOneWidget);
       expect(find.text('Your week'), findsWidgets);

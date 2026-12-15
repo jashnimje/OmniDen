@@ -7,7 +7,7 @@ import '../design/design.dart';
 import '../settings/settings_screen.dart' show engineStatusProvider;
 
 /// "Hub not reachable" above every tab while a hub-mode phone has lost the
-/// Mac mini: what shows is the last the hub sent, and changes wait. On a
+/// hub computer: what shows is the last the hub sent, and changes wait. On a
 /// phone that runs its own home, "Automations are stopped" while its hub
 /// is off, with Start. Null while everything runs.
 Widget? hubBanner(WidgetRef ref) {

@@ -1,0 +1,9 @@
+# A button stands in for the reed switch: hold it to bring the magnet close.
+format: 1
+title: Reed switch
+board: uno
+parts:
+  - {id: reed, kind: button, label: Reed switch}
+nets:
+  - [board.D2, reed.a]
+  - [reed.b, board.GND]

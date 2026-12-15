@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'card.dart' show omniMarginOf;
 import 'tile.dart' show OmniIconBox;
 import 'tokens.dart';
 
@@ -28,7 +29,7 @@ class OmniDisclosure extends StatefulWidget {
     this.initiallyOpen = false,
     this.storageId,
     this.onChanged,
-    this.margin = const EdgeInsets.only(bottom: OmniSpace.md),
+    this.margin,
   });
 
   final IconData icon;
@@ -46,8 +47,10 @@ class OmniDisclosure extends StatefulWidget {
   /// Called with the new state after the user opens or closes it.
   final ValueChanged<bool>? onChanged;
 
-  /// Space around the card. A nested disclosure ignores it.
-  final EdgeInsetsGeometry margin;
+  /// Space around the card: null leaves it to the layout that placed it,
+  /// or 12 below when a screen places it by hand. A nested disclosure
+  /// ignores it.
+  final EdgeInsetsGeometry? margin;
 
   @override
   State<OmniDisclosure> createState() => _OmniDisclosureState();
@@ -65,7 +68,7 @@ class _OmniDisclosureState extends State<OmniDisclosure>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: OmniMotion.slow);
+    _controller = AnimationController(vsync: this, duration: OmniMotion.expand);
     _size = CurvedAnimation(
       parent: _controller,
       curve: OmniMotion.emphasizedIn,
@@ -78,7 +81,7 @@ class _OmniDisclosureState extends State<OmniDisclosure>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration = OmniMotion.of(context, OmniMotion.slow);
+    _controller.duration = OmniMotion.of(context, OmniMotion.expand);
     if (_restored) return;
     _restored = true;
     final stored = PageStorage.maybeOf(context)
@@ -126,14 +129,11 @@ class _OmniDisclosureState extends State<OmniDisclosure>
             minHeight: summary == null ? OmniSpace.row : OmniSpace.rowTwoLine,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: OmniSpace.md,
-              vertical: OmniSpace.sm,
-            ),
+            padding: OmniInset.row,
             child: Row(
               children: [
-                OmniIconBox(icon: w.icon, size: 40),
-                const SizedBox(width: OmniSpace.md),
+                OmniIconBox(icon: w.icon, size: OmniIconSize.box),
+                const SizedBox(width: OmniGap.item),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +148,7 @@ class _OmniDisclosureState extends State<OmniDisclosure>
                       if (summary != null)
                         Text(
                           summary,
-                          style: OmniText.caption.copyWith(
+                          style: OmniText.bodyMedium.copyWith(
                             color: palette.muted,
                           ),
                         ),
@@ -158,11 +158,11 @@ class _OmniDisclosureState extends State<OmniDisclosure>
                 const SizedBox(width: OmniSpace.sm),
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
-                  duration: OmniMotion.of(context, OmniMotion.slow),
+                  duration: OmniMotion.of(context, OmniMotion.expand),
                   curve: OmniMotion.curve,
                   child: Icon(
                     Symbols.expand_more_rounded,
-                    size: 24,
+                    size: OmniIconSize.standard,
                     color: palette.muted,
                   ),
                 ),
@@ -191,9 +191,9 @@ class _OmniDisclosureState extends State<OmniDisclosure>
             Divider(height: 1, thickness: 1, color: palette.line),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                nested ? 0 : OmniSpace.md,
+                nested ? 0 : OmniSpace.lg,
                 OmniSpace.xs,
-                nested ? 0 : OmniSpace.md,
+                nested ? 0 : OmniSpace.lg,
                 nested ? 0 : OmniSpace.sm,
               ),
               child: Column(
@@ -216,7 +216,7 @@ class _OmniDisclosureState extends State<OmniDisclosure>
     }
     final radius = BorderRadius.circular(OmniRadii.section);
     return Padding(
-      padding: w.margin,
+      padding: omniMarginOf(context, w, w.margin),
       child: Material(
         color: palette.card,
         shape: RoundedRectangleBorder(borderRadius: radius),

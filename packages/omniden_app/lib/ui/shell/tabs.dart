@@ -20,6 +20,8 @@ import '../add/add_sensor_page.dart';
 import '../boards/firmware_sheet.dart' show showFirmwareSheet;
 import '../fun/your_home_page.dart' show YourHomePage;
 import '../home/house_switcher.dart' show showHouses;
+import '../learn/learn_page.dart' show TrackPage;
+import '../learn/lesson_page.dart' show LessonPage, LessonSection;
 import '../make/make_screen.dart';
 import '../settings/agents_page.dart' show AgentsPage;
 import '../settings/alerts_page.dart' show AlertsPage;
@@ -33,6 +35,7 @@ import '../settings/rooms_page.dart' show RoomsPage;
 import '../settings/variables_page.dart' show VariablesPage;
 import '../settings/whats_new.dart' show AboutPage;
 import '../tags/tags_page.dart' show TagsPage;
+import '../settings/components_page.dart';
 import '../settings/developer_page.dart';
 import '../settings/security_page.dart' show SecurityPage;
 import '../settings/mqtt_page.dart' show MqttBrokersPage;
@@ -40,6 +43,7 @@ import '../settings/webhooks_page.dart' show WebhooksPage;
 import '../settings/places_page.dart' show PlacesPage;
 import '../settings/settings_screen.dart';
 import 'links.dart';
+import '../workbench/workbench_page.dart';
 
 /// What each tab shows and which pages links open. Screen builders change
 /// this file only: point a tab's [ShellTabSpec.root] at the new screen, and
@@ -151,8 +155,19 @@ Widget? shellPageFor(ShellLink link) => switch (link) {
     deviceId: id,
     stateKey: key,
   ),
-  SampleLink(:final id) => SampleRoute(id: id),
+  SampleLink(:final id, :final simulate, :final fullScreen) => SampleRoute(
+    id: id,
+    simulate: simulate,
+    fullScreen: fullScreen,
+  ),
   PinoutLink(:final board) => pinoutRoute(board),
+  BenchLink(:final id) => WorkbenchPage(id: id),
+  LessonLink(:final id, :final section, :final go) => LessonPage(
+    id: id,
+    section: section == null ? null : LessonSection.named(section),
+    go: go,
+  ),
+  TrackLink(:final id) => TrackPage(id: id),
 };
 
 /// The page of each [AppScreen].
@@ -175,6 +190,7 @@ Widget screenPageFor(AppScreen screen) => switch (screen) {
   AppScreen.hub => const HubPage(),
   AppScreen.about => const AboutPage(),
   AppScreen.agents => const AgentsPage(),
+  AppScreen.components => const ComponentsPage(),
   _ => makePageFor(screen)!,
 };
 

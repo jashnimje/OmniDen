@@ -45,7 +45,7 @@ class _UpdateCheckRowState extends ConsumerState<UpdateCheckRow> {
         key: const ValueKey('about-update'),
         icon: OmniIcons.openLink,
         title: 'Check for updates',
-        subtitle: 'Opens the releases page on GitHub',
+        subtitle: 'Opens the releases page',
         onTap: () => unawaited(
           launchUrl(releasesPage, mode: LaunchMode.externalApplication),
         ),
@@ -91,11 +91,11 @@ class _UpdateCheckRowState extends ConsumerState<UpdateCheckRow> {
 ) => switch (status) {
   UpdateIdle() => (
     title: 'Check for updates',
-    subtitle: 'Looks for a newer Omni Den on GitHub',
+    subtitle: 'Looks for a newer Omni Den online',
   ),
   UpdateChecking() => (
     title: 'Checking for updates',
-    subtitle: 'Asking GitHub for the newest release',
+    subtitle: 'Asking for the newest release',
   ),
   UpdateUpToDate(:final app, :final noRelease) => (
     title: noRelease ? 'You have the latest version' : 'Up to date',

@@ -195,7 +195,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Lessons are coming'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key('make-learn'),
+          matching: find.text('All lessons'),
+        ),
+        findsOneWidget,
+      );
       for (final row in [
         'tools-terminal',
         'tools-ble',
@@ -451,12 +457,14 @@ void main() {
     });
 
     testWidgets('does not move when its answer comes in', (tester) async {
+      // A board that answers keeps the hero it had while reading. One that
+      // does not answer is the problem shape, which is meant to stand out.
       final slow = _SlowDescribe()
         ..devices = [board]
         ..answers['board.describe'] = {
           'ok': true,
           'id': 'desk',
-          'live': false,
+          'live': true,
           'seenAt': '2026-11-08T12:50:00Z',
           'describe': describe,
         };
@@ -472,7 +480,7 @@ void main() {
       final before = tester.getTopLeft(_key('pin-button')).dy;
       slow.answer.complete();
       await tester.pumpAndSettle();
-      expect(_key('board-stale'), findsOneWidget);
+      expect(_key('board-answering'), findsOneWidget);
       expect(tester.getTopLeft(_key('pin-button')).dy, before);
     });
   });
@@ -496,6 +504,7 @@ void main() {
       const ReviewLink('evening'),
       const SampleLink('blink'),
       const PinoutLink('pico_w'),
+      const BenchLink('c1'),
     ];
     const actions = <ShellLink>[
       AddLink(),

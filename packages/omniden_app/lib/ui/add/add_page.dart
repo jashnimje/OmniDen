@@ -176,7 +176,7 @@ class _AddPageState extends ConsumerState<AddPage> {
         child: ListView(
           key: const ValueKey('add-page'),
           padding: padding,
-          children: [
+          children: omniFlow(context, [
             if (_looking)
               OmniBanner.info(
                 key: const ValueKey('add-looking'),
@@ -190,115 +190,124 @@ class _AddPageState extends ConsumerState<AddPage> {
                 actionLabel: 'Look again',
                 onAction: _discover,
               ),
-            OmniSectionHeader(
-              'Found nearby',
-              trailingText: find == null ? null : '${found.length}',
-            ),
-            if (find == null && _looking)
-              const OmniListSkeleton(rows: 3, label: 'Looking nearby')
-            else if (found.isEmpty)
-              OmniEmptyState(
-                key: const ValueKey('add-nothing'),
-                icon: OmniIcons.search,
-                title: _looking ? 'Still looking' : 'Nothing new found',
-                message: _looking
-                    ? null
-                    : 'Check it is switched on and on the same Wi-Fi as this '
-                          'phone, or add it by hand.',
-                compact: true,
-              )
-            else
-              for (final (i, f) in found.indexed)
-                OmniListRow(
-                  key: ValueKey('candidate-$i'),
-                  icon: _icon(f),
-                  title: '${f.candidate['name'] ?? f.driverName}',
-                  subtitle: [
-                    ?(f.candidate['host'] ?? f.candidate['stableId'])
-                        as String?,
-                    ?_needs(f.candidate),
-                  ].join(' · '),
-                  trailing:
-                      _adding == '${f.candidate['id'] ?? f.candidate['host']}'
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : FilledButton.tonal(
-                          key: ValueKey('candidate-add-$i'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(72, OmniSpace.target),
-                          ),
-                          onPressed: _adding == null ? () => _add(f) : null,
-                          child: const Text('Add'),
-                        ),
-                  onTap: _adding == null ? () => _add(f) : null,
-                ),
-            // Every WiZ light at once, named and in its rooms, beats typing
-            // each one's address.
-            if (_drivers.values.any((d) => d['importFrom'] == 'wiz'))
-              OmniListRow(
-                key: const ValueKey('add-from-wiz'),
-                icon: OmniIcons.light,
-                title: 'From the WiZ app',
-                subtitle:
-                    'Every WiZ light at once, with its name, room and key',
-                chevron: true,
-                onTap: () => openWizImport(context),
-              ),
-            const OmniSectionHeader('Add by hand'),
-            // The common kinds as big tiles, in plain words. Another phone
-            // has its own steps. Until the drivers are read the kinds wait
-            // as one skeleton, so none is inserted above another later.
-            if (!kindsReady)
-              const OmniListSkeleton(
-                key: ValueKey('add-kinds-loading'),
-                rows: 3,
-                label: 'Loading the kinds',
-              )
-            else
-              AddKindGrid(
-                tiles: [
-                  for (final k in addKinds)
-                    // A sensor wired to a board needs no driver of its own.
-                    if (k.id == 'phones' ||
-                        k.id == 'sensors' ||
-                        _drivers.values.any(k.has))
-                      AddKindTile(
-                        key: ValueKey(
-                          k.id == 'phones'
-                              ? 'add-another-phone'
-                              : 'manual-kind-${k.id}',
-                        ),
-                        icon: k.icon,
-                        title: k.title,
-                        onTap: () => switch (k.id) {
-                          'phones' => openAddPhone(context),
-                          'sensors' => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const AddSensorPage(),
+            OmniSection(
+              title: 'Found nearby',
+              count: find == null ? null : '${found.length}',
+              children: [
+                if (find == null && _looking)
+                  const OmniListSkeleton(rows: 3, label: 'Looking nearby')
+                else if (found.isEmpty)
+                  OmniEmptyState(
+                    key: const ValueKey('add-nothing'),
+                    icon: OmniIcons.search,
+                    title: _looking ? 'Still looking' : 'Nothing new found',
+                    message: _looking
+                        ? null
+                        : 'Check it is switched on and on the same Wi-Fi as this '
+                              'phone, or add it by hand.',
+                    compact: true,
+                  )
+                else
+                  OmniListGroup.collection(
+                    children: [
+                      for (final (i, f) in found.indexed)
+                        OmniListRow(
+                          key: ValueKey('candidate-$i'),
+                          icon: _icon(f),
+                          title: '${f.candidate['name'] ?? f.driverName}',
+                          subtitle: [
+                            ?(f.candidate['host'] ?? f.candidate['stableId'])
+                                as String?,
+                            ?_needs(f.candidate),
+                          ].join(' · '),
+                          // While it is added the button says so and keeps its size.
+                          trailing: FilledButton.tonal(
+                            key: ValueKey('candidate-add-$i'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(72, OmniTarget.min),
+                            ),
+                            onPressed: _adding == null ? () => _add(f) : null,
+                            child: Text(
+                              _adding ==
+                                      '${f.candidate['id'] ?? f.candidate['host']}'
+                                  ? 'Adding'
+                                  : 'Add',
                             ),
                           ),
-                          _ => _byHand(kind: k.id),
-                        },
-                      ),
-                  if (features.nfc)
-                    AddKindTile(
-                      key: const ValueKey('manual-tag'),
-                      icon: OmniIcons.tag,
-                      title: 'NFC tag',
-                      onTap: () => showAddTagSheet(context),
-                    ),
-                  AddKindTile(
-                    key: const ValueKey('manual-place'),
-                    icon: OmniIcons.place,
-                    title: 'A place',
-                    onTap: () =>
-                        _byHand(driver: '${place?['driver'] ?? 'place'}'),
+                          onTap: _adding == null ? () => _add(f) : null,
+                        ),
+                    ],
                   ),
-                ],
-              ),
-            const SizedBox(height: OmniSpace.md),
+                // Every WiZ light at once, named and in its rooms, beats typing
+                // each one's address.
+                if (_drivers.values.any((d) => d['importFrom'] == 'wiz'))
+                  OmniListRow(
+                    key: const ValueKey('add-from-wiz'),
+                    icon: OmniIcons.light,
+                    title: 'From the WiZ app',
+                    subtitle:
+                        'Every WiZ light at once, with its name, room and key',
+                    chevron: true,
+                    onTap: () => openWizImport(context),
+                  ),
+              ],
+            ),
+            OmniSection(
+              title: 'Add by hand',
+              children: [
+                // The common kinds as big tiles, in plain words. Another phone
+                // has its own steps. Until the drivers are read the kinds wait
+                // as one skeleton, so none is inserted above another later.
+                if (!kindsReady)
+                  const OmniListSkeleton(
+                    key: ValueKey('add-kinds-loading'),
+                    rows: 3,
+                    label: 'Loading the kinds',
+                  )
+                else
+                  AddKindGrid(
+                    tiles: [
+                      for (final k in addKinds)
+                        // A sensor wired to a board needs no driver of its own.
+                        if (k.id == 'phones' ||
+                            k.id == 'sensors' ||
+                            _drivers.values.any(k.has))
+                          AddKindTile(
+                            key: ValueKey(
+                              k.id == 'phones'
+                                  ? 'add-another-phone'
+                                  : 'manual-kind-${k.id}',
+                            ),
+                            icon: k.icon,
+                            title: k.title,
+                            onTap: () => switch (k.id) {
+                              'phones' => openAddPhone(context),
+                              'sensors' => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AddSensorPage(),
+                                ),
+                              ),
+                              _ => _byHand(kind: k.id),
+                            },
+                          ),
+                      if (features.nfc)
+                        AddKindTile(
+                          key: const ValueKey('manual-tag'),
+                          icon: OmniIcons.tag,
+                          title: 'NFC tag',
+                          onTap: () => showAddTagSheet(context),
+                        ),
+                      AddKindTile(
+                        key: const ValueKey('manual-place'),
+                        icon: OmniIcons.place,
+                        title: 'A place',
+                        onTap: () =>
+                            _byHand(driver: '${place?['driver'] ?? 'place'}'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
             if (known.isNotEmpty)
               OmniDisclosure(
                 key: const ValueKey('add-known'),
@@ -308,19 +317,22 @@ class _AddPageState extends ConsumerState<AddPage> {
                     ? '1 found that you have'
                     : '${known.length} found that you have',
                 children: [
-                  for (final (i, f) in known.indexed)
-                    Opacity(
-                      opacity: 0.6,
-                      child: OmniListRow(
-                        key: ValueKey('known-$i'),
-                        icon: _icon(f),
-                        title: _knownName('${f.candidate['knownAs']}'),
-                        subtitle: '${f.candidate['host'] ?? ''}',
-                        value: 'added',
-                        valueColor: OmniPalette.of(context).muted,
-                        divider: i < known.length - 1,
-                      ),
-                    ),
+                  OmniListGroup.collection(
+                    children: [
+                      for (final (i, f) in known.indexed)
+                        Opacity(
+                          opacity: 0.6,
+                          child: OmniListRow(
+                            key: ValueKey('known-$i'),
+                            icon: _icon(f),
+                            title: _knownName('${f.candidate['knownAs']}'),
+                            subtitle: '${f.candidate['host'] ?? ''}',
+                            value: 'added',
+                            valueColor: OmniPalette.of(context).muted,
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             OmniDisclosure(
@@ -331,49 +343,51 @@ class _AddPageState extends ConsumerState<AddPage> {
                   ? 'Weather, small boards, every kind'
                   : 'Weather, every kind',
               children: [
-                const AddWeatherRow(),
-                if (features.usbBoards) ...[
-                  OmniListRow(
-                    key: const ValueKey('manual-usb-board'),
-                    icon: OmniIcons.board,
-                    title: 'Plug in a board',
-                    subtitle: 'ESP32, ESP8266, Pico W or Uno, plugged into this phone',
-                    chevron: true,
-                    onTap: () => showUsbBoardSheet(context),
-                  ),
-                  OmniListRow(
-                    key: const ValueKey('manual-firmware'),
-                    icon: OmniIcons.developer,
-                    title: 'Put the Omni Den program on a board',
-                    subtitle:
-                        'A board runs one small program, called firmware. '
-                        'Install Omni Den\'s, or your own, over USB',
-                    subtitleLines: 2,
-                    chevron: true,
-                    onTap: () => showFirmwareSheet(context),
-                  ),
-                ],
-                OmniListRow(
-                  key: const ValueKey('add-by-driver'),
-                  icon: OmniIcons.more,
-                  title: 'More kinds',
-                  subtitle: others.isEmpty
-                      ? 'Every kind, by its full name'
-                      : '${others.take(4).join(', ')}…',
-                  chevron: true,
-                  divider: false,
-                  onTap: _byHand,
+                OmniListGroup.collection(
+                  children: [
+                    const AddWeatherRow(),
+                    if (features.usbBoards) ...[
+                      OmniListRow(
+                        key: const ValueKey('manual-usb-board'),
+                        icon: OmniIcons.board,
+                        title: 'Plug in a board',
+                        subtitle: 'ESP32, ESP8266, Pico W or Uno, plugged into this phone',
+                        chevron: true,
+                        onTap: () => showUsbBoardSheet(context),
+                      ),
+                      OmniListRow(
+                        key: const ValueKey('manual-firmware'),
+                        icon: OmniIcons.developer,
+                        title: 'Put the Omni Den program on a board',
+                        subtitle:
+                            'A board runs one small program, called firmware. '
+                            'Install Omni Den\'s, or your own, over USB',
+                        chevron: true,
+                        onTap: () => showFirmwareSheet(context),
+                      ),
+                    ],
+                    OmniListRow(
+                      key: const ValueKey('add-by-driver'),
+                      icon: OmniIcons.more,
+                      title: 'More kinds',
+                      subtitle: others.isEmpty
+                          ? 'Every kind, by its full name'
+                          : '${others.take(4).join(', ')}…',
+                      chevron: true,
+                      onTap: _byHand,
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ]),
         ),
       ),
     );
   }
 }
 
-/// The kinds to add by hand as big tiles, two across, one across from
+/// The kinds to add by hand as compact tiles, two across, one across from
 /// 130% text so a name never wraps into a sliver.
 class AddKindGrid extends StatelessWidget {
   const AddKindGrid({super.key, required this.tiles});
@@ -387,31 +401,31 @@ class AddKindGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < tiles.length; i += columns)
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.md),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var c = 0; c < columns; c++) ...[
-                    if (c > 0) const SizedBox(width: OmniSpace.md),
-                    Expanded(
-                      child: i + c < tiles.length
-                          ? tiles[i + c]
-                          : const SizedBox(),
-                    ),
-                  ],
+        for (var i = 0; i < tiles.length; i += columns) ...[
+          if (i > 0) SizedBox(height: OmniGap.grid(context)),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var c = 0; c < columns; c++) ...[
+                  if (c > 0) SizedBox(width: OmniGap.grid(context)),
+                  Expanded(
+                    child: i + c < tiles.length
+                        ? tiles[i + c]
+                        : const SizedBox(),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
+        ],
       ],
     );
   }
 }
 
-/// One big kind tile: an icon and a plain name, and a tap opens its steps.
+/// One kind tile, 72 dp: an icon box beside a plain name, and a tap opens
+/// its steps.
 class AddKindTile extends StatelessWidget {
   const AddKindTile({
     super.key,
@@ -438,22 +452,19 @@ class AddKindTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 104),
-            child: Padding(
-              padding: const EdgeInsets.all(OmniSpace.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  OmniIconBox(icon: icon, size: 40),
-                  const SizedBox(height: OmniSpace.md),
-                  Text(
+          child: Padding(
+            padding: OmniInset.card,
+            child: Row(
+              children: [
+                OmniIconBox(icon: icon, size: OmniIconSize.box),
+                const SizedBox(width: OmniGap.item),
+                Expanded(
+                  child: Text(
                     title,
                     style: OmniText.bodyStrong.copyWith(color: palette.text),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

@@ -197,7 +197,6 @@ Future<CompareCondition?> messageConditionForm(
             ),
         ],
       ),
-      const SizedBox(height: OmniSpace.sm),
       OmniSegmented<String>(
         key: const ValueKey('msg-op'),
         segments: [
@@ -208,7 +207,6 @@ Future<CompareCondition?> messageConditionForm(
         selected: op,
         onChanged: (v) => setState(() => op = v),
       ),
-      const SizedBox(height: OmniSpace.sm),
       LabelledField(
         key: const ValueKey('msg-value'),
         label: 'Value',
@@ -379,7 +377,7 @@ Future<MqttTrigger?> mqttTriggerForm(
       ChoiceRow(
         key: const ValueKey('mqtt-match-value'),
         title: 'A value inside it',
-        subtitle: 'for a message of named values',
+        subtitle: 'For a message of named values',
         selected: match == _MessageMatch.value,
         onTap: () => setState(() => match = _MessageMatch.value),
       ),
@@ -483,23 +481,27 @@ Future<PublishStep?> publishForm(
         !broker.ready ? 'Add a broker first' : 'Type a topic, without + or #',
     build: (context, setState) => [
       ...broker.rows(setState),
-      TokenField(
-        key: const ValueKey('publish-topic'),
-        id: 'publish-topic',
-        label: 'Topic',
-        hint: 'home/hall/light/set',
-        controller: topic,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('publish-topic'),
+          id: 'publish-topic',
+          label: 'Topic',
+          hint: 'home/hall/light/set',
+          controller: topic,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
-      TokenField(
-        key: const ValueKey('publish-payload'),
-        id: 'publish-payload',
-        label: 'Message (optional)',
-        hint: 'ON',
-        controller: payload,
-        source: tokens,
-        onChanged: (_) => setState(() {}),
+      OmniBlock.field(
+        child: TokenField(
+          key: const ValueKey('publish-payload'),
+          id: 'publish-payload',
+          label: 'Message (optional)',
+          hint: 'ON',
+          controller: payload,
+          source: tokens,
+          onChanged: (_) => setState(() {}),
+        ),
       ),
       OmniListRow(
         key: const ValueKey('publish-retain'),

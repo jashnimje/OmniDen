@@ -14,6 +14,7 @@ import '../design/design.dart';
 import '../devices/open_device.dart' show DeviceRoute;
 import '../help/setting_help.dart' show settingHelpLine;
 import 'pair_sheet.dart' show pairFailureText;
+import 'pairing_code_field.dart';
 import 'room_field.dart';
 
 /// How long the engine waits at the device for a pairing to be accepted
@@ -144,6 +145,10 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
   var _waited = Duration.zero;
   var _autoPaired = false;
 
+  /// The TV shows a code and waits for it to be typed.
+  var _needsCode = false;
+  final _code = TextEditingController();
+
   EngineApi get _api => EngineApi(ref.read(engineClientProvider));
 
   @override
@@ -160,6 +165,7 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
   void dispose() {
     _tick?.cancel();
     _name.dispose();
+    _code.dispose();
     _clearFields();
     super.dispose();
   }
@@ -227,11 +233,30 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
       final paired = await _api.pairDevice(widget.id);
       if (paired.failure case final f?) return Reply.failed(f);
       _note = paired.value?.message;
+      if (paired.value?.needsCode == true) {
+        _needsCode = true;
+        _code.clear();
+        return Reply.ok(_step!);
+      }
       return await _api.nextStep(widget.id, paired: true);
     } finally {
       _tick?.cancel();
       _tick = null;
     }
+  }
+
+  /// Sends the code the TV shows. A wrong code keeps the box up so it can
+  /// be typed again.
+  Future<Reply<NextStep>> _sendCode() async {
+    final paired = await _api.pairDevice(
+      widget.id,
+      code: _code.text.trim().toUpperCase(),
+    );
+    if (paired.failure case final f?) return Reply.failed(f);
+    _needsCode = false;
+    _code.clear();
+    _note = paired.value?.message;
+    return _api.nextStep(widget.id, paired: true);
   }
 
   /// Stores each secret typed, then asks for the next step. The fields are
@@ -396,28 +421,16 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
             key: const ValueKey('setup-step'),
             style: OmniText.captionOf(context),
           ),
-          const SizedBox(height: OmniSpace.md),
           ..._stepBody(step),
         ],
         if (_note != null && step?.kind != NextKind.pair)
-          Padding(
-            padding: const EdgeInsets.only(top: OmniSpace.sm),
-            child: Text(
-              _note!,
-              key: const ValueKey('setup-note'),
-              style: OmniText.captionOf(context),
-            ),
-          ),
+          OmniBanner.info(_note!, key: const ValueKey('setup-note')),
         if (_busy && step?.kind != NextKind.pair)
-          const Padding(
-            padding: EdgeInsets.only(top: OmniSpace.sm),
+          const OmniBlock.item(
             child: OmniProgressBar(height: 2, semanticLabel: 'Working'),
           ),
         // The last step puts these above its optional keys.
-        if (step?.kind != NextKind.done) ...[
-          const SizedBox(height: OmniSpace.lg),
-          ..._nameAndRoom(),
-        ],
+        if (step?.kind != NextKind.done) ..._nameAndRoom(),
       ],
     );
   }
@@ -426,6 +439,11 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
   /// tests, and what it does (null while it cannot go on).
   (String, Key, VoidCallback?) _primary(NextStep? step) => switch (step?.kind) {
     null => ('Next', const ValueKey('step-primary'), null),
+    NextKind.pair when _needsCode => (
+      _busy ? 'Pairing' : 'Pair',
+      const ValueKey('setup-pair-code'),
+      _busy || !isPairingCode(_code.text) ? null : () => _run(_sendCode),
+    ),
     NextKind.pair => (
       _busy
           ? 'Waiting'
@@ -466,21 +484,21 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
   };
 
   List<Widget> _nameAndRoom() => [
-    TextField(
-      key: const ValueKey('setup-name'),
+    OmniTextField(
+      label: 'Name',
+      fieldKey: const ValueKey('setup-name'),
       controller: _name,
       onTap: _name.firstTap,
       textCapitalization: TextCapitalization.sentences,
-      decoration: const InputDecoration(labelText: 'Name'),
       onChanged: (_) => setState(() {}),
     ),
-    if (!_presence) ...[
-      const SizedBox(height: OmniSpace.sm),
-      RoomField(
-        value: _room ?? DeviceView(_device ?? {}).roomId ?? '',
-        onChanged: (r) => setState(() => _room = r),
+    if (!_presence)
+      OmniBlock.field(
+        child: RoomField(
+          value: _room ?? DeviceView(_device ?? {}).roomId ?? '',
+          onChanged: (r) => setState(() => _room = r),
+        ),
       ),
-    ],
   ];
 
   static String _stepName(NextStep step) => switch (step.kind) {
@@ -493,38 +511,33 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
 
   Widget _keyField(StepKey k, {bool secret = false}) {
     final shown = _shown.contains(k.key);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-      child: TextField(
-        key: ValueKey('setup-field-${k.key}'),
-        controller: _field(k.key),
-        obscureText: secret && !shown,
-        autocorrect: !secret,
-        enableSuggestions: !secret,
-        keyboardType: secret ? TextInputType.visiblePassword : null,
-        decoration: InputDecoration(
-          labelText: k.optional && !k.label.contains('(optional)')
-              ? '${k.label} (optional)'
-              : k.label,
-          helper: settingHelpLine(
-            settingKey: k.key,
-            label: k.label,
-            help: _step?.help[k.key],
-          ),
-          suffixIcon: secret
-              ? OmniIconAction(
-                  icon: shown
-                      ? Symbols.visibility_off_rounded
-                      : Symbols.visibility_rounded,
-                  label: shown ? 'Hide ${k.label}' : 'Show ${k.label}',
-                  onPressed: () => setState(
-                    () => shown ? _shown.remove(k.key) : _shown.add(k.key),
-                  ),
-                )
-              : null,
-        ),
-        onChanged: (_) => setState(() {}),
+    return OmniTextField(
+      label: k.optional && !k.label.contains('(optional)')
+          ? '${k.label} (optional)'
+          : k.label,
+      fieldKey: ValueKey('setup-field-${k.key}'),
+      controller: _field(k.key),
+      kind: secret && !shown ? OmniFieldKind.secret : OmniFieldKind.text,
+      autocorrect: !secret,
+      enableSuggestions: !secret,
+      keyboardType: secret ? TextInputType.visiblePassword : null,
+      helperLine: settingHelpLine(
+        settingKey: k.key,
+        label: k.label,
+        help: _step?.help[k.key],
       ),
+      action: secret
+          ? OmniIconAction(
+              icon: shown
+                  ? Symbols.visibility_off_rounded
+                  : Symbols.visibility_rounded,
+              label: shown ? 'Hide ${k.label}' : 'Show ${k.label}',
+              onPressed: () => setState(
+                () => shown ? _shown.remove(k.key) : _shown.add(k.key),
+              ),
+            )
+          : null,
+      onChanged: (_) => setState(() {}),
     );
   }
 
@@ -541,27 +554,23 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
       for (final k in step.keys) _keyField(k, secret: true),
       for (final k in step.keys)
         for (final other in step.sameAs[k.key] ?? const [])
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-            child: OmniButton.ghost(
-              key: ValueKey('setup-same-${k.key}-${other.id}'),
-              label: 'Use the same ${k.label} as ${other.name}',
-              onPressed: _busy
-                  ? null
-                  : () => _run(() async {
-                      final copied = await _api.copySecret(
-                        widget.id,
-                        k.key,
-                        other.id,
-                      );
-                      final failed = copied.failure;
-                      return failed != null
-                          ? Reply<NextStep>.failed(failed)
-                          : _api.nextStep(widget.id);
-                    }),
-            ),
+          OmniButton.ghost(
+            key: ValueKey('setup-same-${k.key}-${other.id}'),
+            label: 'Use the same ${k.label} as ${other.name}',
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                    final copied = await _api.copySecret(
+                      widget.id,
+                      k.key,
+                      other.id,
+                    );
+                    final failed = copied.failure;
+                    return failed != null
+                        ? Reply<NextStep>.failed(failed)
+                        : _api.nextStep(widget.id);
+                  }),
           ),
-      const SizedBox(height: OmniSpace.xs),
       Text(
         'Kept in the phone\'s secret store, never in settings or logs.',
         style: OmniText.captionOf(context),
@@ -620,17 +629,20 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
         ].join(' '),
         tone: _offline ? HeroTone.plain : HeroTone.accent,
       ),
-      const SizedBox(height: OmniSpace.sm),
       ..._nameAndRoom(),
-      if (step.optional.isNotEmpty) ...[
-        const OmniSectionHeader('Optional'),
-        Text(
-          'Fill in any it needs. These can wait. Finish saves what you type.',
-          style: OmniText.captionOf(context),
+      if (step.optional.isNotEmpty)
+        OmniSection(
+          title: 'Optional',
+          children: [
+            Text(
+              'Fill in any it needs. These can wait. Finish saves what you '
+              'type.',
+              style: OmniText.captionOf(context),
+            ),
+            for (final k in step.optional)
+              _keyField(k, secret: k.step == 'secret'),
+          ],
         ),
-        const SizedBox(height: OmniSpace.sm),
-        for (final k in step.optional) _keyField(k, secret: k.step == 'secret'),
-      ],
     ],
   };
 
@@ -654,10 +666,24 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
             : step.method == 'hue_bridge'
             ? 'Press the button on the bridge'
             : 'Pair ${widget.name}',
-        subtitle: step.instruction ?? 'Get ${widget.name} ready to pair.',
+        subtitle: _needsCode
+            ? 'Type the code $waitingFor shows'
+            : step.instruction ?? 'Get ${widget.name} ready to pair.',
       ),
-      if (_busy) ...[
-        const SizedBox(height: OmniSpace.md),
+      if (_needsCode)
+        OmniBlock.field(
+          child: PairingCodeField(
+            controller: _code,
+            tvName: waitingFor,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (!_busy && isPairingCode(_code.text)) {
+                unawaited(_run(_sendCode));
+              }
+            },
+          ),
+        ),
+      if (_busy)
         OmniCard(
           key: const ValueKey('setup-waiting'),
           child: Column(
@@ -670,7 +696,7 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
                 textAlign: TextAlign.center,
                 style: OmniText.captionOf(context),
               ),
-              const SizedBox(height: OmniSpace.xs),
+              const SizedBox(height: OmniGap.text),
               OmniProgressBar(
                 value: (_waited.inSeconds / pairingWait.inSeconds).clamp(0, 1),
                 semanticLabel: 'Waiting for $waitingFor',
@@ -678,42 +704,46 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
             ],
           ),
         ),
-      ],
-      const SizedBox(height: OmniSpace.sm),
       OmniButton.ghost(
         key: const ValueKey('setup-help'),
-        label: _tv ? 'The TV shows nothing' : 'Nothing happens',
-        onPressed: () => SheetTemplate.show<void>(
-          context,
-          builder: (context) => SheetTemplate(
-            title: _tv ? 'The TV shows nothing' : 'Nothing happens',
-            primaryLabel: 'Try again',
-            onPrimary: _busy
-                ? null
-                : () {
-                    Navigator.of(context).pop();
-                    unawaited(_run(_pair));
-                  },
-            children: (context) => [
-              Text(
-                _tv
-                    ? 'Check the TV is on, awake and on the same Wi-Fi as this '
-                          'phone. The TV asks only once debugging is on:\n'
-                          '1. On the TV open Settings, then System (or Device '
-                          'preferences), then About.\n'
-                          '2. Select Build (Android TV OS build) 7 times, until '
-                          'it says you are a developer.\n'
-                          '3. Go back, open Developer options, and turn on USB '
-                          'debugging and Network debugging (on some TVs, ADB '
-                          'debugging).\n'
-                          '4. Try again here, and choose Allow on the TV.'
-                    : 'Check $waitingFor is switched on and on the same Wi-Fi '
-                          'as this phone, then try again.',
-                style: OmniText.body,
+        label: _needsCode
+            ? 'Show a new code'
+            : _tv
+            ? 'The TV shows nothing'
+            : 'Nothing happens',
+        onPressed: _needsCode
+            ? (_busy ? null : () => unawaited(_run(_pair)))
+            : () => SheetTemplate.show<void>(
+                context,
+                builder: (context) => SheetTemplate(
+                  title: _tv ? 'The TV shows nothing' : 'Nothing happens',
+                  primaryLabel: 'Try again',
+                  onPrimary: _busy
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          unawaited(_run(_pair));
+                        },
+                  children: (context) => [
+                    Text(
+                      _tv
+                          ? 'Check the TV is on, awake and on the same Wi-Fi as this '
+                                'phone. The TV asks only once debugging is on:\n'
+                                '1. On the TV open Settings, then System (or Device '
+                                'preferences), then About.\n'
+                                '2. Select Build (Android TV OS build) 7 times, until '
+                                'it says you are a developer.\n'
+                                '3. Go back, open Developer options, and turn on USB '
+                                'debugging and Network debugging (on some TVs, ADB '
+                                'debugging).\n'
+                                '4. Try again here, and choose Allow on the TV.'
+                          : 'Check $waitingFor is switched on and on the same Wi-Fi '
+                                'as this phone, then try again.',
+                      style: OmniText.body,
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
       ),
     ];
   }

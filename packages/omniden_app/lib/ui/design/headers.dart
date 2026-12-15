@@ -3,11 +3,17 @@ import 'package:flutter/services.dart';
 
 import 'buttons.dart';
 import 'icons.dart';
+import 'layout.dart' show OmniContentWidth, OmniPageWidth, OmniPlaced;
 import 'tokens.dart';
 
 /// A section heading in 18: the title on the left, and on the right an
 /// accent action ("Edit", "All", "＋ Add pin") or a muted [trailingText]
-/// (a count).
+/// (a count). Its words share the left edge of the content, and the
+/// action's words end on the content's right edge.
+///
+/// Placed by a template or an [OmniSection], it is a 48 dp row with its
+/// words at the bottom, with or without an action, and the layout puts
+/// the gaps around it. Placed by hand it keeps its own padding.
 class OmniSectionHeader extends StatelessWidget {
   const OmniSectionHeader(
     this.title, {
@@ -22,58 +28,79 @@ class OmniSectionHeader extends StatelessWidget {
   final VoidCallback? onAction;
   final String? trailingText;
 
+  /// The room above a placed header's words in its 48 dp row, which the
+  /// layout takes off the section gap.
+  static double topSlack(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context)
+        .scale(OmniText.heading.fontSize! * OmniText.heading.height!);
+    return (OmniTarget.min - line).clamp(0, OmniTarget.min);
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasAction = actionLabel != null;
-    return Padding(
-      // The 48 dp action button is taller than the text, so it takes the
-      // vertical padding instead of pushing the next section down.
-      padding: hasAction
-          ? const EdgeInsetsDirectional.only(start: 2)
-          : const EdgeInsetsDirectional.fromSTEB(
-              2,
-              OmniSpace.md,
-              2,
-              OmniSpace.sm,
-            ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: OmniText.section.copyWith(
-                  color: OmniPalette.of(context).text,
-                ),
-              ),
+    final placed = OmniPlaced.isPlaced(context, this);
+    final palette = OmniPalette.of(context);
+    final row = Row(
+      crossAxisAlignment: placed
+          ? CrossAxisAlignment.baseline
+          : CrossAxisAlignment.center,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: OmniText.heading.copyWith(color: palette.text),
             ),
           ),
-          if (trailingText != null)
-            Text(
-              trailingText!,
-              // A count, not a link: muted, so only real actions use the
-              // accent.
-              style: OmniText.caption.copyWith(
-                color: OmniPalette.of(context).muted,
+        ),
+        if (trailingText != null)
+          Text(
+            trailingText!,
+            // A count, not a link: muted, so only real actions use the
+            // accent.
+            style: OmniText.bodyMedium.tabular.copyWith(
+              color: palette.muted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        if (hasAction)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: palette.accent,
+              minimumSize: const Size(OmniTarget.min, OmniTarget.min),
+              // The words end on the content's edge; the target grows
+              // inward (and, placed, upward).
+              padding: const EdgeInsetsDirectional.only(start: OmniSpace.sm),
+              alignment: placed
+                  ? AlignmentDirectional.bottomEnd
+                  : AlignmentDirectional.centerEnd,
+              textStyle: OmniText.label.copyWith(
                 fontWeight: FontWeight.w500,
-                fontFeatures: const [FontFeature.tabularFigures()],
+                fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
               ),
             ),
-          if (hasAction)
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(
-                foregroundColor: OmniPalette.of(context).accent,
-                minimumSize: const Size(OmniSpace.target, OmniSpace.target),
-                padding: const EdgeInsets.symmetric(horizontal: OmniSpace.sm),
-                textStyle: OmniText.label.copyWith(fontWeight: FontWeight.w500),
-              ),
-              child: Text(actionLabel!),
-            ),
-        ],
-      ),
+            child: Text(actionLabel!),
+          ),
+      ],
+    );
+    if (placed) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: OmniTarget.min),
+        child: Align(alignment: AlignmentDirectional.bottomStart, child: row),
+      );
+    }
+    // Placed by hand: the 48 dp action button is taller than the text, so
+    // it takes the vertical padding instead of pushing the next section
+    // down.
+    return Padding(
+      padding: hasAction
+          ? EdgeInsets.zero
+          : const EdgeInsets.only(top: OmniSpace.md, bottom: OmniSpace.sm),
+      child: row,
     );
   }
 }
@@ -107,38 +134,33 @@ class OmniScreenTitle extends StatelessWidget {
       // Shows only over the last quarter of the scroll, once the hero's
       // own title has gone under the bar.
       final shown = ((t - 0.75) / 0.25).clamp(0.0, 1.0);
-      return Padding(
-        padding: const EdgeInsetsDirectional.only(start: 2),
-        child: Row(
-          children: [
-            Expanded(
-              child: shown == 0
-                  ? const SizedBox(height: OmniSpace.target)
-                  : ExcludeSemantics(
-                      child: Opacity(
-                        opacity: shown,
-                        // Two lines, so a long greeting at large text
-                        // wraps rather than cutting off mid-word.
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: OmniText.screenTitle,
-                        ),
+      return Row(
+        children: [
+          Expanded(
+            child: shown == 0
+                ? const SizedBox(height: OmniTarget.min)
+                : ExcludeSemantics(
+                    child: Opacity(
+                      opacity: shown,
+                      // Two lines, so a long greeting at large text
+                      // wraps rather than cutting off mid-word.
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: OmniText.title,
                       ),
                     ),
-            ),
-            ...actions,
-          ],
-        ),
+                  ),
+          ),
+          ...actions,
+        ],
       );
     }
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        2,
-        OmniSpace.sm * (1 - t) + 2,
-        0,
-        2,
+      padding: EdgeInsetsDirectional.only(
+        top: OmniSpace.sm * (1 - t) + 2,
+        bottom: 2,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,11 +175,7 @@ class OmniScreenTitle extends StatelessWidget {
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle.lerp(
-                      OmniText.largeTitle,
-                      OmniText.screenTitle,
-                      t,
-                    ),
+                    style: TextStyle.lerp(OmniText.headline, OmniText.title, t),
                   ),
                 ),
               ),
@@ -253,12 +271,17 @@ class OmniPage extends StatelessWidget {
     this.close = false,
     this.padded = true,
     this.large = true,
+    this.width = OmniContentWidth.full,
   });
 
   final String title;
   final Widget body;
   final List<Widget> actions;
   final Widget? floatingActionButton;
+
+  /// How wide the page grows on a wide window. The templates pass
+  /// [OmniContentWidth.reading]; a tool keeps the whole window.
+  final OmniContentWidth width;
 
   /// Pinned under the body (Test run and Save, a selection bar).
   final Widget? bottom;
@@ -283,31 +306,37 @@ class OmniPage extends StatelessWidget {
       child: Scaffold(
         floatingActionButton: floatingActionButton,
         body: SafeArea(
-          child: _CollapseOnScroll(
-            builder: (context, collapse) => _PageBar(
-              title: title,
-              leading: leading,
-              actions: actions,
-              collapse: large ? collapse : 1,
-            ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: padded
-                      ? Padding(padding: OmniSpace.screenPadding, child: body)
-                      : body,
-                ),
-                if (bottom != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      OmniSpace.screen,
-                      OmniSpace.sm,
-                      OmniSpace.screen,
-                      OmniSpace.md,
-                    ),
-                    child: bottom,
+          child: OmniPageWidth(
+            width: width,
+            child: _CollapseOnScroll(
+              builder: (context, collapse) => _PageBar(
+                title: title,
+                leading: leading,
+                actions: actions,
+                collapse: large ? collapse : 1,
+              ),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: padded
+                        ? Padding(
+                            padding: OmniInset.pagePadding(context),
+                            child: body,
+                          )
+                        : body,
                   ),
-              ],
+                  if (bottom != null)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        OmniInset.page(context),
+                        OmniSpace.sm,
+                        OmniInset.page(context),
+                        OmniSpace.md,
+                      ),
+                      child: bottom,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -335,15 +364,19 @@ class _PageBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = collapse.clamp(0.0, 1.0);
     final scaler = MediaQuery.textScalerOf(context);
-    final style = TextStyle.lerp(OmniText.largeTitle, OmniText.pageTitle, t)!;
-    final small = scaler.scale(OmniText.pageTitle.fontSize!) * 1.3;
-    final big = scaler.scale(OmniText.largeTitle.fontSize!) * 1.3;
+    final style = TextStyle.lerp(OmniText.headline, OmniText.title, t)!;
+    final small = scaler.scale(OmniText.title.fontSize!) * 1.3;
+    final big = scaler.scale(OmniText.headline.fontSize!) * 1.3;
     final bar = small + OmniSpace.lg > 56 ? small + OmniSpace.lg : 56.0;
     final height = bar + (big + OmniSpace.sm) * (1 - t);
     return SizedBox(
       height: height,
       child: CustomMultiChildLayout(
-        delegate: _PageBarLayout(collapse: t, bar: bar),
+        delegate: _PageBarLayout(
+          collapse: t,
+          bar: bar,
+          margin: OmniInset.page(context),
+        ),
         children: [
           if (leading != null) LayoutId(id: _Slot.leading, child: leading!),
           LayoutId(
@@ -360,12 +393,7 @@ class _PageBar extends StatelessWidget {
             id: _Slot.title,
             child: Semantics(
               header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style,
-              ),
+              child: _FitTitle(title, style: style),
             ),
           ),
         ],
@@ -374,13 +402,72 @@ class _PageBar extends StatelessWidget {
   }
 }
 
+/// A page title on one line that shrinks to fit, down to the body size,
+/// and past that wraps to a second line before it is cut short: "Read a
+/// button with debounce" and "Drive a buzzer through a transistor" read
+/// whole on a phone.
+class _FitTitle extends StatelessWidget {
+  const _FitTitle(this.title, {required this.style});
+
+  final String title;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      var fitted = style;
+      var lines = 1;
+      // Measured in the face the Text will use, from the theme.
+      final full = DefaultTextStyle.of(context).style.merge(style);
+      final size = style.fontSize ?? OmniText.headline.fontSize!;
+      // Open, the large title shrinks to the bar title's size. In the bar
+      // it shrinks to the body size, where two lines still fit its height.
+      final inBar = size <= OmniText.title.fontSize!;
+      final smallest = inBar
+          ? OmniText.body.fontSize!
+          : OmniText.title.fontSize!;
+      if (box.maxWidth.isFinite && size > smallest) {
+        final painter = TextPainter(
+          text: TextSpan(text: title, style: full),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final width = painter.width;
+        painter.dispose();
+        if (width > box.maxWidth) {
+          final scaled = size * box.maxWidth / width;
+          if (inBar && scaled < smallest) lines = 2;
+          fitted = style.copyWith(
+            fontSize: scaled < smallest ? smallest : scaled.floorToDouble(),
+            height: lines == 2 ? 1.2 : null,
+          );
+        }
+      }
+      return Text(
+        title,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        style: fitted,
+      );
+    },
+  );
+}
+
 enum _Slot { leading, actions, title }
 
 class _PageBarLayout extends MultiChildLayoutDelegate {
-  _PageBarLayout({required this.collapse, required this.bar});
+  _PageBarLayout({
+    required this.collapse,
+    required this.bar,
+    required this.margin,
+  });
 
   final double collapse;
   final double bar;
+
+  /// The page margin, where the open title starts.
+  final double margin;
 
   @override
   void performLayout(Size size) {
@@ -396,11 +483,8 @@ class _PageBarLayout extends MultiChildLayoutDelegate {
       Offset(size.width - actions.width, (bar - actions.height) / 2),
     );
     double lerp(double a, double b) => a + (b - a) * collapse;
-    final left = lerp(
-      OmniSpace.screen + 2,
-      leadingWidth == 0 ? OmniSpace.screen + 2 : leadingWidth,
-    );
-    final right = lerp(OmniSpace.screen, actions.width + OmniSpace.xs);
+    final left = lerp(margin, leadingWidth == 0 ? margin : leadingWidth);
+    final right = lerp(margin, actions.width + OmniSpace.xs);
     final title = layoutChild(
       _Slot.title,
       BoxConstraints(
@@ -413,7 +497,7 @@ class _PageBarLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_PageBarLayout old) =>
-      old.collapse != collapse || old.bar != bar;
+      old.collapse != collapse || old.bar != bar || old.margin != margin;
 }
 
 /// The root screen of a tab: edge to edge under the status bar, the
@@ -431,6 +515,7 @@ class OmniTabPage extends StatelessWidget {
     this.heroTitle = false,
     this.house,
     this.filters,
+    this.width = OmniContentWidth.full,
   });
 
   final String title;
@@ -438,6 +523,9 @@ class OmniTabPage extends StatelessWidget {
   final List<Widget> actions;
   final Widget body;
   final bool padded;
+
+  /// How wide the tab grows on a wide window.
+  final OmniContentWidth width;
 
   /// The house chip under the title, on the tabs whose content is per
   /// house (Home, Automations, Devices).
@@ -457,54 +545,58 @@ class OmniTabPage extends StatelessWidget {
     child: Scaffold(
       body: SafeArea(
         bottom: false,
-        child: _CollapseOnScroll(
-          distance: heroTitle ? _revealDistance : _collapseDistance,
-          builder: (context, collapse) => Padding(
-            padding: OmniSpace.screenPadding,
-            child: OmniScreenTitle(
-              title,
-              subtitle: subtitle,
-              actions: actions,
-              collapse: collapse,
-              reveal: heroTitle,
+        child: OmniPageWidth(
+          width: width,
+          child: _CollapseOnScroll(
+            distance: heroTitle ? _revealDistance : _collapseDistance,
+            builder: (context, collapse) => Padding(
+              padding: OmniInset.pagePadding(context),
+              child: OmniScreenTitle(
+                title,
+                subtitle: subtitle,
+                actions: actions,
+                collapse: collapse,
+                reveal: heroTitle,
+              ),
             ),
+            child: house == null && filters == null
+                ? _padBody(context)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (house != null)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            OmniInset.page(context),
+                            0,
+                            OmniInset.page(context),
+                            OmniGap.pageTop,
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: house,
+                          ),
+                        ),
+                      if (filters != null)
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            OmniInset.page(context),
+                            0,
+                            OmniInset.page(context),
+                            OmniGap.pageTop,
+                          ),
+                          child: filters,
+                        ),
+                      Expanded(child: _padBody(context)),
+                    ],
+                  ),
           ),
-          child: house == null && filters == null
-              ? _padBody()
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (house != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          OmniSpace.screen,
-                          0,
-                          OmniSpace.screen,
-                          OmniSpace.sm,
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: house,
-                        ),
-                      ),
-                    if (filters != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          OmniSpace.screen,
-                          0,
-                          OmniSpace.screen,
-                          OmniSpace.sm,
-                        ),
-                        child: filters,
-                      ),
-                    Expanded(child: _padBody()),
-                  ],
-                ),
         ),
       ),
     ),
   );
 
-  Widget _padBody() =>
-      padded ? Padding(padding: OmniSpace.screenPadding, child: body) : body;
+  Widget _padBody(BuildContext context) => padded
+      ? Padding(padding: OmniInset.pagePadding(context), child: body)
+      : body;
 }

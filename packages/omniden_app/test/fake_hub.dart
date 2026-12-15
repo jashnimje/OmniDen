@@ -17,7 +17,7 @@ class FakeHub {
     'device.get': {
       'ok': true,
       'device': {
-        'id': 'jade_pixel',
+        'id': 'jade_phone',
         'driver': 'phone',
         'settings': {'person': 'jade'},
       },
@@ -37,7 +37,7 @@ class FakeHub {
 
   FakeHubSession connect() => FakeHubSession(this);
 
-  /// The Mac mini goes away.
+  /// The hub computer goes away.
   void drop() => live?.drop();
 
   List<(String, Map<String, Object?>)> callsOf(String command) =>

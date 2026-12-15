@@ -15,8 +15,9 @@ import '../design/design.dart';
 import '../devices/device_text.dart';
 import '../devices/open_device.dart';
 import '../help/screen_help.dart';
+import '../learn/learn_data.dart';
+import '../learn/learn_page.dart';
 import '../home/home_data.dart' show driversProvider;
-import '../settings/settings_screen.dart' show SettingsGroup;
 import '../shell/links.dart';
 import '../tools/ble_scanner_page.dart';
 import '../tools/calc/calculators_page.dart';
@@ -29,6 +30,7 @@ import '../tools/network/wifi_channels_page.dart';
 import '../tools/samples_page.dart';
 import '../tools/serial_ports_page.dart';
 import '../tools/tool_providers.dart';
+import '../workbench/workbench_list_page.dart';
 import '../tools/tools_page.dart' show PinoutPage, PinoutsPage, pinoutBoards;
 
 /// The board last opened, so Make can offer to carry on with it. Kept for
@@ -101,9 +103,251 @@ class MakeScreen extends ConsumerWidget {
     final system = ref.watch(netSystemProvider);
     final samples = ref.watch(samplesProvider).value?.length;
     final drivers = ref.watch(driversProvider).value ?? const {};
+    final lessons = ref.watch(learnListProvider).value;
+    final nextLesson = lessons?.nextLesson;
+    final continueOn = last != null && boards.length > 1;
+    // On a wide window the sections sit in two columns, the boards and
+    // learning on the left, the tools on the right.
+    final left = <Widget>[
+      // With one board, Your boards already is the way back to it.
+      if (continueOn)
+        OmniSection(
+          title: 'Continue',
+          children: [
+            OmniListGroup(
+              key: const ValueKey('make-continue'),
+              children: [
+                OmniListRow(
+                  icon: OmniIcons.board,
+                  title: last.name,
+                  subtitle: boardLine(last),
+                  dot: last.online ? StatusKind.online : StatusKind.offline,
+                  chevron: true,
+                  onTap: () => openDevice(context, last.id),
+                ),
+              ],
+            ),
+          ],
+        ),
+      OmniSection(
+        title: 'Your boards',
+        count: boards.isEmpty ? null : '${boards.length}',
+        children: [
+          if (boards.isEmpty)
+            OmniEmptyState(
+              key: const ValueKey('make-no-boards'),
+              icon: OmniIcons.board,
+              title: 'No boards yet',
+              message:
+                  'Plug in an ESP32, a Pico W or an Uno, and wire a button, '
+                  'a relay or a sensor to it.',
+              compact: true,
+              action: OmniButton.ghost(
+                key: const ValueKey('make-plug-in-empty'),
+                label: 'Plug in a board',
+                icon: OmniIcons.add,
+                expand: false,
+                onPressed: () => plugInBoard(context, ref),
+              ),
+            )
+          else
+            OmniListGroup(
+              children: [
+                for (final b in boards)
+                  OmniListRow(
+                    key: ValueKey('make-board-${b.id}'),
+                    icon: iconOf(b, drivers),
+                    title: b.name,
+                    subtitle: boardLine(b),
+                    dot: b.online ? null : StatusKind.offline,
+                    chevron: true,
+                    onTap: () => openDevice(context, b.id),
+                  ),
+              ],
+            ),
+        ],
+      ),
+      OmniSection(
+        title: 'Learn electronics',
+        children: [
+          if (nextLesson != null)
+            LearnContinueCard(lesson: nextLesson, list: lessons!),
+          OmniListGroup(
+            children: [
+              OmniListRow(
+                key: const ValueKey('make-learn'),
+                icon: Symbols.school_rounded,
+                title: 'All lessons',
+                subtitle: switch (lessons) {
+                  final l? when l.tracks.isNotEmpty => [
+                    for (final t in l.tracks)
+                      '${t.title}: ${t.done} of ${t.of}',
+                  ].join(' · '),
+                  _ => 'Electronics from the first LED, with a simulator',
+                },
+                chevron: true,
+                onTap: () => _push(context, const LearnPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('make-workbench'),
+                icon: Symbols.construction_rounded,
+                title: workbenchTitle,
+                subtitle: 'Build any circuit on a breadboard and run it',
+                chevron: true,
+                onTap: () => _push(context, const WorkbenchListPage()),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
+    final right = <Widget>[
+      OmniSection(
+        title: 'Talk to a board',
+        children: [
+          OmniListGroup(
+            children: [
+              OmniListRow(
+                key: const ValueKey('tools-terminal'),
+                icon: OmniIcons.terminal,
+                title: 'Serial terminal',
+                subtitle: route == FlashRoute.none
+                    ? 'Not on an iPhone: it has no serial port for apps'
+                    : 'See what a board on USB or Bluetooth prints',
+                chevron: route != FlashRoute.none,
+                onTap: route == FlashRoute.none
+                    ? null
+                    : () => _push(context, const SerialPortsPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-ble'),
+                icon: OmniIcons.bluetooth,
+                title: 'Bluetooth scanner',
+                subtitle: 'Devices, beacons and BLE boards in reach',
+                chevron: true,
+                onTap: () => _push(context, const BleScannerPage()),
+              ),
+            ],
+          ),
+        ],
+      ),
+      OmniSection(
+        title: 'Programs',
+        children: [
+          OmniListGroup(
+            children: [
+              OmniListRow(
+                key: const ValueKey('tools-samples'),
+                icon: Symbols.code_rounded,
+                title: 'Sample programs',
+                subtitle: samples == null
+                    ? 'Programs to try, with parts and wiring'
+                    : '$samples to try, with parts and wiring',
+                chevron: true,
+                onTap: () => _push(context, const SamplesPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-firmware'),
+                icon: OmniIcons.board,
+                title: 'Put Omni Den on a board',
+                subtitle: route == FlashRoute.none
+                    ? 'Needs Android or a computer, with a USB cable'
+                    : 'Or install your own program file',
+                chevron: route != FlashRoute.none,
+                onTap: route == FlashRoute.none
+                    ? null
+                    : () => showFirmwareSheet(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+      OmniSection(
+        children: [
+          OmniDisclosure(
+            key: const ValueKey('make-look-up'),
+            icon: Symbols.menu_book_rounded,
+            title: 'Look things up',
+            summary:
+                'Calculators, and the pins of ${pinoutBoards.length} boards',
+            children: [
+              OmniListRow(
+                key: const ValueKey('tools-calc'),
+                icon: Symbols.calculate_rounded,
+                title: 'Calculators',
+                subtitle: 'Resistors, LEDs, dividers, batteries',
+                chevron: true,
+                onTap: () => _push(context, const CalculatorsPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-pinouts'),
+                icon: Symbols.memory_rounded,
+                title: 'Board pinouts',
+                subtitle: 'Every pin of ${pinoutBoards.length} boards',
+                chevron: true,
+                divider: false,
+                onTap: () => _push(context, const PinoutsPage()),
+              ),
+            ],
+          ),
+          OmniDisclosure(
+            key: const ValueKey('make-network'),
+            icon: NetIcons.scanner,
+            title: 'Network tools',
+            summary: 'What is on your Wi-Fi, and how fast it is',
+            children: [
+              OmniListRow(
+                key: const ValueKey('tools-net-scan'),
+                icon: NetIcons.scanner,
+                title: 'Network scanner',
+                subtitle: 'Every device on your Wi-Fi',
+                chevron: true,
+                onTap: () => _push(context, const NetworkScannerPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-net-ping'),
+                icon: NetIcons.ping,
+                title: 'Ping and port check',
+                subtitle: 'Does a device answer, and on which ports',
+                chevron: true,
+                onTap: () => _push(context, const PingPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-net-wake'),
+                icon: NetIcons.wake,
+                title: 'Wake and watch',
+                subtitle: 'Wake a computer, or watch a device',
+                chevron: true,
+                onTap: () => _push(context, const WakePage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-net-speed'),
+                icon: NetIcons.speed,
+                title: 'Speed test',
+                subtitle: 'Your internet speed, with its history',
+                chevron: true,
+                onTap: () => _push(context, const SpeedTestPage()),
+              ),
+              OmniListRow(
+                key: const ValueKey('tools-net-wifi'),
+                icon: NetIcons.channels,
+                title: 'Wi-Fi channels',
+                subtitle: system == NetSystem.ios
+                    ? 'Not on an iPhone: iOS does not allow it'
+                    : 'The quietest channel for your Wi-Fi',
+                chevron: true,
+                divider: false,
+                onTap: () => _push(context, const WifiChannelsPage()),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ];
     return TabPage(
       title: 'Make',
       fab: false,
+      width: OmniContentWidth.dashboard,
       actions: [
         const ScreenHelpButton(HelpScreen.make),
         OmniIconAction(
@@ -113,260 +357,48 @@ class MakeScreen extends ConsumerWidget {
           onPressed: () => plugInBoard(context, ref),
         ),
       ],
-      children: (context) => [
-        // With one board, Your boards already is the way back to it.
-        if (last != null && boards.length > 1) ...[
-          const OmniSectionHeader('Continue'),
-          OmniCard(
-            key: const ValueKey('make-continue'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: OmniSpace.md,
-              vertical: OmniSpace.xs,
-            ),
-            child: OmniListRow(
-              icon: OmniIcons.board,
-              title: last.name,
-              subtitle: boardLine(last),
-              subtitleLines: 2,
-              dot: last.online ? StatusKind.online : StatusKind.offline,
-              chevron: true,
-              divider: false,
-              onTap: () => openDevice(context, last.id),
-            ),
-          ),
-        ],
-        OmniSectionHeader(
-          'Your boards',
-          trailingText: boards.isEmpty ? null : '${boards.length}',
-        ),
-        if (boards.isEmpty)
-          OmniEmptyState(
-            key: const ValueKey('make-no-boards'),
-            icon: OmniIcons.board,
-            title: 'No boards yet',
-            message:
-                'Plug in an ESP32, a Pico W or an Uno, and wire a button, a '
-                'relay or a sensor to it.',
-            padding: const EdgeInsets.symmetric(vertical: OmniSpace.lg),
-            action: OmniButton.ghost(
-              key: const ValueKey('make-plug-in-empty'),
-              label: 'Plug in a board',
-              icon: OmniIcons.add,
-              expand: false,
-              onPressed: () => plugInBoard(context, ref),
-            ),
-          )
-        else
-          SettingsGroup(
-            children: [
-              for (final (i, b) in boards.indexed)
-                OmniListRow(
-                  key: ValueKey('make-board-${b.id}'),
-                  icon: iconOf(b, drivers),
-                  title: b.name,
-                  subtitle: boardLine(b),
-                  subtitleLines: 2,
-                  dot: b.online ? null : StatusKind.offline,
-                  chevron: true,
-                  divider: i < boards.length - 1,
-                  onTap: () => openDevice(context, b.id),
-                ),
-            ],
-          ),
-        const OmniSectionHeader('Learn electronics'),
-        SettingsGroup(
-          children: [
-            OmniListRow(
-              key: const ValueKey('make-learn'),
-              icon: Symbols.school_rounded,
-              title: 'Lessons are coming',
-              subtitle: 'Until then, each sample program shows its wiring',
-              subtitleLines: 2,
-              chevron: true,
-              divider: false,
-              onTap: () => _push(context, const LearnPage()),
-            ),
-          ],
-        ),
-        const OmniSectionHeader('Talk to a board'),
-        SettingsGroup(
-          children: [
-            OmniListRow(
-              key: const ValueKey('tools-terminal'),
-              icon: OmniIcons.terminal,
-              title: 'Serial terminal',
-              subtitle: route == FlashRoute.none
-                  ? 'Not on an iPhone: it has no serial port for apps'
-                  : 'See what a board on USB or Bluetooth prints',
-              subtitleLines: 2,
-              chevron: route != FlashRoute.none,
-              onTap: route == FlashRoute.none
-                  ? null
-                  : () => _push(context, const SerialPortsPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-ble'),
-              icon: OmniIcons.bluetooth,
-              title: 'Bluetooth scanner',
-              subtitle: 'Devices, beacons and BLE boards in reach',
-              chevron: true,
-              divider: false,
-              onTap: () => _push(context, const BleScannerPage()),
-            ),
-          ],
-        ),
-        const OmniSectionHeader('Programs'),
-        SettingsGroup(
-          children: [
-            OmniListRow(
-              key: const ValueKey('tools-samples'),
-              icon: Symbols.code_rounded,
-              title: 'Sample programs',
-              subtitle: samples == null
-                  ? 'Programs to try, with parts and wiring'
-                  : '$samples to try, with parts and wiring',
-              chevron: true,
-              onTap: () => _push(context, const SamplesPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-firmware'),
-              icon: OmniIcons.board,
-              title: 'Put Omni Den on a board',
-              subtitle: route == FlashRoute.none
-                  ? 'Needs Android or a computer, with a USB cable'
-                  : 'Or install your own program file',
-              chevron: route != FlashRoute.none,
-              divider: false,
-              onTap: route == FlashRoute.none
-                  ? null
-                  : () => showFirmwareSheet(context),
-            ),
-          ],
-        ),
-        const SizedBox(height: OmniSpace.md),
-        OmniDisclosure(
-          key: const ValueKey('make-look-up'),
-          icon: Symbols.menu_book_rounded,
-          title: 'Look things up',
-          summary: 'Calculators, and the pins of ${pinoutBoards.length} boards',
-          children: [
-            OmniListRow(
-              key: const ValueKey('tools-calc'),
-              icon: Symbols.calculate_rounded,
-              title: 'Calculators',
-              subtitle: 'Resistors, LEDs, dividers, batteries',
-              chevron: true,
-              onTap: () => _push(context, const CalculatorsPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-pinouts'),
-              icon: Symbols.memory_rounded,
-              title: 'Board pinouts',
-              subtitle: 'Every pin of ${pinoutBoards.length} boards',
-              chevron: true,
-              divider: false,
-              onTap: () => _push(context, const PinoutsPage()),
-            ),
-          ],
-        ),
-        OmniDisclosure(
-          key: const ValueKey('make-network'),
-          icon: NetIcons.scanner,
-          title: 'Network tools',
-          summary: 'What is on your Wi-Fi, and how fast it is',
-          children: [
-            OmniListRow(
-              key: const ValueKey('tools-net-scan'),
-              icon: NetIcons.scanner,
-              title: 'Network scanner',
-              subtitle: 'Every device on your Wi-Fi',
-              chevron: true,
-              onTap: () => _push(context, const NetworkScannerPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-net-ping'),
-              icon: NetIcons.ping,
-              title: 'Ping and port check',
-              subtitle: 'Does a device answer, and on which ports',
-              chevron: true,
-              onTap: () => _push(context, const PingPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-net-wake'),
-              icon: NetIcons.wake,
-              title: 'Wake and watch',
-              subtitle: 'Wake a computer, or watch a device',
-              chevron: true,
-              onTap: () => _push(context, const WakePage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-net-speed'),
-              icon: NetIcons.speed,
-              title: 'Speed test',
-              subtitle: 'Your internet speed, with its history',
-              chevron: true,
-              onTap: () => _push(context, const SpeedTestPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('tools-net-wifi'),
-              icon: NetIcons.channels,
-              title: 'Wi-Fi channels',
-              subtitle: system == NetSystem.ios
-                  ? 'Not on an iPhone: iOS does not allow it'
-                  : 'The quietest channel for your Wi-Fi',
-              chevron: true,
-              divider: false,
-              onTap: () => _push(context, const WifiChannelsPage()),
-            ),
-          ],
-        ),
-      ],
+      children: (context) => OmniWidth.of(context).twoPanes
+          ? [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: OmniFlow(children: left)),
+                  SizedBox(width: OmniGap.grid(context)),
+                  Expanded(child: OmniFlow(children: right)),
+                ],
+              ),
+            ]
+          : [...left, ...right],
     );
   }
 }
 
-/// Learn electronics, until the lessons land: what is coming, and the
-/// sample programs to start with now.
-class LearnPage extends StatelessWidget {
-  const LearnPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => ListPage(
-    title: 'Learn electronics',
-    children: (context) => [
-      OmniEmptyState(
-        key: const ValueKey('learn-coming'),
-        icon: Symbols.school_rounded,
-        title: 'Lessons are coming',
-        message:
-            'Short lessons from a first blinking LED to a sensor in your '
-            'home, each with its wiring and a check that it works. Until '
-            'then, every sample program shows its parts and how to wire it.',
-        action: OmniButton(
-          key: const ValueKey('learn-samples'),
-          label: 'Open the sample programs',
-          icon: Symbols.code_rounded,
-          expand: false,
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const SamplesPage())),
-        ),
-      ),
-    ],
-  );
-}
-
 /// One sample's page from its link: the sample once the list has loaded.
 class SampleRoute extends ConsumerWidget {
-  const SampleRoute({super.key, required this.id});
+  const SampleRoute({
+    super.key,
+    required this.id,
+    this.simulate = false,
+    this.fullScreen = false,
+  });
 
   final String id;
+
+  /// Opens the sample's simulator running, and full screen.
+  final bool simulate;
+  final bool fullScreen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final samples = ref.watch(samplesProvider);
     final sample = samples.value?.where((s) => s.id == id).firstOrNull;
-    if (sample != null) return SamplePage(sample: sample);
+    if (sample != null) {
+      return SamplePage(
+        sample: sample,
+        simulate: simulate,
+        fullScreen: fullScreen,
+      );
+    }
     return DetailPage(
       title: 'Sample program',
       state: OmniLoad.of<List<Sample>>(
@@ -399,6 +431,7 @@ Widget? makePageFor(AppScreen screen) => switch (screen) {
   AppScreen.bluetooth => const BleScannerPage(),
   AppScreen.samples => const SamplesPage(),
   AppScreen.learn => const LearnPage(),
+  AppScreen.workbench => const WorkbenchListPage(),
   AppScreen.calculators => const CalculatorsPage(),
   AppScreen.pinouts => const PinoutsPage(),
   AppScreen.networkScanner => const NetworkScannerPage(),

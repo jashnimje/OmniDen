@@ -359,13 +359,13 @@ String versionMismatchText(String? hub, String app) {
 String hubFailureText(String type, String message, HubSettings settings) =>
     switch (type) {
       'host_key' =>
-        'The Mac mini offered a different host key from the one you '
+        'The hub computer offered a different host key from the one you '
             'checked. If it was reinstalled, set the hub up again from '
             'Settings.',
       'not_allowed' =>
-        'The Mac mini did not let this phone in. Run the omni hub allow '
+        'The hub computer did not let this phone in. Run the omni hub allow '
             'line on it again.',
       _ =>
-        'The hub at ${settings.host} is not reachable. Check that the Mac '
-            'mini is on and on this Wi-Fi or Tailscale.',
+        'The hub at ${settings.host} is not reachable. Check that the hub '
+            'computer is on and on this Wi-Fi or your VPN.',
     };

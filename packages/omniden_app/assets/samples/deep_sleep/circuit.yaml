@@ -1,0 +1,14 @@
+# A knob from 0 to 5 V stands in for the battery.
+format: 1
+title: Battery and sleep
+board: uno
+parts:
+  - {id: battery, kind: knob, label: Battery, props: {position: 0.76}}
+  - {id: r1, kind: resistor, label: 100k, props: {ohms: 100000}}
+  - {id: r2, kind: resistor, label: 100k, props: {ohms: 100000}}
+nets:
+  - [battery.a, board.GND]
+  - [battery.b, board.5V]
+  - [battery.wiper, r1.a]
+  - [r1.b, board.A0, r2.a]
+  - [r2.b, board.GND]

@@ -18,24 +18,24 @@ class HelpText extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (final line in text.split('\n'))
-        if (line.trim().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-            child: switch (_step.firstMatch(line.trim())) {
-              final m? => Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: OmniSpace.xl,
-                    child: Text('${m[1]}.', style: OmniText.bodyStrong),
-                  ),
-                  Expanded(child: Text(m[2]!, style: OmniText.body)),
-                ],
-              ),
-              null => Text(line.trim(), style: OmniText.body),
-            },
-          ),
+      for (final (i, line)
+          in text.split('\n').where((l) => l.trim().isNotEmpty).indexed)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : OmniSpace.sm),
+          child: switch (_step.firstMatch(line.trim())) {
+            final m? => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: OmniSpace.xl,
+                  child: Text('${m[1]}.', style: OmniText.bodyStrong),
+                ),
+                Expanded(child: Text(m[2]!, style: OmniText.body)),
+              ],
+            ),
+            null => Text(line.trim(), style: OmniText.body),
+          },
+        ),
     ],
   );
 }
@@ -59,19 +59,8 @@ Future<void> showHelpSheet(
     primaryKey: const ValueKey('help-close'),
     onPrimary: () => Navigator.of(context).pop(),
     children: (context) => [
-      for (final s in sections) ...[
-        Padding(
-          padding: const EdgeInsets.only(
-            top: OmniSpace.sm,
-            bottom: OmniSpace.xs,
-          ),
-          child: Semantics(
-            header: true,
-            child: Text(s.heading, style: OmniText.bodyStrong),
-          ),
-        ),
-        HelpText(s.body),
-      ],
+      for (final s in sections)
+        OmniSection(title: s.heading, children: [HelpText(s.body)]),
       ...extra,
     ],
   ),

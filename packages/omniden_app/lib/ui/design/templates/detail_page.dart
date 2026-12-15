@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../headers.dart';
+import '../layout.dart';
 import '../icons.dart';
 import '../banner.dart';
 import '../disclosure.dart';
@@ -81,20 +82,20 @@ class DetailPage extends StatelessWidget {
     message: 'It may have been removed.',
   );
 
+  /// The hero, then the tabs [OmniGap.item] under it: they switch the
+  /// body, so they read with the hero rather than as a section.
   List<Widget> _top() => [
     ?hero,
-    if (hero != null) const SizedBox(height: OmniSpace.md),
+    if (hero != null && tabs != null) const SizedBox(height: OmniGap.item),
     ?tabs,
-    if (tabs != null) const SizedBox(height: OmniSpace.sm),
   ];
 
-  List<Widget> _sections(BuildContext context) {
-    final list = sections?.call(context) ?? const <OmniDisclosure>[];
-    return [if (list.isNotEmpty) const SizedBox(height: OmniSpace.md), ...list];
-  }
+  List<Widget> _sections(BuildContext context) =>
+      sections?.call(context) ?? const <OmniDisclosure>[];
 
   @override
   Widget build(BuildContext context) => OmniPage(
+    width: OmniContentWidth.reading,
     title: title,
     actions: state.isData ? actions : const [],
     padded: false,
@@ -110,10 +111,11 @@ class DetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: OmniSpace.screenPadding,
+                  padding: OmniInset.pagePadding(context)
+                      .copyWith(top: OmniGap.pageTop, bottom: OmniGap.item),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: _top(),
+                    children: omniFlow(context, _top()),
                   ),
                 ),
                 Expanded(child: body!(context)),
@@ -123,7 +125,7 @@ class DetailPage extends StatelessWidget {
         }
         return ListView(
           controller: controller,
-          padding: omniBodyPadding(OmniInsets.bottom(context)),
+          padding: omniPagePadding(context, OmniInsets.bottom(context)),
           children: omniStateChildren(
             context,
             state: state,

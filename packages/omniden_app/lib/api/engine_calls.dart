@@ -35,6 +35,7 @@ abstract final class EngineCalls {
   static const roomSave = 'room.save';
   static const roomRemove = 'room.remove';
   static const roomOrder = 'room.order';
+  static const favouriteOrder = 'favourite.order';
   static const deviceList = 'device.list';
   static const deviceGet = 'device.get';
   static const deviceInvoke = 'device.invoke';
@@ -174,7 +175,7 @@ abstract final class EngineCalls {
     if (paired) 'paired': true,
   };
 
-  static Json pairArgs(String id) => {'id': id};
+  static Json pairArgs(String id, {String? code}) => {'id': id, 'code': ?code};
 
   static Json secretArgs(String id, String key, String value) => {
     'deviceId': id,
@@ -385,6 +386,13 @@ extension type DeviceView(Json json) {
   /// The room's display name.
   String? get room => json['room'] as String?;
   bool get favourite => json['favourite'] == true;
+
+  /// Its place among the favourites, or null before they were put in
+  /// order (`favourite.order`).
+  int? get favouriteOrder => switch (json['settings']) {
+    {'favouriteOrder': final num n} => n.toInt(),
+    _ => null,
+  };
   int? get order => (json['order'] as num?)?.toInt();
 
   /// False only when the engine reported it unreachable.
@@ -398,6 +406,24 @@ extension type DeviceView(Json json) {
       if (c is Map) Map<String, Object?>.from(c),
   ];
   DateTime? get lastSeen => DateTime.tryParse('${json['lastSeen']}');
+
+  /// Its own choice of whether it alerts when it stops answering, or null
+  /// to follow the house (`alerts.device`).
+  bool? get alertsOffline => switch (json['alerts']) {
+    {'offline': final bool on} => on,
+    _ => null,
+  };
+
+  /// How many minutes it is quiet before it counts as not answering, or
+  /// null for the house's.
+  int? get alertsMinutes => switch (json['alerts']) {
+    {'minutes': final num m} => m.toInt(),
+    _ => null,
+  };
+
+  /// Whether the engine tells it as answering or not, so an alert choice
+  /// means something for it.
+  bool get reportsAnswering => json.containsKey('online');
 
   /// The first capability of [type] (`toggle`, `level`, ...).
   Json? capabilityOf(String type) =>
@@ -978,6 +1004,10 @@ class EngineApi {
   Future<Reply<void>> removeRoom(String id) =>
       _call(EngineCalls.roomRemove, {'id': id}, (_) {});
 
+  /// Puts the favourites in the order of [ids], the rest after them.
+  Future<Reply<void>> orderFavourites(List<String> ids) =>
+      _call(EngineCalls.favouriteOrder, {'ids': ids}, (_) {});
+
   /// Puts the rooms in the order of [ids].
   Future<Reply<void>> orderRooms(List<String> ids) =>
       _call(EngineCalls.roomOrder, {'ids': ids}, (_) {});
@@ -1313,12 +1343,20 @@ class EngineApi {
   );
 
   /// Runs the pairing [id]'s driver needs. `message` says what happened.
-  Future<Reply<({bool paired, String? message})>> pairDevice(String id) =>
-      _call(
-        EngineCalls.devicePair,
-        EngineCalls.pairArgs(id),
-        (r) => (paired: r['paired'] == true, message: r['message'] as String?),
-      );
+  /// Pairs [id]. A TV that pairs by code first answers `needsCode`, and
+  /// the [code] it then shows finishes the pairing.
+  Future<Reply<({bool paired, bool needsCode, String? message})>> pairDevice(
+    String id, {
+    String? code,
+  }) => _call(
+    EngineCalls.devicePair,
+    EngineCalls.pairArgs(id, code: code),
+    (r) => (
+      paired: r['paired'] == true,
+      needsCode: r['needsCode'] == true,
+      message: r['message'] as String?,
+    ),
+  );
 
   Future<Reply<void>> setSecret(String id, String key, String value) => _call(
     EngineCalls.secretSet,

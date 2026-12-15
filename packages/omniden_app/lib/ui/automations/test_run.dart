@@ -131,7 +131,7 @@ class RunNodeRows extends StatelessWidget {
   Widget build(BuildContext context) {
     final dry = run.dryRun;
     final hour12 = ProviderScope.containerOf(context).read(hour12Provider);
-    return Column(
+    return OmniListGroup.collection(
       children: [
         for (final (i, n) in run.steps.indexed)
           OmniListRow(
@@ -185,7 +185,7 @@ class RunNodeRows extends StatelessWidget {
                 : goesOn
                 ? OmniIcons.branch
                 : AutomationIcons.stop,
-            size: 18,
+            size: OmniIconSize.control,
             color: pass ? accent : OmniPalette.of(context).warn,
           ),
           const SizedBox(width: OmniSpace.xs),
@@ -221,13 +221,18 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 32,
-    height: 32,
+    width: OmniIconSize.box,
+    height: OmniIconSize.box,
     decoration: BoxDecoration(
       color: OmniPalette.of(context).raised,
       borderRadius: BorderRadius.circular(OmniRadii.iconBox),
     ),
-    child: Icon(AutomationIcons.dot, size: 12, color: color, fill: 1),
+    child: Icon(
+      AutomationIcons.dot,
+      size: OmniIconSize.inline,
+      color: color,
+      fill: 1,
+    ),
   );
 }
 
@@ -512,8 +517,16 @@ class _TestRunPageState extends ConsumerState<TestRunPage> {
               compact: true,
             )
           else
-            for (final (i, r) in runs.indexed)
-              RunRow(key: ValueKey('run-$i'), run: r, onTap: () => _openRun(r)),
+            OmniListGroup.collection(
+              children: [
+                for (final (i, r) in runs.indexed)
+                  RunRow(
+                    key: ValueKey('run-$i'),
+                    run: r,
+                    onTap: () => _openRun(r),
+                  ),
+              ],
+            ),
         ],
       ],
     );

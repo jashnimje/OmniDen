@@ -81,13 +81,13 @@ class ChoiceRow extends StatelessWidget {
           ? Icon(
               OmniIcons.check,
               color: OmniPalette.of(context).accent,
-              size: 22,
+              size: OmniIconSize.standard,
             )
           : warning
           ? Icon(
               OmniIcons.warning,
               color: OmniPalette.of(context).warn,
-              size: 20,
+              size: OmniIconSize.control,
               semanticLabel: 'High risk',
             )
           : null,
@@ -95,47 +95,23 @@ class ChoiceRow extends StatelessWidget {
   );
 }
 
-/// A labelled text field in the field style of the mockups.
-class LabelledField extends StatelessWidget {
+/// A step form's text field: an [OmniTextField], with the number keyboard
+/// and a unit ([suffix]) for a number.
+class LabelledField extends OmniTextField {
   const LabelledField({
     super.key,
-    required this.label,
-    required this.controller,
-    required this.onChanged,
-    this.hint,
-    this.number = false,
-    this.suffix,
-    this.error,
-    this.autofocus = false,
-  });
-
-  final String label;
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final String? hint;
-  final bool number;
-  final String? suffix;
-  final String? error;
-  final bool autofocus;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-    child: TextField(
-      controller: controller,
-      autofocus: autofocus,
-      keyboardType: number
-          ? const TextInputType.numberWithOptions(decimal: true, signed: true)
-          : TextInputType.text,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        suffixText: suffix,
-        errorText: error,
-      ),
-      onChanged: onChanged,
-    ),
-  );
+    required super.label,
+    required TextEditingController super.controller,
+    required ValueChanged<String> super.onChanged,
+    super.hint,
+    bool number = false,
+    String? suffix,
+    super.error,
+    super.autofocus,
+  }) : super(
+         kind: number ? OmniFieldKind.number : OmniFieldKind.text,
+         unit: suffix,
+       );
 }
 
 /// A time of day as a row that opens the time picker.

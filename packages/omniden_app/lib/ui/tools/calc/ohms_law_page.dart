@@ -56,18 +56,20 @@ class _OhmsLawPageState extends State<OhmsLawPage> {
         ),
       ],
       children: (context) => [
-        CalcResult<OhmsLaw>(
-          key: const ValueKey('calc-ohm-result'),
-          outcome: outcome,
-          ok: (o) {
-            final worked = [
-              if (_volts.isEmpty) 'Voltage ${formatSi(o.volts, 'V')}',
-              if (_amps.isEmpty) 'Current ${formatSi(o.amps, 'A')}',
-              if (_ohms.isEmpty) 'Resistance ${formatOhms(o.ohms)}',
-              if (_watts.isEmpty) 'Power ${formatSi(o.watts, 'W')}',
-            ];
-            return OmniHeroCard(title: worked.first, subtitle: worked.last);
-          },
+        OmniBlock.hero(
+          child: CalcResult<OhmsLaw>(
+            key: const ValueKey('calc-ohm-result'),
+            outcome: outcome,
+            ok: (o) {
+              final worked = [
+                if (_volts.isEmpty) 'Voltage ${formatSi(o.volts, 'V')}',
+                if (_amps.isEmpty) 'Current ${formatSi(o.amps, 'A')}',
+                if (_ohms.isEmpty) 'Resistance ${formatOhms(o.ohms)}',
+                if (_watts.isEmpty) 'Power ${formatSi(o.watts, 'W')}',
+              ];
+              return OmniHeroCard(title: worked.first, subtitle: worked.last);
+            },
+          ),
         ),
         const CalcHint('Fill in any two. The other two are worked out.'),
         CalcField(

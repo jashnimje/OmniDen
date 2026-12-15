@@ -326,14 +326,34 @@ void main() {
   });
 
   group('#56 a new rule', () {
-    testWidgets('leaving it asks to discard the rule', (tester) async {
-      await pumpPushed(
-        tester,
-        engine,
-        const RuleEditorPage(
-          initial: {'name': 'Night', 'when': [], 'then': []},
-        ),
-      );
+    const prefilled = RuleEditorPage(
+      initial: {
+        'name': 'Night',
+        'when': [
+          {'at': '22:00'},
+        ],
+        'then': [
+          {'wait': 3000},
+        ],
+      },
+    );
+
+    testWidgets('a prefilled rule left untouched goes back without asking', (
+      tester,
+    ) async {
+      await pumpPushed(tester, engine, prefilled);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this new automation?'), findsNothing);
+      expect(find.byType(RuleEditorPage), findsNothing);
+    });
+
+    testWidgets('after one edit, leaving it asks to discard the rule', (
+      tester,
+    ) async {
+      await pumpPushed(tester, engine, prefilled);
+      await tester.tap(find.byTooltip('Remove Wait 3 s'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Discard this new automation?'), findsOneWidget);

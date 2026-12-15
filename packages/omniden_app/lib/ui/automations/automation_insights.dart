@@ -8,6 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../api/engine_calls.dart';
 import '../../api/rules_core_calls.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart' show showUndo;
 import '../design/design.dart';
 import 'automations_state.dart';
 import 'dialogs.dart';
@@ -41,13 +42,16 @@ class AutomationConflictChip extends StatelessWidget {
   Widget build(BuildContext context) {
     if (conflicts.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: OmniGap.inline),
       child: Semantics(
         label: 'Clashes with another automation: ${conflicts.first}',
         excludeSemantics: true,
         child: Container(
           key: ValueKey('conflict-$id'),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: OmniSpace.sm,
+            vertical: OmniSpace.xs,
+          ),
           decoration: BoxDecoration(
             color: OmniPalette.of(context).warnSoft,
             borderRadius: BorderRadius.circular(OmniRadii.chip),
@@ -57,10 +61,10 @@ class AutomationConflictChip extends StatelessWidget {
             children: [
               Icon(
                 OmniIcons.warning,
-                size: 14,
+                size: OmniIconSize.inline,
                 color: OmniPalette.of(context).warn,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: OmniGap.text),
               Flexible(
                 child: Text(
                   conflicts.length == 1
@@ -127,17 +131,12 @@ class _AutomationInsightsState extends ConsumerState<AutomationInsights> {
     });
   }
 
+  /// Goes back to [v] at once. What it did until now is kept as the newest
+  /// version, so Undo goes back to that.
   Future<void> _restore(VersionRecord v) async {
-    final ok = await confirm(
-      context,
-      title: 'Go back to this version?',
-      body:
-          'It replaces what the automation does now. What it does now is '
-          'kept in the history, so you can come back to it.',
-      action: 'Restore',
-    );
-    if (!ok || !mounted) return;
     setState(() => _restoring = true);
+    final client = ref.read(engineClientProvider);
+    final automations = ref.read(automationsProvider.notifier);
     final result = await callEngine(
       ref,
       RulesCoreCalls.restore,
@@ -146,12 +145,37 @@ class _AutomationInsightsState extends ConsumerState<AutomationInsights> {
     if (!mounted) return;
     setState(() => _restoring = false);
     if (result['ok'] != true) return;
-    showMessage(
-      result['approved'] == false
-          ? 'Restored. It runs once you approve it'
-          : 'Restored the version from ${whenInline(v.at)}',
+    final text = result['approved'] == false
+        ? 'Restored. It runs once you approve it'
+        : 'Restored the version from ${whenInline(v.at)}';
+    final versions = await client.call(
+      RulesCoreCalls.versions,
+      RulesCoreCalls.idArgs(widget.id),
     );
-    await ref.read(automationsProvider.notifier).refresh();
+    final before = versions['ok'] == true
+        ? RulesCoreCalls.versionsOf(versions).firstOrNull
+        : null;
+    if (before == null) {
+      showMessage(text);
+    } else {
+      showUndo(
+        text,
+        (
+          command: RulesCoreCalls.restore,
+          args: RulesCoreCalls.restoreArgs(widget.id, before.version),
+        ),
+        client: client,
+        what: 'The version before',
+        after: () async {
+          await automations.refresh();
+          if (mounted) {
+            await _load();
+            widget.onRestored?.call();
+          }
+        },
+      );
+    }
+    await automations.refresh();
     await _load();
     widget.onRestored?.call();
   }
@@ -277,14 +301,16 @@ class _TryAsIfButtonState extends ConsumerState<TryAsIfButton> {
 
   @override
   Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerEnd,
+    // The block's own action row, at the start like its Add link, so it
+    // reads as part of the trigger above it.
+    alignment: AlignmentDirectional.centerStart,
     child: TextButton.icon(
       key: ValueKey('try-as-if-${widget.index}'),
       onPressed: _busy ? null : _try,
-      icon: const Icon(OmniIcons.test, size: 18),
+      icon: const Icon(OmniIcons.test, size: OmniIconSize.control),
       label: const Text('Pretend this just happened'),
       style: TextButton.styleFrom(
-        minimumSize: const Size(OmniSpace.target, OmniSpace.target),
+        minimumSize: const Size(OmniTarget.min, OmniTarget.min),
       ),
     ),
   );

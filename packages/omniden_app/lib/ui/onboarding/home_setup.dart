@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:omniden_engine/omniden_engine.dart' show thingIdFor;
 
-import '../../api/engine_calls.dart' show DeviceView;
+import '../../api/engine_calls.dart' show DeviceView, EngineApi, FoundThing;
+import '../../api/home_location_calls.dart' show HomeLocationApi;
 import '../../state/house.dart' show houseShownProvider, newHomePlace;
 import '../../state/providers.dart';
 import '../add/add_page.dart' show openAddThing;
+import '../add/guided_steps_page.dart' show addAndFollow;
 import '../automations/automations_state.dart';
 import '../automations/new_automation.dart' show openNewAutomation;
 import '../design/design.dart';
 import '../devices/device_text.dart';
+import '../settings/cities.dart' show nearestCity;
 import '../settings/home_location_page.dart'
-    show homeLocationProvider, homePlaceName, openHomeLocation;
+    show
+        homeLocationProvider,
+        homePlaceName,
+        openHomeLocation,
+        phoneLocationProvider;
 import '../settings/phone_access.dart';
 import '../settings/places_page.dart' show homeZone, zonesProvider;
 
@@ -59,6 +66,31 @@ final setupProgressProvider = Provider.autoDispose<SetupProgress?>((ref) {
       SetupStep.device,
     if (automations?.any((a) => !a.isScene) == true) SetupStep.automation,
   });
+});
+
+/// Where this phone is now, from a fix it already has, for the home step
+/// to offer. Null without location access or a fix: it never asks.
+final setupPhoneHereProvider =
+    FutureProvider.autoDispose<({double latitude, double longitude})?>((
+      ref,
+    ) async {
+      try {
+        return await ref.read(phoneLocationProvider).here();
+      } on Object {
+        return null;
+      }
+    });
+
+/// What a look on the Wi-Fi finds that this home does not have yet, for
+/// the device step to offer.
+final setupFoundProvider = FutureProvider.autoDispose<List<FoundThing>>((
+  ref,
+) async {
+  final find = await EngineApi(ref.read(engineClientProvider)).discover();
+  return [
+    for (final f in find.value?.found ?? const <FoundThing>[])
+      if (f.candidate['knownAs'] == null) f,
+  ];
 });
 
 /// Opens the home setup on its first open step, or on [start]. A house
@@ -184,6 +216,42 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
     if (mounted) _go(SetupStep.presence);
   });
 
+  /// Makes the place this phone is in home's location.
+  Future<void> _useHere(({double latitude, double longitude}) here) =>
+      _run(() async {
+        final near = nearestCity(here.latitude, here.longitude);
+        final r = await HomeLocationApi(ref.read(engineClientProvider))
+            .set(here.latitude, here.longitude, name: near?.label);
+        if (r['ok'] != true) {
+          showMessage(errorMessage(r));
+          return;
+        }
+        ref.invalidate(homeLocationProvider);
+        if (mounted) _go(SetupStep.home);
+      });
+
+  /// Adds [found] and follows its steps, as Add does.
+  Future<void> _addFound(FoundThing found) => _run(() async {
+    await addAndFollow(
+      context,
+      ref,
+      found.candidate,
+      name: _foundName(found),
+      always: true,
+    );
+    ref.invalidate(setupFoundProvider);
+  });
+
+  static String _foundName(FoundThing f) =>
+      '${f.candidate['name'] ?? f.driverName}';
+
+  /// The place this phone is in, once read.
+  ({double latitude, double longitude})? get _here =>
+      ref.watch(setupPhoneHereProvider).value;
+
+  /// What a look on the Wi-Fi found, null while it looks.
+  List<FoundThing>? get _found => ref.watch(setupFoundProvider).value;
+
   Future<void> _ask(Future<bool> Function(PhoneAccess access) ask) =>
       _run(() async {
         await ask(ref.read(phoneAccessProvider));
@@ -228,7 +296,7 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
           : null,
       children: (context) => [
         ...switch (step) {
-          null => const <Widget>[],
+          null => _summary(progress),
           SetupStep.you => _youBody(progress),
           SetupStep.home => _homeBody(progress),
           SetupStep.presence => _presenceBody(progress),
@@ -288,21 +356,37 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
     if (p?.done.contains(step) ?? false) return next;
     return switch (step) {
       SetupStep.you => _youSave,
-      SetupStep.home => (
-        'Set home location',
-        const ValueKey('setup-home-location'),
-        () => openHomeLocation(context),
-      ),
+      SetupStep.home => switch (_here) {
+        final here? => (
+          'Use this place',
+          const ValueKey('setup-home-use'),
+          () => _useHere(here),
+        ),
+        null => (
+          'Set home location',
+          const ValueKey('setup-home-location'),
+          () => openHomeLocation(context),
+        ),
+      },
       SetupStep.presence => (
-        _wifi == null ? 'Use this Wi-Fi' : 'Use $_wifi as home Wi-Fi',
+        'Use this Wi-Fi',
         const ValueKey('setup-use-wifi'),
         _wifi == null ? null : () => _useWifi(_wifi!),
       ),
-      SetupStep.device => (
-        'Add a device',
-        const ValueKey('setup-add-device'),
-        () => openAddThing(context),
-      ),
+      SetupStep.device => switch (_found) {
+        [final first, ...] => (
+          _foundName(first).length <= _shortName
+              ? 'Add ${_foundName(first)}'
+              : 'Add this device',
+          const ValueKey('setup-add-found'),
+          () => _addFound(first),
+        ),
+        _ => (
+          'Add a device',
+          const ValueKey('setup-add-device'),
+          () => openAddThing(context),
+        ),
+      },
       SetupStep.automation => (
         'Make an automation',
         const ValueKey('setup-new-automation'),
@@ -310,6 +394,10 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
       ),
     };
   }
+
+  /// The longest found name the primary says in full, so its label fits
+  /// beside Skip and Back.
+  static const _shortName = 14;
 
   (String, Key, VoidCallback?) get _youSave => (
     'Save',
@@ -341,16 +429,32 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
           key: const ValueKey('setup-you-done'),
         )
       else
-        TextField(
-          key: const ValueKey('setup-name'),
+        OmniTextField(
+          label: 'Your name',
+          fieldKey: const ValueKey('setup-name'),
           controller: _name,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Your name'),
+          textInputAction: TextInputAction.done,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _addPerson(),
         ),
     ];
   }
+
+  /// What a step gives, as plain rows, so a step that is still to do shows
+  /// more than its heading.
+  Widget _uses(String title, List<(IconData, String, String)> rows) =>
+      OmniSection(
+        title: title,
+        children: [
+          OmniListGroup(
+            children: [
+              for (final (icon, title, subtitle) in rows)
+                OmniListRow(icon: icon, title: title, subtitle: subtitle),
+            ],
+          ),
+        ],
+      );
 
   List<Widget> _homeBody(SetupProgress? p) => [
     if (p?.done.contains(SetupStep.home) ?? false) ...[
@@ -363,40 +467,90 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
         label: 'Change home location',
         onPressed: _busy ? null : () => openHomeLocation(context),
       ),
+    ] else ...[
+      switch (_here) {
+        final here? => OmniHeroCard(
+          key: const ValueKey('setup-home-found'),
+          centered: true,
+          icon: OmniIcons.place,
+          title: switch (nearestCity(here.latitude, here.longitude)) {
+            final city? => 'Near ${city.label}',
+            null => 'Where this phone is',
+          },
+          subtitle: 'This phone is here now. Use this place, or pick a city.',
+        ),
+        null => const OmniHeroCard(
+          key: ValueKey('setup-home-unknown'),
+          centered: true,
+          tone: HeroTone.plain,
+          icon: OmniIcons.place,
+          title: 'Not set yet',
+          subtitle: 'Use where this phone is, or pick your city.',
+        ),
+      },
+      if (_here != null)
+        OmniButton.ghost(
+          key: const ValueKey('setup-home-pick'),
+          label: 'Pick a city instead',
+          onPressed: _busy ? null : () => openHomeLocation(context),
+        ),
+      _uses('What it is used for', const [
+        (
+          OmniIcons.sun,
+          'Sunrise and sunset',
+          'Automations that follow the sun, like lights at dusk',
+        ),
+        (
+          OmniIcons.temperature,
+          'The weather',
+          'Rain, heat and frost for Home and for automations',
+        ),
+      ]),
     ],
   ];
 
   List<Widget> _presenceBody(SetupProgress? p) {
     final access = ref.watch(phoneAccessStateProvider).value;
+    final done = p?.done.contains(SetupStep.presence) ?? false;
     return [
-      _PermissionRow(
-        id: 'location',
-        title: '1. Allow location',
-        why: 'Android shows the Wi-Fi name only with location on',
-        granted: access?.location,
-        onAllow: _busy ? null : () => _ask((a) => a.askLocation()),
+      if (!done && _wifi != null)
+        OmniHeroCard(
+          key: const ValueKey('setup-wifi-found'),
+          centered: true,
+          icon: OmniIcons.wifi,
+          title: _wifi!,
+          subtitle: 'The Wi-Fi this phone is on now',
+        ),
+      OmniListGroup(
+        children: [
+          _PermissionRow(
+            id: 'location',
+            title: '1. Allow location',
+            why: 'Android shows the Wi-Fi name only with location on',
+            granted: access?.location,
+            onAllow: _busy ? null : () => _ask((a) => a.askLocation()),
+          ),
+          _PermissionRow(
+            id: 'location-always',
+            title: '2. Allow it all the time',
+            why:
+                'So it still notices with the screen off. Pick "Allow all '
+                'the time" on the next screen',
+            granted: access?.locationAlways,
+            onAllow: _busy ? null : () => _ask((a) => a.askLocationAlways()),
+          ),
+        ],
       ),
-      _PermissionRow(
-        id: 'location-always',
-        title: '2. Allow it all the time',
-        why:
-            'So it still notices with the screen off. Pick "Allow all the '
-            'time" on the next screen',
-        granted: access?.locationAlways,
-        onAllow: _busy ? null : () => _ask((a) => a.askLocationAlways()),
-      ),
-      const SizedBox(height: OmniSpace.sm),
-      if (p?.done.contains(SetupStep.presence) ?? false)
+      if (done)
         _doneLine(
           'Home has its Wi-Fi. Arriving and leaving now work.',
           key: const ValueKey('setup-presence-done'),
         )
       else if (_wifi == null)
-        Text(
+        OmniBanner.info(
           '3. Connect this phone to your home Wi-Fi, then come back here. '
           'The network shows here once Android lets Omni Den see it.',
-          key: ValueKey('setup-no-wifi'),
-          style: OmniText.captionOf(context),
+          key: const ValueKey('setup-no-wifi'),
         ),
     ];
   }
@@ -413,8 +567,79 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
         icon: OmniIcons.add,
         onPressed: _busy ? null : () => openAddThing(context),
       ),
-    ],
+    ] else
+      ..._foundBody(),
   ];
+
+  /// What the look on the Wi-Fi found, each one added with a tap, or what
+  /// can be added when it found nothing.
+  List<Widget> _foundBody() {
+    final found = _found;
+    if (found == null) {
+      return const [
+        OmniHeroCard(
+          key: ValueKey('setup-looking'),
+          centered: true,
+          tone: HeroTone.plain,
+          icon: OmniIcons.search,
+          title: 'Looking on your Wi-Fi',
+          subtitle: 'Lights, plugs, TVs and speakers show up here.',
+        ),
+      ];
+    }
+    if (found.isEmpty) {
+      return [
+        const OmniHeroCard(
+          key: ValueKey('setup-found-none'),
+          centered: true,
+          tone: HeroTone.plain,
+          icon: OmniIcons.search,
+          title: 'Nothing new on your Wi-Fi',
+          subtitle: 'Add one by its kind instead.',
+        ),
+        _uses('What you can add', const [
+          (OmniIcons.light, 'Lights', 'Bulbs and light strips'),
+          (OmniIcons.plug, 'Plugs and switches', 'Lamps, fans and heaters'),
+          (OmniIcons.tv, 'TVs and speakers', 'A remote and music on the phone'),
+        ]),
+      ];
+    }
+    return [
+      OmniHeroCard(
+        key: const ValueKey('setup-found'),
+        centered: true,
+        icon: OmniIcons.devices,
+        title: found.length == 1
+            ? 'Found ${_foundName(found.single)}'
+            : 'Found ${found.length} devices',
+        subtitle: 'On your Wi-Fi, ready to add',
+      ),
+      OmniSection(
+        title: 'Found nearby',
+        children: [
+          OmniListGroup(
+            children: [
+              for (final (i, f) in found.indexed)
+                OmniListRow(
+                  key: ValueKey('setup-found-$i'),
+                  icon: OmniIcons.forCategory(f.category ?? ''),
+                  title: _foundName(f),
+                  subtitle: f.driverName,
+                  chevron: true,
+                  onTap: _busy ? null : () => _addFound(f),
+                ),
+            ],
+          ),
+        ],
+      ),
+      OmniButton.ghost(
+        key: const ValueKey('setup-add-other'),
+        label: 'Add something else',
+        icon: OmniIcons.add,
+        onPressed: _busy ? null : () => openAddThing(context),
+      ),
+    ];
+  }
 
   List<Widget> _automationBody(SetupProgress? p) => [
     if (p?.done.contains(SetupStep.automation) ?? false) ...[
@@ -428,8 +653,45 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
         icon: OmniIcons.automations,
         onPressed: _busy ? null : () => openNewAutomation(context),
       ),
-    ],
+    ] else
+      _uses('Ideas to start with', const [
+        (OmniIcons.home, 'When I get home', 'Turn on the hall light'),
+        (OmniIcons.sun, 'At sunset', 'Turn on the living room lamps'),
+        (OmniIcons.time, 'At 11 pm', 'Turn off every light'),
+      ]),
   ];
+
+  /// The done step: each step and whether it was done or skipped.
+  List<Widget> _summary(SetupProgress? p) => [
+    OmniListGroup(
+      key: const ValueKey('setup-summary'),
+      children: [
+        for (final s in widget.steps)
+          OmniListRow(
+            icon: _stepIcon(s),
+            title: _stepTitle(s),
+            value: (p?.done.contains(s) ?? false) ? 'Done' : null,
+            subtitle: (p?.done.contains(s) ?? false) ? null : 'Skipped',
+          ),
+      ],
+    ),
+  ];
+
+  static IconData _stepIcon(SetupStep s) => switch (s) {
+    SetupStep.you => OmniIcons.person,
+    SetupStep.home => OmniIcons.place,
+    SetupStep.presence => OmniIcons.wifi,
+    SetupStep.device => OmniIcons.devices,
+    SetupStep.automation => OmniIcons.automations,
+  };
+
+  static String _stepTitle(SetupStep s) => switch (s) {
+    SetupStep.you => 'Who you are',
+    SetupStep.home => 'Where home is',
+    SetupStep.presence => 'Home Wi-Fi',
+    SetupStep.device => 'A first device',
+    SetupStep.automation => 'A first automation',
+  };
 }
 
 class _PermissionRow extends StatelessWidget {

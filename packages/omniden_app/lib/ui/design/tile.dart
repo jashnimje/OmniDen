@@ -329,6 +329,53 @@ class _TileIcon extends StatelessWidget {
   }
 }
 
+/// Tiles in rows of [columns], [OmniGap.grid] apart across and down, and
+/// every tile in a row as tall as the tallest one, so a row reads as one
+/// band. A short last row keeps its tiles the width of the others. Home's
+/// device, room and scene tiles all sit on it, so they share one grid.
+class OmniTileGrid extends StatelessWidget {
+  const OmniTileGrid({
+    super.key,
+    required this.children,
+    required this.columns,
+  });
+
+  final List<Widget> children;
+
+  /// Tiles a row holds, usually [OmniWidth.tileColumns].
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = OmniGap.grid(context);
+    final across = columns < 1 ? 1 : columns;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < children.length; i += across) ...[
+          if (i > 0) SizedBox(height: gap),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var c = 0; c < across; c++) ...[
+                  if (c > 0) SizedBox(width: gap),
+                  Expanded(
+                    child: i + c < children.length
+                        ? children[i + c]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// The rounded square an icon sits in on list rows. [on] fills it with
 /// the accent; [background] and [foreground] override (a TV app's brand
 /// badge).

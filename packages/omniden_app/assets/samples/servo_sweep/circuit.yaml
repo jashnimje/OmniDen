@@ -1,0 +1,9 @@
+format: 1
+title: Servo sweep
+board: uno
+parts:
+  - {id: arm, kind: servo, label: Servo}
+nets:
+  - [board.D5, arm.signal]
+  - [arm.vcc, board.5V]
+  - [arm.gnd, board.GND]

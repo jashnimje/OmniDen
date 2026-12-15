@@ -50,48 +50,17 @@ String formatDate(DateTime? time, {DateTime? now}) {
 String appNameOf(String package, {String? label}) =>
     appLabelFor(package, label: label);
 
-/// Brand colours of apps people know at a glance; others get a stable
-/// colour of their own.
-const _brandColours = {
-  'com.netflix.ninja': Color(0xFFE50914),
-  'com.google.android.youtube.tv': Color(0xFFFF0000),
-  'com.google.android.youtube.tvmusic': Color(0xFFFF0000),
-  'com.google.android.youtube.tvkids': Color(0xFFFF0000),
-  'com.graymatrix.did': Color(0xFF8230C6),
-  'in.startv.hotstar': Color(0xFF0F1A44),
-  'com.amazon.amazonvideo.livingroom': Color(0xFF1A98FF),
-  'com.spotify.tv.android': Color(0xFF1DB954),
-  'com.disney.disneyplus': Color(0xFF113CCF),
-  'com.sonyliv': Color(0xFF2B2B2B),
-};
+/// The colour an app's badge wears.
+Color appColourOf(String package) => AppBadgeColours.of(package);
 
-const _badgePalette = [
-  Color(0xFF8E2C2C),
-  Color(0xFF1F5A99),
-  Color(0xFF6A3D9A),
-  Color(0xFF2E6B3A),
-  Color(0xFF00695C),
-  Color(0xFF8A2E5C),
-  Color(0xFF5D4037),
-  Color(0xFF34408F),
-  Color(0xFF455A64),
-];
-
-Color appColourOf(String package) =>
-    _brandColours[package] ??
-    _badgePalette[package.codeUnits.fold<int>(
-          0,
-          (a, b) => (a * 31 + b) & 0x7fffffff,
-        ) %
-        _badgePalette.length];
-
-/// The coloured square with an app's first letter, as on the Apps tab.
+/// The coloured square with an app's first letter, as on the Apps tab:
+/// [size] is the icon box of a row by default, larger in the app row.
 class AppBadge extends StatelessWidget {
   const AppBadge({
     super.key,
     required this.package,
     required this.name,
-    this.size = 32,
+    this.size = OmniIconSize.box,
   });
 
   final String package;
@@ -101,8 +70,6 @@ class AppBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colour = appColourOf(package);
-    // The letter is drawn large and bold, so 3:1 is the bar it has to meet.
-    final white = _contrast(colour, Colors.white) >= 3;
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -110,152 +77,21 @@ class AppBadge extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: colour,
-          borderRadius: BorderRadius.circular(
-            size >= 40 ? OmniRadii.iconBox : OmniShape.sm,
-          ),
+          borderRadius: BorderRadius.circular(OmniRadii.iconBox),
         ),
-        child: Text(
-          name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-          style: TextStyle(
-            fontSize: size * 0.6,
-            fontWeight: FontWeight.w800,
-            color: white ? Colors.white : const Color(0xFF14171C),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static double _contrast(Color a, Color b) {
-    final la = a.computeLuminance();
-    final lb = b.computeLuminance();
-    final (hi, lo) = la > lb ? (la, lb) : (lb, la);
-    return (hi + 0.05) / (lo + 0.05);
-  }
-}
-
-/// A key of the remote and of the app sheet: a rounded card with a label,
-/// an icon, or both, 48 dp tall. A long press is its own action.
-class TvKeyButton extends StatelessWidget {
-  const TvKeyButton({
-    super.key,
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.onLongPress,
-    this.showLabel = true,
-    this.text,
-    this.background,
-    this.foreground,
-    this.height = OmniSpace.target,
-  });
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-
-  /// False draws the icon alone; the label is still read out.
-  final bool showLabel;
-
-  /// A shorter word drawn instead of [label] ("Vol −"), which is still
-  /// what is read out.
-  final String? text;
-
-  /// Defaults to the Appearance card colour.
-  final Color? background;
-
-  /// Defaults to the Appearance text colour.
-  final Color? foreground;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = OmniPalette.of(context);
-    final radius = BorderRadius.circular(OmniRadii.button);
-    final enabled = onTap != null;
-    final fg = enabled ? (foreground ?? palette.text) : palette.muted;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: Material(
-          color: background ?? palette.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: BorderSide(color: palette.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: SizedBox(
-              height: height,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: OmniSpace.sm),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (icon != null) Icon(icon, size: 20, color: fg),
-                        if (icon != null && showLabel)
-                          const SizedBox(width: OmniSpace.sm),
-                        if (showLabel || icon == null)
-                          Text(
-                            text ?? label,
-                            style: OmniText.body.copyWith(
-                              color: fg,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+        // The letter fills six tenths of the badge whatever its size.
+        child: FractionallySizedBox(
+          heightFactor: 0.6,
+          child: FittedBox(
+            child: Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: OmniText.reading.copyWith(
+                color: AppBadgeColours.letterOn(colour),
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-/// A grid of [TvKeyButton]s, [columns] across with the mockups' 8 dp gaps.
-class TvKeyGrid extends StatelessWidget {
-  const TvKeyGrid({super.key, required this.columns, required this.children});
-
-  final int columns;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <List<Widget>>[];
-    for (var i = 0; i < children.length; i += columns) {
-      rows.add(children.sublist(i, (i + columns).clamp(0, children.length)));
-    }
-    return Column(
-      children: [
-        for (final (r, row) in rows.indexed) ...[
-          if (r > 0) const SizedBox(height: OmniSpace.sm),
-          Row(
-            children: [
-              for (var c = 0; c < columns; c++) ...[
-                if (c > 0) const SizedBox(width: OmniSpace.sm),
-                Expanded(child: c < row.length ? row[c] : const SizedBox()),
-              ],
-            ],
-          ),
-        ],
-      ],
     );
   }
 }
@@ -421,20 +257,17 @@ class _TextSheetState extends State<_TextSheet> {
       primaryKey: const ValueKey('ask-text-ok'),
       onPrimary: error == null ? save : null,
       children: (context) => [
-        TextField(
-          key: const ValueKey('ask-text'),
+        OmniTextField(
+          fieldKey: const ValueKey('ask-text'),
+          label: widget.label,
           controller: _text,
           autofocus: true,
-          minLines: 1,
-          maxLines: widget.multiline ? 4 : 1,
+          kind: widget.multiline ? OmniFieldKind.multiline : OmniFieldKind.text,
           textInputAction: widget.multiline
               ? TextInputAction.newline
               : TextInputAction.done,
           onSubmitted: widget.multiline || error != null ? null : (_) => save(),
-          decoration: InputDecoration(
-            labelText: widget.label,
-            errorText: error,
-          ),
+          error: error,
           onChanged: (_) => setState(() {}),
         ),
       ],
@@ -471,6 +304,10 @@ abstract final class TvIcons {
   static const lastChannel = OmniIcons.history;
   static const recents = Symbols.view_carousel_rounded;
   static const send = Symbols.send_rounded;
+  static const touchpad = Symbols.touch_app_rounded;
+  static const dpad = Symbols.gamepad_rounded;
+  static const numbers = Symbols.dialpad_rounded;
+  static const keyboard = Symbols.keyboard_rounded;
   static const folder = Symbols.folder_rounded;
   static const video = Symbols.movie_rounded;
   static const image = Symbols.image_rounded;

@@ -230,8 +230,8 @@ void main() {
       expect(find.text('Has a step on it'), findsWidgets);
     });
 
-    testWidgets('a switch the device never reports is a switch that shows '
-        'what was last set', (tester) async {
+    testWidgets('a switch the device never reports offers Turn on and Turn '
+        'off, then says what was last set', (tester) async {
       final engine = household();
       engine.devices = [
         FakeEngine.lamp(
@@ -245,7 +245,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('desk_lamp.torch')));
       expect(find.text('It does not report whether it is on'), findsOneWidget);
       expect(find.text('On'), findsNothing);
-      await tapKey(tester, 'switch-desk_lamp.torch');
+      await tapKey(tester, 'turn-on-desk_lamp.torch');
       expect(engine.callsOf('device.invoke').last.$2, {
         'id': 'desk_lamp',
         'capability': 'torch',

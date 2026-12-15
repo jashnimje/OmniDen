@@ -155,7 +155,7 @@ const _g = HeaderUse.ground;
 HeaderPin _gp(int number, int gpio, [String? label]) =>
     HeaderPin(number, label ?? 'GP$gpio', gpio: gpio);
 
-/// Raspberry Pi Pico W, USB at the top: pins 1 to 20 down the left, 40 to
+/// Pico W, USB at the top: pins 1 to 20 down the left, 40 to
 /// 21 down the right. GP23, 24, 25 and 29 belong to the radio and are not
 /// on the headers.
 final picoW = BoardMap(
@@ -451,12 +451,12 @@ HeaderPin _d(int number, int pin) => HeaderPin(number, 'pin $pin', gpio: pin);
 
 HeaderPin _a(int number, int n) => HeaderPin(number, 'A$n', gpio: 14 + n);
 
-/// Arduino Uno R3 seen from above as on its official pinout, USB at the
+/// Uno R3 seen from above as on its official pinout, USB at the
 /// top: the power and analog headers down the left, the two digital
 /// headers down the right.
 final arduinoUno = BoardMap(
   id: 'uno',
-  name: 'Arduino Uno',
+  name: 'Uno',
   logicVolts: 5,
   naming: PinNaming.printed,
   usbAtTop: true,
@@ -721,12 +721,12 @@ final d1Mini = BoardMap(
   analog: [17],
 );
 
-/// Arduino Nano (ATmega328P) seen from above as on its official pinout,
+/// Nano (ATmega328P) seen from above as on its official pinout,
 /// USB at the top: D13, power and the analog pins down the left, D12 to D0
 /// down the right.
 final arduinoNano = BoardMap(
   id: 'nano',
-  name: 'Arduino Nano',
+  name: 'Nano',
   logicVolts: 5,
   naming: PinNaming.printed,
   usbAtTop: true,
@@ -778,7 +778,7 @@ final arduinoNano = BoardMap(
   servo: [5, 6, 3, 2, 4, 7, 8, 11, 12],
 );
 
-/// Raspberry Pi Pico 2 W: the Pico W's 40 pins, pin for pin, with the same
+/// Pico 2 W: the Pico W's 40 pins, pin for pin, with the same
 /// GP23, 24, 25 and 29 kept for the radio. What differs is the chip: an
 /// RP2350 with 520 kB of RAM and 4 MB of flash in place of the RP2040.
 final pico2W = BoardMap(

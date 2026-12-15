@@ -5,6 +5,42 @@
      feature name only opens the app on Automations: nothing runs from a
      spoken name the person did not make a shortcut. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A long press on the app's icon creates things: each opens the app
+         on that step, and nothing is added until the person finishes it.
+         The run shortcuts a person picked (RunShortcuts) sit beside them. -->
+    <shortcut
+        android:shortcutId="add_device"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_add_device">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.jashnm.omniden"
+            android:targetClass="com.jashnm.omniden.MainActivity"
+            android:data="omniden://open/add" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_automation"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_new_automation">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.jashnm.omniden"
+            android:targetClass="com.jashnm.omniden.MainActivity"
+            android:data="omniden://open/automations/new" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_scene"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_new_scene">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.jashnm.omniden"
+            android:targetClass="com.jashnm.omniden.MainActivity"
+            android:data="omniden://open/automations/scenes/new" />
+    </shortcut>
     <capability android:name="actions.intent.OPEN_APP_FEATURE">
         <intent
             android:action="android.intent.action.VIEW"

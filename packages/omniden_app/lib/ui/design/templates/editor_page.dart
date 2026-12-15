@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../action_bar.dart';
 import '../buttons.dart';
 import '../headers.dart';
+import '../layout.dart';
 import '../tokens.dart';
 import 'form_page.dart';
 import 'load_state.dart';
@@ -78,6 +79,7 @@ class EditorPage extends StatelessWidget {
       isNew: discardNew,
       onDiscard: onDiscard,
       child: OmniPage(
+        width: OmniContentWidth.reading,
         title: title,
         large: false,
         padded: false,
@@ -109,10 +111,10 @@ class EditorPage extends StatelessWidget {
   Widget _body(BuildContext context) {
     final pinnedViews = ready && views != null
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(
-              OmniSpace.screen,
+            padding: EdgeInsets.fromLTRB(
+              OmniInset.page(context),
               0,
-              OmniSpace.screen,
+              OmniInset.page(context),
               OmniSpace.sm,
             ),
             child: views,
@@ -128,7 +130,7 @@ class EditorPage extends StatelessWidget {
       );
     } else {
       main = ListView(
-        padding: omniBodyPadding(OmniInsets.bottom(context)),
+        padding: omniPagePadding(context, OmniInsets.bottom(context)),
         children: omniStateChildren(
           context,
           state: state,

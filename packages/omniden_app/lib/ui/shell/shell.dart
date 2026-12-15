@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/appearance.dart';
+import '../design/templates/tool_page.dart' show OmniToolHost, ToolPageRoute;
 import '../theme.dart';
 import 'hub_banner.dart';
 import 'links.dart';
@@ -23,6 +24,12 @@ class ShellController extends ChangeNotifier {
     for (final t in ShellTab.values) t: GlobalKey<NavigatorState>(),
   };
   final _depth = {for (final t in ShellTab.values) t: 1};
+
+  /// Each tab's page routes, oldest first, and the routes among them that
+  /// show a full-screen tool.
+  final _pages = {for (final t in ShellTab.values) t: <Route<Object?>>[]};
+  final _tools = {for (final t in ShellTab.values) t: <Route<Object?>>{}};
+  var _disposed = false;
   var _tab = ShellTab.home;
   ShellLink? _pending;
   var _attached = false;
@@ -34,6 +41,16 @@ class ShellController extends ChangeNotifier {
 
   /// Whether [tab] shows its root page, which is when its button shows.
   bool atRoot(ShellTab tab) => _depth[tab]! <= 1;
+
+  /// Whether the page in front on [tab] is a full-screen tool, which has
+  /// the whole window with no navigation bar (Decision 5). A sheet over
+  /// the tool keeps it so. A [ToolPageRoute] counts from its first frame;
+  /// a tool page on a plain route counts once it reports itself.
+  bool showsTool(ShellTab tab) {
+    final front = _pages[tab]!.lastOrNull;
+    return front != null &&
+        (front is ToolPageRoute || _tools[tab]!.contains(front));
+  }
 
   /// Shows [tab]. Choosing the tab already shown goes back to its root, as
   /// on Android and iOS. Home always opens at Home: a page opened from it
@@ -117,6 +134,32 @@ class ShellController extends ChangeNotifier {
     _depth[tab] = depth;
     notifyListeners();
   }
+
+  void _setPages(ShellTab tab, List<Route<Object?>> pages) {
+    _pages[tab] = pages;
+    _later();
+  }
+
+  void _tool(ShellTab tab, Route<Object?> route, bool shown) {
+    final changed = shown
+        ? _tools[tab]!.add(route)
+        : _tools[tab]!.remove(route);
+    if (changed) _later();
+  }
+
+  /// A tool page reports while it builds, so the shell redraws after.
+  void _later() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed) notifyListeners();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
 
 final shellControllerProvider = Provider<ShellController>((ref) {
@@ -144,7 +187,8 @@ class _OmniShellState extends ConsumerState<OmniShell> {
   late final ShellController _shell = ref.read(shellControllerProvider);
   final _built = <ShellTab>{};
   late final _observers = {
-    for (final t in ShellTab.values) t: _DepthObserver(t, _shell._setDepth),
+    for (final t in ShellTab.values)
+      t: _DepthObserver(t, _shell._setDepth, _shell._setPages),
   };
   var _previous = ShellTab.home;
   OmniPalette? _palette;
@@ -173,12 +217,15 @@ class _OmniShellState extends ConsumerState<OmniShell> {
     super.dispose();
   }
 
-  Widget _navigator(ShellTab tab) => Navigator(
-    key: _shell.navigators[tab],
-    observers: [_observers[tab]!],
-    onGenerateRoute: (settings) => MaterialPageRoute<void>(
-      settings: settings,
-      builder: shellTabs[tab]!.root,
+  Widget _navigator(ShellTab tab) => OmniToolHost(
+    onTool: (route, shown) => _shell._tool(tab, route, shown),
+    child: Navigator(
+      key: _shell.navigators[tab],
+      observers: [_observers[tab]!],
+      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+        settings: settings,
+        builder: shellTabs[tab]!.root,
+      ),
     ),
   );
 
@@ -206,7 +253,9 @@ class _OmniShellState extends ConsumerState<OmniShell> {
     _built.add(tab);
     final spec = _shell.atRoot(tab) ? shellTabs[tab]!.fab : null;
     final fab = spec?.hiddenWhen?.call(ref) == true ? null : spec;
-    final fullScreen = shellTabs[tab]!.fullScreenWhen?.call(ref) == true;
+    final fullScreen =
+        shellTabs[tab]!.fullScreenWhen?.call(ref) == true ||
+        _shell.showsTool(tab);
     final wide = OmniWidth.of(context) != OmniWidth.compact;
     // A tab's page route blocks the semantics painted before it, so the
     // tabs get their own boundary and the banner and rail stay readable.
@@ -235,10 +284,10 @@ class _OmniShellState extends ConsumerState<OmniShell> {
             bottom: false,
             left: !wide,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                OmniSpace.screen,
-                OmniSpace.sm,
-                OmniSpace.screen,
+              padding: EdgeInsets.fromLTRB(
+                OmniInset.page(context),
+                OmniGap.pageTop,
+                OmniInset.page(context),
                 0,
               ),
               child: banner,
@@ -310,7 +359,7 @@ class _OmniShellState extends ConsumerState<OmniShell> {
       maxScaleFactor: maxScale,
       child: NavigationBar(
         key: const ValueKey('shell-tabs'),
-        height: math.max(_barHeight, OmniSpace.target + label),
+        height: math.max(_barHeight, OmniTarget.min + label),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: tab.index,
         animationDuration: OmniMotion.of(context, OmniMotion.slow),
@@ -342,7 +391,8 @@ class _OmniShellState extends ConsumerState<OmniShell> {
       final painter = TextPainter(
         text: TextSpan(
           text: spec.label,
-          style: OmniText.navLabel.copyWith(fontWeight: FontWeight.w700),
+          // The selected label's style, the widest the bar draws.
+          style: OmniText.navLabel,
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
@@ -416,9 +466,9 @@ class _OmniShellState extends ConsumerState<OmniShell> {
         selectedIndex: tab.index,
         onDestinationSelected: _select,
         leading: Padding(
-          padding: const EdgeInsets.only(top: OmniSpace.sm),
+          padding: const EdgeInsets.only(top: OmniGap.inline),
           child: fab == null
-              ? const SizedBox.square(dimension: 56)
+              ? const SizedBox.square(dimension: OmniTarget.primary)
               : _fabButton(context, fab, tab),
         ),
         groupAlignment: -0.9,
@@ -497,18 +547,26 @@ class _TabEntranceState extends State<_TabEntrance>
 }
 
 /// Counts the routes on one tab's navigator. A sheet or menu opened in the
-/// tab counts too, so the tab's button never floats over it.
+/// tab counts too, so the tab's button never floats over it. It also keeps
+/// the tab's page routes in order, so the shell knows which page is in
+/// front under any sheet.
 class _DepthObserver extends NavigatorObserver {
-  _DepthObserver(this.tab, this.report);
+  _DepthObserver(this.tab, this.report, this.reportPages);
 
   final ShellTab tab;
   final void Function(ShellTab tab, int depth) report;
-  var _pages = 0;
+  final void Function(ShellTab tab, List<Route<Object?>> pages) reportPages;
+  var _count = 0;
+  final _pages = <Route<Object?>>[];
 
   void _changed(Route<dynamic>? route, int delta) {
     if (route is! ModalRoute) return;
-    _pages += delta;
-    final depth = _pages;
+    _count += delta;
+    if (route is PageRoute) {
+      delta > 0 ? _pages.add(route) : _pages.remove(route);
+      reportPages(tab, List.of(_pages));
+    }
+    final depth = _count;
     // Navigator callbacks arrive mid-build, so the shell rebuilds after.
     WidgetsBinding.instance.addPostFrameCallback((_) => report(tab, depth));
     WidgetsBinding.instance.scheduleFrame();
@@ -525,4 +583,10 @@ class _DepthObserver extends NavigatorObserver {
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
       _changed(route, -1);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    _changed(oldRoute, -1);
+    _changed(newRoute, 1);
+  }
 }

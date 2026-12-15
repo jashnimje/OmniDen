@@ -50,3 +50,6 @@ app.*.map.json
 # The TV pointer helper APK, built by tool/tv_helper_asset.dart
 /assets/tv_helper/*
 !/assets/tv_helper/README.md
+
+# Written by a failed golden test
+test/goldens/failures/

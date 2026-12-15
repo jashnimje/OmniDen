@@ -24,6 +24,7 @@ import '../onboarding/home_setup.dart' show HomeSetupRow, setupProgressProvider;
 import '../shell/shell.dart';
 import '../shell/tabs.dart' show screenPageFor;
 import '../tags/tags_page.dart' show TagsPage;
+import '../workbench/workbench_list_page.dart' show workbenchTitle;
 import 'agents_page.dart';
 import 'alerts_page.dart';
 import 'appearance_page.dart';
@@ -228,6 +229,20 @@ final settingsPlaces = [
     ],
   ),
   _screen(
+    AppScreen.workbench,
+    workbenchTitle,
+    Symbols.construction_rounded,
+    section: _make,
+    keywords: [
+      'simulator',
+      'workbench',
+      'breadboard',
+      'circuit',
+      'wire',
+      'build',
+    ],
+  ),
+  _screen(
     AppScreen.terminal,
     'Serial terminal',
     OmniIcons.terminal,
@@ -410,7 +425,7 @@ final settingsPlaces = [
     'Home runs on',
     OmniIcons.server,
     section: _runningIt,
-    keywords: ['hub', 'mac mini', 'server', 'computer', 'raspberry pi'],
+    keywords: ['hub', 'server', 'computer', 'home computer'],
     shownOn: _hasHubMode,
   ),
   SettingsPlace(
@@ -506,9 +521,23 @@ const engineStatusEvents = {'automation.changed', deviceChangedEvent};
 /// home runs on, backup, updates and about, and agents, with the MQTT and
 /// webhook connections collapsed. For developers is one collapsed section.
 /// "Set up your home" leads until it is done, and an automation waiting
-/// for approval leads only while one waits.
-class SettingsScreen extends ConsumerWidget {
+/// for approval leads only while one waits. The header's search filters
+/// the tab in place, by the same titles and words search finds a page by.
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+/// The heading a settings place sits under on the Settings tab.
+const _settingsPrefix = 'Settings, ';
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _query = TextEditingController();
+
+  /// Whether the search field shows under the title.
+  var _searching = false;
 
   static void _push(BuildContext context, Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -517,7 +546,75 @@ class SettingsScreen extends ConsumerWidget {
       n == null ? '' : '$n ${n == 1 ? one : many}';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _query.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() => setState(() {
+    _searching = !_searching;
+    if (!_searching) _query.clear();
+  });
+
+  /// The settings pages that match [query], under the heading each sits
+  /// under on this tab, in the order the tab shows them.
+  List<Widget> _found(BuildContext context, String query) {
+    final places = [
+      for (final p in settingsPlacesFor(ref.watch(deviceFeaturesProvider)))
+        if (p.section.startsWith(_settingsPrefix) && p.matches(query)) p,
+    ];
+    if (places.isEmpty) {
+      return [
+        OmniEmptyState(
+          key: const ValueKey('settings-filter-none'),
+          icon: OmniIcons.search,
+          title: 'No settings match "${query.trim()}"',
+          message:
+              'Search the whole app finds devices, automations and tools '
+              'too.',
+          compact: true,
+          action: OmniButton(
+            key: const ValueKey('settings-filter-everywhere'),
+            label: 'Search the whole app',
+            kind: OmniButtonKind.ghost,
+            icon: OmniIcons.search,
+            onPressed: () =>
+                ref.read(shellControllerProvider).open(const SearchLink()),
+          ),
+        ),
+      ];
+    }
+    return [
+      for (final section in {for (final p in places) p.section})
+        OmniSection(
+          title: section.substring(_settingsPrefix.length),
+          children: [
+            OmniListGroup(
+              children: [
+                for (final p in places)
+                  if (p.section == section)
+                    OmniListRow(
+                      key: ValueKey('settings-found-${p.title}'),
+                      icon: p.icon,
+                      title: p.title,
+                      chevron: true,
+                      onTap: () => p.open(context, ref),
+                    ),
+              ],
+            ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final devices = [
       for (final j in ref.watch(devicesProvider).value ?? const <Json>[])
         DeviceView(j),
@@ -538,15 +635,16 @@ class SettingsScreen extends ConsumerWidget {
     final setupDone = ref.watch(setupProgressProvider)?.complete == true;
     final features = ref.watch(deviceFeaturesProvider);
     final waitingInFront = waiting != null && waiting.isNotEmpty;
-    return TabPage(
-      title: 'Settings',
-      actions: const [ScreenHelpButton(HelpScreen.settings)],
-      fab: false,
-      children: (context) => [
-        if (!setupDone)
-          SettingsGroup(children: const [HomeSetupRow(divider: false)]),
+    // Built under the list's own context, so on a wide window a page it
+    // opens shows beside it (OmniTwoPanes).
+    final query = _query.text.trim();
+    List<Widget> blocks(BuildContext context) {
+      void push(Widget page) => _push(context, page);
+      if (query.isNotEmpty) return _found(context, query);
+      return [
+        if (!setupDone) const OmniListGroup(children: [HomeSetupRow()]),
         if (waitingInFront)
-          SettingsGroup(
+          OmniListGroup(
             children: [
               OmniListRow(
                 key: const ValueKey('settings-waiting'),
@@ -555,167 +653,172 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: _count(waiting.length, 'automation', 'automations'),
                 value: '${waiting.length}',
                 chevron: true,
-                divider: false,
                 onTap: () => waiting.length == 1
                     ? shell.open(ReviewLink(waiting.single.id))
                     : openWaitingForApproval(context),
               ),
             ],
           ),
-        OmniSectionHeader(
-          house == null ? 'Your home' : 'Your home · ${house.name}',
-        ),
-        SettingsGroup(
+        OmniSection(
+          title: house == null ? 'Your home' : 'Your home · ${house.name}',
           children: [
-            if (house != null)
-              OmniListRow(
-                key: const ValueKey('settings-houses'),
-                icon: OmniIcons.home,
-                title: 'Houses',
-                subtitle: houses == null || houses.length < 2
-                    ? 'Showing ${house.name}. Add a second home here'
-                    : 'Showing ${house.name} of ${houses.length}',
-                chevron: true,
-                onTap: () => showHouses(context),
-              ),
-            OmniListRow(
-              key: const ValueKey('settings-rooms'),
-              icon: OmniIcons.room,
-              title: 'Rooms',
-              subtitle: _count(rooms?.length, 'room', 'rooms'),
-              chevron: true,
-              onTap: () => _push(context, const RoomsPage()),
+            OmniListGroup(
+              children: [
+                if (house != null)
+                  OmniListRow(
+                    key: const ValueKey('settings-houses'),
+                    icon: OmniIcons.home,
+                    title: 'Houses',
+                    subtitle: houses == null || houses.length < 2
+                        ? 'Showing ${house.name}. Add a second home here'
+                        : 'Showing ${house.name} of ${houses.length}',
+                    chevron: true,
+                    onTap: () => showHouses(context),
+                  ),
+                OmniListRow(
+                  key: const ValueKey('settings-rooms'),
+                  icon: OmniIcons.room,
+                  title: 'Rooms',
+                  subtitle: _count(rooms?.length, 'room', 'rooms'),
+                  chevron: true,
+                  onTap: () => push(const RoomsPage()),
+                ),
+                OmniListRow(
+                  key: const ValueKey('settings-places'),
+                  icon: OmniIcons.place,
+                  title: 'Places and people',
+                  subtitle: switch (presenceShown(presence, zones)) {
+                    PresenceShown.home => 'You are home',
+                    PresenceShown.away => 'You are away',
+                    PresenceShown.notSetUp =>
+                      '$presenceNotSetUp. Tap to set it up',
+                    _ => 'Where you are, and how Omni Den knows',
+                  },
+                  chevron: true,
+                  onTap: () => push(const PlacesPage()),
+                ),
+                const HomeLocationRow(),
+                const SecuritySettingsRow(),
+                AlertsSettingsRow(
+                  mode: mode == null
+                      ? null
+                      : mode.followPresence
+                      ? '${mode.name}, follows who is home'
+                      : mode.name,
+                ),
+                if (setupDone) const HomeSetupRow(),
+              ],
             ),
-            OmniListRow(
-              key: const ValueKey('settings-places'),
-              icon: OmniIcons.place,
-              title: 'Places and people',
-              subtitle: switch (presenceShown(presence, zones)) {
-                PresenceShown.home => 'You are home',
-                PresenceShown.away => 'You are away',
-                PresenceShown.notSetUp => '$presenceNotSetUp. Tap to set it up',
-                _ => 'Where you are, and how Omni Den knows',
-              },
-              chevron: true,
-              onTap: () => _push(context, const PlacesPage()),
-            ),
-            const HomeLocationRow(),
-            const SecuritySettingsRow(),
-            AlertsSettingsRow(
-              mode: mode == null
-                  ? null
-                  : mode.followPresence
-                  ? '${mode.name}, follows who is home'
-                  : mode.name,
-              divider: setupDone,
-            ),
-            if (setupDone) const HomeSetupRow(divider: false),
           ],
         ),
-        OmniSectionHeader(
-          features.backgroundService ? 'This phone' : 'This device',
-        ),
-        SettingsGroup(
+        OmniSection(
+          title: features.backgroundService ? 'This phone' : 'This device',
           children: [
-            OmniListRow(
-              key: const ValueKey('settings-appearance'),
-              icon: OmniIcons.color,
-              title: 'Appearance',
-              subtitle: appearance == null
-                  ? 'Colours and background'
-                  : AppearancePage.summary(appearance),
-              chevron: true,
-              divider:
-                  features.backgroundService || features.shake || features.nfc,
-              onTap: () => _push(context, const AppearancePage()),
+            OmniListGroup(
+              children: [
+                OmniListRow(
+                  key: const ValueKey('settings-appearance'),
+                  icon: OmniIcons.color,
+                  title: 'Appearance',
+                  subtitle: appearance == null
+                      ? 'Colours and background'
+                      : AppearancePage.summary(appearance),
+                  chevron: true,
+                  onTap: () => push(const AppearancePage()),
+                ),
+                if (features.backgroundService)
+                  OmniListRow(
+                    key: const ValueKey('settings-background'),
+                    icon: OmniIcons.settings,
+                    title: 'Phone setup',
+                    subtitle: switch (access) {
+                      null => 'Checking',
+                      PhoneAccessState(running: false) =>
+                        'Off · automations wait',
+                      PhoneAccessState(batteryUnrestricted: false) =>
+                        'On · battery saver can stop it',
+                      PhoneAccessState(batteryUnrestricted: true) =>
+                        'On · battery saver off for Omni Den',
+                      _ => 'On',
+                    },
+                    dot: access == null
+                        ? null
+                        : access.backgroundOk
+                        ? StatusKind.online
+                        : StatusKind.warning,
+                    chevron: true,
+                    onTap: () => push(const PhoneAccessPage()),
+                  ),
+                if (features.shake) const ShakeSceneRow(),
+                if (features.nfc)
+                  OmniListRow(
+                    key: const ValueKey('settings-tags'),
+                    icon: OmniIcons.tag,
+                    title: 'NFC',
+                    subtitle: tags == 0
+                        ? 'Hold a tag to the phone to run an automation'
+                        : '${_count(tags, 'tag', 'tags')} this phone reads',
+                    chevron: true,
+                    onTap: () => push(const TagsPage()),
+                  ),
+              ],
             ),
-            if (features.backgroundService)
-              OmniListRow(
-                key: const ValueKey('settings-background'),
-                icon: OmniIcons.settings,
-                title: 'Phone setup',
-                subtitle: switch (access) {
-                  null => 'Checking',
-                  PhoneAccessState(running: false) => 'Off · automations wait',
-                  PhoneAccessState(batteryUnrestricted: false) =>
-                    'On · battery saver can stop it',
-                  PhoneAccessState(batteryUnrestricted: true) =>
-                    'On · battery saver off for Omni Den',
-                  _ => 'On',
-                },
-                dot: access == null
-                    ? null
-                    : access.backgroundOk
-                    ? StatusKind.online
-                    : StatusKind.warning,
-                chevron: true,
-                divider: features.shake || features.nfc,
-                onTap: () => _push(context, const PhoneAccessPage()),
-              ),
-            if (features.shake) ShakeSceneRow(divider: features.nfc),
-            if (features.nfc)
-              OmniListRow(
-                key: const ValueKey('settings-tags'),
-                icon: OmniIcons.tag,
-                title: 'NFC',
-                subtitle: tags == 0
-                    ? 'Hold a tag to the phone to run an automation'
-                    : '${_count(tags, 'tag', 'tags')} this phone reads',
-                chevron: true,
-                divider: false,
-                onTap: () => _push(context, const TagsPage()),
-              ),
           ],
         ),
-        const OmniSectionHeader('Running it'),
-        SettingsGroup(
+        OmniSection(
+          title: 'Running it',
           children: [
-            if (features.hubMode) const HomeRunsOnRow(),
-            OmniListRow(
-              key: const ValueKey('settings-backup'),
-              icon: OmniIcons.backup,
-              title: 'Backup and restore',
-              subtitle: 'Keep a copy of the whole home in a file',
-              chevron: true,
-              onTap: () => _push(context, const BackupPage()),
+            OmniListGroup(
+              children: [
+                if (features.hubMode) const HomeRunsOnRow(),
+                OmniListRow(
+                  key: const ValueKey('settings-backup'),
+                  icon: OmniIcons.backup,
+                  title: 'Backup and restore',
+                  subtitle: 'Keep a copy of the whole home in a file',
+                  chevron: true,
+                  onTap: () => push(const BackupPage()),
+                ),
+                UpdateAvailableRow(onTap: () => push(const AboutPage())),
+                OmniListRow(
+                  key: const ValueKey('settings-about'),
+                  icon: OmniIcons.about,
+                  title: 'Updates and about',
+                  subtitle: 'Omni Den $appVersion · what is new, licences',
+                  chevron: true,
+                  onTap: () => push(const AboutPage()),
+                ),
+                const AgentsRow(),
+              ],
             ),
-            UpdateAvailableRow(onTap: () => _push(context, const AboutPage())),
-            OmniListRow(
-              key: const ValueKey('settings-about'),
-              icon: OmniIcons.about,
-              title: 'Updates and about',
-              subtitle: 'Omni Den $appVersion · what is new, licences',
-              chevron: true,
-              onTap: () => _push(context, const AboutPage()),
-            ),
-            const AgentsRow(divider: false),
-          ],
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        OmniDisclosure(
-          key: const ValueKey('settings-connections'),
-          icon: Symbols.cable_rounded,
-          title: 'Connections',
-          summary: 'MQTT and webhooks',
-          children: [
-            OmniListRow(
-              key: const ValueKey('settings-mqtt'),
-              icon: OmniIcons.hub,
-              title: 'MQTT',
-              subtitle: 'Start automations from messages, and see topics',
-              subtitleLines: 2,
-              chevron: true,
-              onTap: () => _push(context, const MqttBrokersPage()),
-            ),
-            OmniListRow(
-              key: const ValueKey('settings-webhooks'),
-              icon: OmniIcons.openLink,
-              title: 'Webhooks',
-              subtitle: 'Let other services start automations',
-              subtitleLines: 2,
-              chevron: true,
-              divider: false,
-              onTap: () => _push(context, const WebhooksPage()),
+            OmniDisclosure(
+              key: const ValueKey('settings-connections'),
+              icon: Symbols.cable_rounded,
+              title: 'Connections',
+              summary: 'MQTT and webhooks',
+              children: [
+                OmniListGroup.collection(
+                  children: [
+                    OmniListRow(
+                      key: const ValueKey('settings-mqtt'),
+                      icon: OmniIcons.hub,
+                      title: 'MQTT',
+                      subtitle:
+                          'Start automations from messages, and see topics',
+                      chevron: true,
+                      onTap: () => push(const MqttBrokersPage()),
+                    ),
+                    OmniListRow(
+                      key: const ValueKey('settings-webhooks'),
+                      icon: OmniIcons.openLink,
+                      title: 'Webhooks',
+                      subtitle: 'Let other services start automations',
+                      chevron: true,
+                      onTap: () => push(const WebhooksPage()),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),
@@ -736,26 +839,54 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ],
+      ];
+    }
+
+    final actions = [
+      OmniIconAction(
+        key: const ValueKey('settings-open-search'),
+        icon: _searching ? OmniIcons.close : OmniIcons.search,
+        label: _searching ? 'Close search' : 'Search settings',
+        onPressed: _toggleSearch,
+      ),
+      const ScreenHelpButton(HelpScreen.settings),
+    ];
+    final filters = _searching
+        ? OmniSearchField(
+            fieldKey: const ValueKey('settings-filter'),
+            clearKey: const ValueKey('settings-filter-clear'),
+            controller: _query,
+            autofocus: true,
+            hint: 'Find a setting',
+          )
+        : null;
+    if (!OmniWidth.of(context).twoPanes) {
+      return TabPage(
+        title: 'Settings',
+        actions: actions,
+        filters: filters,
+        fab: false,
+        children: blocks,
+      );
+    }
+    return TabPage.custom(
+      title: 'Settings',
+      actions: actions,
+      filters: filters,
+      fab: false,
+      body: (context, padding) => OmniTwoPanes(
+        list: Builder(
+          builder: (context) => ListView(
+            padding: padding.copyWith(left: 0, right: 0),
+            children: omniFlow(context, blocks(context)),
+          ),
+        ),
+        placeholder: const OmniEmptyState(
+          icon: OmniIcons.settings,
+          title: 'Choose a setting',
+          message: 'Its page opens here, beside the list.',
+        ),
+      ),
     );
   }
-}
-
-/// A group of Settings rows on one rounded card.
-class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => OmniCard(
-    padding: const EdgeInsets.symmetric(
-      horizontal: OmniSpace.md,
-      vertical: OmniSpace.xs,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    ),
-  );
 }

@@ -1,6 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'layout.dart' show OmniPlaced;
 import 'tokens.dart';
+
+/// The margin a block placed by hand keeps until its screen moves onto a
+/// template or an [OmniSection].
+const omniLegacyMargin = EdgeInsets.only(bottom: OmniSpace.md);
+
+/// [margin], or none when a layout placed [block], or [omniLegacyMargin].
+EdgeInsetsGeometry omniMarginOf(
+  BuildContext context,
+  Widget block,
+  EdgeInsetsGeometry? margin,
+) =>
+    margin ??
+    (OmniPlaced.isPlaced(context, block) ? EdgeInsets.zero : omniLegacyMargin);
 
 /// A card: a title row with an optional [trailing] widget (a switch, a
 /// value), then [child]. It sits on the container tone with no shadow.
@@ -13,11 +27,8 @@ class OmniCard extends StatelessWidget {
     this.child,
     this.onTap,
     this.highlighted = false,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: OmniSpace.screen,
-      vertical: OmniSpace.md,
-    ),
-    this.margin = const EdgeInsets.only(bottom: OmniSpace.md),
+    this.padding = OmniInset.card,
+    this.margin,
   });
 
   final String? title;
@@ -26,7 +37,11 @@ class OmniCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool highlighted;
   final EdgeInsetsGeometry padding;
-  final EdgeInsetsGeometry margin;
+
+  /// Space around the card. Null leaves it to the layout when a template
+  /// or an [OmniSection] places the card, and 12 below it otherwise, until
+  /// the screen that places it by hand moves onto one.
+  final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
@@ -57,14 +72,14 @@ class OmniCard extends StatelessWidget {
               ),
             ),
           if ((title != null || trailing != null) && child != null)
-            const SizedBox(height: OmniSpace.sm),
+            const SizedBox(height: OmniGap.inline),
           ?child,
         ],
       ),
     );
     final palette = OmniPalette.of(context);
     return Padding(
-      padding: margin,
+      padding: omniMarginOf(context, this, margin),
       child: DecoratedBox(
         decoration: OmniDepth.surface(
           color: palette.card,
@@ -101,11 +116,19 @@ class OmniHeroCard extends StatelessWidget {
     this.icon,
     this.centered = false,
     this.tone = HeroTone.accent,
+    this.margin,
+    this.trailingBelow = false,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
+
+  /// [trailing] (a power button) at the hero's lower edge, beside the
+  /// subtitle, rather than beside the title, so on a tall phone it sits in
+  /// the middle band with the slider under it (docs/design/ui-system-design.md,
+  /// Where actions sit on a tall phone).
+  final bool trailingBelow;
   final Widget? child;
 
   /// A second caption under [child] ("Last 24 h · low 21.0 · high 29.5").
@@ -113,6 +136,11 @@ class OmniHeroCard extends StatelessWidget {
   final IconData? icon;
   final bool centered;
   final HeroTone tone;
+
+  /// Space around the hero. Null leaves it to the layout when a template
+  /// or an [OmniSection] places the hero, and 12 below it otherwise, until
+  /// the screen that places it by hand moves onto one.
+  final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +151,7 @@ class OmniHeroCard extends StatelessWidget {
       HeroTone.plain => palette.muted,
       HeroTone.problem => palette.bad,
     };
-    final caption = OmniText.caption.copyWith(color: captionColor);
+    final caption = OmniText.bodyMedium.copyWith(color: captionColor);
     final align = centered
         ? CrossAxisAlignment.center
         : CrossAxisAlignment.start;
@@ -132,16 +160,16 @@ class OmniHeroCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 44, color: palette.text),
-          const SizedBox(height: OmniSpace.sm),
+          Icon(icon, size: OmniIconSize.feature, color: palette.text),
+          const SizedBox(height: OmniGap.inline),
         ],
         Text(
           title,
-          style: OmniText.heroTitle.copyWith(color: palette.text),
+          style: OmniText.reading.copyWith(color: palette.text),
           textAlign: centered ? TextAlign.center : null,
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: 2),
+          const SizedBox(height: OmniGap.text),
           Text(
             subtitle!,
             style: caption,
@@ -152,8 +180,8 @@ class OmniHeroCard extends StatelessWidget {
     );
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: OmniSpace.md),
-      padding: const EdgeInsets.all(OmniSpace.lg),
+      margin: omniMarginOf(context, this, margin),
+      padding: OmniInset.card,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(OmniRadii.hero),
         color: accent ? null : palette.card,
@@ -178,17 +206,35 @@ class OmniHeroCard extends StatelessWidget {
         children: [
           if (trailing == null)
             text
-          else
+          else if (trailingBelow) ...[
+            Text(title, style: OmniText.reading.copyWith(color: palette.text)),
+            const SizedBox(height: OmniGap.inline),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(child: text),
-                const SizedBox(width: OmniSpace.md),
+                Expanded(
+                  child: subtitle == null
+                      ? const SizedBox.shrink()
+                      : Text(subtitle!, style: caption),
+                ),
+                const SizedBox(width: OmniGap.item),
                 trailing!,
               ],
             ),
-          if (child != null) ...[const SizedBox(height: OmniSpace.sm), child!],
+          ] else
+            Row(
+              children: [
+                Expanded(child: text),
+                const SizedBox(width: OmniGap.item),
+                trailing!,
+              ],
+            ),
+          if (child != null) ...[
+            const SizedBox(height: OmniGap.inline),
+            child!,
+          ],
           if (footer != null) ...[
-            const SizedBox(height: OmniSpace.xs),
+            const SizedBox(height: OmniGap.text),
             Text(footer!, style: caption),
           ],
         ],

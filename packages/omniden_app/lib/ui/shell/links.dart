@@ -32,6 +32,7 @@ enum AppScreen {
   bluetooth(ShellTab.make, '/make/bluetooth'),
   samples(ShellTab.make, '/make/samples'),
   learn(ShellTab.make, '/make/learn'),
+  workbench(ShellTab.make, '/make/workbench', ['/make/simulator']),
   calculators(ShellTab.make, '/make/calculators'),
   pinouts(ShellTab.make, '/make/pinouts'),
   networkScanner(ShellTab.make, '/make/network'),
@@ -48,7 +49,8 @@ enum AppScreen {
   phoneSetup(ShellTab.settings, '/settings/phone-setup'),
   hub(ShellTab.settings, '/settings/home-runs-on', ['/settings/hub']),
   about(ShellTab.settings, '/settings/about', ['/settings/updates']),
-  agents(ShellTab.settings, '/settings/agents');
+  agents(ShellTab.settings, '/settings/agents'),
+  components(ShellTab.settings, '/settings/developer/components');
 
   const AppScreen(this.tab, this.path, [this.aliases = const []]);
 
@@ -104,7 +106,28 @@ sealed class ShellLink {
       ['make', 'plug-in'] || ['settings', 'usb'] => const PlugInBoardLink(),
       ['make', 'firmware'] => const FirmwareLink(),
       ['make', 'sample', final id] => SampleLink(id),
+      ['make', 'sample', final id, 'simulate'] => SampleLink(
+        id,
+        simulate: true,
+      ),
+      ['make', 'sample', final id, 'simulate', 'full'] => SampleLink(
+        id,
+        simulate: true,
+        fullScreen: true,
+      ),
+      ['make', 'workbench' || 'simulator', final id] => BenchLink(id),
       ['make', 'pinout', final id] => PinoutLink(id),
+      ['make', 'learn', 'track', final id] => TrackLink(id),
+      ['make', 'learn', final id] => LessonLink(id),
+      ['make', 'learn', final id, final section] => LessonLink(
+        id,
+        section: section,
+      ),
+      ['make', 'learn', final id, final section, 'go'] => LessonLink(
+        id,
+        section: section,
+        go: true,
+      ),
       ['settings', 'houses'] => const HousesLink(),
       ['settings', 'developer'] => const DeveloperLink(),
       ['settings', 'security'] || ['home', 'security'] => const SecurityLink(),
@@ -245,9 +268,47 @@ class HousesLink extends ActionLink {
   String get location => '/settings/houses';
 }
 
-/// One sample program, by its id.
+/// One sample program, by its id. With [simulate] its simulator opens
+/// running, and with [fullScreen] full screen.
 class SampleLink extends ShellLink {
-  const SampleLink(this.id);
+  const SampleLink(this.id, {this.simulate = false, this.fullScreen = false});
+
+  final String id;
+  final bool simulate;
+  final bool fullScreen;
+
+  @override
+  ShellTab get tab => ShellTab.make;
+
+  @override
+  String get location =>
+      '/make/sample/${ShellLink._seg(id)}'
+      '${simulate ? '/simulate' : ''}${fullScreen ? '/full' : ''}';
+}
+
+/// One lesson, by its id (`uno-06`), opened at [section] (`wire`,
+/// `simulate`) when given. With [go] the section does its main step at
+/// once: Simulate runs the check, Code runs the sketch.
+class LessonLink extends ShellLink {
+  const LessonLink(this.id, {this.section, this.go = false});
+
+  final String id;
+  final String? section;
+  final bool go;
+
+  @override
+  ShellTab get tab => ShellTab.make;
+
+  @override
+  String get location =>
+      '/make/learn/${ShellLink._seg(id)}'
+      '${section == null ? '' : '/${ShellLink._seg(section!)}'}'
+      '${go && section != null ? '/go' : ''}';
+}
+
+/// One track of lessons, by its id (`uno`).
+class TrackLink extends ShellLink {
+  const TrackLink(this.id);
 
   final String id;
 
@@ -255,7 +316,20 @@ class SampleLink extends ShellLink {
   ShellTab get tab => ShellTab.make;
 
   @override
-  String get location => '/make/sample/${ShellLink._seg(id)}';
+  String get location => '/make/learn/track/${ShellLink._seg(id)}';
+}
+
+/// One circuit on the workbench, by its id (`c1`).
+class BenchLink extends ShellLink {
+  const BenchLink(this.id);
+
+  final String id;
+
+  @override
+  ShellTab get tab => ShellTab.make;
+
+  @override
+  String get location => '/make/workbench/${ShellLink._seg(id)}';
 }
 
 /// One board's pinout, by its map id (`esp32_devkitc`).

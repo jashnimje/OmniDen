@@ -1,0 +1,11 @@
+# A button and a 10k pull-down stand in for the radar's output: hold the button for presence.
+format: 1
+title: Presence sensor
+board: uno
+parts:
+  - {id: presence, kind: button, label: Presence}
+  - {id: r1, kind: resistor, label: 10k, props: {ohms: 10000}}
+nets:
+  - [board.5V, presence.a]
+  - [presence.b, board.D2, r1.a]
+  - [r1.b, board.GND]

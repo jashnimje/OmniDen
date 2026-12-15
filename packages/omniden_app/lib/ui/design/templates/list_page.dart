@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../headers.dart';
+import '../layout.dart';
 import '../tokens.dart';
 import 'load_state.dart';
 
@@ -98,6 +99,7 @@ class ListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OmniPage(
+    width: OmniContentWidth.reading,
     title: title,
     actions: actions,
     close: close,
@@ -108,10 +110,10 @@ class ListPage extends StatelessWidget {
       children: [
         for (final pinned in [?search, ?filters])
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              OmniSpace.screen,
+            padding: EdgeInsets.fromLTRB(
+              OmniInset.page(context),
               0,
-              OmniSpace.screen,
+              OmniInset.page(context),
               OmniSpace.sm,
             ),
             child: pinned,
@@ -122,7 +124,7 @@ class ListPage extends StatelessWidget {
   );
 
   Widget _body(BuildContext context) {
-    final padding = omniBodyPadding(OmniInsets.bottom(context));
+    final padding = omniPagePadding(context, OmniInsets.bottom(context));
     if (state.isData && body != null) {
       return omniCustomBody(
         context,

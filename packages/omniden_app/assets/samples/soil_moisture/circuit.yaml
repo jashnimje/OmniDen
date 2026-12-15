@@ -1,0 +1,10 @@
+# A knob stands in for the soil sensor's output: turn it from wet to dry.
+format: 1
+title: Soil moisture
+board: uno
+parts:
+  - {id: soil, kind: knob, label: Soil sensor}
+nets:
+  - [soil.a, board.GND]
+  - [soil.wiper, board.A0]
+  - [soil.b, board.5V]

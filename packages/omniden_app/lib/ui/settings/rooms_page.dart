@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
 import '../../state/providers.dart';
+import '../../state/removal.dart';
 import '../design/design.dart';
 import '../devices/device_sections.dart' show askRoomName;
 import '../home/home_data.dart';
@@ -33,20 +34,21 @@ class RoomsPage extends ConsumerWidget {
     if (saved.ok) await _reload(ref);
   }
 
+  /// Removes [r] at once. Its devices stay, in no room, and Undo puts the
+  /// room back with them.
   Future<void> _remove(BuildContext context, WidgetRef ref, Room r) async {
-    final ok = await confirm(
-      context,
-      title: 'Remove ${r.name}?',
-      body: r.deviceCount == 0
-          ? 'It has no devices.'
-          : 'Its ${r.deviceCount} device${r.deviceCount == 1 ? '' : 's'} '
-                'stay, in no room.',
-      action: 'Remove',
-      destructive: true,
+    final devices = ref.read(devicesProvider.notifier);
+    final rooms = ProviderScope.containerOf(context, listen: false);
+    await removeWithUndo(
+      ref,
+      command: EngineCalls.roomRemove,
+      args: {'id': r.id},
+      what: r.name,
+      after: () async {
+        rooms.invalidate(roomsProvider);
+        await devices.refresh();
+      },
     );
-    if (!ok) return;
-    final removed = await ref.read(engineApiProvider).removeRoom(r.id);
-    if (removed.ok) await _reload(ref);
   }
 
   Future<void> _reorder(
@@ -97,28 +99,37 @@ class RoomsPage extends ConsumerWidget {
         onReorderItem: (from, to) => _reorder(ref, list, from, to),
         children: [
           for (var i = 0; i < list.length; i++)
+            // A room's icon box, as every other row has, so the names
+            // share their edge; the drag handle closes the row.
             OmniListRow(
               key: ValueKey('room-${list[i].id}'),
-              leading: ReorderableDragStartListener(
-                index: i,
-                child: Padding(
-                  padding: EdgeInsets.all(OmniSpace.md),
-                  child: Icon(
-                    OmniIcons.drag,
-                    color: OmniPalette.of(context).muted,
-                    semanticLabel: 'Drag to reorder',
-                  ),
-                ),
-              ),
+              icon: OmniIcons.room,
               title: list[i].name,
               subtitle:
                   '${list[i].deviceCount} device${list[i].deviceCount == 1 ? '' : 's'}',
+              divider: i < list.length - 1,
               onTap: () => _rename(context, ref, list[i]),
-              trailing: OmniIconAction(
-                key: ValueKey('room-remove-${list[i].id}'),
-                icon: OmniIcons.delete,
-                label: 'Remove ${list[i].name}',
-                onPressed: () => _remove(context, ref, list[i]),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OmniIconAction(
+                    key: ValueKey('room-remove-${list[i].id}'),
+                    icon: OmniIcons.delete,
+                    label: 'Remove ${list[i].name}',
+                    onPressed: () => _remove(context, ref, list[i]),
+                  ),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: SizedBox.square(
+                      dimension: OmniTarget.min,
+                      child: Icon(
+                        OmniIcons.drag,
+                        color: OmniPalette.of(context).muted,
+                        semanticLabel: 'Drag to reorder',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

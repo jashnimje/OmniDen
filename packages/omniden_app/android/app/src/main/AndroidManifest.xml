@@ -334,6 +334,95 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <!-- Favourites outside the app: the widget, three Quick Settings
+             tiles and the system's device controls, each showing Home's
+             Favourites with their state and switching them in place. The
+             provider, the configure step, the tiles and the controls are
+             exported because Android binds them; the tap receiver, the
+             list service and the unlock step are not, so only this app
+             switches anything. -->
+        <receiver
+            android:name=".FavouritesWidget"
+            android:exported="true"
+            android:label="@string/favourites_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_favourites_info" />
+        </receiver>
+        <receiver android:name=".FavouriteReceiver" android:exported="false" />
+        <service
+            android:name=".FavouritesWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <activity
+            android:name=".FavouritesConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/PickerTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".FavouriteUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/PickerTheme" />
+        <service
+            android:name=".FavouriteQsTile1"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/favourites_tile_1"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".FavouriteQsTile2"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/favourites_tile_2"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".FavouriteQsTile3"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/favourites_tile_3"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".FavouriteControls"
+            android:exported="true"
+            android:label="@string/controls_label"
+            android:permission="android.permission.BIND_CONTROLS">
+            <intent-filter>
+                <action android:name="android.service.controls.ControlsProviderService" />
+            </intent-filter>
+        </service>
         <!-- Bound by the system only, after the person turns on
              notification access for Omni Den. -->
         <service

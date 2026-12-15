@@ -5,6 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// it first.
 Future<void> openSectionKey(WidgetTester tester, String key) async {
   final section = find.byKey(ValueKey(key));
+  // A lazy list builds only what is near the screen.
+  if (section.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      section,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await tester.ensureVisible(section);
   await tester.pumpAndSettle();
   final header = find.descendant(

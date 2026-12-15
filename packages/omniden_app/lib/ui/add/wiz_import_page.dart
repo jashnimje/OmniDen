@@ -200,41 +200,46 @@ class _WizImportPageState extends ConsumerState<WizImportPage> {
           OmniBanner.error(key: const ValueKey('wiz-error'), f.message),
       ],
       children: (context) => [
-        const OmniSectionHeader('Get the link'),
-        const Padding(
-          padding: EdgeInsets.only(bottom: OmniSpace.md),
-          child: Text(wizExportSteps, key: ValueKey('wiz-steps')),
-        ),
-        if (source != null && result == null && !_busy) ...[
-          OmniListRow(
-            key: const ValueKey('wiz-source'),
-            icon: _fromFile ? Icons.description_rounded : Icons.link_rounded,
-            title: _fromFile ? 'Your WiZ export' : 'Your WiZ link',
-            subtitle: _fromFile ? 'Ready to add' : source,
-          ),
-          OmniButton(
-            key: const ValueKey('wiz-add'),
-            label: 'Add my WiZ lights',
-            icon: OmniIcons.add,
-            onPressed: _import,
-          ),
-          const SizedBox(height: OmniSpace.sm),
-        ],
-        OmniButton(
-          key: const ValueKey('wiz-paste'),
-          label: 'Paste the link and add',
-          icon: Icons.content_paste_rounded,
-          kind: source != null && result == null
-              ? OmniButtonKind.ghost
-              : OmniButtonKind.primary,
-          onPressed: _busy ? null : _paste,
-        ),
-        const SizedBox(height: OmniSpace.sm),
-        OmniButton.ghost(
-          key: const ValueKey('wiz-file'),
-          label: 'Pick the exported file',
-          icon: Icons.file_open_rounded,
-          onPressed: _busy ? null : _pickFile,
+        OmniSection(
+          title: 'Get the link',
+          children: [
+            const Text(wizExportSteps, key: ValueKey('wiz-steps')),
+            if (source != null && result == null && !_busy) ...[
+              OmniListGroup(
+                children: [
+                  OmniListRow(
+                    key: const ValueKey('wiz-source'),
+                    icon: _fromFile
+                        ? Icons.description_rounded
+                        : Icons.link_rounded,
+                    title: _fromFile ? 'Your WiZ export' : 'Your WiZ link',
+                    subtitle: _fromFile ? 'Ready to add' : source,
+                  ),
+                ],
+              ),
+              OmniButton(
+                key: const ValueKey('wiz-add'),
+                label: 'Add my WiZ lights',
+                icon: OmniIcons.add,
+                onPressed: _import,
+              ),
+            ],
+            OmniButton(
+              key: const ValueKey('wiz-paste'),
+              label: 'Paste the link and add',
+              icon: Icons.content_paste_rounded,
+              kind: source != null && result == null
+                  ? OmniButtonKind.ghost
+                  : OmniButtonKind.primary,
+              onPressed: _busy ? null : _paste,
+            ),
+            OmniButton.ghost(
+              key: const ValueKey('wiz-file'),
+              label: 'Pick the exported file',
+              icon: Icons.file_open_rounded,
+              onPressed: _busy ? null : _pickFile,
+            ),
+          ],
         ),
         if (result != null) ..._resultRows(result),
       ],
@@ -247,33 +252,36 @@ class _WizImportPageState extends ConsumerState<WizImportPage> {
     final missing = _rows(result['notFound']);
     final rooms = [for (final r in result['roomsCreated'] as List? ?? []) '$r'];
     return [
-      const SizedBox(height: OmniSpace.md),
       OmniBanner.info(
         key: const ValueKey('wiz-summary'),
         '${result['message'] ?? ''}'
         '${rooms.isEmpty ? '' : ' New rooms: ${rooms.join(', ')}.'}',
       ),
-      if (added.isNotEmpty) ...[
-        const OmniSectionHeader('Added'),
-        for (final r in added) _thingRow(r, 'added'),
-      ],
-      if (updated.isNotEmpty) ...[
-        const OmniSectionHeader('Already here, brought up to date'),
-        for (final r in updated) _thingRow(r, 'updated'),
-      ],
-      if (missing.isNotEmpty) ...[
-        const OmniSectionHeader('Not found on this Wi-Fi'),
-        for (final r in missing)
-          OmniListRow(
-            key: ValueKey('wiz-missing-${r['mac'] ?? r['name']}'),
-            icon: OmniIcons.warning,
-            title: '${r['name']}',
-            subtitle: '${r['reason']}',
-            subtitleLines: 3,
-          ),
-      ],
+      if (added.isNotEmpty)
+        _section('Added', [for (final r in added) _thingRow(r, 'added')]),
+      if (updated.isNotEmpty)
+        _section('Already here, brought up to date', [
+          for (final r in updated) _thingRow(r, 'updated'),
+        ]),
+      if (missing.isNotEmpty)
+        _section('Not found on this Wi-Fi', [
+          for (final r in missing)
+            OmniListRow(
+              key: ValueKey('wiz-missing-${r['mac'] ?? r['name']}'),
+              icon: OmniIcons.warning,
+              title: '${r['name']}',
+              subtitle: '${r['reason']}',
+              subtitleLines: 3,
+            ),
+        ]),
     ];
   }
+
+  /// A heading over one plain collection of the import's rows.
+  Widget _section(String title, List<Widget> rows) => OmniSection(
+    title: title,
+    children: [OmniListGroup.collection(children: rows)],
+  );
 
   Widget _thingRow(Json r, String what) => OmniListRow(
     key: ValueKey('wiz-$what-${r['id']}'),

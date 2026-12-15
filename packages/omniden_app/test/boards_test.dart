@@ -10,6 +10,7 @@ import 'package:omniden_app/ui/design/design.dart';
 
 import 'fake_engine.dart';
 import 'screen_harness.dart';
+import 'section_helpers.dart';
 
 final board = <String, Object?>{
   'id': 'desk',
@@ -104,7 +105,6 @@ void main() {
       await pumpScreen(tester, engine, const BoardPage(id: 'desk'));
       expect(engine.callsOf('board.describe').single.$2, {'id': 'desk'});
       expect(find.text('ESP32 · online'), findsOneWidget);
-      expect(find.text('desk_board · 192.168.1.77'), findsOneWidget);
       // What it runs is a line of its own in the card.
       expect(find.text('Running Omni Den, firmware 2'), findsOneWidget);
       expect(find.text('Button'), findsOneWidget);
@@ -123,6 +123,11 @@ void main() {
       expect(find.text('GPIO 18 · send remote codes'), findsOneWidget);
       expect(find.text('NFC reader'), findsOneWidget);
       expect(find.text('RC522 · not set'), findsOneWidget);
+      // Its address and name on the network sit under More settings.
+      expect(find.text('192.168.1.77'), findsNothing);
+      await openSectionKey(tester, 'board-more-settings');
+      expect(find.text('192.168.1.77'), findsOneWidget);
+      expect(find.text('desk_board'), findsOneWidget);
     });
 
     testWidgets('a relay switch drives the pin through device.invoke', (
@@ -222,30 +227,44 @@ void main() {
       expect(find.byKey(const ValueKey('pins-empty')), findsOneWidget);
     });
 
-    testWidgets('removing a pin asks first, and Cancel keeps it', (
+    testWidgets('removing a pin acts at once, and Undo puts it back', (
       tester,
     ) async {
-      persistPins();
+      engine
+        ..answers['board.pin.remove'] = {
+          'ok': true,
+          'removed': true,
+          'undo': {
+            'command': 'removed.restore',
+            'args': {'kind': 'pin', 'id': 'desk.button'},
+          },
+        }
+        ..onCall = (command, args) {
+          if (command != 'board.pin.remove') return;
+          final pins = {...(board['settings'] as Map)['pins'] as Map}
+            ..remove(args['pin']);
+          engine.devices = [
+            {
+              ...board,
+              'settings': {'pins': pins},
+            },
+          ];
+        };
       await pumpScreen(tester, engine, const BoardPage(id: 'desk'));
       await tapKey(tester, 'pin-button');
       await tapKey(tester, 'pin-remove');
-      expect(find.text('Remove Button?'), findsOneWidget);
-      expect(find.textContaining('GPIO 3'), findsWidgets);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(engine.callsOf('board.pins'), isEmpty);
-
-      await tapKey(tester, 'pin-button');
-      await tapKey(tester, 'pin-remove');
-      await tapKey(tester, 'confirm');
-      expect(engine.callsOf('board.pins').single.$2, {
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
+      expect(engine.callsOf('board.pin.remove').single.$2, {
         'id': 'desk',
-        'pins': {
-          'knob': {'pin': 34, 'mode': 'adc'},
-          'relay': {'pin': 4, 'mode': 'out', 'invert': true},
-        },
+        'pin': 'button',
       });
       expect(find.text('Button'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('removed.restore').single.$2, {
+        'kind': 'pin',
+        'id': 'desk.button',
+      });
     });
 
     testWidgets('removing the board asks first, then removes it', (
@@ -502,20 +521,49 @@ void main() {
       ),
     );
 
-    testWidgets('lists the pins, removes one after a confirm, and adds one '
-        'with the picker', (tester) async {
-      persistPins();
+    testWidgets('lists the pins, removes one at once with Undo, and adds '
+        'one with the picker', (tester) async {
+      engine
+        ..answers['board.pin.remove'] = {
+          'ok': true,
+          'removed': true,
+          'undo': {
+            'command': 'removed.restore',
+            'args': {'kind': 'pin', 'id': 'desk.knob'},
+          },
+        }
+        ..onCall = (command, args) {
+          if (command != 'board.pin.remove') return;
+          final pins = {...(board['settings'] as Map)['pins'] as Map}
+            ..remove(args['pin']);
+          engine.devices = [
+            {
+              ...board,
+              'settings': {'pins': pins},
+            },
+          ];
+        };
       await pumpScreen(tester, engine, host());
       await tapKey(tester, 'open-pins');
       expect(find.text('GPIO 34 · analog'), findsOneWidget);
       await tapKey(tester, 'pin-remove-knob');
-      expect(find.text('Remove Knob?'), findsOneWidget);
-      await tapKey(tester, 'confirm');
-      expect((engine.callsOf('board.pins').single.$2['pins'] as Map).keys, [
-        'button',
-        'relay',
-      ]);
+      expect(find.byKey(const ValueKey('confirm')), findsNothing);
+      expect(engine.callsOf('board.pin.remove').single.$2, {
+        'id': 'desk',
+        'pin': 'knob',
+      });
       expect(find.text('GPIO 34 · analog'), findsNothing);
+      expect(find.text('Removed Knob'), findsOneWidget);
+      // The message waits under the sheet, and Undo works once it closes.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(engine.callsOf('removed.restore').single.$2, {
+        'kind': 'pin',
+        'id': 'desk.knob',
+      });
+      await tapKey(tester, 'open-pins');
       await tapKey(tester, 'pin-add');
       expect(find.byType(AddPinPage), findsOneWidget);
     });
