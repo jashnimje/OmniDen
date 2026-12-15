@@ -1,0 +1,3 @@
+edges: 5
+last at: 500
+after detach: 5

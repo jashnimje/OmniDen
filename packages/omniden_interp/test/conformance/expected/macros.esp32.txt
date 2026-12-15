@@ -1,0 +1,14 @@
+8
+4
+16
+7
+hello_world
+42
+9
+new
+4
+10
+-3
+7
+undefined now
+47

@@ -1,0 +1,7 @@
+100
+-2000
+30000
+stored in flash
+15
+F() text
+count: 10

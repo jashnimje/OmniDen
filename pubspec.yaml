@@ -7,3 +7,5 @@ environment:
 workspace:
   - packages/omniden_engine
   - packages/omniden_app
+  - packages/omniden_interp
+  - packages/omniden_sim
