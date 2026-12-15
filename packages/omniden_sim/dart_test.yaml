@@ -1,0 +1,4 @@
+# The benchmark prints the real-time factor. It runs with the rest; tag it
+# out with: dart test -x benchmark
+tags:
+  benchmark:

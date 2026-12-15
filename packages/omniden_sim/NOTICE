@@ -1,0 +1,39 @@
+Omni Den simulator (omniden_sim)
+
+This package includes code from these open-source projects.
+
+avr8_dart
+  https://github.com/PinBench/avr8_dart, commit a1a2b344 (2026-10-04)
+  Copyright (c) 2026 Burhan Khanzada (Dart port)
+  MIT License, kept in lib/src/avr/LICENSE
+
+avr8js, which avr8_dart ports line by line
+  https://github.com/wokwi/avr8js
+  Copyright (c) 2019-2025 Uri Shaked and contributors
+  MIT License, kept in lib/src/avr/LICENSE
+
+Where: lib/src/avr/cpu, lib/src/avr/peripherals, lib/src/avr/utils and
+lib/src/avr/types.dart, with the upstream test suite in test/avr. The files
+lib/src/avr/atmega328p.dart and test/avr/audit_test.dart are Omni Den's own.
+
+Changes from upstream, found reading the CPU core and its tests:
+
+- NOP was an empty switch case, so it fell through into OR r0,r0 and
+  changed SREG on every NOP.
+- SLEEP, SPM and SPM Z+ were empty cases that fell through into STS, which
+  wrote a register to the address after them. SLEEP now calls
+  CPU.onSleep; SPM does nothing, as before.
+- DEC compared a bool with 0, so it set V on every decrement and S with it.
+  V is now set only when the value was 0x80.
+- NEG set V when the result was 128, which a negative Dart int never is.
+  V is now set when the operand was 0x80.
+- The half-carry flag H was taken from bit 0 instead of bit 3 in ADD, ADC,
+  SUB, SUBI, SBC, SBCI, CP, CPC, CPI and NEG. Two upstream test
+  expectations that encoded the old value are corrected and marked.
+- SBIW cleared and recomputed H, which it does not affect. It now keeps H.
+- SBC, SBCI and CPC tested the unmasked result for zero. They now test the
+  low 8 bits.
+- Lint ignores at the top of each file keep the upstream register names
+  (TCCR0A, SREG_C), which follow the datasheet.
+
+Each change has a test in test/avr/audit_test.dart that failed before it.
