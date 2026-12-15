@@ -1,0 +1,18 @@
+title: A red LED at about 15 mA
+task: >-
+  A red LED's datasheet gives a forward voltage of about 2.0 V. Pick the
+  resistor for about 15 mA from 5V, swap the blue LED for a red one, and
+  measure the current.
+hint: >-
+  The same sum as the lesson with the red LED's numbers. Then go to the next
+  value up in the kit, not down.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
+  min: 10.5
+  max: 16.5
+  prompt: >-
+    With the meter on DC mA in series with the LED, in place of its wire to
+    GND, read the current.

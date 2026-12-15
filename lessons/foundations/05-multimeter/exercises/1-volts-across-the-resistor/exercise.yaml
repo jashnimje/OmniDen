@@ -1,0 +1,17 @@
+title: Volts across the resistor
+task: >-
+  Measure the volts across the resistor, red probe on its 5V end. Add it to
+  the LED's volts from the lesson. What do the two make together?
+hint: >-
+  Every volt the 5V pin gives is used up somewhere round the loop, and there
+  are only two parts in it.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [r1.a, r1.b]
+  min: 2.5
+  max: 3.5
+  prompt: >-
+    Meter on DC volts, red lead in the V socket. Red probe on the resistor's
+    leg at the 5V end, black probe on its other leg. Read the volts.

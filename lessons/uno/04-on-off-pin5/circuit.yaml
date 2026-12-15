@@ -1,0 +1,23 @@
+format: 1
+title: An LED on pin 5, a PWM pin
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e14, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f18, orient: down}
+nets:
+  - name: led
+    pins: [board.D5, r1.a]
+    color: green
+  - [r1.b, led1.anode]
+  - [led1.cathode, board.GND]

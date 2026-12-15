@@ -1,0 +1,27 @@
+format: 1
+title: A 10 kOhm over 4.7 kOhm divider on A0
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 10 kOhm
+    props: {ohms: 10000}
+    place: {hole: c10, orient: down, span: 4}
+  - id: r2
+    kind: resistor
+    label: 4.7 kOhm
+    props: {ohms: 4700}
+    place: {hole: d14, orient: down, span: 4}
+nets:
+  - name: supply
+    pins: [board.5V, r1.a]
+    color: red
+  - name: middle
+    pins: [r1.b, r2.a, board.A0]
+    color: yellow
+  - name: ground
+    pins: [r2.b, board.GND]
+    color: black

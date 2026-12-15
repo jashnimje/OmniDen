@@ -1,0 +1,15 @@
+title: A slower, finer fade
+task: >-
+  Keep the three blinks, but make each fade move one level at a time instead
+  of five, and take about 2 seconds each way instead of about 1.
+hint: >-
+  A fade takes the number of levels it passes through times the delay at
+  each one. Work out the new delay from the 2 seconds you want.
+check:
+  kind: pin
+  run_ms: 3900
+  expect:
+    - {pin: D9, from_ms: 0, to_ms: 1750, edges: {min: 3, max: 3}}
+    - {pin: D9, from_ms: 1800, to_ms: 2800, duty: {min: 0.15, max: 0.33}}
+    - {pin: D9, from_ms: 2800, to_ms: 3800, duty: {min: 0.62, max: 0.85}}
+  prompt: After the three blinks, the LED takes about two seconds to glow up to full, and about two seconds to fade back down.

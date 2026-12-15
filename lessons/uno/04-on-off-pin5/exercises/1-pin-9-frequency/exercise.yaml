@@ -1,0 +1,16 @@
+title: The same quarter on pin 9
+task: >-
+  Move the LED's wire from pin 5 to pin 9 and change the sketch to match.
+  The LED looks the same, but the PWM underneath now runs at half the speed.
+hint: >-
+  Only one line names the pin. The brightness stays a quarter because the
+  share of on time is the same, even though each cycle is twice as long.
+check:
+  kind: pin
+  run_ms: 3000
+  expect:
+    - {pin: D9, at_ms: 500, level: high}
+    - {pin: D9, from_ms: 1100, to_ms: 1900, duty: {min: 0.2, max: 0.3}}
+    - {pin: D9, from_ms: 1100, to_ms: 1900, hz: {min: 450, max: 530}}
+    - {pin: D9, at_ms: 2500, level: low}
+  prompt: The LED on pin 9 goes full, then dim, then off, and the dim step looks the same as it did on pin 5.

@@ -1,0 +1,25 @@
+format: 1
+title: An LED lit from the 5V pin
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 330 Ohm
+    props: {ohms: 330}
+    place: {hole: a10, orient: down, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: c14, orient: down}
+nets:
+  - name: supply
+    pins: [board.5V, r1.a]
+    color: red
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black

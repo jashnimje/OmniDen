@@ -1,0 +1,22 @@
+title: Light the LED on odd counts
+task: >-
+  Make the built-in LED on pin 13 show the count: on after the first press,
+  off after the second, on after the third. Keep the interrupt routine as
+  it is.
+hint: >-
+  loop() already has a safe copy of the count. A number is odd when the
+  remainder after dividing it by 2 is 1.
+check:
+  kind: pin
+  run_ms: 1900
+  steps:
+    - {at_ms: 200, press: btn}
+    - {at_ms: 300, release: btn}
+    - {at_ms: 1200, press: btn}
+    - {at_ms: 1300, release: btn}
+  expect:
+    - {pin: D13, at_ms: 100, level: low}
+    - {pin: D13, at_ms: 700, level: high}
+    - {pin: D13, at_ms: 1100, level: high}
+    - {pin: D13, at_ms: 1700, level: low}
+  prompt: Press the button once and the LED marked L on the board comes on within half a second. Press it again and it goes out.

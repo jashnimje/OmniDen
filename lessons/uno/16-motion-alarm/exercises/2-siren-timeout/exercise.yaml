@@ -1,0 +1,16 @@
+title: Stop the siren on its own
+task: >-
+  A siren that never stops is a nuisance when nobody is home to press the
+  button. After 20 seconds in triggered with no press, stop the siren and go
+  back to armed, printing "State: armed" again.
+hint: >-
+  Note the time when the alarm goes off. Triggered then has two ways out,
+  and the screen, the buzzer and the serial line must agree with the state
+  you go to.
+check:
+  kind: serial
+  lines: ["State: idle", "State: armed", "State: triggered", "State: armed"]
+  prompt: >-
+    Open the serial monitor at 9600 baud. Arm the alarm, set it off in front
+    of the PIR, step out of its view, and wait. The siren stops after 20
+    seconds and the LCD shows "Armed" again.

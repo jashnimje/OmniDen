@@ -1,0 +1,16 @@
+title: A two-note siren
+task: >-
+  Make a siren: 600 Hz for 300 ms, then 900 Hz for 300 ms, over and over with
+  no gap. Write it without delay(), so the sketch could do other work too.
+hint: >-
+  tone() with no duration keeps playing until the next tone() call changes it.
+  Every 300 ms, by the lesson 08 pattern, switch to the other note.
+check:
+  kind: pin
+  run_ms: 1500
+  expect:
+    - {pin: D8, from_ms: 50, to_ms: 250, hz: {min: 585, max: 615}}
+    - {pin: D8, from_ms: 350, to_ms: 550, hz: {min: 880, max: 920}}
+    - {pin: D8, from_ms: 650, to_ms: 850, hz: {min: 585, max: 615}}
+    - {pin: D8, from_ms: 950, to_ms: 1150, hz: {min: 880, max: 920}}
+  prompt: The buzzer goes low, high, low, high without a break, like a siren.

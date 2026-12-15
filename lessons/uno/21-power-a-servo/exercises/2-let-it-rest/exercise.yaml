@@ -1,0 +1,16 @@
+title: Let it rest
+task: >-
+  Turn the servo to 90 degrees, give it a second to get there, then stop
+  sending it pulses and print "Servo resting".
+hint: >-
+  The Servo library has a call that lets go of the pin, the opposite of the
+  one that takes it in setup().
+check:
+  kind: pin
+  run_ms: 3000
+  expect:
+    - {pin: D9, from_ms: 0, to_ms: 900, edges: {min: 40, max: 50}}
+    - {pin: D9, from_ms: 1300, to_ms: 3000, edges: {min: 0, max: 0}}
+  prompt: >-
+    The arm moves to the middle and stops. After a second it no longer
+    buzzes or pushes back when you turn it gently by hand.

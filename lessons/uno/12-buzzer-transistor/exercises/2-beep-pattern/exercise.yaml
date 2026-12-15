@@ -1,0 +1,14 @@
+title: An active buzzer needs only on and off
+task: >-
+  Swap the passive buzzer for an active one, same wiring. Make it give three
+  short beeps, 100 ms on and 100 ms off, then stay quiet until 2 seconds have
+  passed, and print "Burst 1", "Burst 2" and so on as each group starts.
+hint: >-
+  An active buzzer makes its own note, so tone() is the wrong tool: the pin
+  only has to switch the transistor on and off. A for loop counts the three
+  beeps.
+check:
+  kind: serial
+  run_ms: 5000
+  lines: [Active buzzer on pin 8., Burst 1, Burst 2, Burst 3]
+  prompt: Open the serial monitor at 9600 baud. Three quick beeps sound every 2 seconds, and each group prints a Burst line.

@@ -1,0 +1,12 @@
+title: A third task, every second
+task: >-
+  Keep both LEDs blinking, and add a third task that prints "seconds: 1",
+  "seconds: 2" and so on, once a second.
+hint: >-
+  A third task is a third block with its own interval and its own last time.
+  Keep a count that goes up by one each time the block runs.
+check:
+  kind: serial
+  run_ms: 3500
+  lines: ["Two LEDs, two rates.", "seconds: 1", "seconds: 2", "seconds: 3"]
+  prompt: Open the serial monitor at 9600 baud. A new line appears every second while both LEDs keep blinking.

@@ -1,0 +1,10 @@
+title: Blink five times a second
+task: Change the sketch so the L LED blinks five times every second, with the on time and the off time the same.
+hint: One blink is the on time plus the off time. Work out how long one blink must take, then split it in two.
+check:
+  kind: pin
+  run_ms: 2200
+  expect:
+    - {pin: D13, from_ms: 100, to_ms: 2100, hz: {min: 4.5, max: 5.5}}
+    - {pin: D13, from_ms: 100, to_ms: 2100, duty: {min: 0.4, max: 0.6}}
+  prompt: The L LED flickers fast and even, about five blinks a second, and the serial monitor prints five Blink lines a second.

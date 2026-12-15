@@ -1,0 +1,21 @@
+title: Run it backwards with a function that answers
+task: >-
+  Run the chase the other way, from pin 7 down to pin 3. Do it without a for
+  loop in loop(): keep the lit index in a variable, and write a function
+  int nextIndex(int index) that returns the index of the LED to light next.
+hint: >-
+  A function that answers ends with return and a value. Think about what the
+  next index is after index 0, the first LED.
+check:
+  kind: pin
+  run_ms: 1300
+  expect:
+    - {pin: D7, at_ms: 100, level: high}
+    - {pin: D3, at_ms: 100, level: low}
+    - {pin: D6, at_ms: 300, level: high}
+    - {pin: D5, at_ms: 500, level: high}
+    - {pin: D4, at_ms: 700, level: high}
+    - {pin: D3, at_ms: 900, level: high}
+    - {pin: D7, at_ms: 1100, level: high}
+    - {pin: D3, at_ms: 1100, level: low}
+  prompt: The light starts on the LED on pin 7 and runs down to pin 3, then starts again on pin 7.

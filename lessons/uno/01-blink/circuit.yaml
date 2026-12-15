@@ -1,0 +1,8 @@
+format: 1
+title: The board alone, blinking its own LED
+board: uno
+layout:
+  breadboard: none
+  board: left
+parts: []
+nets: []

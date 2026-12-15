@@ -1,0 +1,16 @@
+title: Swap the resistors
+task: >-
+  Swap the two resistors, so the 4.7 kOhm one goes to 5V and the 10 kOhm one
+  to GND. Work out the new voltage on A0 before you run it.
+hint: >-
+  The share of the 5 V that A0 sees is the lower resistor over the total.
+check:
+  kind: plot
+  run_ms: 2000
+  value: volts
+  samples: 3
+  min: 3.25
+  max: 3.55
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch volts. Check it
+    with the meter between A0 and GND.

@@ -1,0 +1,17 @@
+format: 1
+title: A passive buzzer on pin 8
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bz
+    kind: buzzer
+    label: Passive piezo
+    props: {type: passive, drive: piezo}
+    place: {hole: e12, orient: right, span: 3}
+nets:
+  - name: tone
+    pins: [board.D8, bz.pos]
+    color: yellow
+  - [bz.neg, board.GND]

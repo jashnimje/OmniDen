@@ -1,0 +1,15 @@
+title: A 1 kOhm resistor
+task: >-
+  Now use a 1 kOhm resistor (brown black red). Predict the current, then
+  change the sketch to match and see how close you were.
+hint: >-
+  A resistor about twice as big as 470 Ohm gives about half the current.
+check:
+  kind: plot
+  run_ms: 2000
+  value: current_ma
+  samples: 3
+  min: 2.5
+  max: 3.6
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch current_ma.

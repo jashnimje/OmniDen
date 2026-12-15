@@ -1,0 +1,16 @@
+title: Dim it from the phone
+task: >-
+  Add a command "level" and a number from 0 to 255, such as level 128, that
+  sets the LED's brightness and answers "LED at" and the number. Keep on and
+  off working.
+hint: >-
+  Pin 9 is a PWM pin, so analogWrite can dim it. A String can tell you how
+  it starts, give you the part after the word, and turn that part into a
+  number.
+check:
+  kind: serial
+  lines: ["Bluetooth LED ready.", "LED at 128", "LED at 10"]
+  prompt: >-
+    Connect from the Omni Den app's Bluetooth terminal and send level 128,
+    then level 10. The LED dims, and the serial monitor and the terminal
+    both answer "LED at" and the level.

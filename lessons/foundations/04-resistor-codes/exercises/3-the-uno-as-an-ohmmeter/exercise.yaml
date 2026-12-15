@@ -1,0 +1,18 @@
+title: The Uno as an ohmmeter
+task: >-
+  Put the 4.7 kOhm resistor back at the bottom. Change the sketch so it uses
+  the known 10 kOhm on top to work out the bottom resistor, and prints it as
+  ohms.
+hint: >-
+  The same current flows through both resistors. Write Ohm's law for each,
+  and the current drops out.
+check:
+  kind: plot
+  run_ms: 2000
+  value: ohms
+  samples: 3
+  min: 4200
+  max: 5250
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch ohms. Compare
+    it with the meter's reading of the resistor out of the circuit.

@@ -1,0 +1,19 @@
+title: A blink command
+task: >-
+  Add a command "blink" that blinks the LED three times, 200 ms on and 200 ms
+  off, leaves it off, and replies "Blinked". Keep "on" and "off" working.
+hint: >-
+  A new command is one more else if in runCommand. A for loop from lesson 02
+  does the three blinks.
+check:
+  kind: pin
+  run_ms: 2600
+  steps:
+    - {at_ms: 300, send: "blink\n"}
+    - {at_ms: 2000, send: "on\n"}
+  expect:
+    - {pin: D9, at_ms: 250, level: low}
+    - {pin: D9, from_ms: 250, to_ms: 1700, edges: {min: 3, max: 3}}
+    - {pin: D9, at_ms: 1800, level: low}
+    - {pin: D9, at_ms: 2400, level: high}
+  prompt: Type blink and the LED blinks three times, then stays off. Type on and it lights.

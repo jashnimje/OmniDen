@@ -1,0 +1,17 @@
+title: Move it gently
+task: >-
+  Start the servo at 0 degrees and turn it to 180 one degree at a time, with
+  15 ms between steps, so it never jumps. Then print "Servo at 180".
+hint: >-
+  A for loop can count the angle up from 0 to 180, and each pass writes the
+  angle and waits a little.
+check:
+  kind: pin
+  run_ms: 3300
+  expect:
+    - {pin: D9, from_ms: 0, to_ms: 300, duty: {min: 0.02, max: 0.042}}
+    - {pin: D9, from_ms: 1300, to_ms: 1500, duty: {min: 0.06, max: 0.09}}
+    - {pin: D9, from_ms: 2900, to_ms: 3300, duty: {min: 0.11, max: 0.13}}
+  prompt: >-
+    The arm turns smoothly from one end to the other in about three seconds,
+    with no jump at the start.

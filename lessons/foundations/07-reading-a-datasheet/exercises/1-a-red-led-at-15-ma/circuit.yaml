@@ -1,0 +1,25 @@
+format: 1
+title: A red LED at about 15 mA
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e10, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: h10, orient: down}
+nets:
+  - name: supply
+    pins: [board.5V, r1.a]
+    color: red
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black

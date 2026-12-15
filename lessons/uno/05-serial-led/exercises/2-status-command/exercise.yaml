@@ -1,0 +1,16 @@
+title: Ask for the status
+task: >-
+  Add a command "status" that replies "LED is on" or "LED is off", whichever
+  is true at the time.
+hint: >-
+  The sketch cannot see the LED, so it has to remember. Keep a bool, a value that is either true or false, outside
+  loop() and set it wherever the LED is switched.
+check:
+  kind: serial
+  run_ms: 1500
+  steps:
+    - {at_ms: 300, send: "status\n"}
+    - {at_ms: 600, send: "on\n"}
+    - {at_ms: 900, send: "status\n"}
+  lines: [Type on or off., LED is off, LED on, LED is on]
+  prompt: Open the serial monitor at 9600 baud with newline on, and type status, on, then status again.

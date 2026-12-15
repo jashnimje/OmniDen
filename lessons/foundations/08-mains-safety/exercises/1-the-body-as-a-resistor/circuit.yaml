@@ -1,0 +1,19 @@
+format: 1
+title: A 1 kOhm resistor in place of a wet hand
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 1 kOhm (a wet hand)
+    props: {ohms: 1000}
+    place: {hole: e10, orient: right, span: 4}
+nets:
+  - name: supply
+    pins: [board.5V, r1.a]
+    color: red
+  - name: ground
+    pins: [r1.b, board.GND]
+    color: black

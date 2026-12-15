@@ -1,0 +1,15 @@
+title: Watch the RAM shrink
+task: >-
+  Write a function with a local char array of 500 bytes in it. Print
+  "Free RAM before: " and the free RAM before you call it, "Free RAM inside: "
+  and the free RAM from inside it, and "Free RAM after: " once it returns.
+hint: >-
+  The compiler throws away an array it can see is never used. Fill it and
+  hand some of it to Serial, so it has to keep all 500 bytes.
+check:
+  kind: plot
+  run_ms: 1000
+  value: Free RAM inside
+  min: 1200
+  max: 1500
+  prompt: Open the serial monitor at 9600 baud. The number inside the function is about 500 lower than before and after it.

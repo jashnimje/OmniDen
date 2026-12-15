@@ -1,0 +1,14 @@
+title: A counter on line 2
+task: >-
+  Keep "Hello, Omni Den" on line 1. On line 2 show "Count: " and a number that
+  goes up by one every second, and print the same number on the serial monitor
+  as "count: 1", "count: 2" and so on.
+hint: >-
+  Redraw only the number, not the whole screen: move the cursor to where the
+  number starts. A few spaces after it wipe any digits left over from a longer
+  number before.
+check:
+  kind: serial
+  run_ms: 3500
+  lines: ["count: 1", "count: 2", "count: 3"]
+  prompt: The LCD counts up once a second on its second line, and the serial monitor shows the same count.

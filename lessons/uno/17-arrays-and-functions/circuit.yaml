@@ -1,0 +1,81 @@
+format: 1
+title: A light chase on five LEDs
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: c6, orient: down, span: 4}
+  - id: led1
+    kind: led
+    label: Pin 3
+    props: {color: red}
+    place: {hole: h6, orient: right}
+  - id: r2
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: c11, orient: down, span: 4}
+  - id: led2
+    kind: led
+    label: Pin 4
+    props: {color: red}
+    place: {hole: h11, orient: right}
+  - id: r3
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: c16, orient: down, span: 4}
+  - id: led3
+    kind: led
+    label: Pin 5
+    props: {color: red}
+    place: {hole: h16, orient: right}
+  - id: r4
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: c21, orient: down, span: 4}
+  - id: led4
+    kind: led
+    label: Pin 6
+    props: {color: red}
+    place: {hole: h21, orient: right}
+  - id: r5
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: c26, orient: down, span: 4}
+  - id: led5
+    kind: led
+    label: Pin 7
+    props: {color: red}
+    place: {hole: h26, orient: right}
+nets:
+  - name: led1
+    pins: [board.D3, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: led2
+    pins: [board.D4, r2.a]
+    color: orange
+  - [r2.b, led2.anode]
+  - name: led3
+    pins: [board.D5, r3.a]
+    color: green
+  - [r3.b, led3.anode]
+  - name: led4
+    pins: [board.D6, r4.a]
+    color: blue
+  - [r4.b, led4.anode]
+  - name: led5
+    pins: [board.D7, r5.a]
+    color: white
+  - [r5.b, led5.anode]
+  - name: ground
+    pins: [led1.cathode, led2.cathode, led3.cathode, led4.cathode, led5.cathode, board.GND]
+    color: black

@@ -1,0 +1,22 @@
+title: Switch it from the serial monitor
+task: >-
+  Instead of clicking every second, switch the relay when you type on or off
+  in the serial monitor, and answer "Relay on" or "Relay off".
+hint: >-
+  Serial.readStringUntil('\n') reads a whole line once Serial.available()
+  says one is arriving, and trim() takes off the \r a monitor may add before
+  you compare it. Remember which level turns this module on.
+check:
+  kind: pin
+  run_ms: 2500
+  steps:
+    - {at_ms: 500, send: "on\n"}
+    - {at_ms: 1500, send: "off\n"}
+  expect:
+    - {pin: D7, at_ms: 300, level: high}
+    - {pin: D7, at_ms: 1000, level: low}
+    - {pin: D7, at_ms: 2000, level: high}
+  prompt: >-
+    Open the serial monitor at 9600 baud with the line ending set to newline.
+    Type on and the relay clicks and the LED lights. Type off and it clicks
+    again and the LED goes out.

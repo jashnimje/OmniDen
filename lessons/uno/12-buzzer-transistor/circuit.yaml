@@ -1,0 +1,24 @@
+format: 1
+title: A buzzer through a transistor (the transistor is not modelled)
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bz
+    kind: buzzer
+    label: Magnetic buzzer
+    props: {type: passive, drive: magnetic}
+    place: {hole: e14, orient: right, span: 3}
+  - id: d1
+    kind: diode
+    label: 1N4148 flyback
+    props: {model: 1n4148}
+    place: {hole: c17, orient: left, span: 3}
+nets:
+  - name: supply
+    pins: [board.5V, bz.pos, d1.cathode]
+    color: red
+  - name: collector
+    pins: [bz.neg, d1.anode]
+    color: blue

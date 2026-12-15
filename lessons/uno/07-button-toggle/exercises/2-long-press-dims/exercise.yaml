@@ -1,0 +1,24 @@
+title: A long press dims the LED
+task: >-
+  Make a short press toggle the LED as before, and a press held for one
+  second or more set it to a dim glow with analogWrite(9, 64). Decide which
+  it was when the button is let go. A short press while the LED is dim turns
+  it off.
+hint: >-
+  millis() gives the number of milliseconds since the board started. Note it
+  when the button goes down. When it comes up, the time since then tells a
+  short press from a long one.
+check:
+  kind: pin
+  run_ms: 3000
+  steps:
+    - {at_ms: 300, press: btn}
+    - {at_ms: 500, release: btn}
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 2300, release: btn}
+  expect:
+    - {pin: D9, at_ms: 250, level: low}
+    - {pin: D9, at_ms: 800, level: high}
+    - {pin: D9, at_ms: 2000, level: high}
+    - {pin: D9, from_ms: 2500, to_ms: 2900, duty: {min: 0.2, max: 0.3}}
+  prompt: A quick press turns the LED on or off. Hold the button for a second or more and let go, and the LED glows dim.

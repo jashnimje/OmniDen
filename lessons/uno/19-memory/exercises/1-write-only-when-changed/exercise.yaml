@@ -1,0 +1,16 @@
+title: Write only when it changed
+task: >-
+  Keep the boot counter, and add a brightness setting of 128 at EEPROM
+  address 10, saved on every boot. Save it with EEPROM.update instead of EEPROM.write, and print
+  "Brightness written" when the byte really changed and "Brightness kept"
+  when it already held 128.
+hint: >-
+  update() compares before it writes, and does not tell you what it found.
+  Read the byte yourself first if you want to say which way it went.
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 1000, reset: true}
+  lines: ["Boot count: 1", "Brightness written", "Boot count: 2", "Brightness kept"]
+  prompt: Open the serial monitor at 9600 baud, then press the board's reset button once. The first boot writes the setting, the second keeps it.

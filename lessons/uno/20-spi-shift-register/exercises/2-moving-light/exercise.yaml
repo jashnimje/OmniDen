@@ -1,0 +1,22 @@
+title: Move one light with a shift
+task: >-
+  Light one LED at a time, from Q0 up to Q7, 200 ms each, then start again.
+  Make each byte with the shift operator instead of a table, and print each
+  one as the lesson does.
+hint: >-
+  1 << 3 moves a 1 three places to the left. Loop over how far to move it.
+check:
+  kind: serial
+  run_ms: 2000
+  lines:
+    - "Pattern: 00000001"
+    - "Pattern: 00000010"
+    - "Pattern: 00000100"
+    - "Pattern: 00001000"
+    - "Pattern: 00010000"
+    - "Pattern: 00100000"
+    - "Pattern: 01000000"
+    - "Pattern: 10000000"
+  prompt: >-
+    Open the serial monitor at 9600 baud. One LED at a time lights, running
+    from the one on Q0 to the one on Q7, and the printed pattern matches.

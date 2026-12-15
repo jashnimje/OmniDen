@@ -1,0 +1,14 @@
+title: Light it while the button is up
+task: Change the code so the LED is on while the button is not pressed, and goes out while you hold it.
+hint: Only one line decides the LED. Swap what it writes for pressed and not pressed.
+check:
+  kind: pin
+  run_ms: 1500
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 1000, release: btn}
+  expect:
+    - {pin: D9, at_ms: 400, level: high}
+    - {pin: D9, at_ms: 700, level: low}
+    - {pin: D9, at_ms: 1300, level: high}
+  prompt: The LED is on until you press the button, and goes out while you hold it.

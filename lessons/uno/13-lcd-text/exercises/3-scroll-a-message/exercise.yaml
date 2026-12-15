@@ -1,0 +1,16 @@
+title: Scroll a long message
+task: >-
+  Keep "Hello, Omni Den" on line 1. Scroll "Omni Den scrolls text across the
+  screen." along line 2, one place to the left every 300 ms, coming round
+  again after a gap. Print each 16-character view in square brackets, such as
+  "[Omni Den scrolls]".
+hint: >-
+  The screen is a 16-character window onto the message. Keep where the window
+  starts, move it on by one each step, and fill all 16 places from the message,
+  wrapping back to its start with %. Spaces on the end of the message make the
+  gap.
+check:
+  kind: serial
+  run_ms: 2500
+  lines: ["[Omni Den scrolls]", "[mni Den scrolls ]", "[ni Den scrolls t]"]
+  prompt: The second line of the LCD scrolls the message to the left, over and over.

@@ -1,0 +1,17 @@
+# The tracks, in the order a learner takes them. lessons/FORMAT.md says
+# what each key means.
+tracks:
+  - id: foundations
+    title: Foundations
+    summary: >-
+      Electricity, the breadboard, Ohm's law, resistor codes, the
+      multimeter, 3.3 V and 5 V, reading a datasheet and mains safety.
+    boards: [uno]
+  - id: uno
+    title: Uno and Nano
+    summary: >-
+      Pins, PWM, analog input, serial, buttons and debouncing, timing with
+      millis, arrays and functions, interrupts, EEPROM, I2C, SPI, libraries
+      and working in 2 KB of memory.
+    boards: [uno, nano]
+    after: [foundations]

@@ -1,0 +1,17 @@
+title: Try to fade on pin 4
+task: >-
+  Swap digitalWrite for analogWrite: write 100 to pin 4 for one second, then
+  200 for one second, over and over. Watch what the LED does with each.
+hint: >-
+  analogWrite takes the pin and a level from 0 to 255, in place of HIGH or
+  LOW. Pin 4 has no timer behind it, so think about what the core library
+  can do with a level it cannot make.
+check:
+  kind: pin
+  run_ms: 3000
+  expect:
+    - {pin: D4, from_ms: 100, to_ms: 900, duty: {min: 0.0, max: 0.01}}
+    - {pin: D4, from_ms: 1100, to_ms: 1900, duty: {min: 0.99, max: 1.0}}
+    - {pin: D4, from_ms: 1100, to_ms: 1900, edges: {min: 0, max: 0}}
+    - {pin: D4, at_ms: 2500, level: low}
+  prompt: The LED is fully off for one second and fully on for the next. Neither level is dim.

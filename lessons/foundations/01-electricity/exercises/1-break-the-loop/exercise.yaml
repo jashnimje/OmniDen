@@ -1,0 +1,18 @@
+title: Break the loop
+task: >-
+  Put a push button between the LED's short leg and GND, so the loop is
+  closed only while the button is held. Leave the button up and measure the
+  current through the LED.
+hint: >-
+  The button takes the place of the wire from the cathode to GND. Think about
+  how much current can flow round a loop with one gap in it.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
+  min: 0
+  max: 0.05
+  prompt: >-
+    With the meter in series with the LED, as in the lesson, and the button
+    up, read the current. The LED is dark. Hold the button and it lights.

@@ -1,0 +1,16 @@
+format: 1
+title: A button on an interrupt pin
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+nets:
+  - name: button
+    pins: [board.D2, btn.a]
+    color: yellow
+  - [btn.b, board.GND]

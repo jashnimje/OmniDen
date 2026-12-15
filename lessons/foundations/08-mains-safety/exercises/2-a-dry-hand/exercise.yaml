@@ -1,0 +1,22 @@
+title: A dry hand
+task: >-
+  A dry hand-to-hand path at a low voltage is many kOhm. Swap the 1 kOhm
+  resistor from exercise 1 for a 10 kOhm one (brown black orange), from 5V
+  to GND. Work out its current and write it down, then measure it. Then work
+  out the same 10 kOhm at 12 V.
+hint: >-
+  Divide the voltage by the resistance, and compare each answer with the
+  0.5 mA tingle in the lesson. At mains the skin breaks down, so the 10 kOhm
+  is gone and exercise 1's numbers apply.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: r1
+  min: 0.45
+  max: 0.55
+  prompt: >-
+    Meter on DC mA, red lead in the mA socket. Unplug the wire from the
+    resistor to GND and put the meter in its place: red probe on the
+    resistor, black probe on GND. Read the current. Use a resistor, never
+    your own hands.

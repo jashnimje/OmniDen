@@ -1,0 +1,7 @@
+# The 74HC595 is not modelled yet, and every LED hangs off one of its
+# outputs, so the circuit is the board alone for now.
+format: 1
+title: SPI drives eight LEDs through a 74HC595
+board: uno
+parts: []
+nets: []

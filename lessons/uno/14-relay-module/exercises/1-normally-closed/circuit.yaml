@@ -1,0 +1,7 @@
+# The LED moves from the relay's NO contact to NC. The module is not
+# modelled yet, so the circuit is the board alone.
+format: 1
+title: The LED on the normally closed contact
+board: uno
+parts: []
+nets: []

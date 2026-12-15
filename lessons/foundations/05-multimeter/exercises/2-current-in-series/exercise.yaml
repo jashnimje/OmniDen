@@ -1,0 +1,20 @@
+title: Current in series
+task: >-
+  Measure the current through the LED. Work out first what it should be
+  from the resistor's volts, then open the loop and put the meter in it.
+hint: >-
+  The meter on current has to carry the current, so it goes in a gap in the
+  loop, never across a part. Ohm's law on the resistor gives the number to
+  expect.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
+  min: 10.5
+  max: 16.5
+  prompt: >-
+    Power off. Move the red lead to the mA socket and set the meter to DC mA.
+    Unplug the wire from the LED's short leg to GND, put the red probe on the
+    short leg and the black probe on GND, then power on and read the current.
+    Put the red lead back in the V socket when you finish.

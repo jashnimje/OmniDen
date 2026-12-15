@@ -1,0 +1,12 @@
+title: Time the sensor's pulse
+task: >-
+  Each time the output goes low again, print how long it was high, to a tenth
+  of a second: "High for 3.2 s". Then turn the time pot a little, or move the
+  jumper to L and keep moving, and watch the number change.
+hint: >-
+  Two edges matter here: note millis() when the output rises, and work out the
+  difference when it falls. Dividing by 1000.0, not 1000, keeps the tenths.
+check:
+  kind: serial
+  lines: [Ready, "/High for \\d+\\.\\d s/"]
+  prompt: After Ready, wave at the sensor once and keep still. When the LED goes out, the serial monitor shows how long it was on.

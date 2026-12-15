@@ -1,0 +1,18 @@
+title: What the divider costs
+task: >-
+  Back on the three 1 kOhm resistors, measure the current pin 7 gives the
+  divider while it is HIGH. Work it out first from the total resistance.
+hint: >-
+  All three resistors are in one line from pin 7 to GND, so the current is
+  the same in each. Measure it at the top resistor.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: r1
+  min: 1.4
+  max: 1.9
+  prompt: >-
+    Meter on DC mA, red lead in the mA socket. Unplug the wire from pin 7 to
+    the top resistor and put the meter in its place: red probe on pin 7,
+    black probe on the resistor. Read the current.

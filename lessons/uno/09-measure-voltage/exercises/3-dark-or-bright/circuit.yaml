@@ -1,0 +1,26 @@
+format: 1
+title: A light sensor divider on A0
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: ldr
+    kind: light_sensor
+    label: Light sensor
+    place: {hole: e8, orient: right, span: 4}
+  - id: r2
+    kind: resistor
+    label: 10 kOhm
+    props: {ohms: 10000}
+    place: {hole: e12, orient: right, span: 4}
+nets:
+  - name: supply
+    pins: [board.5V, ldr.a]
+    color: red
+  - name: middle
+    pins: [ldr.b, r2.a, board.A0]
+    color: yellow
+  - name: ground
+    pins: [r2.b, board.GND]
+    color: black

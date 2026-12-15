@@ -1,0 +1,16 @@
+title: The supply itself
+task: >-
+  Measure the Uno's 5V pin against GND. Compare it with the sum of the
+  resistor's and the LED's volts.
+hint: >-
+  This is a volts reading like the others, across the whole loop at once.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [board.5V, board.GND]
+  min: 4.6
+  max: 5.3
+  prompt: >-
+    Meter on DC volts, red lead in the V socket. Red probe on the 5V pin,
+    black probe on GND. Read the volts.

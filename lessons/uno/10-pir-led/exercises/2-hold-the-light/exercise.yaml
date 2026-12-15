@@ -1,0 +1,13 @@
+title: Hold the light in code
+task: >-
+  Leave the time pot at its shortest. Keep the LED on until 10 s after the
+  last motion the sensor saw, timed in the sketch. Print "Light on" when it
+  lights and "Light off" when it goes out.
+hint: >-
+  Note the time on every pass that sees motion. The light goes out when the
+  time since that note reaches 10 s, written the lesson 08 way so it survives
+  the roll-over.
+check:
+  kind: serial
+  lines: [Ready, Light on, Light off]
+  prompt: After Ready, wave at the sensor, then keep still. The LED stays on for about 10 s after your last movement.

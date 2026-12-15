@@ -1,0 +1,15 @@
+title: Count in binary
+task: >-
+  Make the eight LEDs count from 0 to 255 and start again, one step every
+  200 ms, and print "Count: " and the number at each step.
+hint: >-
+  The LEDs already show a byte's bits. Keep the count in a byte that lives
+  outside loop(), and think about what a byte does after 255.
+check:
+  kind: serial
+  run_ms: 2000
+  lines: ["Shift register ready.", "Count: 0", "Count: 1", "Count: 2", "Count: 3"]
+  prompt: >-
+    Open the serial monitor at 9600 baud. The LED on Q0 blinks fastest, Q1
+    half as fast, and so on up to Q7, and the LEDs spell the printed count in
+    binary.

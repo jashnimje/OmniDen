@@ -1,0 +1,20 @@
+title: The body as a resistor
+task: >-
+  Model a wet hand-to-hand path through a body as a 1 kOhm resistor, and put
+  it from 5V to GND. Measure its current, then work out what the same path
+  would take at 230 V and at 120 V.
+hint: >-
+  Current scales with voltage when the resistance stays the same. Compare
+  each answer with the 30 mA from the lesson.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: r1
+  min: 4.4
+  max: 5.6
+  prompt: >-
+    Meter on DC mA, red lead in the mA socket. Unplug the wire from the
+    resistor to GND and put the meter in its place: red probe on the
+    resistor, black probe on GND. Read the current. Use a resistor, never
+    your own hands.

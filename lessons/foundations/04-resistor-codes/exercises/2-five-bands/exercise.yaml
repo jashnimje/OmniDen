@@ -1,0 +1,16 @@
+title: Five bands
+task: >-
+  A resistor reads brown, black, black, red, brown. Say its value and
+  tolerance, then use two of them as the divider and predict A0.
+hint: >-
+  On a 5-band resistor the first three bands are digits, the fourth is the
+  multiplier and the fifth the tolerance.
+check:
+  kind: plot
+  run_ms: 2000
+  value: volts
+  samples: 3
+  min: 2.35
+  max: 2.65
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch volts.

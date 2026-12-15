@@ -1,0 +1,17 @@
+title: Breathe without stopping
+task: >-
+  Take out the blinks and the pause at the end, so the LED only fades up and
+  down, over and over, with no break in between.
+hint: >-
+  Everything loop() does is in order, top to bottom. Find the lines that are
+  not part of the fade.
+check:
+  kind: pin
+  run_ms: 3400
+  expect:
+    - {pin: D9, from_ms: 0, to_ms: 400, duty: {min: 0.1, max: 0.3}}
+    - {pin: D9, from_ms: 840, to_ms: 1240, duty: {min: 0.8, max: 1.0}}
+    - {pin: D9, from_ms: 1640, to_ms: 2040, duty: {min: 0.1, max: 0.35}}
+    - {pin: D9, from_ms: 2920, to_ms: 3320, duty: {min: 0.8, max: 1.0}}
+    - {pin: D9, from_ms: 200, to_ms: 800, hz: {min: 450, max: 530}}
+  prompt: The LED glows up and down smoothly, about one second each way, and never blinks or rests.

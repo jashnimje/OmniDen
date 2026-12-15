@@ -1,0 +1,23 @@
+format: 1
+title: Two buttons on the two interrupt pins
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button 1
+    place: {hole: e5, orient: right, span: 2}
+  - id: btn2
+    kind: button
+    label: Button 2
+    place: {hole: e9, orient: right, span: 2}
+nets:
+  - name: button
+    pins: [board.D2, btn.a]
+    color: yellow
+  - name: button2
+    pins: [board.D3, btn2.a]
+    color: orange
+  - [btn.b, btn2.b, board.GND]

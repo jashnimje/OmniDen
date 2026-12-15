@@ -1,0 +1,25 @@
+format: 1
+title: A 16x2 LCD on I2C
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: lcd
+    kind: lcd1602_i2c
+    label: 16x2 LCD at 0x27
+    props: {address: 0x27, columns: 16, rows: 2}
+    place: {hole: j10, orient: right}
+nets:
+  - name: ground
+    pins: [lcd.gnd, board.GND]
+    color: black
+  - name: supply
+    pins: [lcd.vcc, board.5V]
+    color: red
+  - name: sda
+    pins: [lcd.sda, board.A4]
+    color: blue
+  - name: scl
+    pins: [lcd.scl, board.A5]
+    color: yellow

@@ -1,0 +1,20 @@
+title: Use the normally closed contact
+task: >-
+  Move the LED's wire from the relay's NO terminal to NC. Then change the
+  sketch so it still tells the truth: "LED on" while the LED is lit and
+  "LED off" while it is dark, starting with the LED on for the first
+  second.
+hint: >-
+  NC is joined to COM while the coil has no current. Work out which level
+  on pin 7 that is, and print to match.
+check:
+  kind: pin
+  run_ms: 2600
+  expect:
+    - {pin: D7, at_ms: 500, level: high}
+    - {pin: D7, at_ms: 1500, level: low}
+    - {pin: D7, at_ms: 2400, level: high}
+  prompt: >-
+    Unplug the USB cable, move the LED's wire from NO to NC, and plug it back
+    in. The LED is lit while the relay is quiet and goes dark each time it
+    clicks on, and the serial monitor says "LED on" while it is lit.

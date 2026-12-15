@@ -1,0 +1,16 @@
+title: A bigger resistor
+task: >-
+  Swap the 330 Ohm resistor for a 1 kOhm one (brown black red). Work out the
+  current first, then measure it.
+hint: >-
+  The LED still takes about 2 V. Divide what is left by the new resistance.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
+  min: 2.5
+  max: 3.6
+  prompt: >-
+    With the meter in series with the LED, as in the lesson, read the current.
+    The LED is dimmer than with 330 Ohm.

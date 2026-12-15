@@ -1,0 +1,18 @@
+title: Both legs in one strip
+task: >-
+  Turn the LED so both its legs sit in the resistor's strip, f10 and g10,
+  and move the GND wire into that strip too. The LED goes dark. Measure the
+  volts across its two legs and work out why.
+hint: >-
+  Everything in one strip is joined by the metal clip under it. Ask what
+  voltage there can be between two points on the same piece of metal.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [led1.anode, led1.cathode]
+  min: -0.05
+  max: 0.05
+  prompt: >-
+    Set the meter to DC volts. Put the red probe on the LED's long leg and
+    the black probe on its short leg, and read the volts.

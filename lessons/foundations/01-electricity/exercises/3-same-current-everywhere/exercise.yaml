@@ -1,0 +1,17 @@
+title: The same current everywhere
+task: >-
+  Measure the current through the resistor this time, not the LED. Before
+  you do, say what you expect it to read.
+hint: >-
+  Count the paths the current can take from 5V back to GND.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: r1
+  min: 7.5
+  max: 11
+  prompt: >-
+    Put the 330 Ohm resistor back. Unplug the wire from 5V to the resistor
+    and put the meter in its place: red probe on 5V, black probe on the
+    resistor. Read the current and compare it with the LED's.

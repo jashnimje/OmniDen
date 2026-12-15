@@ -1,0 +1,17 @@
+title: A lighter divider
+task: >-
+  Build the shifter from one 4.7 kOhm resistor on top and one 10 kOhm below.
+  Work out the voltage on A0, and check it is still safe for a 3.3 V pin.
+hint: >-
+  The same divider sum as lesson 4, with pin 7's 5 V at the top. Compare the
+  answer with the 3.6 V a 3.3 V pin can take at most.
+check:
+  kind: plot
+  run_ms: 2000
+  value: volts
+  samples: 3
+  min: 3.25
+  max: 3.55
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch volts. Check it
+    with the meter from A0 to GND.

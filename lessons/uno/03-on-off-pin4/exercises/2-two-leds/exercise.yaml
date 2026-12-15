@@ -1,0 +1,18 @@
+title: Two LEDs taking turns
+task: >-
+  Add a second LED with its own 220 Ohm resistor on pin 7. Make the two take
+  turns: while one is on, the other is off, swapping every second.
+hint: >-
+  Each LED needs its own pin, its own resistor and its own pinMode. Each
+  half of loop() then writes both pins, one HIGH and one LOW.
+check:
+  kind: pin
+  run_ms: 3000
+  expect:
+    - {pin: D4, at_ms: 500, level: high}
+    - {pin: D7, at_ms: 500, level: low}
+    - {pin: D4, at_ms: 1500, level: low}
+    - {pin: D7, at_ms: 1500, level: high}
+    - {pin: D4, at_ms: 2500, level: high}
+    - {pin: D7, at_ms: 2500, level: low}
+  prompt: The two LEDs take turns, one second each. They are never both on or both off.

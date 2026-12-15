@@ -1,0 +1,18 @@
+title: Sound the alarm on command
+task: >-
+  Stay quiet until "alarm" is typed on the serial monitor. Then print "Alarm",
+  play a two-tone siren of 1500 Hz and 2500 Hz for 3 seconds, stop, and print
+  "Quiet". Any other word does nothing.
+hint: >-
+  Serial.readStringUntil('\n') reads a whole line once Serial.available()
+  says one is arriving, and trim() takes off the \r a monitor may add, so
+  the word compares cleanly with ==. Start the siren and note the time; let
+  the lesson 08 pattern switch the notes and end it, and noTone() makes it
+  quiet.
+check:
+  kind: serial
+  run_ms: 5000
+  steps:
+    - {at_ms: 500, send: "alarm\n"}
+  lines: [Type alarm to sound it., Alarm, Quiet]
+  prompt: Open the serial monitor at 9600 baud, type alarm and press enter. The siren sounds for 3 seconds, then stops.

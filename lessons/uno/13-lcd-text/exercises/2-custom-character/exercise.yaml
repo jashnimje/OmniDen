@@ -1,0 +1,14 @@
+title: A character of your own
+task: >-
+  Draw a heart as custom character 0 and show "I", a space, the heart, a space
+  and "Omni Den" on line 1. Print "Heart saved as character 0" once the
+  character is stored, then "Line 1: I <heart> Omni Den".
+hint: >-
+  A character is eight rows of five dots, one byte per row, with a 1 for each
+  dot that is on. createChar() stores it in the display; write() shows it.
+  Move the cursor again after createChar(), before you print.
+check:
+  kind: serial
+  run_ms: 1500
+  lines: [Heart saved as character 0, "Line 1: I <heart> Omni Den"]
+  prompt: The first line of the LCD reads I, a small heart, then Omni Den.

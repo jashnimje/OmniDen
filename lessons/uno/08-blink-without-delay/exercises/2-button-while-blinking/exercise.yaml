@@ -1,0 +1,24 @@
+title: A button that answers at once
+task: >-
+  Add a button from pin 2 to GND. While it is held, the green LED stays on
+  without blinking. The red LED keeps blinking once a second the whole time,
+  and the green one goes back to blinking when you let go.
+hint: >-
+  Read the button on every pass of loop(), the way lesson 06 did. Let the
+  green block keep its own timing, and choose what to write to the pin from
+  the button and the blink state together.
+check:
+  kind: pin
+  run_ms: 5000
+  steps:
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 2600, release: btn}
+  expect:
+    - {pin: D10, at_ms: 1100, level: high}
+    - {pin: D10, at_ms: 1300, level: high}
+    - {pin: D10, at_ms: 1700, level: high}
+    - {pin: D10, at_ms: 2100, level: high}
+    - {pin: D10, at_ms: 2500, level: high}
+    - {pin: D10, from_ms: 2800, to_ms: 4800, hz: {min: 2.0, max: 3.0}}
+    - {pin: D9, from_ms: 250, to_ms: 4250, hz: {min: 0.7, max: 1.3}}
+  prompt: Hold the button. The green LED stays lit at once and the red one keeps blinking. Let go and the green one blinks again.

@@ -1,0 +1,44 @@
+format: 1
+title: Two LEDs and a button
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e4, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e10, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red
+    props: {color: red}
+    place: {hole: f14, orient: down}
+  - id: r2
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e17, orient: right, span: 4}
+  - id: led2
+    kind: led
+    label: Green
+    props: {color: green}
+    place: {hole: f21, orient: down}
+nets:
+  - name: button
+    pins: [board.D2, btn.a]
+    color: yellow
+  - name: red
+    pins: [board.D9, r1.a]
+    color: orange
+  - [r1.b, led1.anode]
+  - name: green
+    pins: [board.D10, r2.a]
+    color: green
+  - [r2.b, led2.anode]
+  - [btn.b, led1.cathode, led2.cathode, board.GND]

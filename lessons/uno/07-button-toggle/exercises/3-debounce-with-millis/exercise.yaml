@@ -1,0 +1,25 @@
+title: Debounce without delay
+task: >-
+  Rewrite the debounce so loop() never waits in delay(). Accept a new button
+  reading only once it has stayed the same for 30 ms, timed with millis().
+  The LED should toggle exactly as before. The check is the lesson's own: it proves the toggle still works, and reading your code shows delay() is gone.
+hint: >-
+  Keep two things: the last raw reading and the millis() time it last
+  changed. Every bounce moves that time on. Once enough time has passed with
+  no change, the reading is the settled one.
+check:
+  kind: pin
+  run_ms: 3000
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 900, release: btn}
+    - {at_ms: 1700, press: btn}
+    - {at_ms: 2100, release: btn}
+  expect:
+    - {pin: D9, at_ms: 400, level: low}
+    - {pin: D9, at_ms: 700, level: high}
+    - {pin: D9, at_ms: 1300, level: high}
+    - {pin: D9, from_ms: 400, to_ms: 1600, edges: {min: 1, max: 1}}
+    - {pin: D9, at_ms: 1900, level: low}
+    - {pin: D9, at_ms: 2600, level: low}
+  prompt: Each press toggles the LED once, the same as before, however you press it.

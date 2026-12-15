@@ -1,0 +1,25 @@
+format: 1
+title: An LED that stays dark
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 330 Ohm
+    props: {ohms: 330}
+    place: {hole: e10, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: h11, orient: up}
+nets:
+  - name: supply
+    pins: [board.5V, r1.a]
+    color: red
+  - [r1.b, led1.cathode]
+  - name: ground
+    pins: [led1.anode, board.GND]
+    color: black

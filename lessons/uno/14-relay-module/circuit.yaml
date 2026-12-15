@@ -1,0 +1,7 @@
+# The relay module is not modelled yet, and the LED and its resistor hang
+# off the module's contacts, so the circuit is the board alone for now.
+format: 1
+title: A relay module clicks an LED
+board: uno
+parts: []
+nets: []

@@ -1,0 +1,17 @@
+title: Dark or bright
+task: >-
+  Swap the top resistor for a light sensor, keeping 10 kOhm at the bottom.
+  Print "bright" or "dark" once at the start, and again only when it changes.
+  Call it dark below 2.5 V.
+hint: >-
+  More light means less resistance in the sensor, so more of the 5 V reaches
+  A0. Keep the last answer in a variable, as in lesson 07, and print only when
+  the new one is different.
+check:
+  kind: serial
+  run_ms: 3000
+  steps:
+    - {at_ms: 1000, set: ldr, control: lux, value: 2}
+    - {at_ms: 2000, set: ldr, control: lux, value: 300}
+  lines: [bright, dark, bright]
+  prompt: Open the serial monitor at 9600 baud. Cover the sensor with your hand, then take your hand away.

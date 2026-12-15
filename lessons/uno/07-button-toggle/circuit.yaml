@@ -1,0 +1,32 @@
+format: 1
+title: A button that toggles the LED
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    props: {bounce_ms: 10}
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e14, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f18, orient: down}
+nets:
+  - name: button
+    pins: [board.D2, btn.a]
+    color: yellow
+  - [btn.b, board.GND]
+  - name: led
+    pins: [board.D9, r1.a]
+    color: green
+  - [r1.b, led1.anode]
+  - [led1.cathode, board.GND]

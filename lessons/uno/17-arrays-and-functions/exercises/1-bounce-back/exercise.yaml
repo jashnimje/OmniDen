@@ -1,0 +1,21 @@
+title: Bounce back and forth
+task: >-
+  Make the light run from pin 3 to pin 7 and then back to pin 3, over and
+  over, the way a ball bounces between two walls. Each LED keeps its 200 ms
+  turn.
+hint: >-
+  A second for loop can count down instead of up. Look at where it starts
+  and stops, so the LEDs at the two ends do not get two turns in a row.
+check:
+  kind: pin
+  run_ms: 2100
+  expect:
+    - {pin: D7, at_ms: 900, level: high}
+    - {pin: D6, at_ms: 1100, level: high}
+    - {pin: D7, at_ms: 1100, level: low}
+    - {pin: D5, at_ms: 1300, level: high}
+    - {pin: D4, at_ms: 1500, level: high}
+    - {pin: D3, at_ms: 1700, level: high}
+    - {pin: D4, at_ms: 1700, level: low}
+    - {pin: D4, at_ms: 1900, level: high}
+  prompt: The light runs from the first LED to the last, then back again, and never lights the same end LED twice in a row.

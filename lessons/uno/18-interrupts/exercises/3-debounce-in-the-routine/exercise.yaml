@@ -1,0 +1,26 @@
+title: Debounce inside the routine
+task: >-
+  This circuit's button bounces for 20 ms on every press and every release,
+  as real ones do. Run the lesson sketch on it and watch one press count
+  several times. Then change the sketch so three presses print a count that
+  never goes above 3.
+hint: >-
+  millis() works inside the routine. Letting go bounces too, and those
+  bounces include falling edges. A real press is a falling edge that comes
+  after the pin has been quiet for a while, which the routine can only tell
+  if it sees every edge, both ways.
+check:
+  kind: plot
+  run_ms: 1800
+  steps:
+    - {at_ms: 200, press: btn}
+    - {at_ms: 400, release: btn}
+    - {at_ms: 700, press: btn}
+    - {at_ms: 900, release: btn}
+    - {at_ms: 1200, press: btn}
+    - {at_ms: 1400, release: btn}
+  value: presses
+  min: 1
+  max: 3
+  samples: 3
+  prompt: Open the serial monitor at 9600 baud and press the button three times, slowly. The count goes 1, 2, 3 and never jumps.

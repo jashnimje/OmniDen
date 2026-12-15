@@ -1,0 +1,16 @@
+title: The LED's own voltage
+task: >-
+  With the 470 Ohm resistor back in, print the LED's forward voltage as
+  led_volts, next to the current.
+hint: >-
+  The LED's long leg is on A0 and its short leg is on GND. Which voltage
+  does the sketch already work out that sits across the LED?
+check:
+  kind: plot
+  run_ms: 2000
+  value: led_volts
+  samples: 3
+  min: 1.7
+  max: 2.3
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch led_volts.

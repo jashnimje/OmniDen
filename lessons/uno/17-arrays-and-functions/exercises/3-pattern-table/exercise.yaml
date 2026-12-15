@@ -1,0 +1,25 @@
+title: Play a pattern table
+task: >-
+  Store the patterns 0b10001, 0b01010, 0b00100 and 0b01010 (0b writes a number as its bits, with bit 0 on the right) in a byte array
+  and show one every 200 ms, over and over. Bit 0 is the LED on pin 3 and
+  bit 4 the one on pin 7, so the two ends close in on the middle.
+hint: >-
+  Write a function that takes one byte and sets all five LEDs from it.
+  bitRead(bits, i) gives bit i of a byte as 1 or 0.
+check:
+  kind: pin
+  run_ms: 1100
+  expect:
+    - {pin: D3, at_ms: 100, level: high}
+    - {pin: D7, at_ms: 100, level: high}
+    - {pin: D5, at_ms: 100, level: low}
+    - {pin: D4, at_ms: 300, level: high}
+    - {pin: D6, at_ms: 300, level: high}
+    - {pin: D3, at_ms: 300, level: low}
+    - {pin: D5, at_ms: 500, level: high}
+    - {pin: D4, at_ms: 500, level: low}
+    - {pin: D4, at_ms: 700, level: high}
+    - {pin: D5, at_ms: 700, level: low}
+    - {pin: D3, at_ms: 900, level: high}
+    - {pin: D7, at_ms: 900, level: high}
+  prompt: The two end LEDs light, then the two beside them, then the middle one, then the two beside it again, and it starts over.

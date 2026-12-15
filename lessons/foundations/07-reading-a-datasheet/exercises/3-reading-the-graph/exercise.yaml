@@ -1,0 +1,19 @@
+title: Reading the graph at 470 Ohm
+task: >-
+  Swap the 220 Ohm resistor for a 470 Ohm one (yellow violet brown). The
+  forward voltage graph shows the blue LED at about 2.9 V near 4 mA. Work
+  out the current from that, write it down, then measure it.
+hint: >-
+  The resistor gets what the LED leaves of the 5 V. Divide that by 470 Ohm,
+  and compare the answer with the 20 mA the datasheet measures brightness
+  at.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
+  min: 3.5
+  max: 5.2
+  prompt: >-
+    With the meter on DC mA in series with the LED, in place of its wire to
+    GND, read the current. The LED is dimmer than with 220 Ohm.

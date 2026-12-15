@@ -1,0 +1,15 @@
+title: Talk to the HC-05 in AT mode
+task: >-
+  Write a sketch that passes every byte from the serial monitor to the
+  HC-05, and every byte from the HC-05 back to the serial monitor, so you
+  can type AT commands to it. It prints "AT bridge ready." when it starts.
+hint: >-
+  In AT mode the module talks at a different speed from its data mode. Check
+  both links in every pass of loop() and move one byte at a time, without
+  waiting for a whole line.
+check:
+  kind: serial
+  lines: ["AT bridge ready.", "OK"]
+  prompt: >-
+    Put the HC-05 in AT mode, open the serial monitor at 9600 baud with the
+    line ending set to both NL and CR, and type AT. The module answers OK.

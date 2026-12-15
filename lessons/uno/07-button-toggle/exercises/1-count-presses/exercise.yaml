@@ -1,0 +1,22 @@
+title: Count the presses
+task: >-
+  Count every press and print the count after each one, as "Presses: 1",
+  "Presses: 2" and so on. Keep the toggle working.
+hint: >-
+  The count needs to live as long as ledOn does. Add to it in the same place
+  the LED is toggled, where one press is already counted once.
+check:
+  kind: plot
+  run_ms: 3000
+  steps:
+    - {at_ms: 400, press: btn}
+    - {at_ms: 700, release: btn}
+    - {at_ms: 1200, press: btn}
+    - {at_ms: 1500, release: btn}
+    - {at_ms: 2000, press: btn}
+    - {at_ms: 2300, release: btn}
+  value: Presses
+  min: 1
+  max: 3
+  samples: 3
+  prompt: Open the serial monitor at 9600 baud and press the button exactly three times. It prints Presses 1, 2 and 3, and never a number above 3.

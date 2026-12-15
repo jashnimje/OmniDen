@@ -1,0 +1,15 @@
+title: Predict, then measure
+task: >-
+  Swap the bottom resistor for a 4.7 kOhm one. Work out on paper what A0 will
+  read, then run the same sketch and see if you were right.
+hint: >-
+  The bottom resistor's share of the voltage is its resistance over the total
+  of both. The sketch does not change.
+check:
+  kind: plot
+  run_ms: 2500
+  value: volts
+  min: 1.45
+  max: 1.75
+  samples: 4
+  prompt: With 4.7 kOhm at the bottom, the serial monitor shows about 1.60 volts.

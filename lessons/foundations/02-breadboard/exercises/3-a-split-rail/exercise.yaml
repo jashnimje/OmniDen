@@ -1,0 +1,22 @@
+title: A split rail
+task: >-
+  This circuit is on a full-size board, whose rails are split in the middle.
+  The first LED, near the Uno, lights. The second LED, on the far half, is
+  wired the same way and stays dark. Measure the current through the second
+  LED, then say which two short wires make it light.
+hint: >-
+  Follow the supply from the 5V pin along the + rail, and the ground from
+  the GND pin along the - rail. Where does each rail stop?
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led2
+  min: 0
+  max: 0.05
+  allow_problems: [open_pin]
+  prompt: >-
+    On a full-size board, wire the first LED near the Uno and the second past
+    the middle of the board, both fed from the rails. Put the meter in series
+    with the second LED and read the current. Then join each rail's two
+    halves with a short wire and watch the second LED light.

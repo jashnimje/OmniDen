@@ -1,0 +1,20 @@
+format: 1
+title: A servo on pin 9
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: arm
+    kind: servo
+    label: Servo
+nets:
+  - name: signal
+    pins: [board.D9, arm.signal]
+    color: yellow
+  - name: supply
+    pins: [board.5V, arm.vcc]
+    color: red
+  - name: ground
+    pins: [arm.gnd, board.GND]
+    color: black

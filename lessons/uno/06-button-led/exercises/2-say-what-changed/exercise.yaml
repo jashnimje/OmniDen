@@ -1,0 +1,15 @@
+title: Say what changed
+task: >-
+  Print "pressed" once when the button goes down and "released" once when it
+  comes up, and nothing in between.
+hint: >-
+  Keep the last reading in a variable that lives outside loop(). Print only
+  when the new reading is not the same as the last one, then save it.
+check:
+  kind: serial
+  run_ms: 1500
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 1000, release: btn}
+  lines: [Press the button., pressed, released]
+  prompt: Open the serial monitor at 9600 baud, press the button and let go.

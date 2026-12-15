@@ -1,0 +1,19 @@
+title: Measure before you change anything
+task: >-
+  Someone built this loop and the LED stays dark. Before you move anything,
+  measure the volts across the LED with the red probe on its long leg. Say
+  what the reading means, then make the one change that fixes it.
+hint: >-
+  A working red LED has about 2 V across it, long leg higher. Think about
+  what a reading of minus 5 V says about which way round the LED is.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [led1.anode, led1.cathode]
+  min: -5.2
+  max: -4.5
+  prompt: >-
+    Build the loop with the LED turned round, long leg towards GND. Meter on
+    DC volts, red probe on the long leg, black on the short leg. Read the
+    volts, unplug, turn the LED round, and plug in again.

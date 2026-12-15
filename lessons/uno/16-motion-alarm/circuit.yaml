@@ -1,0 +1,39 @@
+format: 1
+title: A motion alarm, without its PIR sensor
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Arm button
+    place: {hole: e5, orient: right, span: 2}
+  - id: buzzer
+    kind: buzzer
+    label: Passive buzzer
+    props: {type: passive}
+    place: {hole: e12, orient: right, span: 2}
+  - id: lcd
+    kind: lcd1602_i2c
+    label: 16x2 LCD, 0x27
+    place: {hole: a20, orient: right}
+nets:
+  - name: button
+    pins: [board.D3, btn.a]
+    color: yellow
+  - name: buzzer
+    pins: [board.D8, buzzer.pos]
+    color: green
+  - name: lcd power
+    pins: [board.5V, lcd.vcc]
+    color: red
+  - name: sda
+    pins: [board.A4, lcd.sda]
+    color: blue
+  - name: scl
+    pins: [board.A5, lcd.scl]
+    color: white
+  - name: ground
+    pins: [btn.b, buzzer.neg, lcd.gnd, board.GND]
+    color: black

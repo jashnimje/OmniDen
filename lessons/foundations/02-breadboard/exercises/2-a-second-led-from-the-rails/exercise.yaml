@@ -1,0 +1,19 @@
+title: A second LED from the rails
+task: >-
+  Build a second LED with its own 330 Ohm resistor further down the board,
+  fed from the same 5V and GND rails. Measure the current through the new
+  LED.
+hint: >-
+  The rails run the whole length of the board, so the new loop needs no
+  wire of its own back to the Uno. Give its resistor and LED strips of
+  their own, further down the board from the first.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led2
+  min: 7.5
+  max: 11
+  prompt: >-
+    Put the meter in series with the new LED, in place of its wire to the GND
+    rail, and read the current. Both LEDs are lit.

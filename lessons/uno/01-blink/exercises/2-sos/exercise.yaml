@@ -1,0 +1,20 @@
+title: Blink SOS
+task: >-
+  Blink SOS in Morse code, over and over: three short flashes, three long
+  ones, three short ones. A short flash is 100 ms, a long one 300 ms. Leave
+  100 ms off between flashes, 300 ms between letters, and 700 ms before the
+  next SOS starts.
+hint: >-
+  Each flash is on for its time, then off for 100 ms. Write the nine flashes
+  out one after another, and add the longer gaps as an extra delay after the
+  last flash of each letter.
+check:
+  kind: pin
+  run_ms: 3400
+  expect:
+    - {pin: D13, from_ms: 0, to_ms: 3300, edges: {min: 9, max: 9}}
+    - {pin: D13, from_ms: 0, to_ms: 750, edges: {min: 3, max: 3}}
+    - {pin: D13, from_ms: 750, to_ms: 2150, edges: {min: 3, max: 3}}
+    - {pin: D13, from_ms: 0, to_ms: 800, duty: {min: 0.3, max: 0.45}}
+    - {pin: D13, from_ms: 800, to_ms: 2200, duty: {min: 0.57, max: 0.72}}
+  prompt: The L LED flashes three short, three long, three short, then pauses and starts again.

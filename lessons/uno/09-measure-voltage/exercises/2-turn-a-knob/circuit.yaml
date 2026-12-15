@@ -1,0 +1,22 @@
+format: 1
+title: A knob on A0
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000}
+    place: {hole: e10, orient: right, span: 2}
+nets:
+  - name: ground
+    pins: [knob.a, board.GND]
+    color: black
+  - name: wiper
+    pins: [knob.wiper, board.A0]
+    color: yellow
+  - name: supply
+    pins: [knob.b, board.5V]
+    color: red

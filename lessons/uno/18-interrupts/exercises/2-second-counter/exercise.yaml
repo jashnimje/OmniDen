@@ -1,0 +1,21 @@
+title: A second counter on pin 3
+task: >-
+  Add a second button from pin 3 to GND and count it with interrupt 1
+  (INT1). Print "button 1: " or "button 2: " and that button's count
+  whenever one of them changes.
+hint: >-
+  Each button needs its own volatile counter and its own routine, and each
+  routine is attached to its own pin. Copy both counters inside the same
+  noInterrupts() window.
+check:
+  kind: serial
+  run_ms: 1800
+  steps:
+    - {at_ms: 200, press: btn}
+    - {at_ms: 300, release: btn}
+    - {at_ms: 700, press: btn2}
+    - {at_ms: 800, release: btn2}
+    - {at_ms: 1200, press: btn}
+    - {at_ms: 1300, release: btn}
+  lines: ["button 1: 1", "button 2: 1", "button 1: 2"]
+  prompt: Open the serial monitor at 9600 baud. Press button 1, then button 2, then button 1 again, slowly.

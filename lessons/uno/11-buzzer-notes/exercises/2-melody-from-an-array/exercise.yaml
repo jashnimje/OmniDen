@@ -1,0 +1,20 @@
+title: A tune from an array
+task: >-
+  Keep a tune in two arrays (an array is one name for a list of values: notes[0] is the first, notes[1] the next), one of notes and one of how many beats each
+  lasts, and play it with one loop. Use the start of "Twinkle Twinkle": C4 C4
+  G4 G4 A4 A4 G4, all one beat of 250 ms except the last, which is two. Then
+  rest for a second.
+hint: >-
+  The frequencies are 262 Hz for C4, 392 Hz for G4 and 440 Hz for A4. sizeof
+  the array divided by sizeof one element gives the number of notes. Play each
+  note a little shorter than its beats, so two of the same note do not merge.
+check:
+  kind: pin
+  run_ms: 2500
+  expect:
+    - {pin: D8, from_ms: 20, to_ms: 220, hz: {min: 250, max: 275}}
+    - {pin: D8, from_ms: 520, to_ms: 720, hz: {min: 380, max: 405}}
+    - {pin: D8, from_ms: 1020, to_ms: 1220, hz: {min: 430, max: 450}}
+    - {pin: D8, from_ms: 1550, to_ms: 1900, hz: {min: 380, max: 405}}
+    - {pin: D8, from_ms: 2050, to_ms: 2450, hz: {min: 0, max: 0}}
+  prompt: The buzzer plays the start of Twinkle Twinkle, holds the last note, rests and plays it again.

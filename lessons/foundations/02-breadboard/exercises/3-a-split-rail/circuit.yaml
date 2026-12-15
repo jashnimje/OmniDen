@@ -1,0 +1,34 @@
+format: 1
+title: Two LEDs on a board with split rails
+board: uno
+layout:
+  breadboard: full
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 330 Ohm
+    props: {ohms: 330}
+    seat: {a: c10, b: c14}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    seat: {anode: e14, cathode: e15}
+  - id: r2
+    kind: resistor
+    label: 330 Ohm
+    props: {ohms: 330}
+    seat: {a: c40, b: c44}
+  - id: led2
+    kind: led
+    label: Second LED
+    props: {color: red}
+    seat: {anode: e44, cathode: e45}
+wires:
+  - {id: w1, from: board.5V, to: w1, color: red}
+  - {id: w2, from: board.GND, to: x1, color: black}
+  - {id: w3, from: w10, to: a10, color: red}
+  - {id: w4, from: a15, to: x15, color: black}
+  - {id: w5, from: w40, to: a40, color: red}
+  - {id: w6, from: a45, to: x45, color: black}

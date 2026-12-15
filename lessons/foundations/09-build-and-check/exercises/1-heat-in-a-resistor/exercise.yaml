@@ -1,0 +1,19 @@
+title: The heat in a resistor
+task: >-
+  Put a 100 Ohm resistor straight across the two rails, from + to -, beside
+  the LED's loop. Work out the current through it and the power it turns
+  into heat, then measure the current.
+hint: >-
+  Ohm's law gives the current. Power is volts times amps, and an ordinary
+  small resistor is rated for a quarter of a watt.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: r2
+  min: 45
+  max: 52
+  prompt: >-
+    Unplug the board, put the meter in series with the 100 Ohm resistor on
+    the mA setting, plug in and read the current. Unplug again before you
+    touch the resistor: it is warm.

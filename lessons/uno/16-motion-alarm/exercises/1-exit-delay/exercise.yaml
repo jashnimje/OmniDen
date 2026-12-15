@@ -1,0 +1,18 @@
+title: Give yourself time to leave
+task: >-
+  Arming while you stand in front of the PIR sets the alarm off at once. Add
+  a fourth state, arming, between idle and armed: it counts 10 seconds down
+  on the LCD, ignores the PIR, goes to armed when the time is up, and goes
+  back to idle on a press. Print "State: arming" when it starts.
+hint: >-
+  A new state needs three things: a name in the enum, a case in enter() for
+  what happens on the way in, and a case in loop() for what it does while
+  it lasts. Note the time on the way in and compare with millis().
+check:
+  kind: serial
+  lines: ["State: idle", "State: arming", "State: armed", "State: triggered", "State: idle"]
+  prompt: >-
+    Open the serial monitor at 9600 baud. Press the button and stay in front
+    of the PIR: the LCD counts down and nothing sounds. Leave, wait for
+    "Armed", come back so the PIR sees you, then press the button to stop
+    the siren.

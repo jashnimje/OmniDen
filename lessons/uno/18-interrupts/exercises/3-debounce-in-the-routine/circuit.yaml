@@ -1,0 +1,17 @@
+format: 1
+title: A button that bounces, on an interrupt pin
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Bouncy button
+    props: {bounce_ms: 20}
+    place: {hole: e5, orient: right, span: 2}
+nets:
+  - name: button
+    pins: [board.D2, btn.a]
+    color: yellow
+  - [btn.b, board.GND]

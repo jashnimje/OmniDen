@@ -1,0 +1,16 @@
+title: A counter that can pass 255
+task: >-
+  Keep the boot count as an unsigned int at address 2, with EEPROM.put and
+  EEPROM.get, so it can count past 255. After "Boot count: 1", print the two
+  bytes it takes in EEPROM, as "Bytes: " and the bytes at addresses 2 and 3
+  with a space between.
+hint: >-
+  Two erased bytes read back as one number too, and it is not 255. Work out
+  what 255 and 255 make as a two-byte number before you test for it.
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 1000, reset: true}
+  lines: ["Boot count: 1", "Bytes: 1 0", "Boot count: 2", "Bytes: 2 0"]
+  prompt: Open the serial monitor at 9600 baud, then press the board's reset button once.

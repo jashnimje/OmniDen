@@ -1,0 +1,21 @@
+title: Set a brightness level
+task: >-
+  Add a command "level" followed by a number from 0 to 255, such as "level
+  64", that sets the LED's brightness with analogWrite and replies "Level 64".
+  A number past 255 is held at 255.
+hint: >-
+  strncmp compares only the first few characters of two texts. Once the start
+  of the line matches, the number begins right after it, and atoi turns text
+  into a number.
+check:
+  kind: pin
+  run_ms: 1500
+  steps:
+    - {at_ms: 300, send: "level 64\n"}
+    - {at_ms: 1100, send: "level 0\n"}
+  expect:
+    - {pin: D9, at_ms: 250, level: low}
+    - {pin: D9, from_ms: 500, to_ms: 1000, duty: {min: 0.2, max: 0.3}}
+    - {pin: D9, from_ms: 500, to_ms: 1000, hz: {min: 450, max: 530}}
+    - {pin: D9, at_ms: 1300, level: low}
+  prompt: Type level 64 and the LED glows at about a quarter. Type level 255 for full and level 0 for off.

@@ -1,0 +1,15 @@
+title: Three brightness levels
+task: >-
+  On pin 5, show three levels one second each: dim at 32, half at 128 and
+  full at 255, over and over with no off step.
+hint: >-
+  analogWrite takes any level from 0 to 255. Use it for all three steps, and
+  work out each one's share of on time as the level over 255.
+check:
+  kind: pin
+  run_ms: 3000
+  expect:
+    - {pin: D5, from_ms: 100, to_ms: 900, duty: {min: 0.09, max: 0.17}}
+    - {pin: D5, from_ms: 1100, to_ms: 1900, duty: {min: 0.45, max: 0.55}}
+    - {pin: D5, from_ms: 2100, to_ms: 2900, duty: {min: 0.99, max: 1.0}}
+  prompt: The LED steps from dim to medium to full, one second each, and starts again at dim.

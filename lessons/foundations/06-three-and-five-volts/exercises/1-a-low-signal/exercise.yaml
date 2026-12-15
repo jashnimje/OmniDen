@@ -1,0 +1,15 @@
+title: A low signal
+task: >-
+  Make pin 7 LOW instead of HIGH. Say what A0 reads, then run it. A level
+  shifter has to pass both levels of a signal, not only the high one.
+hint: >-
+  Work the divider sum again with 0 V at the top.
+check:
+  kind: plot
+  run_ms: 2000
+  value: volts
+  samples: 3
+  min: 0
+  max: 0.05
+  prompt: >-
+    Open the serial plotter or monitor at 9600 baud and watch volts.
