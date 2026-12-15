@@ -20,26 +20,28 @@ class PhoneSession {
 
 /// What a phone session may not do, with why. A phone key reaches the hub
 /// from the network, so nothing it sends may run a program, read or write a
-/// file on the Mac, or change who may reach the hub. Those stay with the
-/// Mac's own CLI.
+/// file on the hub computer, or change who may reach the hub. Those stay
+/// with the hub computer's own CLI.
 const _phoneDenied = {
-  'driver.register': 'a new driver can run programs on the Mac',
-  'driver.approve': 'approving a driver lets it run programs on the Mac',
+  'driver.register': 'a new driver can run programs on the hub computer',
+  'driver.approve':
+      'approving a driver lets it run programs on the hub computer',
   'config.import': 'restoring a backup replaces the whole home',
-  'device.hostkey': 'trusting an SSH host key is for the Mac',
-  'tv.shell': 'a shell on a TV or phone is for the Mac',
-  'tv.install': 'it reads an app file on the Mac',
-  'tv.helper.install': 'it reads an app file on the Mac',
-  'tv.files.download': 'it writes files on the Mac',
-  'tv.files.upload': 'it reads files on the Mac',
-  'tv.app.backup': 'it writes files on the Mac',
-  'board.flash': 'writing firmware runs a program on the Mac',
-  'board.update': 'it reads a firmware file on the Mac',
-  'hub.start': 'starting and stopping the hub is for the Mac',
-  'hub.stop': 'starting and stopping the hub is for the Mac',
-  'agent.access.set': 'what agents on the Mac may do is set on the Mac',
-  'agent.call': 'agents use the Mac, not a phone key',
-  'webhook.listen.set': 'where the hub listens is set on the Mac',
+  'device.hostkey': 'trusting an SSH host key is for the hub computer',
+  'tv.shell': 'a shell on a TV or phone is for the hub computer',
+  'tv.install': 'it reads an app file on the hub computer',
+  'tv.helper.install': 'it reads an app file on the hub computer',
+  'tv.files.download': 'it writes files on the hub computer',
+  'tv.files.upload': 'it reads files on the hub computer',
+  'tv.app.backup': 'it writes files on the hub computer',
+  'board.flash': 'writing firmware runs a program on the hub computer',
+  'board.update': 'it reads a firmware file on the hub computer',
+  'hub.start': 'starting and stopping the hub is for the hub computer',
+  'hub.stop': 'starting and stopping the hub is for the hub computer',
+  'agent.access.set':
+      'what agents on the hub computer may do is set on the hub computer',
+  'agent.call': 'agents use the hub computer, not a phone key',
+  'webhook.listen.set': 'where the hub listens is set on the hub computer',
 };
 
 /// Commands a phone needs beyond what agents get: its own readings, answers
@@ -68,6 +70,8 @@ const _phoneExtra = {
   'web.secret.set',
   'zone.remove',
   'android.pair',
+  'remote.pair',
+  'remote.adb',
   'tv.app',
   'tv.app.permission',
   'tv.cache.trim',
@@ -147,18 +151,18 @@ bool isPhoneReading(String command) =>
 /// arguments of `device.add`, `thing.add`, `thing.configure` and
 /// `secret.set` are checked separately against the thing they touch.
 String? phoneCommandRefusal(String command) {
-  if (_denied[command] case final why?) return _onTheMac(command, why);
+  if (_denied[command] case final why?) return _onTheHub(command, why);
   if (isPhoneReading(command) ||
       _extra.contains(command) ||
       agentReadCommands.contains(command) ||
       agentSetupCommands.contains(command)) {
     return null;
   }
-  return _onTheMac(command, 'it is not one a phone needs');
+  return _onTheHub(command, 'it is not one a phone needs');
 }
 
-String _onTheMac(String command, String why) =>
-    'A phone cannot send $command to the hub: $why. Run it on the Mac '
+String _onTheHub(String command, String why) =>
+    'A phone cannot send $command to the hub: $why. Run it on the hub computer '
     'with omni.';
 
 /// The driver and host a `device.add` or `thing.add` would use, read the
@@ -180,26 +184,28 @@ String _onTheMac(String command, String why) =>
 /// device or a board.
 final _serialPort = RegExp(r'^/dev/(cu|tty)[A-Za-z0-9._-]+$');
 
-/// Hosts that mean this Mac itself.
-const _thisMac = {'local', 'localhost', '127.0.0.1', '::1'};
+/// Hosts that mean this hub computer itself.
+const _thisHub = {'local', 'localhost', '127.0.0.1', '::1'};
 
 /// Null when a phone may add a thing of [transport] at [host], else why not.
-/// An `exec` driver runs programs (on the Mac when its host is local, over
-/// SSH otherwise), and a serial path that is not a port would be read and
-/// written as a file.
+/// An `exec` driver runs programs (on the hub computer when its host is
+/// local, over SSH otherwise), and a serial path that is not a port would
+/// be read and written as a file.
 String? phoneAddRefusal(String? transport, String? host) {
   if (transport == 'exec') {
-    return 'A phone cannot add a thing that runs programs. Add it on the Mac '
-        'with omni.';
+    return 'A phone cannot add a thing that runs programs. Add it on the '
+        'hub computer with omni.';
   }
   if (host == null) return null;
-  if (_thisMac.contains(host.trim().toLowerCase())) {
-    return 'A phone cannot add a thing on the Mac itself. Add it on the Mac '
-        'with omni.';
+  if (_thisHub.contains(host.trim().toLowerCase())) {
+    return 'A phone cannot add a thing on the hub computer itself. Add it '
+        'on the hub computer with omni.';
   }
   final path = host.startsWith('/');
   final port = transport == 'serial' || transport == 'omniden';
-  if (path && !port) return '$host is a path on the Mac, not an address';
+  if (path && !port) {
+    return '$host is a path on the hub computer, not an address';
+  }
   if ((path || transport == 'serial') && !_serialPort.hasMatch(host)) {
     return '$host is not a USB serial port such as /dev/cu.usbserial-1';
   }
@@ -210,18 +216,18 @@ String? phoneAddRefusal(String? transport, String? host) {
 /// `exec` thing's settings and keys decide what it runs and where.
 String? phoneChangeRefusal(String? transport) => transport == 'exec'
     ? 'A phone cannot change a thing that runs programs. Change it on the '
-          'Mac with omni.'
+          'hub computer with omni.'
     : null;
 
 /// Why a phone may not point the hub's backups at [target]: a folder on
-/// the Mac is a path there, and a phone folder or the share sheet is for
-/// the phone's own engine, which copies the file. Null for none or the
-/// hub's own folder.
+/// the hub computer is a path there, and a phone folder or the share sheet
+/// is for the phone's own engine, which copies the file. Null for none or
+/// the hub's own folder.
 String? phoneBackupTargetRefusal(Object? target) {
   if (target == null) return null;
   if (target is Map && target['kind'] == 'engine') return null;
   return 'The hub keeps its backups in its own folder. Choose another '
-      'folder for them on the Mac with omni config schedule.';
+      'folder for them on the hub computer with omni config schedule.';
 }
 
 /// A command a phone session sent, as the hub runs it, or why it does not.

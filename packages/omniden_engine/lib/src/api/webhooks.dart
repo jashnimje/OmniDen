@@ -200,6 +200,22 @@ class Webhooks {
     }
   }
 
+  /// The webhook [id] as it is stored, its token's hash included, for
+  /// Recently removed to put back. Null when there is none.
+  Map<String, Object?>? storedJson(String id) => _hooks[id]?._stored();
+
+  /// Puts back a webhook [storedJson] gave, so its old address and token
+  /// work again.
+  Future<void> putBack(Map<String, Object?> stored) async {
+    final hook = Webhook._parse(stored);
+    if (hook == null) {
+      throw ApiError('invalid', 'the removed webhook is damaged');
+    }
+    _hooks[hook.id] = hook;
+    await _write();
+    _changed(hook.id);
+  }
+
   Future<void> _write() async {
     final temp = File('${_file.path}.tmp');
     await temp.writeAsString(

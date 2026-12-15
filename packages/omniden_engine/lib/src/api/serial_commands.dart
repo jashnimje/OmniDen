@@ -187,9 +187,11 @@ class SerialCommands {
     return {'port': port, 'closed': session != null};
   }
 
-  /// `{port, baud?, text? | data?, waitMs?}`: opens [port], sends the text,
-  /// collects what comes back for [waitMs] and closes it again, for the
-  /// command line and for one-off checks.
+  /// `{port, baud?, text? | data?, steps?, waitMs?}`: opens [port], sends
+  /// the text, collects what comes back for [waitMs] and closes it again,
+  /// for the command line and for one-off checks. Each of [steps],
+  /// `{atMs, text}`, is sent [atMs] after the port opens, so a board that
+  /// restarts on opening has started before it is typed to.
   Future<Map<String, Object?>> send(Map<String, Object?> args) async {
     final port = stringArg(args, 'port');
     if (_open.containsKey(port)) {
@@ -201,6 +203,21 @@ class SerialCommands {
     final bytes = args['text'] == null && args['data'] == null
         ? const <int>[]
         : _bytesOf(args);
+    final steps = <(Duration, List<int>)>[];
+    final rawSteps = args['steps'];
+    if (rawSteps != null && rawSteps is! List) {
+      throw ApiError('invalid', 'steps is a list of {atMs, text}');
+    }
+    for (final s in rawSteps is List ? rawSteps : const []) {
+      if (s is! Map || s['atMs'] is! int || s['text'] is! String) {
+        throw ApiError('invalid', 'each step is {atMs, text}');
+      }
+      steps.add((
+        Duration(milliseconds: s['atMs'] as int),
+        utf8.encode(s['text'] as String),
+      ));
+    }
+    steps.sort((a, b) => a.$1.compareTo(b.$1));
     final opener = _openerFor(port);
     final received = <int>[];
     await _core.serial.exclusive(port, () async {
@@ -211,9 +228,17 @@ class SerialCommands {
         throw ApiError('unreachable', e.message);
       }
       final sub = link.input.listen(received.addAll);
+      final opened = Stopwatch()..start();
       try {
         if (bytes.isNotEmpty) await link.write(bytes);
-        await Future<void>.delayed(wait);
+        for (final (at, data) in steps) {
+          if (at > wait) break;
+          final left = at - opened.elapsed;
+          if (left > Duration.zero) await Future<void>.delayed(left);
+          await link.write(data);
+        }
+        final left = wait - opened.elapsed;
+        if (left > Duration.zero) await Future<void>.delayed(left);
       } finally {
         await sub.cancel();
         await link.close();

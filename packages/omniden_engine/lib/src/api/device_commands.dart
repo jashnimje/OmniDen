@@ -6,6 +6,7 @@ import 'command_args.dart';
 import 'engine_core.dart';
 import 'device_history.dart';
 import 'presence_view.dart';
+import 'remote_pairing.dart' show remoteRouteJson;
 import 'house_things.dart' show reservedThingIds;
 import 'hub_runtime.dart';
 import 'organize_commands.dart';
@@ -187,8 +188,12 @@ class DeviceCommands {
       stableId: stableId,
       settings: settingsWithStableId(manifest, settings, stableId),
       state: initialThingState(driverId),
-      // Adding a device again keeps where the user put it.
-      favourite: replaced?.favourite ?? false,
+      // Adding a device again keeps where the user put it. Each of the
+      // first devices added is starred, so Home has favourites before
+      // anyone edits them.
+      favourite:
+          replaced?.favourite ??
+          (replaced == null && await _seedsFavourite(driverId)),
       order: replaced?.order,
     );
     if (driverId == placeDriverId) zoneOfPlace(device);
@@ -234,6 +239,23 @@ class DeviceCommands {
       'next': await _nextFor(added, manifest),
     };
   }
+
+  /// How many of the first devices added are starred.
+  static const seededFavourites = 4;
+
+  /// Whether a new device of [driverId] is one of the first
+  /// [seededFavourites]: people, places and this phone are not counted
+  /// and never starred, since Home shows them elsewhere or always.
+  Future<bool> _seedsFavourite(String driverId) async {
+    if (_notSeeded.contains(driverId)) return false;
+    final added = [
+      for (final d in await DriftDeviceStore(_db).all())
+        if (!_notSeeded.contains(d.driverId)) d,
+    ];
+    return added.length < seededFavourites;
+  }
+
+  static const _notSeeded = {phoneDriverId, personDriverId, placeDriverId};
 
   /// Tells every screen an automation changed, as a save does.
   void _automationChanged(String command, String flowId) => _core.emit({
@@ -453,6 +475,7 @@ class DeviceCommands {
             withPresence(
               {
                 ..._core.deviceJson(d),
+                'remote': ?await remoteRouteJson(_core, d),
                 if (args['withCapabilities'] == true)
                   'capabilities': _capabilitiesJson(d),
               },
@@ -469,7 +492,7 @@ class DeviceCommands {
     final d = await _core.device(stringArg(args, 'id'));
     return {
       'device': withPresence(
-        _core.deviceJson(d),
+        {..._core.deviceJson(d), 'remote': ?await remoteRouteJson(_core, d)},
         d,
         await DriftDeviceStore(_db).all(),
         houses: _core.houses,

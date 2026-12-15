@@ -160,6 +160,40 @@ Command<int> alertsCommand() =>
           ..addOption('offline', help: 'A device offline for 10 minutes.')
           ..addOption('battery', help: 'A battery under 15%.'),
       ),
+      _Verb(
+        'device',
+        'One device\'s own choice: omni alerts device desk_lamp --offline '
+            'off, or --offline house to follow the house again',
+        'alerts.device',
+        (a) {
+          if (a.rest.length != 1) throw UsageException('needs ID', '');
+          final offline = a.option('offline');
+          final after = a.option('after');
+          return {
+            'id': a.rest.single,
+            if (offline != null)
+              'offline': offline == 'house' ? null : _onOff(offline, 'offline'),
+            if (after != null)
+              'minutes': after == 'house'
+                  ? null
+                  : int.tryParse(after) ??
+                        (throw UsageException(
+                          '--after takes minutes or house',
+                          '',
+                        )),
+          };
+        },
+        usageLine: 'ID [--offline on|off|house] [--after MINUTES|house]',
+        options: (p) => p
+          ..addOption(
+            'offline',
+            help: 'Tell me when it stops answering, or house for the house.',
+          )
+          ..addOption(
+            'after',
+            help: 'Minutes it is quiet first, or house for 10.',
+          ),
+      ),
     ]);
 
 /// `omni room invoke` and `omni room state`.

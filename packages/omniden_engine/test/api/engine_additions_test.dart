@@ -199,9 +199,10 @@ void main() {
         },
       ]);
       final lamp = await device('lamp');
+      // One of the first four devices added, so starred.
       expect(
         (lamp['roomId'], lamp['room'], lamp['favourite']),
-        ('living_room', 'Living room', false),
+        ('living_room', 'Living room', true),
       );
       await ok('device.add', {
         'id': 'bulb',

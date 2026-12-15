@@ -63,7 +63,7 @@ void main() {
     final result = await createRule({
       'name': 'Wake',
       'when': ['home:entered'],
-      'then': ['mac_mini.display_wake'],
+      'then': ['den_computer.display_wake'],
     });
     expect((body(result)['highRisk'], body(result)['approved']), (true, false));
     expect(h.core.flows.loadedFlows, isNot(contains('wake')));

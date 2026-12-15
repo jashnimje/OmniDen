@@ -12,6 +12,7 @@ import '../devices/adb/wake_on_lan.dart';
 import '../devices/atv/atv_channel.dart';
 import '../devices/channels.dart';
 import '../devices/device.dart';
+import '../devices/tv/tv_socket.dart' show TvCertificateMismatchException;
 import '../devices/tv/webos_protocol.dart';
 import '../devices/xml_reply.dart';
 import '../manifest/capability.dart';
@@ -242,6 +243,9 @@ class RemoteCommands {
       );
     } on ArgumentError catch (e) {
       throw ApiError('invalid', '${e.message}');
+    } on TvCertificateMismatchException catch (e) {
+      // Another identity answers there: pairing again is the way back.
+      throw ApiError('certificate_mismatch', e.message);
     } on CommandFailedException catch (e) {
       throw ApiError('unavailable', e.message);
     }

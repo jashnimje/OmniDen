@@ -36,7 +36,7 @@ class FlashCommands {
     'esp32c3': 'an ESP32-C3',
     'esp32c6': 'an ESP32-C6',
     'esp8266': 'an ESP8266',
-    'uno': 'an Arduino Uno or Nano, from an Intel .hex',
+    'uno': 'an Uno or Nano, from a .hex file',
   };
 
   /// The serial ports a board can be flashed or set up on: the phone's USB
@@ -94,6 +94,29 @@ class FlashCommands {
       },
       bytes: images.fold<int>(0, (n, i) => n + i.bytes.length),
       erased: erase,
+    );
+  }
+
+  /// Writes [hex], an Intel HEX program for an Uno or Nano, to the board on
+  /// [port], the way `board.flash` writes a .hex file. Lessons use it for
+  /// the programs built into the engine.
+  Future<Map<String, Object?>> flashUnoHex(String port, String hex) async {
+    final Uint8List bytes;
+    try {
+      bytes = parseIntelHex(hex);
+    } on FlashException catch (e) {
+      throw ApiError('invalid', e.message);
+    }
+    if (bytes.isEmpty) throw ApiError('invalid', 'the program is empty');
+    return _onPort(
+      port,
+      const {},
+      (link, progress) async {
+        await Stk500Flasher(link).flash(bytes, progress: progress);
+        return {'chip': 'uno'};
+      },
+      bytes: bytes.length,
+      erased: false,
     );
   }
 

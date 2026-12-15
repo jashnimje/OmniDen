@@ -24,6 +24,16 @@ enum AgentAccess {
 /// The commands an agent may send at [AgentAccess.read]: they only read or
 /// simulate.
 const _readCommands = {
+  // Home's Favourites with their states for widgets, its row of kinds, its
+  // layout, a favourite to suggest, the drafts, the automations offered
+  // after an add, and which devices a new one could stand in for.
+  'favourite.tiles',
+  'home.kinds',
+  'home.layout',
+  'favourite.suggestion',
+  'automation.draft.list',
+  'automation.ideas',
+  'device.replace.offers',
   // TVs, media and devices: what a TV's remote can do and shows, what
   // plays, what a media server holds, where a cast can go, the Sonos
   // groups, a WLED's effects, an ESPHome device's parts, whether a Tuya
@@ -62,8 +72,10 @@ const _readCommands = {
   'automation.conflicts',
   'automation.skips',
   'automation.versions',
-  // The recently removed automations, which can be put back for 30 days.
+  // The recently removed automations, which can be put back for 30 days,
+  // and Recently removed of every kind.
   'automation.removed',
+  'removed.list',
   // An automation as a diagram, with a run's path lit.
   'automation.diagram',
   // One automation or a saved template as a file to share.
@@ -71,6 +83,24 @@ const _readCommands = {
   'automation.template.export',
   'board.describe',
   'board.ports',
+  // The lessons: reading them, their wiring, what is next, whether they
+  // work here, and running a check in the simulator. A check on the real
+  // board is the user's (agentRefusal).
+  'learn.list',
+  'learn.show',
+  'learn.wiring',
+  'learn.next',
+  'learn.doctor',
+  'learn.verify',
+  // The workbench's circuits: reading them, their nets and wiring checks,
+  // the file text, a copy for pasting, and running one in the simulator.
+  'sim.list',
+  'sim.show',
+  'sim.save',
+  'sim.nets',
+  'sim.check',
+  'sim.copy',
+  'sim.run',
   'serial.ports',
   // What answers on a board's I2C bus.
   'board.scan',
@@ -138,6 +168,47 @@ const _readCommands = {
 /// What [AgentAccess.setup] adds: setting the home up. Automations an agent
 /// saves are still untrusted, so a high-risk one waits for the user.
 const _setupCommands = {
+  // Switching a favourite (never a lock or a door: an agent cannot unlock
+  // the phone), every light off, Home's layout, Not now on a suggested
+  // favourite, asking every lost device again, drafts, Undo for a scene
+  // run and a look on the network for what is new.
+  'favourite.toggle',
+  'home.allOff',
+  'home.layout.set',
+  'favourite.suggestion.dismiss',
+  'device.findAll',
+  'automation.draft.save',
+  'automation.draft.remove',
+  'scene.undo',
+  'thing.found',
+  // Marking a lesson done, with the quiz answers, changes the learner's
+  // progress.
+  'learn.done',
+  // The parts the learner has, which marks each lesson's parts.
+  'learn.kit',
+  // The learner's own copy of a lesson's code, kept for when they come
+  // back.
+  'learn.sketch',
+  // Making and editing the workbench's circuits, and the program each runs.
+  'sim.new',
+  'sim.open',
+  'sim.rename',
+  'sim.remove',
+  'sim.program',
+  'sim.place',
+  'sim.move',
+  'sim.rotate',
+  'sim.flip',
+  'sim.delete',
+  'sim.wire',
+  'sim.unwire',
+  'sim.bend',
+  'sim.colour',
+  'sim.set',
+  'sim.seat',
+  'sim.paste',
+  'sim.undo',
+  'sim.redo',
   // A TV's remote keys, text, apps, inputs and power, as a person with the
   // remote would. Typing on another person's phone stays the user's.
   'remote.key',
@@ -160,6 +231,8 @@ const _setupCommands = {
   'lights.effect.save',
   'lights.effect.start',
   'lights.effect.stop',
+  // Removing a moving scene keeps it in Recently removed.
+  'lights.effect.remove',
   'lights.music.start',
   'lights.music.frame',
   'lights.music.stop',
@@ -177,6 +250,8 @@ const _setupCommands = {
   'automation.run',
   'automation.save',
   'board.pins',
+  // One pin off a board, kept in Recently removed.
+  'board.pin.remove',
   // A sensor's rate, a remote's code learned or saved as a button, and
   // keeping a sleeping board awake.
   'board.button',
@@ -208,6 +283,7 @@ const _setupCommands = {
   'link.create',
   'link.remove',
   'room.order',
+  'favourite.order',
   'room.remove',
   'room.save',
   'scene.remove',
@@ -236,11 +312,14 @@ const _setupCommands = {
   'var.remove',
   'var.set',
   'zone.save',
+  // A place's circle on the map, kept in Recently removed.
+  'zone.area.remove',
   // The home helpers: the house mode, named timers, the built-in alerts, a
   // room as one light (high-risk capabilities are never sent to a room)
   // and a scene of how things are now, saved untrusted.
   'alerts.get',
   'alerts.set',
+  'alerts.device',
   'home.mode',
   'home.mode.set',
   'room.invoke',
@@ -253,6 +332,9 @@ const _setupCommands = {
   // Putting a removed automation back saves it as it was, and the daily
   // backup's folder and switch, since a backup holds the whole home.
   'automation.unremove',
+  // Putting back what Recently removed keeps, as it was. A webhook is the
+  // user's (agentRefusal).
+  'removed.restore',
   'backup.auto.get',
   'backup.auto.set',
   // Adding a house and naming it, as setting the home up does. Removing one
@@ -277,7 +359,12 @@ const _setupCommands = {
 
 /// Why each command no agent may send is the user's alone.
 const _userOnly = {
+  'device.replace': 'it changes every automation that uses the device',
+  'learn.flash': 'writing a lesson to a board replaces what it runs',
+  'learn.export': 'it writes a sketch folder on this computer',
+  'learn.import': 'it reads sketch folders on this computer',
   'remote.pair': 'pairing needs someone at the TV to read its code',
+  'remote.adb': 'the TV asks someone in front of it to allow the key',
   'plex.link.start': 'it signs in to your Plex account',
   'plex.link.finish': 'keys and passwords never pass through an agent',
   'tuya.cloud.signin': 'keys and passwords never pass through an agent',
@@ -285,7 +372,6 @@ const _userOnly = {
   'tuya.cloud.fetch':
       'it stores device keys, and keys never pass through an agent',
   'tuya.cloud.forget': 'it changes what the secret store keeps',
-  'lights.effect.remove': 'removing a moving scene deletes it',
   'ir.send.raw': 'raw infrared can send any code to anything in the room',
   'phone.ir': 'only the phone itself says what hardware it has',
   'tv.mirror.start':
@@ -530,9 +616,8 @@ const agentPacketsLevel = AgentAccess.setup;
 String? agentPacketsRefusal(AgentAccess level) => level == agentPacketsLevel
     ? null
     : 'watching packets shows what every device reports, which needs the '
-          'user to allow setup: in the app, Settings, Claude and agents, What '
-          'agents can do, choose Set up everything (or run omni agent allow '
-          'setup)';
+          'user to allow setup: in the app, Settings, Agents, What agents can '
+          'do, choose Set up everything (or run omni agent allow setup)';
 
 /// Globals the engine keeps for itself (presence and Wi-Fi, which rules
 /// trigger on), which no agent may set or remove. Names come without `$`.
@@ -596,6 +681,16 @@ String? agentRefusal(
     return '${args['name'] ?? args['var']} is the engine\'s own: it says '
         'where you are, and only your phone sets it';
   }
+  if (command == 'removed.restore' && args['kind'] == 'webhook') {
+    return 'putting a webhook back is for the user only: its token is a '
+        'key, and it opens the hub to the service that calls it again';
+  }
+  if (command == 'removed.restore' &&
+      args['kind'] == 'value' &&
+      reservedVariable(args['id'])) {
+    return '${args['id']} is the engine\'s own: it says where you are, and '
+        'only your phone sets it';
+  }
   if ((command == 'cast.play' || command == 'sonos.announce') &&
       args['path'] != null) {
     return '$command with a file is for the user only: it serves a file '
@@ -604,6 +699,14 @@ String? agentRefusal(
   if (houseMoveCommands.contains(command) && args['moveTo'] != null) {
     return 'moving a thing or an automation to another house is for the '
         'user only: it can turn off the automations of the old house';
+  }
+  if (command == 'learn.verify' &&
+      (args['port'] != null ||
+          args['reading'] != null ||
+          args['seen'] != null)) {
+    return 'checking a lesson on the real board is for the user only: it '
+        'opens the board\'s port, which restarts it, and the reading and '
+        'what was seen are the learner\'s to give';
   }
   if (command == 'backup.auto.set' && args['target'] != null) {
     return 'choosing where backups go is for the user only: the folder '
@@ -632,8 +735,8 @@ bool _phoneKeyOpen(Map<String, Object?> args) {
 
 String _needsSetup(String command) =>
     '$command sets the home up, which needs the user to allow it: in the app, '
-    'Settings, Claude and agents, What agents can do, choose Set up '
-    'everything (or run omni agent allow setup)';
+    'Settings, Agents, What agents can do, choose Set up everything (or '
+    'run omni agent allow setup)';
 
 /// The discovery methods an agent may use: none opens a USB port.
 const agentFindMethods = ['udp_broadcast', 'mdns', 'tuya_broadcast', 'hello'];
@@ -649,6 +752,10 @@ Map<String, Object?> agentArgs(String command, Map<String, Object?> args) =>
       'scene.capture' ||
       'link.create' => {...args, 'trusted': false},
       'device.invoke' => {...args, 'allowPairing': false, 'by': changedByAgent},
+      'favourite.toggle' => {...args, 'unlocked': false, 'by': changedByAgent},
+      'home.allOff' ||
+      'device.findAll' ||
+      'scene.undo' => {...args, 'by': changedByAgent},
       // A room sent by an agent is the agent's change, not a habit.
       'room.invoke' => {...args, 'by': changedByAgent},
       _

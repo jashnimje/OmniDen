@@ -171,7 +171,7 @@ void main() {
         ],
       }),
       action('lamp', 'desk_lamp', {'value': true}),
-      action('mac', 'mac_mini'),
+      action('mac', 'den_computer'),
     ],
     [
       edge('trig', 'out', 'cond'),
@@ -187,7 +187,7 @@ void main() {
       expect(trace.outcome, RunOutcome.completed);
       expect(
         effects.invoked.map((i) => i.$1),
-        unorderedEquals(['desk_lamp', 'mac_mini']),
+        unorderedEquals(['desk_lamp', 'den_computer']),
       );
       expect(trace.nodes.map((n) => n.nodeId), ['trig', 'cond', 'lamp', 'mac']);
       expect(trace.nodes[1].port, 'true');
@@ -301,7 +301,7 @@ void main() {
       final trace = await runner(evening(cooldown: 0)).fire('trig', {});
       expect(trace.outcome, RunOutcome.failed);
       expect(trace.reason, contains('desk_lamp timed out'));
-      expect(effects.invoked.single.$1, 'mac_mini');
+      expect(effects.invoked.single.$1, 'den_computer');
     });
 
     test('a failing action with an error edge routes the error on', () async {
@@ -372,7 +372,7 @@ void main() {
           'timeoutMs': 5000,
         }),
         action('got', 'desk_lamp', {'value': '{{msg.event.value}}'}),
-        action('late', 'mac_mini'),
+        action('late', 'den_computer'),
       ],
       [
         edge('trig', 'out', 'wait'),
@@ -396,7 +396,7 @@ void main() {
       await pump();
       await clock.advance(const Duration(seconds: 5));
       await run;
-      expect(effects.invoked.single.$1, 'mac_mini');
+      expect(effects.invoked.single.$1, 'den_computer');
     });
   });
 
@@ -406,7 +406,7 @@ void main() {
         node('trig', 'manual'),
         node('wait', 'wait_until', {...on, 'timeoutMs': 5000}),
         action('got', 'desk_lamp'),
-        action('late', 'mac_mini'),
+        action('late', 'den_computer'),
       ],
       [
         edge('trig', 'out', 'wait'),
@@ -495,7 +495,7 @@ void main() {
       await pump();
       await clock.advance(const Duration(seconds: 5));
       await run;
-      expect(effects.invoked.single.$1, 'mac_mini');
+      expect(effects.invoked.single.$1, 'den_computer');
       expect(effects.eventsOut.hasListener, isFalse);
     });
   });
@@ -507,7 +507,7 @@ void main() {
         node('both', 'parallel'),
         node('slow', 'delay', {'ms': 1000}),
         action('lamp', 'desk_lamp'),
-        action('mac', 'mac_mini'),
+        action('mac', 'den_computer'),
         action('after', 'hall_plug'),
       ],
       [
@@ -520,11 +520,11 @@ void main() {
     );
     final run = runner(f).fire('trig', {});
     await pump();
-    expect(effects.invoked.map((i) => i.$1), ['mac_mini']);
+    expect(effects.invoked.map((i) => i.$1), ['den_computer']);
     await clock.advance(const Duration(seconds: 1));
     await run;
     expect(effects.invoked.map((i) => i.$1), [
-      'mac_mini',
+      'den_computer',
       'desk_lamp',
       'hall_plug',
     ]);
@@ -536,7 +536,7 @@ void main() {
         node('trig', 'manual'),
         node('loop', 'repeat', {'maxIterations': 3}),
         action('blink', 'desk_lamp', {'value': '{{msg.iteration}}'}),
-        action('after', 'mac_mini'),
+        action('after', 'den_computer'),
       ],
       [
         edge('trig', 'out', 'loop'),
@@ -549,7 +549,7 @@ void main() {
       ('desk_lamp', 0),
       ('desk_lamp', 1),
       ('desk_lamp', 2),
-      ('mac_mini', null),
+      ('den_computer', null),
     ]);
   });
 

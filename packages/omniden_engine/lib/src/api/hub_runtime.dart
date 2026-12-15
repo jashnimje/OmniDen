@@ -16,8 +16,8 @@ import '../manifest/driver_manifest.dart';
 import '../storage/database.dart';
 import '../transports/udp_transport.dart';
 
-/// The service macOS Remote Login advertises, which the app browses to
-/// find a Mac mini hub.
+/// The SSH service a computer's SSH server advertises (Remote Login on
+/// macOS), which the app browses to find a hub computer.
 const sshMdnsService = '_ssh._tcp';
 
 /// The longest name a client may give itself in its `hello`.
@@ -124,8 +124,8 @@ class HubRuntime {
     'clients': clients.list(),
   };
 
-  /// `hub.discover {windowMs?}`: Macs on the network that offer Remote
-  /// Login, browsed over mDNS for one window.
+  /// `hub.discover {windowMs?}`: computers on the network that offer SSH,
+  /// browsed over mDNS for one window.
   Future<Map<String, Object?>> discover(Map<String, Object?> args) async {
     final ms = optIntArg(args, 'windowMs') ?? 3000;
     if (ms < 200 || ms > 15000) {

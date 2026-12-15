@@ -75,8 +75,8 @@ class AutomationHarness implements EngineConnection {
     ),
     // TEST-NET: a broken guard fails to connect instead of running here.
     Device(
-      id: 'mac_mini',
-      name: 'Mac',
+      id: 'den_computer',
+      name: 'Computer',
       driverId: 'macos_host',
       host: '192.0.2.1',
     ),

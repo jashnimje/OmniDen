@@ -49,7 +49,7 @@ void main() {
     await store.put(
       const Device(
         id: 'mini',
-        name: 'Mac mini',
+        name: 'Den computer',
         driverId: 'macos_host',
         host: '10.0.0.7',
         port: 2222,
@@ -59,7 +59,7 @@ void main() {
     await store.put(
       const Device(
         id: 'me',
-        name: 'This Mac',
+        name: 'This computer',
         driverId: 'macos_host',
         host: 'local',
       ),

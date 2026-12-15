@@ -98,6 +98,7 @@ jobs:
         working-directory: packages/omniden_engine
         run: |
           dart run tool/embed_drivers.dart --check
+          dart run tool/embed_lessons.dart --check
           dart test
       - name: App
         working-directory: packages/omniden_app
@@ -506,11 +507,11 @@ jobs:
           | --- | --- | --- |
           | Android phone or tablet | `omniden-@V@-android.apk` | Open the APK. Omni Den updates itself after this. |
           | iPhone or iPad | `omniden-@V@-ios-unsigned.ipa` | Unsigned, so install it with a sideloading tool. |
-          | Mac | `omniden-@V@-macos.zip` | Unzip it, then right-click Omni Den and pick Open the first time. |
+          | macOS | `omniden-@V@-macos.zip` | Unzip it, then right-click Omni Den and pick Open the first time. |
           | Windows PC | `omniden-@V@-windows-x64.zip` | Unzip it and run `omniden_app.exe`. At the SmartScreen prompt pick More info, then Run anyway. |
           | Linux PC | `omniden-@V@-linux-x64.tar.gz` | Extract it and run `omniden_app`. |
-          | Mac as the hub, or the `omni` CLI | `omniden-@V@-hub-macos.tar.gz` | Extract it and run `arm64/bin/omni` on Apple silicon or `x64/bin/omni` on Intel. |
-          | Older or x86 Android, Google Play, Android TV | `omniden-@V@-android-extras.zip` | `apk/` has the arm32 and x86_64 apps, `play/` the app bundle and `tv-helper/` the TV pointer helper. |
+          | macOS as the hub, or the `omni` CLI | `omniden-@V@-hub-macos.tar.gz` | Extract it and run `arm64/bin/omni` on an arm64 computer or `x64/bin/omni` on an x64 one. |
+          | Older or x86 Android, the app store bundle, Android TV | `omniden-@V@-android-extras.zip` | `apk/` has the arm32 and x86_64 apps, `play/` the app bundle and `tv-helper/` the TV pointer helper. |
           | A board to flash by hand | `omniden-@V@-firmware.zip` | One folder per board. The Android app flashes boards itself. |
           | Sample programs, built | `omniden-@V@-samples.tar.gz` | One folder per sample, one file per board. The app downloads this itself when you flash a sample. |
 

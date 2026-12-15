@@ -33,6 +33,8 @@ export 'src/cli/hub_cli.dart';
 export 'src/cli/omni_command_runner.dart';
 export 'src/codecs/crc32.dart';
 export 'src/codecs/tuya_codec.dart';
+export 'src/learn/sim_hal.dart' show SimHal;
+export 'src/learn/wire_steps.dart' show boardPinWords;
 export 'src/dag/aligned_times.dart' show alignedWords, nextAlignedTime;
 export 'src/dag/as_if.dart';
 export 'src/dag/asks.dart';

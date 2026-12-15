@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 final _registry = DriverRegistry.withBuiltIns();
 const _devices = {
   'desk_lamp': 'philips_wiz_udp',
-  'mac_mini': 'macos_host',
+  'den_computer': 'macos_host',
   'desk': 'place',
 };
 
@@ -70,7 +70,7 @@ Map<String, Object?> eveningFlow() => {
       'id': 'act_mac',
       'type': 'device_capability',
       'config': {
-        'deviceId': 'mac_mini',
+        'deviceId': 'den_computer',
         'capabilityId': 'display_wake',
         'params': {},
       },
@@ -262,14 +262,14 @@ void main() {
           'params': {'value': 'hot', 'colour': 'red'},
         };
         nodesOf(json)[3]['config'] = {
-          'deviceId': 'mac_mini',
+          'deviceId': 'den_computer',
           'capabilityId': 'fly',
           'params': {},
         };
         final got = issues(json).join('\n');
         expect(got, contains('params.value: must be a number'));
         expect(got, contains('params.colour: is not a param of color_temp'));
-        expect(got, contains('mac_mini has no capability fly'));
+        expect(got, contains('den_computer has no capability fly'));
       },
     );
 

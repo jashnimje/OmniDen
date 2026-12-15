@@ -209,6 +209,13 @@ class EngineCore {
   /// Each room's name by id, so device JSON names the room without a read.
   final roomNames = <String, String>{};
 
+  /// Each device's own choice of whether it alerts when it stops
+  /// answering, by device id: `offline` (true or false) and `minutes`,
+  /// either left out to follow the house. Kept by each house's alerts and
+  /// carried in the device's `alerts`, so a list leaves a quiet device out
+  /// of its counts.
+  final deviceAlerts = <String, Map<String, Object?>>{};
+
   Future<void> loadRooms() async {
     roomNames
       ..clear()
@@ -255,6 +262,7 @@ class EngineCore {
       if (isWizPilot(manifest)) 'mode': ?wizModeOf(d.state),
       if (d.lastSeen != null) 'lastSeen': d.lastSeen!.toIso8601String(),
       'problem': ?_setupProblem(d, manifest),
+      'alerts': ?deviceAlerts[d.id],
     };
   }
 

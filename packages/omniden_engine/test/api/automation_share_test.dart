@@ -144,7 +144,7 @@ void main() {
 
     test('an imported step that runs a command waits for approval', () async {
       await ok('device.add', {
-        'id': 'mac_mini',
+        'id': 'den_computer',
         'driver': 'macos_host',
         // TEST-NET: a broken guard fails to connect instead of running here.
         'host': '192.0.2.1',
@@ -154,7 +154,7 @@ void main() {
         'spec': {
           'name': 'Wake the mac',
           'when': ['manual'],
-          'then': ['mac_mini.display_wake'],
+          'then': ['den_computer.display_wake'],
         },
         'trusted': true,
       });

@@ -67,6 +67,13 @@ class HouseAlerts {
   /// The `home.json` key keeping which devices were told offline or low.
   static const _toldKey = 'alertsTold';
 
+  /// The `home.json` key keeping each device's own offline choice.
+  static const _devicesKey = 'alertsDevices';
+
+  /// The longest a device may wait before it counts as not answering: a
+  /// day.
+  static const maxMinutes = 24 * 60;
+
   static const lowBattery = 15;
 
   /// A battery counts as charged again from here, so one hovering at the
@@ -83,6 +90,24 @@ class HouseAlerts {
   Map<String, CommandHandler> get commands => {
     'alerts.get': get,
     'alerts.set': set,
+    'alerts.device': device,
+  };
+
+  /// This house's devices with a choice of their own, by device id.
+  Map<String, Map<String, Object?>> get deviceChoices => {
+    for (final e in _core.deviceAlerts.entries)
+      if (_owns(e.key)) e.key: e.value,
+  };
+
+  /// Whether [id] alerts when it stops answering: its own choice, else the
+  /// house's.
+  bool _alerts(String id) =>
+      _core.deviceAlerts[id]?['offline'] as bool? ?? offline;
+
+  /// How long [id] is quiet before it is told as not answering.
+  Duration _after(String id) => switch (_core.deviceAlerts[id]?['minutes']) {
+    final int m => Duration(minutes: m),
+    _ => offlineAfter,
   };
 
   Future<void> open() async {
@@ -90,6 +115,17 @@ class HouseAlerts {
     if (saved is Map) {
       offline = saved[_offlineKey] == true;
       battery = saved['battery'] != false;
+    }
+    final own = (await _file.read())[_devicesKey];
+    if (own is Map) {
+      for (final MapEntry(:key, :value) in own.entries) {
+        if (key is String && value is Map) {
+          _core.deviceAlerts[key] = {
+            if (value['offline'] is bool) 'offline': value['offline'],
+            if (value['minutes'] is int) 'minutes': value['minutes'],
+          };
+        }
+      }
     }
     final told = (await _file.read())[_toldKey];
     if (told is Map) {
@@ -99,7 +135,7 @@ class HouseAlerts {
     }
     // Told while the alert was on: nothing to say "answering again" for
     // until it is on again and tells anew.
-    if (!offline) _offline.clear();
+    _offline.removeWhere((id) => !_alerts(id));
     _sub = _core.events.listen(_observe);
     _timer = Timer.periodic(every, (_) => _core.track(check()));
   }
@@ -117,6 +153,7 @@ class HouseAlerts {
     'offlineMinutes': offlineAfter.inMinutes,
     'lowBatteryPercent': lowBattery,
     'house': house,
+    'devices': deviceChoices,
   };
 
   Future<Map<String, Object?>> get(Map<String, Object?> _) async => _json();
@@ -130,7 +167,7 @@ class HouseAlerts {
     }
     if (args['offline'] case final bool on) {
       offline = on;
-      if (!on) _offline.clear();
+      _offline.removeWhere((id) => !_alerts(id));
     }
     if (args['battery'] case final bool on) {
       battery = on;
@@ -141,6 +178,59 @@ class HouseAlerts {
       _toldKey: _toldJson(),
     });
     return _json();
+  }
+
+  /// `{id, offline?, minutes?}`: device [id]'s own choice of whether it
+  /// alerts when it stops answering, and after how many minutes. A key left
+  /// out stays as it was, and null goes back to the house's. A device set
+  /// not to alert still reads "Not answering", and lists leave it out of
+  /// their counts.
+  Future<Map<String, Object?>> device(Map<String, Object?> args) async {
+    final id = stringArg(args, 'id');
+    await _core.device(id);
+    final choice = {...?_core.deviceAlerts[id]};
+    if (args.containsKey('offline')) {
+      final on = args['offline'];
+      if (on != null && on is! bool) {
+        throw ApiError('invalid', 'offline must be true, false or null');
+      }
+      on == null ? choice.remove('offline') : choice['offline'] = on;
+    }
+    if (args.containsKey('minutes')) {
+      final m = args['minutes'];
+      if (m != null && (m is! int || m < 1 || m > maxMinutes)) {
+        throw ApiError(
+          'invalid',
+          'minutes must be a whole number from 1 to $maxMinutes, or null',
+        );
+      }
+      m == null ? choice.remove('minutes') : choice['minutes'] = m;
+    }
+    choice.isEmpty
+        ? _core.deviceAlerts.remove(id)
+        : _core.deviceAlerts[id] = choice;
+    if (!_alerts(id)) _offline.remove(id);
+    await _file.update({_devicesKey: deviceChoices, _toldKey: _toldJson()});
+    return {
+      'id': id,
+      'alerts': choice,
+      'offline': _alerts(id),
+      'minutes': _after(id).inMinutes,
+      'house': {'offline': offline, 'minutes': offlineAfter.inMinutes},
+    };
+  }
+
+  /// Takes the device choices a backup keeps.
+  Future<void> restoreDevices(Object? json) async {
+    if (json is! Map) return;
+    for (final MapEntry(:key, :value) in json.entries) {
+      if (key is! String || value is! Map) continue;
+      _core.deviceAlerts[key] = {
+        if (value['offline'] is bool) 'offline': value['offline'],
+        if (value['minutes'] is int) 'minutes': value['minutes'],
+      };
+    }
+    await _file.update({_devicesKey: deviceChoices});
   }
 
   Map<String, Object?> _toldJson() => {
@@ -163,14 +253,16 @@ class HouseAlerts {
   /// offline (unseen for its online window) for [offlineAfter] alerts once.
   Future<void> check({DateTime? at}) async {
     final now = at ?? DateTime.now();
-    if (!offline || !_hubRunning() || _away) {
+    final anyOn =
+        offline || deviceChoices.values.any((c) => c['offline'] == true);
+    if (!anyOn || !_hubRunning() || _away) {
       _pollingSince = null;
       return;
     }
     final since = _pollingSince ??= now;
     var changed = false;
     for (final d in await DriftDeviceStore(_core.db).all()) {
-      if (!_owns(d.id)) continue;
+      if (!_owns(d.id) || !_alerts(d.id)) continue;
       final window = _core.onlineWindowOf(d);
       if (window == null) continue;
       final seen = d.lastSeen;
@@ -183,7 +275,7 @@ class HouseAlerts {
       }
       if (seen == null) continue;
       final quiet = seen.isAfter(since) ? seen : since;
-      if (now.difference(quiet) < window + offlineAfter) continue;
+      if (now.difference(quiet) < window + _after(d.id)) continue;
       if (_offline.add(d.id)) {
         changed = true;
         _notify(

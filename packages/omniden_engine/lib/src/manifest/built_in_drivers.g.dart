@@ -1044,7 +1044,7 @@ const builtInDriverSources = <String, String>{
   "transport": { "type": "mqtt", "port": 1883 },
   "settings": [
     { "key": "stateTopic", "label": "Topic the sensor publishes on", "help": "The topic the sensor sends its reading on, such as home/garden/temperature.\nIt is in the sensor's own MQTT settings, or watch the broker with an MQTT app such as MQTT Explorer to see it." },
-    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the Mosquitto add-on's Logins in Home Assistant." },
+    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the MQTT broker add-on's logins in Home Assistant." },
     { "key": "password", "label": "Broker password (one per broker and user, shared by its devices)", "secret": true, "help": "The password for the broker user. It stays on this phone and is never shown again. Leave it empty if the broker has no password." }
   ],
   "setup": ["configure:stateTopic", "configure:username?", "secret:password?"],
@@ -1063,7 +1063,7 @@ const builtInDriverSources = <String, String>{
   "settings": [
     { "key": "commandTopic", "label": "Command topic, for ESPHome <node>/switch/<name>/command", "help": "The topic the switch listens on for ON and OFF.\nFor ESPHome it is <node>/switch/<name>/command, where node is the device name in its YAML and name is the switch name in lower case with underscores." },
     { "key": "stateTopic", "label": "State topic, for ESPHome <node>/switch/<name>/state", "help": "The topic the switch reports ON or OFF on.\nFor ESPHome it is <node>/switch/<name>/state." },
-    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the Mosquitto add-on's Logins in Home Assistant." },
+    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the MQTT broker add-on's logins in Home Assistant." },
     { "key": "password", "label": "Broker password (one per broker and user, shared by its devices)", "secret": true, "help": "The password for the broker user. It stays on this phone and is never shown again. Leave it empty if the broker has no password." }
   ],
   "setup": ["configure:commandTopic", "configure:stateTopic", "configure:username?", "secret:password?"],
@@ -2101,7 +2101,7 @@ const builtInDriverSources = <String, String>{
   "transport": { "type": "mqtt", "port": 1883 },
   "settings": [
     { "key": "topic", "label": "Tasmota topic (Configuration, MQTT, Topic)", "help": "The device's MQTT topic, such as tasmota_A1B2C3.\nOpen the device's web page, then Configuration, MQTT, and copy Topic." },
-    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the Mosquitto add-on's Logins in Home Assistant." },
+    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the MQTT broker add-on's logins in Home Assistant." },
     { "key": "password", "label": "Broker password (one per broker and user, shared by its devices)", "secret": true, "help": "The password for the broker user. It stays on this phone and is never shown again. Leave it empty if the broker has no password." }
   ],
   "setup": ["configure:topic", "configure:username?", "secret:password?"],
@@ -2367,7 +2367,7 @@ const builtInDriverSources = <String, String>{
   "settings": [
     { "key": "friendlyName", "label": "Friendly name in Zigbee2MQTT", "help": "The name the device has in Zigbee2MQTT, such as hallway_sensor.\nOpen the Zigbee2MQTT web page, then Devices, and copy the name shown in the list." },
     { "key": "baseTopic", "label": "Base topic, zigbee2mqtt unless changed", "help": "The topic Zigbee2MQTT sends on. Leave it empty for zigbee2mqtt, unless you changed base_topic in its configuration." },
-    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the Mosquitto add-on's Logins in Home Assistant." },
+    { "key": "username", "label": "Broker user", "help": "The user name your MQTT broker asks for. Leave it empty if the broker takes anyone. It is in the broker's settings, for example the MQTT broker add-on's logins in Home Assistant." },
     { "key": "password", "label": "Broker password (one per broker and user, shared by its devices)", "secret": true, "help": "The password for the broker user. It stays on this phone and is never shown again. Leave it empty if the broker has no password." }
   ],
   "setup": ["configure:friendlyName", "configure:baseTopic?", "configure:username?", "secret:password?"],

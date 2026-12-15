@@ -51,7 +51,7 @@ void main() {
     final db = OmniDatabase.file(file);
     addTearDown(db.close);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
+    expect(version.read<int>('user_version'), 10);
     final store = DriftRollupStore(db);
     final hours = await store.read(
       'hall',

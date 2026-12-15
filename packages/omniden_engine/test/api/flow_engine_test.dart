@@ -315,7 +315,7 @@ void main() {
     'a high-risk flow from an untrusted caller waits for approval',
     () async {
       await ok('device.add', {
-        'id': 'mac_mini',
+        'id': 'den_computer',
         'driver': 'macos_host',
         // TEST-NET: a broken guard fails to connect instead of running here.
         'host': '192.0.2.1',
@@ -323,13 +323,16 @@ void main() {
       final flow = {
         'schemaVersion': 1,
         'id': 'wake_mac',
-        'name': 'Wake the Mac',
+        'name': 'Wake the computer',
         'nodes': [
           {'id': 'go', 'type': 'manual'},
           {
             'id': 'wake',
             'type': 'device_capability',
-            'config': {'deviceId': 'mac_mini', 'capabilityId': 'display_wake'},
+            'config': {
+              'deviceId': 'den_computer',
+              'capabilityId': 'display_wake',
+            },
           },
         ],
         'edges': [edge('go', 'out', 'wake')],

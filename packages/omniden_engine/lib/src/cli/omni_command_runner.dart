@@ -26,6 +26,7 @@ import 'api_verb.dart';
 import 'backup_cli.dart';
 import 'hub_cli.dart';
 import 'one_shot.dart';
+import 'home_view_cli.dart';
 import 'house_cli.dart';
 import 'house_view.dart';
 import 'devices_cli.dart';
@@ -42,7 +43,10 @@ import 'rule_cli.dart';
 import 'security_cli.dart';
 import 'message_cli.dart';
 import 'net_cli.dart';
+import 'learn_cli.dart';
+import 'sim_cli.dart';
 import 'share_cli.dart';
+import 'remote_cli.dart';
 import 'tv_cli.dart';
 import 'wiz_cli.dart';
 
@@ -104,7 +108,7 @@ class OmniCommandRunner extends CommandRunner<int> {
       ..addOption(
         'hub',
         valueHelp: 'user@host[:port]',
-        help: 'Drive the Omni Den hub on another Mac over SSH.',
+        help: 'Drive the Omni Den hub on another computer over SSH.',
       )
       ..addOption(
         'hub-key',
@@ -196,6 +200,7 @@ class OmniCommandRunner extends CommandRunner<int> {
         _DeviceAdd(),
         _DeviceDiscover(),
         deviceMoveVerb(),
+        ...deviceReplaceVerbs(),
         _ApiCommand(
           'list',
           'List devices with their state.',
@@ -263,6 +268,17 @@ class OmniCommandRunner extends CommandRunner<int> {
         _BoardSetup(),
         _BoardPeriph(),
         _BoardPin(),
+        _ApiCommand(
+          'unpin',
+          'Take one named pin off a board. It can be put back for 30 days: '
+              'omni removed restore pin desk.relay',
+          'board.pin.remove',
+          (rest, _) async {
+            if (rest.length != 2) throw UsageException('needs ID NAME', '');
+            return {'id': rest[0], 'pin': rest[1]};
+          },
+          usage: 'ID NAME',
+        ),
         _ApiCommand(
           'pins',
           'Replace all pins: omni board pins desk \'{"relay":{"pin":4,"mode":"out"}}\'',
@@ -351,7 +367,9 @@ class OmniCommandRunner extends CommandRunner<int> {
     addCommand(AddCommand());
     addCommand(WizCommand());
     addCommand(TvCommand());
+    addCommand(RemoteCommand());
     addCommand(roomCommand());
+    addCommand(favouriteCommand());
     addCommand(sceneCommand());
     addCommand(modeCommand());
     addCommand(timerCommand());
@@ -370,6 +388,8 @@ class OmniCommandRunner extends CommandRunner<int> {
     addCommand(mqttCommand());
     addCommand(webhookCommand());
     addCommand(netCommand());
+    addCommand(learnCommand());
+    addCommand(simCommand());
     mediaCliCommands().forEach(addCommand);
     addCommand(PlexCommand());
     deviceDriverCommands().forEach(addCommand);
@@ -461,7 +481,7 @@ class OmniCommandRunner extends CommandRunner<int> {
         ),
         _ApiCommand(
           'remove',
-          'Remove one.',
+          'Remove one. It can be put back for 30 days with omni removed.',
           'var.remove',
           (rest, _) async => {'name': _one(rest, 'NAME')},
           usage: 'NAME',
@@ -489,7 +509,45 @@ class OmniCommandRunner extends CommandRunner<int> {
           (rest, _) async => {'id': id(rest)},
           usage: 'ID',
         ),
+        _ApiCommand(
+          'unmap',
+          'Take the circle on the map off a place. Wi-Fi and a beacon keep '
+              'working, and the circle can be put back for 30 days.',
+          'zone.area.remove',
+          (rest, _) async => {'id': id(rest)},
+          usage: 'ID',
+        ),
       ]),
+    );
+    addCommand(
+      _Group(
+        'removed',
+        'What was removed in the last 30 days, of every kind, and putting '
+            'it back.',
+        [
+          _ApiCommand(
+            'list',
+            'Everything that can be put back, newest first, or one kind: '
+                'omni removed list room',
+            'removed.list',
+            (rest, _) async {
+              if (rest.length > 1) throw UsageException('needs [KIND]', '');
+              return {if (rest.isNotEmpty) 'kind': rest.single};
+            },
+            usage: '[KIND]',
+          ),
+          _ApiCommand(
+            'restore',
+            'Put one back with what used it: omni removed restore room study',
+            'removed.restore',
+            (rest, _) async {
+              if (rest.length != 2) throw UsageException('needs KIND ID', '');
+              return {'kind': rest[0], 'id': rest[1]};
+            },
+            usage: 'KIND ID',
+          ),
+        ],
+      ),
     );
     addCommand(
       _Group(
@@ -760,6 +818,7 @@ class OmniCommandRunner extends CommandRunner<int> {
     );
     addCommand(
       _Group('home', 'Where home is, and what your home did this week.', [
+        ...homeViewVerbs(),
         _ApiCommand(
           'stats',
           'Runs, taps saved, your streak and achievements: omni home stats [DAYS]',
@@ -871,7 +930,7 @@ class OmniCommandRunner extends CommandRunner<int> {
         InProcessConnection(await engineFactory(home, tap: tap));
   }
 
-  /// The hub on another Mac that `--hub` and `--hub-key` name, or null.
+  /// The hub on another computer that `--hub` and `--hub-key` name, or null.
   Future<EngineConnection?> _remoteHub() async {
     final target = _globals?.option('hub');
     final keyFile = _globals?.option('hub-key');
@@ -892,7 +951,7 @@ class OmniCommandRunner extends CommandRunner<int> {
     );
   }
 
-  /// The running hub, here or with `--hub` on another Mac. Throws when no
+  /// The running hub, here or with `--hub` on another computer. Throws when no
   /// hub runs, rather than opening the engine.
   Future<EngineConnection> connectToHub() async {
     if (await _remoteHub() case final hub?) return hub;
@@ -951,7 +1010,7 @@ Future<int> runOmni(
   } on DatabaseInUseException {
     errors.writeln(
       'omni: the database is in use by another omni process: an omni mcp '
-      'started by an MCP client such as Claude Desktop, omni watch, or '
+      'started by an MCP client such as a desktop AI app, omni watch, or '
       'another command. Start omni hub first so the others go through it, '
       'or stop that process',
     );
@@ -1760,8 +1819,8 @@ class _Hub extends Command<int> implements ApiVerb {
   }
 }
 
-/// Serves the MCP tools over stdin and stdout, for Claude Code or Claude
-/// Desktop to start as a subprocess. Nothing else may write to stdout.
+/// Serves the MCP tools over stdin and stdout, for an MCP client such as a
+/// desktop AI app to start as a subprocess. Nothing else may write to stdout.
 /// While `omni hub` runs, the tools drive the hub through its socket.
 class _Mcp extends Command<int> implements ApiVerb {
   @override

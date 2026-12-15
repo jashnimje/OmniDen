@@ -208,6 +208,51 @@ class ExecutionLog extends Table {
   TextColumn get traceJson => text()();
 }
 
+/// What the learner has done in each lesson, kept for the whole home: the
+/// checks passed in the simulator and on the board, the exercises, the quiz
+/// and whether it is done. The progress is JSON, read by `LessonProgress`.
+@DataClassName('LessonProgressRow')
+class LessonProgressRecords extends Table {
+  TextColumn get lessonId => text()();
+  TextColumn get progressJson => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {lessonId};
+}
+
+/// The workbench's circuits, kept for the whole home: the document as
+/// `BenchDoc.toState()` JSON, the program chosen for it, where it was
+/// copied from, and where its edit history stands ([historyAt] edits are
+/// done; the rest in [SimEditRecords] are undone).
+@DataClassName('SimCircuitRow')
+class SimCircuitRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get board => text()();
+  TextColumn get docJson => text()();
+  TextColumn get programJson => text().nullable()();
+  TextColumn get fromRef => text().nullable()();
+  IntColumn get historyAt => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One workbench edit, as `BenchEdit.toJson()`, in the order made, so undo
+/// and redo work across CLI runs.
+@DataClassName('SimEditRow')
+class SimEditRecords extends Table {
+  TextColumn get circuitId => text()();
+  IntColumn get seq => integer()();
+  TextColumn get editJson => text()();
+
+  @override
+  Set<Column> get primaryKey => {circuitId, seq};
+}
+
 /// The engine's SQLite database. Schema changes bump [schemaVersion] and add
 /// a step to [migration].
 @DriftDatabase(
@@ -223,6 +268,9 @@ class ExecutionLog extends Table {
     DeviceHistory,
     HouseRecords,
     HistoryRollups,
+    LessonProgressRecords,
+    SimCircuitRecords,
+    SimEditRecords,
   ],
 )
 class OmniDatabase extends _$OmniDatabase {
@@ -235,7 +283,7 @@ class OmniDatabase extends _$OmniDatabase {
   factory OmniDatabase.memory() => OmniDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 10;
 
   /// The key version 2 kept the trust mark under, inside the flow JSON.
   static const legacyTrustedKey = '_trusted';
@@ -297,6 +345,17 @@ class OmniDatabase extends _$OmniDatabase {
         await m.createTable(historyRollups);
         await m.createIndex(historyRollupsSpanStart);
         await DriftRollupStore(this).backfill();
+      }
+      if (from < 9 && !await _hasTable('lesson_progress_records')) {
+        await m.createTable(lessonProgressRecords);
+      }
+      if (from < 10) {
+        if (!await _hasTable('sim_circuit_records')) {
+          await m.createTable(simCircuitRecords);
+        }
+        if (!await _hasTable('sim_edit_records')) {
+          await m.createTable(simEditRecords);
+        }
       }
     },
   );

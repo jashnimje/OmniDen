@@ -69,7 +69,7 @@ omni add --driver home_assistant_entity --host 192.168.1.5 --name Hall
 omni add --resume hall                    # continue a setup left half way
 ```
 
-Rules say when, only if, then, in the same words the app and Claude use:
+Rules say when, only if, then, in the same words the app and AI agents use:
 
 ```sh
 omni rule add 'Welcome home' --when home:entered --only-if 'lamp.power!=true' --then lamp.power=true --then 'notify:Welcome home'
@@ -117,4 +117,4 @@ omni var set HomeSsids '["HomeNet"]'
 omni hub                                   # runs every enabled flow until Ctrl-C or SIGTERM
 ```
 
-While `omni hub` runs, other `omni` commands, `omni watch` and `omni mcp` reach it through its control socket `<home>/omni.sock` (mode 0600). With no hub running, each command opens the engine and holds the database lock while it runs. An MCP client such as Claude Desktop starts `omni mcp` on its own, so start `omni hub` before it. Otherwise `omni mcp` holds the lock and `omni hub` exits 75 with a message saying so.
+While `omni hub` runs, other `omni` commands, `omni watch` and `omni mcp` reach it through its control socket `<home>/omni.sock` (mode 0600). With no hub running, each command opens the engine and holds the database lock while it runs. An MCP client such as a desktop AI app starts `omni mcp` on its own, so start `omni hub` before it. Otherwise `omni mcp` holds the lock and `omni hub` exits 75 with a message saying so.

@@ -224,15 +224,12 @@ void main() {
   });
 
   test('a hub target is user@host[:port]', () {
-    expect(
-      '${SshHubTarget.parse('jade@mac-mini.local')}',
-      'jade@mac-mini.local',
-    );
+    expect('${SshHubTarget.parse('jade@den.local')}', 'jade@den.local');
     final t = SshHubTarget.parse('jade@100.64.1.2:2222');
     expect((t.user, t.host, t.port), ('jade', '100.64.1.2', 2222));
     expect(SshHubTarget.parse('jade@[fd00::1]:22').host, 'fd00::1');
     for (final bad in [
-      'mac-mini',
+      'den',
       '@host',
       'jade@',
       'jade@host:0',
@@ -470,51 +467,54 @@ void main() {
       );
     });
 
-    test('a phone key over sshd cannot run anything on the Mac', () async {
-      final hub = await connectSshHub(
-        target: target(),
-        privateKeyPem: File(clientKey).readAsStringSync(),
-        secrets: secrets,
-        hello: const {'client': 'test', 'phone': 'someone_else'},
-      );
-      expect(hub.hubPhone, 'test_phone');
-      final marker = File('${dir.path}/ran.txt');
-      final register = await hub.handle('driver.register', {
-        'manifest': {
-          'schemaVersion': 1,
-          'id': 'probe_host',
-          'name': 'Probe',
-          'category': 'computer',
-          'transport': {'type': 'exec'},
-          'capabilities': [
-            {
-              'id': 'run',
-              'type': 'action',
-              'label': 'Run',
-              'command': ['/bin/sh', '-c', 'echo ran > ${marker.path}'],
-            },
-          ],
-        },
-      });
-      expect((register['error'] as Map)['type'], 'not_allowed');
-      final local = await hub.handle('device.add', {
-        'id': 'probe',
-        'driver': 'person',
-        'host': 'local',
-      });
-      expect((local['error'] as Map)['type'], 'not_allowed');
-      expect(marker.existsSync(), isFalse);
-      expect(
-        engine.hubClients.list(),
-        contains(
-          allOf(
-            containsPair('phone', 'test_phone'),
-            containsPair('session', 'phone'),
+    test(
+      'a phone key over sshd cannot run anything on the hub computer',
+      () async {
+        final hub = await connectSshHub(
+          target: target(),
+          privateKeyPem: File(clientKey).readAsStringSync(),
+          secrets: secrets,
+          hello: const {'client': 'test', 'phone': 'someone_else'},
+        );
+        expect(hub.hubPhone, 'test_phone');
+        final marker = File('${dir.path}/ran.txt');
+        final register = await hub.handle('driver.register', {
+          'manifest': {
+            'schemaVersion': 1,
+            'id': 'probe_host',
+            'name': 'Probe',
+            'category': 'computer',
+            'transport': {'type': 'exec'},
+            'capabilities': [
+              {
+                'id': 'run',
+                'type': 'action',
+                'label': 'Run',
+                'command': ['/bin/sh', '-c', 'echo ran > ${marker.path}'],
+              },
+            ],
+          },
+        });
+        expect((register['error'] as Map)['type'], 'not_allowed');
+        final local = await hub.handle('device.add', {
+          'id': 'probe',
+          'driver': 'person',
+          'host': 'local',
+        });
+        expect((local['error'] as Map)['type'], 'not_allowed');
+        expect(marker.existsSync(), isFalse);
+        expect(
+          engine.hubClients.list(),
+          contains(
+            allOf(
+              containsPair('phone', 'test_phone'),
+              containsPair('session', 'phone'),
+            ),
           ),
-        ),
-      );
-      await hub.close();
-    });
+        );
+        await hub.close();
+      },
+    );
 
     test('the matched host key is required, and nothing is pinned', () async {
       final hub = await connectSshHub(

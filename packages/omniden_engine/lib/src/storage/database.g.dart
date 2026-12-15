@@ -4457,6 +4457,1107 @@ class HistoryRollupsCompanion extends UpdateCompanion<RollupRow> {
   }
 }
 
+class $LessonProgressRecordsTable extends LessonProgressRecords
+    with TableInfo<$LessonProgressRecordsTable, LessonProgressRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LessonProgressRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _lessonIdMeta = const VerificationMeta(
+    'lessonId',
+  );
+  @override
+  late final GeneratedColumn<String> lessonId = GeneratedColumn<String>(
+    'lesson_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _progressJsonMeta = const VerificationMeta(
+    'progressJson',
+  );
+  @override
+  late final GeneratedColumn<String> progressJson = GeneratedColumn<String>(
+    'progress_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [lessonId, progressJson, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'lesson_progress_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LessonProgressRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('lesson_id')) {
+      context.handle(
+        _lessonIdMeta,
+        lessonId.isAcceptableOrUnknown(data['lesson_id']!, _lessonIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lessonIdMeta);
+    }
+    if (data.containsKey('progress_json')) {
+      context.handle(
+        _progressJsonMeta,
+        progressJson.isAcceptableOrUnknown(
+          data['progress_json']!,
+          _progressJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_progressJsonMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {lessonId};
+  @override
+  LessonProgressRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LessonProgressRow(
+      lessonId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lesson_id'],
+      )!,
+      progressJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}progress_json'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LessonProgressRecordsTable createAlias(String alias) {
+    return $LessonProgressRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class LessonProgressRow extends DataClass
+    implements Insertable<LessonProgressRow> {
+  final String lessonId;
+  final String progressJson;
+  final DateTime updatedAt;
+  const LessonProgressRow({
+    required this.lessonId,
+    required this.progressJson,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['lesson_id'] = Variable<String>(lessonId);
+    map['progress_json'] = Variable<String>(progressJson);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LessonProgressRecordsCompanion toCompanion(bool nullToAbsent) {
+    return LessonProgressRecordsCompanion(
+      lessonId: Value(lessonId),
+      progressJson: Value(progressJson),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LessonProgressRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LessonProgressRow(
+      lessonId: serializer.fromJson<String>(json['lessonId']),
+      progressJson: serializer.fromJson<String>(json['progressJson']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'lessonId': serializer.toJson<String>(lessonId),
+      'progressJson': serializer.toJson<String>(progressJson),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LessonProgressRow copyWith({
+    String? lessonId,
+    String? progressJson,
+    DateTime? updatedAt,
+  }) => LessonProgressRow(
+    lessonId: lessonId ?? this.lessonId,
+    progressJson: progressJson ?? this.progressJson,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LessonProgressRow copyWithCompanion(LessonProgressRecordsCompanion data) {
+    return LessonProgressRow(
+      lessonId: data.lessonId.present ? data.lessonId.value : this.lessonId,
+      progressJson: data.progressJson.present
+          ? data.progressJson.value
+          : this.progressJson,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LessonProgressRow(')
+          ..write('lessonId: $lessonId, ')
+          ..write('progressJson: $progressJson, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(lessonId, progressJson, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LessonProgressRow &&
+          other.lessonId == this.lessonId &&
+          other.progressJson == this.progressJson &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LessonProgressRecordsCompanion
+    extends UpdateCompanion<LessonProgressRow> {
+  final Value<String> lessonId;
+  final Value<String> progressJson;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LessonProgressRecordsCompanion({
+    this.lessonId = const Value.absent(),
+    this.progressJson = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LessonProgressRecordsCompanion.insert({
+    required String lessonId,
+    required String progressJson,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : lessonId = Value(lessonId),
+       progressJson = Value(progressJson),
+       updatedAt = Value(updatedAt);
+  static Insertable<LessonProgressRow> custom({
+    Expression<String>? lessonId,
+    Expression<String>? progressJson,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (lessonId != null) 'lesson_id': lessonId,
+      if (progressJson != null) 'progress_json': progressJson,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LessonProgressRecordsCompanion copyWith({
+    Value<String>? lessonId,
+    Value<String>? progressJson,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LessonProgressRecordsCompanion(
+      lessonId: lessonId ?? this.lessonId,
+      progressJson: progressJson ?? this.progressJson,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (lessonId.present) {
+      map['lesson_id'] = Variable<String>(lessonId.value);
+    }
+    if (progressJson.present) {
+      map['progress_json'] = Variable<String>(progressJson.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LessonProgressRecordsCompanion(')
+          ..write('lessonId: $lessonId, ')
+          ..write('progressJson: $progressJson, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SimCircuitRecordsTable extends SimCircuitRecords
+    with TableInfo<$SimCircuitRecordsTable, SimCircuitRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SimCircuitRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boardMeta = const VerificationMeta('board');
+  @override
+  late final GeneratedColumn<String> board = GeneratedColumn<String>(
+    'board',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _docJsonMeta = const VerificationMeta(
+    'docJson',
+  );
+  @override
+  late final GeneratedColumn<String> docJson = GeneratedColumn<String>(
+    'doc_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _programJsonMeta = const VerificationMeta(
+    'programJson',
+  );
+  @override
+  late final GeneratedColumn<String> programJson = GeneratedColumn<String>(
+    'program_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fromRefMeta = const VerificationMeta(
+    'fromRef',
+  );
+  @override
+  late final GeneratedColumn<String> fromRef = GeneratedColumn<String>(
+    'from_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _historyAtMeta = const VerificationMeta(
+    'historyAt',
+  );
+  @override
+  late final GeneratedColumn<int> historyAt = GeneratedColumn<int>(
+    'history_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    board,
+    docJson,
+    programJson,
+    fromRef,
+    historyAt,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sim_circuit_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SimCircuitRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('board')) {
+      context.handle(
+        _boardMeta,
+        board.isAcceptableOrUnknown(data['board']!, _boardMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boardMeta);
+    }
+    if (data.containsKey('doc_json')) {
+      context.handle(
+        _docJsonMeta,
+        docJson.isAcceptableOrUnknown(data['doc_json']!, _docJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_docJsonMeta);
+    }
+    if (data.containsKey('program_json')) {
+      context.handle(
+        _programJsonMeta,
+        programJson.isAcceptableOrUnknown(
+          data['program_json']!,
+          _programJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('from_ref')) {
+      context.handle(
+        _fromRefMeta,
+        fromRef.isAcceptableOrUnknown(data['from_ref']!, _fromRefMeta),
+      );
+    }
+    if (data.containsKey('history_at')) {
+      context.handle(
+        _historyAtMeta,
+        historyAt.isAcceptableOrUnknown(data['history_at']!, _historyAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SimCircuitRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SimCircuitRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      board: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}board'],
+      )!,
+      docJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}doc_json'],
+      )!,
+      programJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}program_json'],
+      ),
+      fromRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_ref'],
+      ),
+      historyAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}history_at'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SimCircuitRecordsTable createAlias(String alias) {
+    return $SimCircuitRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SimCircuitRow extends DataClass implements Insertable<SimCircuitRow> {
+  final String id;
+  final String name;
+  final String board;
+  final String docJson;
+  final String? programJson;
+  final String? fromRef;
+  final int historyAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SimCircuitRow({
+    required this.id,
+    required this.name,
+    required this.board,
+    required this.docJson,
+    this.programJson,
+    this.fromRef,
+    required this.historyAt,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['board'] = Variable<String>(board);
+    map['doc_json'] = Variable<String>(docJson);
+    if (!nullToAbsent || programJson != null) {
+      map['program_json'] = Variable<String>(programJson);
+    }
+    if (!nullToAbsent || fromRef != null) {
+      map['from_ref'] = Variable<String>(fromRef);
+    }
+    map['history_at'] = Variable<int>(historyAt);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SimCircuitRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SimCircuitRecordsCompanion(
+      id: Value(id),
+      name: Value(name),
+      board: Value(board),
+      docJson: Value(docJson),
+      programJson: programJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(programJson),
+      fromRef: fromRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromRef),
+      historyAt: Value(historyAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SimCircuitRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SimCircuitRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      board: serializer.fromJson<String>(json['board']),
+      docJson: serializer.fromJson<String>(json['docJson']),
+      programJson: serializer.fromJson<String?>(json['programJson']),
+      fromRef: serializer.fromJson<String?>(json['fromRef']),
+      historyAt: serializer.fromJson<int>(json['historyAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'board': serializer.toJson<String>(board),
+      'docJson': serializer.toJson<String>(docJson),
+      'programJson': serializer.toJson<String?>(programJson),
+      'fromRef': serializer.toJson<String?>(fromRef),
+      'historyAt': serializer.toJson<int>(historyAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SimCircuitRow copyWith({
+    String? id,
+    String? name,
+    String? board,
+    String? docJson,
+    Value<String?> programJson = const Value.absent(),
+    Value<String?> fromRef = const Value.absent(),
+    int? historyAt,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => SimCircuitRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    board: board ?? this.board,
+    docJson: docJson ?? this.docJson,
+    programJson: programJson.present ? programJson.value : this.programJson,
+    fromRef: fromRef.present ? fromRef.value : this.fromRef,
+    historyAt: historyAt ?? this.historyAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SimCircuitRow copyWithCompanion(SimCircuitRecordsCompanion data) {
+    return SimCircuitRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      board: data.board.present ? data.board.value : this.board,
+      docJson: data.docJson.present ? data.docJson.value : this.docJson,
+      programJson: data.programJson.present
+          ? data.programJson.value
+          : this.programJson,
+      fromRef: data.fromRef.present ? data.fromRef.value : this.fromRef,
+      historyAt: data.historyAt.present ? data.historyAt.value : this.historyAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SimCircuitRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('board: $board, ')
+          ..write('docJson: $docJson, ')
+          ..write('programJson: $programJson, ')
+          ..write('fromRef: $fromRef, ')
+          ..write('historyAt: $historyAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    board,
+    docJson,
+    programJson,
+    fromRef,
+    historyAt,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SimCircuitRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.board == this.board &&
+          other.docJson == this.docJson &&
+          other.programJson == this.programJson &&
+          other.fromRef == this.fromRef &&
+          other.historyAt == this.historyAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SimCircuitRecordsCompanion extends UpdateCompanion<SimCircuitRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> board;
+  final Value<String> docJson;
+  final Value<String?> programJson;
+  final Value<String?> fromRef;
+  final Value<int> historyAt;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const SimCircuitRecordsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.board = const Value.absent(),
+    this.docJson = const Value.absent(),
+    this.programJson = const Value.absent(),
+    this.fromRef = const Value.absent(),
+    this.historyAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SimCircuitRecordsCompanion.insert({
+    required String id,
+    required String name,
+    required String board,
+    required String docJson,
+    this.programJson = const Value.absent(),
+    this.fromRef = const Value.absent(),
+    this.historyAt = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       board = Value(board),
+       docJson = Value(docJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<SimCircuitRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? board,
+    Expression<String>? docJson,
+    Expression<String>? programJson,
+    Expression<String>? fromRef,
+    Expression<int>? historyAt,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (board != null) 'board': board,
+      if (docJson != null) 'doc_json': docJson,
+      if (programJson != null) 'program_json': programJson,
+      if (fromRef != null) 'from_ref': fromRef,
+      if (historyAt != null) 'history_at': historyAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SimCircuitRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? board,
+    Value<String>? docJson,
+    Value<String?>? programJson,
+    Value<String?>? fromRef,
+    Value<int>? historyAt,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SimCircuitRecordsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      board: board ?? this.board,
+      docJson: docJson ?? this.docJson,
+      programJson: programJson ?? this.programJson,
+      fromRef: fromRef ?? this.fromRef,
+      historyAt: historyAt ?? this.historyAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (board.present) {
+      map['board'] = Variable<String>(board.value);
+    }
+    if (docJson.present) {
+      map['doc_json'] = Variable<String>(docJson.value);
+    }
+    if (programJson.present) {
+      map['program_json'] = Variable<String>(programJson.value);
+    }
+    if (fromRef.present) {
+      map['from_ref'] = Variable<String>(fromRef.value);
+    }
+    if (historyAt.present) {
+      map['history_at'] = Variable<int>(historyAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SimCircuitRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('board: $board, ')
+          ..write('docJson: $docJson, ')
+          ..write('programJson: $programJson, ')
+          ..write('fromRef: $fromRef, ')
+          ..write('historyAt: $historyAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SimEditRecordsTable extends SimEditRecords
+    with TableInfo<$SimEditRecordsTable, SimEditRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SimEditRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _circuitIdMeta = const VerificationMeta(
+    'circuitId',
+  );
+  @override
+  late final GeneratedColumn<String> circuitId = GeneratedColumn<String>(
+    'circuit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+    'seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _editJsonMeta = const VerificationMeta(
+    'editJson',
+  );
+  @override
+  late final GeneratedColumn<String> editJson = GeneratedColumn<String>(
+    'edit_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [circuitId, seq, editJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sim_edit_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SimEditRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('circuit_id')) {
+      context.handle(
+        _circuitIdMeta,
+        circuitId.isAcceptableOrUnknown(data['circuit_id']!, _circuitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_circuitIdMeta);
+    }
+    if (data.containsKey('seq')) {
+      context.handle(
+        _seqMeta,
+        seq.isAcceptableOrUnknown(data['seq']!, _seqMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seqMeta);
+    }
+    if (data.containsKey('edit_json')) {
+      context.handle(
+        _editJsonMeta,
+        editJson.isAcceptableOrUnknown(data['edit_json']!, _editJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_editJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {circuitId, seq};
+  @override
+  SimEditRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SimEditRow(
+      circuitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}circuit_id'],
+      )!,
+      seq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seq'],
+      )!,
+      editJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edit_json'],
+      )!,
+    );
+  }
+
+  @override
+  $SimEditRecordsTable createAlias(String alias) {
+    return $SimEditRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SimEditRow extends DataClass implements Insertable<SimEditRow> {
+  final String circuitId;
+  final int seq;
+  final String editJson;
+  const SimEditRow({
+    required this.circuitId,
+    required this.seq,
+    required this.editJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['circuit_id'] = Variable<String>(circuitId);
+    map['seq'] = Variable<int>(seq);
+    map['edit_json'] = Variable<String>(editJson);
+    return map;
+  }
+
+  SimEditRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SimEditRecordsCompanion(
+      circuitId: Value(circuitId),
+      seq: Value(seq),
+      editJson: Value(editJson),
+    );
+  }
+
+  factory SimEditRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SimEditRow(
+      circuitId: serializer.fromJson<String>(json['circuitId']),
+      seq: serializer.fromJson<int>(json['seq']),
+      editJson: serializer.fromJson<String>(json['editJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'circuitId': serializer.toJson<String>(circuitId),
+      'seq': serializer.toJson<int>(seq),
+      'editJson': serializer.toJson<String>(editJson),
+    };
+  }
+
+  SimEditRow copyWith({String? circuitId, int? seq, String? editJson}) =>
+      SimEditRow(
+        circuitId: circuitId ?? this.circuitId,
+        seq: seq ?? this.seq,
+        editJson: editJson ?? this.editJson,
+      );
+  SimEditRow copyWithCompanion(SimEditRecordsCompanion data) {
+    return SimEditRow(
+      circuitId: data.circuitId.present ? data.circuitId.value : this.circuitId,
+      seq: data.seq.present ? data.seq.value : this.seq,
+      editJson: data.editJson.present ? data.editJson.value : this.editJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SimEditRow(')
+          ..write('circuitId: $circuitId, ')
+          ..write('seq: $seq, ')
+          ..write('editJson: $editJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(circuitId, seq, editJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SimEditRow &&
+          other.circuitId == this.circuitId &&
+          other.seq == this.seq &&
+          other.editJson == this.editJson);
+}
+
+class SimEditRecordsCompanion extends UpdateCompanion<SimEditRow> {
+  final Value<String> circuitId;
+  final Value<int> seq;
+  final Value<String> editJson;
+  final Value<int> rowid;
+  const SimEditRecordsCompanion({
+    this.circuitId = const Value.absent(),
+    this.seq = const Value.absent(),
+    this.editJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SimEditRecordsCompanion.insert({
+    required String circuitId,
+    required int seq,
+    required String editJson,
+    this.rowid = const Value.absent(),
+  }) : circuitId = Value(circuitId),
+       seq = Value(seq),
+       editJson = Value(editJson);
+  static Insertable<SimEditRow> custom({
+    Expression<String>? circuitId,
+    Expression<int>? seq,
+    Expression<String>? editJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (circuitId != null) 'circuit_id': circuitId,
+      if (seq != null) 'seq': seq,
+      if (editJson != null) 'edit_json': editJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SimEditRecordsCompanion copyWith({
+    Value<String>? circuitId,
+    Value<int>? seq,
+    Value<String>? editJson,
+    Value<int>? rowid,
+  }) {
+    return SimEditRecordsCompanion(
+      circuitId: circuitId ?? this.circuitId,
+      seq: seq ?? this.seq,
+      editJson: editJson ?? this.editJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (circuitId.present) {
+      map['circuit_id'] = Variable<String>(circuitId.value);
+    }
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (editJson.present) {
+      map['edit_json'] = Variable<String>(editJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SimEditRecordsCompanion(')
+          ..write('circuitId: $circuitId, ')
+          ..write('seq: $seq, ')
+          ..write('editJson: $editJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$OmniDatabase extends GeneratedDatabase {
   _$OmniDatabase(QueryExecutor e) : super(e);
   $OmniDatabaseManager get managers => $OmniDatabaseManager(this);
@@ -4475,6 +5576,11 @@ abstract class _$OmniDatabase extends GeneratedDatabase {
   late final $DeviceHistoryTable deviceHistory = $DeviceHistoryTable(this);
   late final $HouseRecordsTable houseRecords = $HouseRecordsTable(this);
   late final $HistoryRollupsTable historyRollups = $HistoryRollupsTable(this);
+  late final $LessonProgressRecordsTable lessonProgressRecords =
+      $LessonProgressRecordsTable(this);
+  late final $SimCircuitRecordsTable simCircuitRecords =
+      $SimCircuitRecordsTable(this);
+  late final $SimEditRecordsTable simEditRecords = $SimEditRecordsTable(this);
   late final Index deviceHistoryDevice = Index(
     'device_history_device',
     'CREATE INDEX device_history_device ON device_history (device_id, id)',
@@ -4499,6 +5605,9 @@ abstract class _$OmniDatabase extends GeneratedDatabase {
     deviceHistory,
     houseRecords,
     historyRollups,
+    lessonProgressRecords,
+    simCircuitRecords,
+    simEditRecords,
     deviceHistoryDevice,
     historyRollupsSpanStart,
   ];
@@ -6945,6 +8054,669 @@ typedef $$HistoryRollupsTableProcessedTableManager =
       RollupRow,
       PrefetchHooks Function()
     >;
+typedef $$LessonProgressRecordsTableCreateCompanionBuilder =
+    LessonProgressRecordsCompanion Function({
+      required String lessonId,
+      required String progressJson,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$LessonProgressRecordsTableUpdateCompanionBuilder =
+    LessonProgressRecordsCompanion Function({
+      Value<String> lessonId,
+      Value<String> progressJson,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$LessonProgressRecordsTableFilterComposer
+    extends Composer<_$OmniDatabase, $LessonProgressRecordsTable> {
+  $$LessonProgressRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get lessonId => $composableBuilder(
+    column: $table.lessonId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get progressJson => $composableBuilder(
+    column: $table.progressJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LessonProgressRecordsTableOrderingComposer
+    extends Composer<_$OmniDatabase, $LessonProgressRecordsTable> {
+  $$LessonProgressRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get lessonId => $composableBuilder(
+    column: $table.lessonId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get progressJson => $composableBuilder(
+    column: $table.progressJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LessonProgressRecordsTableAnnotationComposer
+    extends Composer<_$OmniDatabase, $LessonProgressRecordsTable> {
+  $$LessonProgressRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get lessonId =>
+      $composableBuilder(column: $table.lessonId, builder: (column) => column);
+
+  GeneratedColumn<String> get progressJson => $composableBuilder(
+    column: $table.progressJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LessonProgressRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$OmniDatabase,
+          $LessonProgressRecordsTable,
+          LessonProgressRow,
+          $$LessonProgressRecordsTableFilterComposer,
+          $$LessonProgressRecordsTableOrderingComposer,
+          $$LessonProgressRecordsTableAnnotationComposer,
+          $$LessonProgressRecordsTableCreateCompanionBuilder,
+          $$LessonProgressRecordsTableUpdateCompanionBuilder,
+          (
+            LessonProgressRow,
+            BaseReferences<
+              _$OmniDatabase,
+              $LessonProgressRecordsTable,
+              LessonProgressRow
+            >,
+          ),
+          LessonProgressRow,
+          PrefetchHooks Function()
+        > {
+  $$LessonProgressRecordsTableTableManager(
+    _$OmniDatabase db,
+    $LessonProgressRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LessonProgressRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LessonProgressRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LessonProgressRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> lessonId = const Value.absent(),
+                Value<String> progressJson = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LessonProgressRecordsCompanion(
+                lessonId: lessonId,
+                progressJson: progressJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String lessonId,
+                required String progressJson,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LessonProgressRecordsCompanion.insert(
+                lessonId: lessonId,
+                progressJson: progressJson,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LessonProgressRecordsTable, LessonProgressRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$OmniDatabase,
+                    $LessonProgressRecordsTable,
+                    LessonProgressRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LessonProgressRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OmniDatabase,
+      $LessonProgressRecordsTable,
+      LessonProgressRow,
+      $$LessonProgressRecordsTableFilterComposer,
+      $$LessonProgressRecordsTableOrderingComposer,
+      $$LessonProgressRecordsTableAnnotationComposer,
+      $$LessonProgressRecordsTableCreateCompanionBuilder,
+      $$LessonProgressRecordsTableUpdateCompanionBuilder,
+      (
+        LessonProgressRow,
+        BaseReferences<
+          _$OmniDatabase,
+          $LessonProgressRecordsTable,
+          LessonProgressRow
+        >,
+      ),
+      LessonProgressRow,
+      PrefetchHooks Function()
+    >;
+typedef $$SimCircuitRecordsTableCreateCompanionBuilder =
+    SimCircuitRecordsCompanion Function({
+      required String id,
+      required String name,
+      required String board,
+      required String docJson,
+      Value<String?> programJson,
+      Value<String?> fromRef,
+      Value<int> historyAt,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SimCircuitRecordsTableUpdateCompanionBuilder =
+    SimCircuitRecordsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> board,
+      Value<String> docJson,
+      Value<String?> programJson,
+      Value<String?> fromRef,
+      Value<int> historyAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$SimCircuitRecordsTableFilterComposer
+    extends Composer<_$OmniDatabase, $SimCircuitRecordsTable> {
+  $$SimCircuitRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get board => $composableBuilder(
+    column: $table.board,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get docJson => $composableBuilder(
+    column: $table.docJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get programJson => $composableBuilder(
+    column: $table.programJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fromRef => $composableBuilder(
+    column: $table.fromRef,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get historyAt => $composableBuilder(
+    column: $table.historyAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SimCircuitRecordsTableOrderingComposer
+    extends Composer<_$OmniDatabase, $SimCircuitRecordsTable> {
+  $$SimCircuitRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get board => $composableBuilder(
+    column: $table.board,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get docJson => $composableBuilder(
+    column: $table.docJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get programJson => $composableBuilder(
+    column: $table.programJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fromRef => $composableBuilder(
+    column: $table.fromRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get historyAt => $composableBuilder(
+    column: $table.historyAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SimCircuitRecordsTableAnnotationComposer
+    extends Composer<_$OmniDatabase, $SimCircuitRecordsTable> {
+  $$SimCircuitRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get board =>
+      $composableBuilder(column: $table.board, builder: (column) => column);
+
+  GeneratedColumn<String> get docJson =>
+      $composableBuilder(column: $table.docJson, builder: (column) => column);
+
+  GeneratedColumn<String> get programJson => $composableBuilder(
+    column: $table.programJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fromRef =>
+      $composableBuilder(column: $table.fromRef, builder: (column) => column);
+
+  GeneratedColumn<int> get historyAt =>
+      $composableBuilder(column: $table.historyAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SimCircuitRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$OmniDatabase,
+          $SimCircuitRecordsTable,
+          SimCircuitRow,
+          $$SimCircuitRecordsTableFilterComposer,
+          $$SimCircuitRecordsTableOrderingComposer,
+          $$SimCircuitRecordsTableAnnotationComposer,
+          $$SimCircuitRecordsTableCreateCompanionBuilder,
+          $$SimCircuitRecordsTableUpdateCompanionBuilder,
+          (
+            SimCircuitRow,
+            BaseReferences<
+              _$OmniDatabase,
+              $SimCircuitRecordsTable,
+              SimCircuitRow
+            >,
+          ),
+          SimCircuitRow,
+          PrefetchHooks Function()
+        > {
+  $$SimCircuitRecordsTableTableManager(
+    _$OmniDatabase db,
+    $SimCircuitRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SimCircuitRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SimCircuitRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SimCircuitRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> board = const Value.absent(),
+                Value<String> docJson = const Value.absent(),
+                Value<String?> programJson = const Value.absent(),
+                Value<String?> fromRef = const Value.absent(),
+                Value<int> historyAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SimCircuitRecordsCompanion(
+                id: id,
+                name: name,
+                board: board,
+                docJson: docJson,
+                programJson: programJson,
+                fromRef: fromRef,
+                historyAt: historyAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String board,
+                required String docJson,
+                Value<String?> programJson = const Value.absent(),
+                Value<String?> fromRef = const Value.absent(),
+                Value<int> historyAt = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SimCircuitRecordsCompanion.insert(
+                id: id,
+                name: name,
+                board: board,
+                docJson: docJson,
+                programJson: programJson,
+                fromRef: fromRef,
+                historyAt: historyAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SimCircuitRecordsTable, SimCircuitRow>(table),
+                  BaseReferences<
+                    _$OmniDatabase,
+                    $SimCircuitRecordsTable,
+                    SimCircuitRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SimCircuitRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OmniDatabase,
+      $SimCircuitRecordsTable,
+      SimCircuitRow,
+      $$SimCircuitRecordsTableFilterComposer,
+      $$SimCircuitRecordsTableOrderingComposer,
+      $$SimCircuitRecordsTableAnnotationComposer,
+      $$SimCircuitRecordsTableCreateCompanionBuilder,
+      $$SimCircuitRecordsTableUpdateCompanionBuilder,
+      (
+        SimCircuitRow,
+        BaseReferences<_$OmniDatabase, $SimCircuitRecordsTable, SimCircuitRow>,
+      ),
+      SimCircuitRow,
+      PrefetchHooks Function()
+    >;
+typedef $$SimEditRecordsTableCreateCompanionBuilder =
+    SimEditRecordsCompanion Function({
+      required String circuitId,
+      required int seq,
+      required String editJson,
+      Value<int> rowid,
+    });
+typedef $$SimEditRecordsTableUpdateCompanionBuilder =
+    SimEditRecordsCompanion Function({
+      Value<String> circuitId,
+      Value<int> seq,
+      Value<String> editJson,
+      Value<int> rowid,
+    });
+
+class $$SimEditRecordsTableFilterComposer
+    extends Composer<_$OmniDatabase, $SimEditRecordsTable> {
+  $$SimEditRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get circuitId => $composableBuilder(
+    column: $table.circuitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seq => $composableBuilder(
+    column: $table.seq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editJson => $composableBuilder(
+    column: $table.editJson,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SimEditRecordsTableOrderingComposer
+    extends Composer<_$OmniDatabase, $SimEditRecordsTable> {
+  $$SimEditRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get circuitId => $composableBuilder(
+    column: $table.circuitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seq => $composableBuilder(
+    column: $table.seq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editJson => $composableBuilder(
+    column: $table.editJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SimEditRecordsTableAnnotationComposer
+    extends Composer<_$OmniDatabase, $SimEditRecordsTable> {
+  $$SimEditRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get circuitId =>
+      $composableBuilder(column: $table.circuitId, builder: (column) => column);
+
+  GeneratedColumn<int> get seq =>
+      $composableBuilder(column: $table.seq, builder: (column) => column);
+
+  GeneratedColumn<String> get editJson =>
+      $composableBuilder(column: $table.editJson, builder: (column) => column);
+}
+
+class $$SimEditRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$OmniDatabase,
+          $SimEditRecordsTable,
+          SimEditRow,
+          $$SimEditRecordsTableFilterComposer,
+          $$SimEditRecordsTableOrderingComposer,
+          $$SimEditRecordsTableAnnotationComposer,
+          $$SimEditRecordsTableCreateCompanionBuilder,
+          $$SimEditRecordsTableUpdateCompanionBuilder,
+          (
+            SimEditRow,
+            BaseReferences<_$OmniDatabase, $SimEditRecordsTable, SimEditRow>,
+          ),
+          SimEditRow,
+          PrefetchHooks Function()
+        > {
+  $$SimEditRecordsTableTableManager(
+    _$OmniDatabase db,
+    $SimEditRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SimEditRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SimEditRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SimEditRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> circuitId = const Value.absent(),
+                Value<int> seq = const Value.absent(),
+                Value<String> editJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SimEditRecordsCompanion(
+                circuitId: circuitId,
+                seq: seq,
+                editJson: editJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String circuitId,
+                required int seq,
+                required String editJson,
+                Value<int> rowid = const Value.absent(),
+              }) => SimEditRecordsCompanion.insert(
+                circuitId: circuitId,
+                seq: seq,
+                editJson: editJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SimEditRecordsTable, SimEditRow>(table),
+                  BaseReferences<
+                    _$OmniDatabase,
+                    $SimEditRecordsTable,
+                    SimEditRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SimEditRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OmniDatabase,
+      $SimEditRecordsTable,
+      SimEditRow,
+      $$SimEditRecordsTableFilterComposer,
+      $$SimEditRecordsTableOrderingComposer,
+      $$SimEditRecordsTableAnnotationComposer,
+      $$SimEditRecordsTableCreateCompanionBuilder,
+      $$SimEditRecordsTableUpdateCompanionBuilder,
+      (
+        SimEditRow,
+        BaseReferences<_$OmniDatabase, $SimEditRecordsTable, SimEditRow>,
+      ),
+      SimEditRow,
+      PrefetchHooks Function()
+    >;
 
 class $OmniDatabaseManager {
   final _$OmniDatabase _db;
@@ -6971,4 +8743,10 @@ class $OmniDatabaseManager {
       $$HouseRecordsTableTableManager(_db, _db.houseRecords);
   $$HistoryRollupsTableTableManager get historyRollups =>
       $$HistoryRollupsTableTableManager(_db, _db.historyRollups);
+  $$LessonProgressRecordsTableTableManager get lessonProgressRecords =>
+      $$LessonProgressRecordsTableTableManager(_db, _db.lessonProgressRecords);
+  $$SimCircuitRecordsTableTableManager get simCircuitRecords =>
+      $$SimCircuitRecordsTableTableManager(_db, _db.simCircuitRecords);
+  $$SimEditRecordsTableTableManager get simEditRecords =>
+      $$SimEditRecordsTableTableManager(_db, _db.simEditRecords);
 }

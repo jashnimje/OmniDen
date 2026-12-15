@@ -48,7 +48,7 @@ Uint8List parseIntelHex(String text) {
   return image;
 }
 
-/// Writes an image to an Arduino Uno or Nano through Optiboot, its serial
+/// Writes an image to an Uno or Nano through Optiboot, its serial
 /// bootloader, with the STK500 v1 commands avrdude sends: reset with DTR,
 /// sync, then a 128-byte page at a time, each read back to check it.
 class Stk500Flasher {

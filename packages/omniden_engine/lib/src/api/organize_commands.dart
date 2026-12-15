@@ -6,6 +6,11 @@ import '../storage/database.dart';
 
 final _roomId = RegExp(r'^[a-z][a-z0-9_]*$');
 
+/// The setting the engine records on a favourite for its place among the
+/// favourites, which Home's Favourites follow. A device's own `order` is
+/// its place in its room.
+const favouriteOrderSetting = 'favouriteOrder';
+
 /// Rooms as their own list, and how each device is organized: its name,
 /// room, favourite mark and place in its room.
 class OrganizeCommands {
@@ -21,7 +26,43 @@ class OrganizeCommands {
     'room.remove': remove,
     'room.order': order,
     'device.organize': organize,
+    'favourite.order': favouriteOrder,
   };
+
+  /// `{ids}`: the favourites in this order first, the rest after them as
+  /// they were. Every id must be a favourite.
+  Future<Map<String, Object?>> favouriteOrder(Map<String, Object?> args) async {
+    final ids = args['ids'];
+    if (ids is! List || ids.any((i) => i is! String)) {
+      throw ApiError('invalid', 'ids must be a list of device ids');
+    }
+    if (ids.toSet().length != ids.length) {
+      throw ApiError('invalid', 'ids names a device twice');
+    }
+    final favourites = {
+      for (final d in await DriftDeviceStore(_core.db).all())
+        if (d.favourite) d.id: d,
+    };
+    final unknown = ids.where((i) => !favourites.containsKey(i)).toList();
+    if (unknown.isNotEmpty) {
+      throw ApiError('not_found', 'not a favourite: ${unknown.join(', ')}');
+    }
+    int? was(String id) =>
+        switch (favourites[id]!.settings[favouriteOrderSetting]) {
+          final int n => n,
+          _ => null,
+        };
+    final rest = favourites.keys.where((i) => !ids.contains(i)).toList()
+      ..sort((a, b) => (was(a) ?? 1 << 30).compareTo(was(b) ?? 1 << 30));
+    final ordered = [...ids.cast<String>(), ...rest];
+    for (var i = 0; i < ordered.length; i++) {
+      await _core.devices.updateDevice(
+        ordered[i],
+        (d) => d.copyWith(settings: {...d.settings, favouriteOrderSetting: i}),
+      );
+    }
+    return {'favourites': ordered};
+  }
 
   Future<Map<String, Object?>> list(Map<String, Object?> _) async {
     final counts = <String, int>{};

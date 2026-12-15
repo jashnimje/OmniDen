@@ -293,7 +293,7 @@ void main() {
         });
         await engine.handle('device.add', {
           'id': 'mac',
-          'name': 'Mac',
+          'name': 'Computer',
           'driver': 'test_host',
           'host': 'local',
         });
@@ -334,8 +334,8 @@ void main() {
 
     test('an agent rule stays high risk after its device is removed', () async {
       await engine.handle('device.add', {
-        'id': 'mac_mini',
-        'name': 'Mac mini',
+        'id': 'den_computer',
+        'name': 'Den computer',
         'driver': 'macos_host',
         'host': '192.0.2.1',
       });
@@ -343,13 +343,13 @@ void main() {
       final saved = await call('automation.save', {
         'form': 'rule',
         'spec': {
-          'name': 'Mac sleeps',
+          'name': 'Computer sleeps',
           'when': ['manual'],
-          'then': ['mac_mini.display_sleep'],
+          'then': ['den_computer.display_sleep'],
         },
       });
       expect(saved['approved'], isFalse, reason: '$saved');
-      await engine.handle('device.remove', {'id': 'mac_mini'});
+      await engine.handle('device.remove', {'id': 'den_computer'});
       await call('automation.enable', {'id': saved['id']});
       final list = await engine.handle('automation.list', {});
       final rule = (list['automations'] as List).cast<Map>().singleWhere(

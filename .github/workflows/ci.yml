@@ -31,6 +31,7 @@ jobs:
           dart format --output=none --set-exit-if-changed lib test tool bin
           dart run tool/embed_drivers.dart --check
           dart run tool/hub/embed_templates.dart --check
+          dart run tool/embed_lessons.dart --check
           dart test
 
       - name: App
@@ -39,3 +40,30 @@ jobs:
           flutter analyze
           dart format --output=none --set-exit-if-changed lib test tool
           flutter test
+
+  # The lesson programs: every lesson sketch and exercise answer compiled
+  # again, failing when a checked-in .hex is missing or no longer matches its
+  # sketch. The core is pinned as the release builds pin it, and so is
+  # arduino-cli itself, since another version can link the same sketch into
+  # other bytes.
+  lessons:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Board core
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR="$HOME/.local/bin" sh -s 1.5.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/arduino-cli" config init
+          "$HOME/.local/bin/arduino-cli" core update-index
+          "$HOME/.local/bin/arduino-cli" core install arduino:avr@1.8.8
+      - name: Lesson programs
+        working-directory: packages/omniden_engine
+        run: dart run tool/lesson_hex.dart --check --install-libs

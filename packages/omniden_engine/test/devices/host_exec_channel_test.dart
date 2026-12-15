@@ -39,8 +39,8 @@ void main() {
       );
       await store.put(
         const Device(
-          id: 'mac_mini',
-          name: 'Mac mini',
+          id: 'den_computer',
+          name: 'Den computer',
           driverId: 'macos_host',
           host: '192.168.1.10',
           settings: {'username': 'jade'},
@@ -49,7 +49,7 @@ void main() {
     });
 
     test('volume renders one osascript argument', () async {
-      await service.invoke('mac_mini', 'volume', {'value': 45});
+      await service.invoke('den_computer', 'volume', {'value': 45});
       expect(executor.calls.single.$1, [
         'osascript',
         '-e',
@@ -59,22 +59,22 @@ void main() {
 
     test('volume out of range never runs', () async {
       await expectLater(
-        service.invoke('mac_mini', 'volume', {'value': 150}),
+        service.invoke('den_computer', 'volume', {'value': 150}),
         throwsA(isA<ValidationException>()),
       );
       expect(executor.calls, isEmpty);
     });
 
     test('display wake and sleep take no params', () async {
-      await service.invoke('mac_mini', 'display_wake', {});
-      await service.invoke('mac_mini', 'display_sleep', {});
+      await service.invoke('den_computer', 'display_wake', {});
+      await service.invoke('den_computer', 'display_sleep', {});
       expect(executor.calls.map((c) => c.$1.first), ['caffeinate', 'pmset']);
     });
 
     test(
       'a shortcut name is one argument and its input goes on stdin',
       () async {
-        await service.invoke('mac_mini', 'run_shortcut', {
+        await service.invoke('den_computer', 'run_shortcut', {
           'value': 'Focus; rm -rf ~',
           'stdin': 'hello',
         });
@@ -90,7 +90,7 @@ void main() {
     test('a non-zero exit fails the command', () async {
       executor.exitCode = 1;
       await expectLater(
-        service.invoke('mac_mini', 'display_wake', {}),
+        service.invoke('den_computer', 'display_wake', {}),
         throwsA(isA<CommandFailedException>()),
       );
     });
@@ -113,8 +113,8 @@ void main() {
       );
       final ssh = pick(
         const Device(
-          id: 'mac_mini',
-          name: 'Mac mini',
+          id: 'den_computer',
+          name: 'Den computer',
           driverId: 'macos_host',
           host: '192.168.1.10',
           port: 2222,
@@ -123,7 +123,7 @@ void main() {
       ) as SshExecutor;
       expect(
         (ssh.host, ssh.port, ssh.username, ssh.privateKeySecret),
-        ('192.168.1.10', 2222, 'jade', 'device/mac_mini/sshPrivateKey'),
+        ('192.168.1.10', 2222, 'jade', 'device/den_computer/sshPrivateKey'),
       );
     });
 
@@ -191,7 +191,7 @@ void main() {
   });
 
   test(
-    'live: runs a command on a real Mac over SSH',
+    'live: runs a command on a real macOS computer over SSH',
     () async {
       final env = Platform.environment;
       final secrets = InMemorySecretStore();

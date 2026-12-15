@@ -24,8 +24,12 @@ import 'engine_flow_host.dart';
 import 'error_of.dart';
 import 'flow_commands.dart';
 import 'home_commands.dart';
+import 'home_view.dart';
+import 'automation_extras.dart';
 import 'host_presence.dart';
 import 'house_helpers.dart';
+import 'learn_commands.dart';
+import 'sim_commands.dart';
 import 'home_stats_commands.dart';
 import 'host_key_commands.dart';
 import 'hub_runtime.dart';
@@ -37,6 +41,7 @@ import 'logbook.dart';
 import 'nfc_tags.dart';
 import 'organize_commands.dart';
 import 'pairing_commands.dart';
+import 'remote_pairing.dart' show pairAdbRoute;
 import 'rule_parse.dart';
 import 'rule_words_commands.dart';
 import 'suggestions.dart';
@@ -79,6 +84,7 @@ import '../transports/packet_tap.dart';
 import '../transports/udp_transport.dart';
 import '../version.dart';
 import 'wiz_import.dart';
+import 'removed_things.dart';
 
 export 'api_error.dart';
 
@@ -293,6 +299,7 @@ class OmniEngine {
       await share.templates.load();
       engine._automationCommands.userTemplates = share.templates;
       engine._homeLocation = HomeLocationStore(home);
+      engine._engineHome = home;
       engine.flows.homeLocation = await engine._homeLocation.read();
       // Brokers and webhooks first: the automations that name them are
       // checked against them.
@@ -372,7 +379,15 @@ class OmniEngine {
       engine._closers.insert(0, engine._serialCommands.closeAll);
       engine._backupCommands
         ..mqttBackup = brokers.backupJson
-        ..restoreMqtt = brokers.restore;
+        ..restoreMqtt = brokers.restore
+        ..lessonsBackup = engine._learn.backupJson
+        ..restoreLessons = engine._learn.restore
+        ..circuitsBackup = engine._sim.backupJson
+        ..restoreCircuits = engine._sim.restore
+        ..layoutsBackup = engine._homeView.layoutsBackup
+        ..restoreLayouts = engine._homeView.restoreLayouts
+        ..removedBackup = engine._removed.backupJson
+        ..restoreRemoved = engine._removed.restoreBackup;
       return engine;
     } catch (_) {
       if (engine != null) {
@@ -461,6 +476,12 @@ class OmniEngine {
   );
   late final _boardCommands = BoardCommands(_core, _boards);
   late final _flashCommands = FlashCommands(_core);
+  late final _learn = LearnCommands(
+    _core,
+    call: handle,
+    flashHex: _flashCommands.flashUnoHex,
+  );
+  late final _sim = SimCommands(_core);
   late final _serialCommands = SerialCommands(_core);
   late final _deviceCommands = DeviceCommands(
     _core,
@@ -477,6 +498,9 @@ class OmniEngine {
   late final _tagCommands = TagCommands(_core, _things, _deviceCommands);
   late final _organizeCommands = OrganizeCommands(_core);
   late final HouseHelpers _house;
+  late final _homeView = HomeView(_core, _engineHome, handle);
+  late final Directory _engineHome;
+  late final _extras = AutomationExtras(_core, _engineHome, handle);
   late final HomeLocationStore _homeLocation;
   late final SmartHome _smartHome;
   late final _homeCommands = HomeCommands(_core, _stored, _homeLocation);
@@ -585,318 +609,352 @@ class OmniEngine {
     }
   }
 
-  late final Map<String, CommandHandler> _commands = {
-    // What an agent may do, and the commands each level opens. Setting it
-    // is the user's: MCP refuses agent.access.set.
-    'agent.access': (_) async => {
-      'access': (await _agentAccess.read()).name,
-      'levels': {
-        for (final a in AgentAccess.values)
-          a.name: a == AgentAccess.read
-              ? 'read everything, try rules out, save automations that wait '
-                    'for you where they are high risk'
-              : 'also find, add, configure and organize things, places, '
-                    'rooms, tags and scenes, and save, enable, run and remove '
-                    'automations',
-      },
-      'readCommands': agentReadCommands.toList()..sort(),
-      'setupCommands': agentSetupCommands.toList()..sort(),
-      'userOnly': agentUserOnly,
-    },
-    'agent.access.set': (args) async {
-      final access = AgentAccess.parse(args['access']);
-      if (access == null) {
-        throw ApiError(
-          'invalid',
-          'access must be ${AgentAccess.values.map((a) => a.name).join(' or ')}',
-        );
-      }
-      await _agentAccess.write(access);
-      _core.emit({'event': 'agent.accessChanged', 'access': access.name});
-      return {'access': access.name};
-    },
-    // One command an agent sends for any other, under its access level:
-    // refused with needs_user and the reason, or run with the arguments an
-    // agent never chooses (untrusted saves, no pairing prompts).
-    'agent.call': (args) async {
-      final command = stringArg(args, 'command');
-      final inner = args['args'] == null
-          ? const <String, Object?>{}
-          : objectArg(args, 'args');
-      if (command.startsWith('agent.') &&
-          command != 'agent.access' &&
-          command != 'agent.describe') {
-        throw ApiError(
-          'needs_user',
-          '$command cannot be called through agent.call',
-        );
-      }
-      final level = await _agentAccess.read();
-      final why = agentRefusal(
-        command,
-        inner,
-        level,
-        onPhone: await _namesAndroidPhone(command, inner),
-      );
-      if (why != null) throw ApiError('needs_user', why);
-      if (command == 'device.invoke') await _refuseHighRiskInvoke(inner);
-      // The engine's state decides these: a high-risk automation runs only
-      // when the user starts it, and the globals it reads are not an agent's
-      // to set.
-      if (command == 'automation.run' ||
-          command == 'scene.run' ||
-          command == 'var.set' ||
-          command == 'var.remove' ||
-          command == 'device.discover') {
-        final risk = await _stored.riskSummary();
-        if ((command == 'automation.run' || command == 'scene.run') &&
-            risk.flows.contains(inner['id'])) {
-          throw ApiError(
-            'needs_user',
-            '${inner['id']} is high risk (it runs commands on a device), so '
-                'only you can run it',
-          );
-        }
-        if (command.startsWith('var.') &&
-            risk.globals.contains(inner['name'])) {
-          throw ApiError(
-            'needs_user',
-            '${inner['name']} is read by a high-risk automation, so only you '
-                'can change it',
-          );
-        }
-        final driver = _core.registry['${inner['driver']}'];
-        if (command == 'device.discover' &&
-            driver?.transport.type == TransportType.serial) {
-          throw ApiError(
-            'needs_user',
-            'finding a USB device opens its port, which resets the board',
-          );
-        }
-      }
-      final result = await handle(command, agentArgs(command, inner));
-      if (result['ok'] != true) {
-        final error = result['error'] as Map;
-        // The issues carry the paths an agent fixes, so they go back too.
-        throw ApiError(
-          '${error['type']}',
-          '${error['message']}',
-          issues: [
-            for (final i in (error['issues'] as List? ?? const []))
-              if (i is Map) ValidationIssue('${i['path']}', '${i['message']}'),
-          ],
-        );
-      }
-      // At read, what the phone says about where its person has been and
-      // what they do stays out of the reply.
-      return Map<String, Object?>.from(
-        agentReadView({...result}..remove('ok'), level) as Map,
-      );
-    },
-    // Everything an agent needs to plan a change, in one reply.
-    'agent.describe': (args) async {
-      // Given a house, everything as that house sees it.
-      final view = {'house': ?args['house']};
-      Future<Object?> read(String command, [String? key]) async {
-        final r = await handle(command, view);
-        if (r['ok'] != true) return {'error': r['error']};
-        return key == null ? ({...r}..remove('ok')) : r[key];
-      }
+  /// Recently removed for every kind: it takes over each remove command
+  /// below so what it removes can be put back.
+  late final _removed = RemovedThings(
+    _core,
+    handle,
+    RemovedParts(
+      zones: _things.listZones,
+      webhook: _webhooks.storedJson,
+      putBackWebhook: _webhooks.putBack,
+      hasBroker: (id) => _mqtt.ids.contains(id),
+      keepBroker: _mqtt.keepRemoved,
+      putBackBroker: _mqtt.putBack,
+      forgetBroker: _mqtt.forgetRemoved,
+      template: _share.templates.storedJson,
+      putBackTemplate: _share.templates.putBack,
+    ),
+  );
 
-      final automations = await handle('automation.list', view);
-      return {
-        'engine': await read('engine.status'),
-        'agentAccess': await read('agent.access'),
-        'things': await read('device.list', 'devices'),
-        'houses': await read('house.list', 'houses'),
-        'rooms': await read('room.list', 'rooms'),
-        'places': await read('zone.list'),
-        'tags': await read('tag.list'),
-        'scenes': await read('scene.list'),
-        'variables': await read('var.list'),
-        // Whether sun rules can be saved, without saying where home is.
-        'homeLocationSet':
-            houseLocation(
-              _core,
-              _core.houses.resolve(args['house']) ?? _core.houses.defaultId,
-            ) !=
-            null,
-        'automations': [
-          for (final a in (automations['automations'] as List? ?? const []))
-            if (a is Map)
-              {
-                ...a,
-                'spec': (await handle('automation.get', {
-                  'id': a['id'],
-                }))['spec'],
-              },
-        ],
-        'templates': await read('automation.templates', 'templates'),
-        'drivers': [
-          for (final d
-              in (await handle('driver.list', const {}))['drivers'] as List? ??
-                  const [])
-            if (d is Map)
-              {
-                for (final k in [
-                  'id',
-                  'name',
-                  'category',
-                  'transport',
-                  'discovery',
-                  'pairing',
-                  'settings',
-                  'secrets',
-                  'capabilities',
-                ])
-                  if (d[k] != null) k: d[k],
-              },
-        ],
-      };
-    },
-    'engine.status': (_) async => {
-      'version': omnidenEngineVersion,
-      'startedAt': _openedAt.toUtc().toIso8601String(),
-      'uptimeSeconds': DateTime.now().difference(_openedAt).inSeconds,
-      'hubRunning': _hub.running,
-      'flows': flows.loadedFlows.toList(),
-      'loadIssues': loadIssues,
-      ..._house.backups.statusJson(),
-    },
-    'hub.start': (args) async {
-      // The long names match startHub's parameters.
-      await startHub(
-        wizListenPort:
-            optIntArg(args, 'wizPort') ??
-            optIntArg(args, 'wizListenPort') ??
-            38900,
-        boardHelloPort:
-            optIntArg(args, 'helloPort') ??
-            optIntArg(args, 'boardHelloPort') ??
-            38951,
-      );
-      return {'running': true, 'flows': flows.loadedFlows.toList()};
-    },
-    'hub.clients': _hub.clientList,
-    'hub.discover': _hub.discover,
-    'hub.stop': (_) async {
-      await stopHub();
-      return {'running': false};
-    },
-    'driver.list': _deviceCommands.driverList,
-    'driver.validate': _deviceCommands.driverValidate,
-    'driver.register': _deviceCommands.driverRegister,
-    'driver.approve': _deviceCommands.driverApprove,
-    'device.add': _deviceCommands.add,
-    'board.provision': _boardCommands.provision,
-    'board.describe': _boardCommands.describe,
-    'board.pins': _boardCommands.pins,
-    'board.setup': _boardCommands.setup,
-    'board.flash': _flashCommands.flash,
-    'board.erase': _flashCommands.erase,
-    'board.ports': _flashCommands.ports,
-    'serial.ports': _serialCommands.ports,
-    'serial.open': _serialCommands.open,
-    'serial.write': _serialCommands.write,
-    'serial.set': _serialCommands.set,
-    'serial.close': _serialCommands.close,
-    'serial.send': _serialCommands.send,
-    'board.periph': _boardCommands.periph,
-    'board.scan': _boardCommands.scan,
-    'board.sensor': _boardCommands.sensor,
-    'board.learn': _boardCommands.learn,
-    'board.button': _boardCommands.button,
-    'board.sleep': _boardCommands.sleep,
-    'board.wake': _boardCommands.wake,
-    'board.update': _boardCommands.update,
-    ..._automationCommands.commands,
-    ..._share.commands,
-    'thing.add': _addCommands.add,
-    'wiz.import': _wizImport.run,
-    'thing.next': _deviceCommands.next,
-    'thing.configure': _deviceCommands.configure,
-    'link.create': _linkCommands.create,
-    'link.options': _linkCommands.options,
-    'link.list': _linkCommands.list,
-    'link.remove': _linkCommands.remove,
-    'flow.validate': _flowCommands.validate,
-    'flow.save': _flowCommands.save,
-    'flow.approve': _flowCommands.approve,
-    'flow.list': _flowCommands.list,
-    'flow.get': _flowCommands.get,
-    'flow.remove': _flowCommands.remove,
-    'flow.enable': _flowCommands.enable,
-    'flow.run': _flowCommands.run,
-    'flow.dryRun': _flowCommands.dryRun,
-    'flow.log': _flowCommands.log,
-    'command.interpret': _flowCommands.interpret,
-    'var.list': _stateCommands.varList,
-    'var.set': _stateCommands.varSet,
-    'var.remove': _stateCommands.varRemove,
-    'zone.save': _stateCommands.zoneSave,
-    'zone.list': _stateCommands.zoneList,
-    'zone.remove': _stateCommands.zoneRemove,
-    'sensor.ble': _stateCommands.phoneBle,
-    'sensor.wifi': _stateCommands.phoneWifi,
-    'phone.wifi': _stateCommands.phoneWifi,
-    'phone.ble': _stateCommands.phoneBle,
-    'phone.battery': _stateCommands.phoneBattery,
-    'phone.geofence': _stateCommands.phoneGeofence,
-    'phone.location': _stateCommands.phoneLocation,
-    'phone.app': _stateCommands.phoneApp,
-    'phone.notification': _stateCommands.phoneNotification,
-    'phone.bluetooth': _stateCommands.phoneBluetooth,
-    'phone.screen': _stateCommands.phoneScreen,
-    'phone.dnd': _stateCommands.phoneDnd,
-    ..._phone.commands,
-    ..._tagCommands.commands,
-    'device.discover': _deviceCommands.discover,
-    'device.list': _deviceCommands.list,
-    'device.get': _deviceCommands.get,
-    'device.remove': (args) async {
-      final removed = await _deviceCommands.remove(args);
-      await _smartHome.forget(stringArg(args, 'id'));
-      return removed;
-    },
-    'device.invoke': _deviceCommands.invoke,
-    'device.refresh': _deviceCommands.refresh,
-    'device.pair': _pairingCommands.pair,
-    'device.hostkey': _hostKeyCommands.hostKey,
-    'device.history': _core.history.history,
-    'device.history.series': (args) => historySeries(_core, args),
-    ...LogbookCommands(_core).commands,
-    ..._organizeCommands.commands,
-    ..._core.houses.commands,
-    ..._house.commands,
-    'presence.set': _stateCommands.presenceSet,
-    ..._homeCommands.commands,
-    ...HomeStatsCommands(_core).commands,
-    ...SuggestionCommands(_core, _automationCommands).commands,
-    ...RuleParseCommands(_core, _automationCommands).commands,
-    ...RuleWordsCommands(_automationCommands).commands,
-    ...DeviceMoveCommands(_core, handle).commands,
-    ...AutomationDiagramCommands(_core, _automationCommands).commands,
-    ..._smartHome.commands,
-    ..._mqtt.commands,
-    ..._webhooks.commands,
-    ..._net.commands,
-    ..._updates.commands,
-    ..._backupCommands.commands,
-    'secret.set': _deviceCommands.secretSet,
-    'web.secret.set': _deviceCommands.webSecretSet,
-    ..._tvCommands.commands,
-    ..._pointer.commands,
-    ..._tvMedia.commands,
-    ...AndroidPairCommands(_core).commands,
-    // Last: it keeps a version on every save, so it takes over the save
-    // commands above and passes each one on.
-    ...RulesCoreCommands(
-      _core,
-      _automationCommands,
-      _flowCommands,
-      _linkCommands,
-    ).commands,
-  };
+  late final Map<String, CommandHandler> _commands = _extras.wrap(
+    _removed.wrap({
+      // What an agent may do, and the commands each level opens. Setting it
+      // is the user's: MCP refuses agent.access.set.
+      'agent.access': (_) async => {
+        'access': (await _agentAccess.read()).name,
+        'levels': {
+          for (final a in AgentAccess.values)
+            a.name: a == AgentAccess.read
+                ? 'read everything, try rules out, save automations that wait '
+                      'for you where they are high risk'
+                : 'also find, add, configure and organize things, places, '
+                      'rooms, tags and scenes, and save, enable, run and remove '
+                      'automations',
+        },
+        'readCommands': agentReadCommands.toList()..sort(),
+        'setupCommands': agentSetupCommands.toList()..sort(),
+        'userOnly': agentUserOnly,
+      },
+      'agent.access.set': (args) async {
+        final access = AgentAccess.parse(args['access']);
+        if (access == null) {
+          throw ApiError(
+            'invalid',
+            'access must be ${AgentAccess.values.map((a) => a.name).join(' or ')}',
+          );
+        }
+        await _agentAccess.write(access);
+        _core.emit({'event': 'agent.accessChanged', 'access': access.name});
+        return {'access': access.name};
+      },
+      // One command an agent sends for any other, under its access level:
+      // refused with needs_user and the reason, or run with the arguments an
+      // agent never chooses (untrusted saves, no pairing prompts).
+      'agent.call': (args) async {
+        final command = stringArg(args, 'command');
+        final inner = args['args'] == null
+            ? const <String, Object?>{}
+            : objectArg(args, 'args');
+        if (command.startsWith('agent.') &&
+            command != 'agent.access' &&
+            command != 'agent.describe') {
+          throw ApiError(
+            'needs_user',
+            '$command cannot be called through agent.call',
+          );
+        }
+        final level = await _agentAccess.read();
+        final why = agentRefusal(
+          command,
+          inner,
+          level,
+          onPhone: await _namesAndroidPhone(command, inner),
+        );
+        if (why != null) throw ApiError('needs_user', why);
+        if (command == 'device.invoke') await _refuseHighRiskInvoke(inner);
+        // The engine's state decides these: a high-risk automation runs only
+        // when the user starts it, and the globals it reads are not an agent's
+        // to set.
+        if (command == 'automation.run' ||
+            command == 'scene.run' ||
+            command == 'var.set' ||
+            command == 'var.remove' ||
+            command == 'device.discover') {
+          final risk = await _stored.riskSummary();
+          if ((command == 'automation.run' || command == 'scene.run') &&
+              risk.flows.contains(inner['id'])) {
+            throw ApiError(
+              'needs_user',
+              '${inner['id']} is high risk (it runs commands on a device), so '
+                  'only you can run it',
+            );
+          }
+          if (command.startsWith('var.') &&
+              risk.globals.contains(inner['name'])) {
+            throw ApiError(
+              'needs_user',
+              '${inner['name']} is read by a high-risk automation, so only you '
+                  'can change it',
+            );
+          }
+          final driver = _core.registry['${inner['driver']}'];
+          if (command == 'device.discover' &&
+              driver?.transport.type == TransportType.serial) {
+            throw ApiError(
+              'needs_user',
+              'finding a USB device opens its port, which resets the board',
+            );
+          }
+        }
+        final result = await handle(command, agentArgs(command, inner));
+        if (result['ok'] != true) {
+          final error = result['error'] as Map;
+          // The issues carry the paths an agent fixes, so they go back too.
+          throw ApiError(
+            '${error['type']}',
+            '${error['message']}',
+            issues: [
+              for (final i in (error['issues'] as List? ?? const []))
+                if (i is Map)
+                  ValidationIssue('${i['path']}', '${i['message']}'),
+            ],
+          );
+        }
+        // At read, what the phone says about where its person has been and
+        // what they do stays out of the reply.
+        return Map<String, Object?>.from(
+          agentReadView({...result}..remove('ok'), level) as Map,
+        );
+      },
+      // Everything an agent needs to plan a change, in one reply.
+      'agent.describe': (args) async {
+        // Given a house, everything as that house sees it.
+        final view = {'house': ?args['house']};
+        Future<Object?> read(String command, [String? key]) async {
+          final r = await handle(command, view);
+          if (r['ok'] != true) return {'error': r['error']};
+          return key == null ? ({...r}..remove('ok')) : r[key];
+        }
+
+        final automations = await handle('automation.list', view);
+        return {
+          'engine': await read('engine.status'),
+          'agentAccess': await read('agent.access'),
+          'things': await read('device.list', 'devices'),
+          'houses': await read('house.list', 'houses'),
+          'rooms': await read('room.list', 'rooms'),
+          'places': await read('zone.list'),
+          'tags': await read('tag.list'),
+          'scenes': await read('scene.list'),
+          'variables': await read('var.list'),
+          // Whether sun rules can be saved, without saying where home is.
+          'homeLocationSet':
+              houseLocation(
+                _core,
+                _core.houses.resolve(args['house']) ?? _core.houses.defaultId,
+              ) !=
+              null,
+          'automations': [
+            for (final a in (automations['automations'] as List? ?? const []))
+              if (a is Map)
+                {
+                  ...a,
+                  'spec': (await handle('automation.get', {
+                    'id': a['id'],
+                  }))['spec'],
+                },
+          ],
+          'templates': await read('automation.templates', 'templates'),
+          'drivers': [
+            for (final d
+                in (await handle('driver.list', const {}))['drivers']
+                        as List? ??
+                    const [])
+              if (d is Map)
+                {
+                  for (final k in [
+                    'id',
+                    'name',
+                    'category',
+                    'transport',
+                    'discovery',
+                    'pairing',
+                    'settings',
+                    'secrets',
+                    'capabilities',
+                  ])
+                    if (d[k] != null) k: d[k],
+                },
+          ],
+        };
+      },
+      'engine.status': (_) async => {
+        'version': omnidenEngineVersion,
+        'startedAt': _openedAt.toUtc().toIso8601String(),
+        'uptimeSeconds': DateTime.now().difference(_openedAt).inSeconds,
+        'hubRunning': _hub.running,
+        'flows': flows.loadedFlows.toList(),
+        'loadIssues': loadIssues,
+        ..._house.backups.statusJson(),
+      },
+      'hub.start': (args) async {
+        // The long names match startHub's parameters.
+        await startHub(
+          wizListenPort:
+              optIntArg(args, 'wizPort') ??
+              optIntArg(args, 'wizListenPort') ??
+              38900,
+          boardHelloPort:
+              optIntArg(args, 'helloPort') ??
+              optIntArg(args, 'boardHelloPort') ??
+              38951,
+        );
+        return {'running': true, 'flows': flows.loadedFlows.toList()};
+      },
+      'hub.clients': _hub.clientList,
+      'hub.discover': _hub.discover,
+      'hub.stop': (_) async {
+        await stopHub();
+        return {'running': false};
+      },
+      'driver.list': _deviceCommands.driverList,
+      'driver.validate': _deviceCommands.driverValidate,
+      'driver.register': _deviceCommands.driverRegister,
+      'driver.approve': _deviceCommands.driverApprove,
+      'device.add': _deviceCommands.add,
+      'board.provision': _boardCommands.provision,
+      'board.describe': _boardCommands.describe,
+      'board.pins': _boardCommands.pins,
+      'board.setup': _boardCommands.setup,
+      'board.flash': _flashCommands.flash,
+      'board.erase': _flashCommands.erase,
+      'board.ports': _flashCommands.ports,
+      ..._learn.commands,
+      ..._sim.commands,
+      'serial.ports': _serialCommands.ports,
+      'serial.open': _serialCommands.open,
+      'serial.write': _serialCommands.write,
+      'serial.set': _serialCommands.set,
+      'serial.close': _serialCommands.close,
+      'serial.send': _serialCommands.send,
+      'board.periph': _boardCommands.periph,
+      'board.scan': _boardCommands.scan,
+      'board.sensor': _boardCommands.sensor,
+      'board.learn': _boardCommands.learn,
+      'board.button': _boardCommands.button,
+      'board.sleep': _boardCommands.sleep,
+      'board.wake': _boardCommands.wake,
+      'board.update': _boardCommands.update,
+      ..._automationCommands.commands,
+      ..._share.commands,
+      'thing.add': _addCommands.add,
+      'wiz.import': _wizImport.run,
+      'thing.next': _deviceCommands.next,
+      'thing.configure': _deviceCommands.configure,
+      'link.create': _linkCommands.create,
+      'link.options': _linkCommands.options,
+      'link.list': _linkCommands.list,
+      'link.remove': _linkCommands.remove,
+      'flow.validate': _flowCommands.validate,
+      'flow.save': _flowCommands.save,
+      'flow.approve': _flowCommands.approve,
+      'flow.list': _flowCommands.list,
+      'flow.get': _flowCommands.get,
+      'flow.remove': _flowCommands.remove,
+      'flow.enable': _flowCommands.enable,
+      'flow.run': _flowCommands.run,
+      'flow.dryRun': _flowCommands.dryRun,
+      'flow.log': _flowCommands.log,
+      'command.interpret': _flowCommands.interpret,
+      'var.list': _stateCommands.varList,
+      'var.set': _stateCommands.varSet,
+      'var.remove': _stateCommands.varRemove,
+      'zone.save': _stateCommands.zoneSave,
+      'zone.list': _stateCommands.zoneList,
+      'zone.remove': _stateCommands.zoneRemove,
+      'sensor.ble': _stateCommands.phoneBle,
+      'sensor.wifi': _stateCommands.phoneWifi,
+      'phone.wifi': _stateCommands.phoneWifi,
+      'phone.ble': _stateCommands.phoneBle,
+      'phone.battery': _stateCommands.phoneBattery,
+      'phone.geofence': _stateCommands.phoneGeofence,
+      'phone.location': _stateCommands.phoneLocation,
+      'phone.app': _stateCommands.phoneApp,
+      'phone.notification': _stateCommands.phoneNotification,
+      'phone.bluetooth': _stateCommands.phoneBluetooth,
+      'phone.screen': _stateCommands.phoneScreen,
+      'phone.dnd': _stateCommands.phoneDnd,
+      ..._phone.commands,
+      ..._tagCommands.commands,
+      'device.discover': _deviceCommands.discover,
+      'device.list': _deviceCommands.list,
+      'device.get': _deviceCommands.get,
+      'device.remove': (args) async {
+        final removed = await _deviceCommands.remove(args);
+        await _smartHome.forget(stringArg(args, 'id'));
+        return removed;
+      },
+      'device.invoke': _deviceCommands.invoke,
+      'device.refresh': _deviceCommands.refresh,
+      'device.pair': _pairingCommands.pair,
+      'device.hostkey': _hostKeyCommands.hostKey,
+      'device.history': _core.history.history,
+      'device.history.series': (args) => historySeries(_core, args),
+      ...LogbookCommands(_core).commands,
+      ..._organizeCommands.commands,
+      ..._core.houses.commands,
+      ..._house.commands,
+      'presence.set': _stateCommands.presenceSet,
+      ..._homeCommands.commands,
+      ..._homeView.commands,
+      ...HomeStatsCommands(_core).commands,
+      ...SuggestionCommands(_core, _automationCommands).commands,
+      ...RuleParseCommands(_core, _automationCommands).commands,
+      ...RuleWordsCommands(_automationCommands).commands,
+      ...DeviceMoveCommands(_core, handle).commands,
+      ...AutomationDiagramCommands(_core, _automationCommands).commands,
+      ..._smartHome.commands,
+      ..._mqtt.commands,
+      ..._webhooks.commands,
+      ..._net.commands,
+      ..._updates.commands,
+      ..._backupCommands.commands,
+      'secret.set': _deviceCommands.secretSet,
+      'web.secret.set': _deviceCommands.webSecretSet,
+      ..._tvCommands.commands,
+      ..._pointer.commands,
+      ..._tvMedia.commands,
+      'remote.adb': (args) => pairAdbRoute(
+        _core,
+        args,
+        relive: (d) {
+          if (!_hub.running) return;
+          _hub.stopLive(d.id);
+          _hub.startLive(d, provision: false);
+        },
+      ),
+      ...AndroidPairCommands(_core).commands,
+      // Last: it keeps a version on every save, so it takes over the save
+      // commands above and passes each one on.
+      ...RulesCoreCommands(
+        _core,
+        _automationCommands,
+        _flowCommands,
+        _linkCommands,
+      ).commands,
+    }),
+  );
 
   /// When this engine opened, for the uptime `engine.status` reports.
   final _openedAt = DateTime.now();
@@ -977,6 +1035,9 @@ class OmniEngine {
     'scene.remove',
     'scene.capture',
     'config.import',
+    'device.replace',
+    'automation.draft.save',
+    'automation.draft.remove',
   };
 
   /// Sent after any command that adds, removes, renames, moves or
@@ -992,12 +1053,21 @@ class OmniEngine {
     'thing.configure',
     'device.remove',
     'device.organize',
+    'favourite.order',
+    'favourite.suggestion.dismiss',
+    'home.layout.set',
     'device.move',
     'room.save',
     'room.remove',
     'room.order',
     'zone.save',
     'zone.remove',
+    'zone.area.remove',
+    'board.pin.remove',
+    // Putting back a room or a pin, and a device's own alert choice, which
+    // the device list carries.
+    'removed.restore',
+    'alerts.device',
     'weather.add',
     'board.setup',
     'board.provision',

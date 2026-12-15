@@ -192,6 +192,14 @@ class HouseHelpers {
     ...timers.commands,
     'alerts.get': (args) async => (await _alertsFor(args)).get(args),
     'alerts.set': (args) async => (await _alertsFor(args)).set(args),
+    // A device's own choice is kept by the house the device is in, which
+    // is the house that alerts on it.
+    'alerts.device': (args) async {
+      await _opening;
+      final id = args['id'];
+      return alertsOf(id is String ? _core.houses.thingHouses[id] : null)
+          .device(args);
+    },
     ..._rooms.commands,
     ..._scenes.commands,
     ...backups.commands,
@@ -210,7 +218,11 @@ class HouseHelpers {
     final alerts = alertsOf(house);
     return {
       ...modesOf(house).backupJson(),
-      'alerts': {'answering': alerts.offline, 'battery': alerts.battery},
+      'alerts': {
+        'answering': alerts.offline,
+        'battery': alerts.battery,
+        'devices': alerts.deviceChoices,
+      },
       'security': securityOf(house).backupJson(),
     };
   }
@@ -232,6 +244,7 @@ class HouseHelpers {
         if (saved['answering'] is bool) 'offline': saved['answering'],
         if (saved['battery'] is bool) 'battery': saved['battery'],
       });
+      await alertsOf(house).restoreDevices(saved['devices']);
     }
     await securityOf(house).restore(home['security']);
   }

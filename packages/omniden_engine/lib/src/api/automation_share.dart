@@ -836,6 +836,33 @@ class UserTemplates {
     await _save();
   }
 
+  /// The template [id] as the file keeps it, for Recently removed to put
+  /// back. Null when there is none.
+  Map<String, Object?>? storedJson(String id) => switch (_templates[id]) {
+    final t? => {...t.toJson(), if (_imported.contains(id)) 'imported': true},
+    null => null,
+  };
+
+  /// Puts back a template [storedJson] gave, under its old id.
+  Future<void> putBack(Map<String, Object?> stored) async {
+    final id = stored['id'];
+    if (id is! String) throw ApiError('invalid', 'the template has no id');
+    final parsed = parseUserTemplate(stored);
+    await put(
+      RuleTemplate(
+        id: id,
+        name: parsed.name,
+        description: parsed.description,
+        placeholders: parsed.placeholders,
+        spec: parsed.spec,
+        category: userTemplateCategory,
+        icon: parsed.icon,
+        color: parsed.color,
+      ),
+      imported: stored['imported'] == true,
+    );
+  }
+
   Future<bool> remove(String id) async {
     if (_templates.remove(id) == null) return false;
     _imported.remove(id);

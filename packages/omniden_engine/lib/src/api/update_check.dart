@@ -185,23 +185,28 @@ Future<Map<String, Object?>?> fetchLatestRelease() async {
         'unavailable',
         response.statusCode == HttpStatus.forbidden ||
                 response.statusCode == HttpStatus.tooManyRequests
-            ? 'GitHub is limiting checks right now. Try again in an hour'
-            : 'GitHub answered ${response.statusCode}. Try again later',
+            ? 'The release site is limiting checks right now. Try again in '
+                  'an hour'
+            : 'The release site answered ${response.statusCode}. Try again '
+                  'later',
       );
     }
     final json = jsonDecode(text);
     if (json is! Map) {
-      throw ApiError('unavailable', 'GitHub sent something odd');
+      throw ApiError('unavailable', 'The release site sent something odd');
     }
     return Map<String, Object?>.from(json);
   } on SocketException {
     throw ApiError('unreachable', 'No internet connection');
   } on TimeoutException {
-    throw ApiError('timeout', 'GitHub did not answer in time');
+    throw ApiError('timeout', 'The release site did not answer in time');
   } on HandshakeException {
-    throw ApiError('unreachable', 'The secure connection to GitHub failed');
+    throw ApiError(
+      'unreachable',
+      'The secure connection to the release site failed',
+    );
   } on FormatException {
-    throw ApiError('unavailable', 'GitHub sent something odd');
+    throw ApiError('unavailable', 'The release site sent something odd');
   } finally {
     client.close(force: true);
   }

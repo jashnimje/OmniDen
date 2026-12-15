@@ -811,16 +811,16 @@ void main() {
     expect(badErr, contains('Could not find a subcommand named "nope"'));
   });
 
-  test('hub.discover lists Macs offering Remote Login', () async {
-    const instance = 'Mac mini._ssh._tcp.local';
+  test('hub.discover lists computers offering SSH', () async {
+    const instance = 'Den computer._ssh._tcp.local';
     final engine = await OmniEngine.open(
       home: home,
       secrets: secrets,
       mdns: MdnsDiscovery(
         client: () => FakeMdns([
           ptr('_ssh._tcp', instance),
-          srv(instance, 'mac-mini.local', 22),
-          a('mac-mini.local', '192.168.1.30'),
+          srv(instance, 'den.local', 22),
+          a('den.local', '192.168.1.30'),
         ]),
       ),
     );
@@ -828,7 +828,7 @@ void main() {
       final r = await engine.handle('hub.discover', {'windowMs': 300});
       expect(r['ok'], isTrue, reason: '$r');
       expect(r['hosts'], [
-        {'name': 'Mac mini', 'host': '192.168.1.30', 'port': 22},
+        {'name': 'Den computer', 'host': '192.168.1.30', 'port': 22},
       ]);
       final bad = await engine.handle('hub.discover', {'windowMs': 1});
       expect((bad['error'] as Map)['type'], 'invalid');

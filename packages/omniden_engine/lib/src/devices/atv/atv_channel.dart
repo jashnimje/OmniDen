@@ -9,6 +9,7 @@ import '../adb/tv_keys.dart';
 import '../adb/wake_on_lan.dart';
 import '../channels.dart';
 import '../device.dart';
+import '../tv/tv_socket.dart' show TvCertificateMismatchException;
 import 'atv_identity.dart';
 import 'atv_link.dart';
 import 'atv_names.dart';
@@ -67,10 +68,28 @@ class AtvRemoteChannel implements DriverChannel {
   final _connecting = <String, Future<AtvRemote>>{};
   final _pairings = <String, ({AtvPairing pairing, Timer expiry})>{};
   final _pushes = StreamController<AtvPush>.broadcast();
+  final _refused = <String>{};
+  final _trust = StreamController<String>.broadcast();
   var _closed = false;
 
   /// State the remote service reported, keyed by device.
   Stream<AtvPush> get pushes => _pushes.stream;
+
+  /// The id of a TV that started or stopped refusing this engine, so the
+  /// device lists can read whether it is paired again.
+  Stream<String> get trustChanged => _trust.stream;
+
+  /// Whether [deviceId] answered on its remote port but no longer trusts
+  /// this engine, or presented another identity than the one pinned. Its
+  /// pairing is lost: the TV is there, and pairing again is the way back.
+  bool refused(String deviceId) => _refused.contains(deviceId);
+
+  void _setRefused(String deviceId, bool refused) {
+    final changed = refused
+        ? _refused.add(deviceId)
+        : _refused.remove(deviceId);
+    if (changed && !_trust.isClosed) _trust.add(deviceId);
+  }
 
   Future<AtvIdentity> identity() => _identity ??=
       (_identityLoader ?? () => loadOrCreateAtvIdentity(_secrets))();
@@ -149,6 +168,7 @@ class AtvRemoteChannel implements DriverChannel {
       rethrow;
     }
     _dropPairing(device.id);
+    _setRefused(device.id, false);
     forget(device.id);
     await _secrets.write(
       deviceSecretKey(device.id, pinSecretFor(manifest)),
@@ -207,12 +227,17 @@ class AtvRemoteChannel implements DriverChannel {
       );
     } on AtvHandshakeException {
       // The TV ends the handshake for a client it no longer trusts (its
-      // remote service data was cleared, or it was reset).
-      throw CommandFailedException(
-        '${device.name.isEmpty ? device.id : device.name} no longer trusts '
-        'Omni Den. Pair it again with the code the TV shows',
-      );
+      // remote service data was cleared, or it was reset). It answered, so
+      // it is on: what it needs is pairing again.
+      _setRefused(device.id, true);
+      throw AtvPairingLostException(device.id, name: device.name);
+    } on TvCertificateMismatchException {
+      // Something with another identity answers there, as a TV that was
+      // reset does. Pairing again pins whatever shows the code.
+      _setRefused(device.id, true);
+      rethrow;
     }
+    _setRefused(device.id, false);
     if (_closed) {
       remote.close();
       _checkOpen();
@@ -311,6 +336,7 @@ class AtvRemoteChannel implements DriverChannel {
   void forget(String deviceId) {
     _drop(deviceId);
     _dropPairing(deviceId);
+    _refused.remove(deviceId);
   }
 
   void _drop(String deviceId) => _remotes.remove(deviceId)?.close();
@@ -327,7 +353,22 @@ class AtvRemoteChannel implements DriverChannel {
       forget(id);
     }
     await _pushes.close();
+    await _trust.close();
   }
+}
+
+/// The TV answered on its remote port but ended the handshake: it no
+/// longer trusts this engine, so the user pairs it again.
+class AtvPairingLostException extends PairingRequiredException {
+  AtvPairingLostException(super.deviceId, {super.name})
+    : _name = name == null || name.isEmpty ? deviceId : name;
+
+  final String _name;
+
+  @override
+  String get message =>
+      '$_name no longer trusts Omni Den. Pair it again with the code the TV '
+      'shows';
 }
 
 /// The key code for a catalog key name or a number 0 to 999.

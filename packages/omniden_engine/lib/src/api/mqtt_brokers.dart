@@ -634,6 +634,44 @@ class MqttBrokers {
   }
 
   /// What a backup keeps: the brokers, never their passwords.
+  /// Where a removed broker's password waits in the secret store until it
+  /// is put back or its 30 days are over.
+  static String removedSecretKey(String id) =>
+      'removed/${mqttBrokerSecretKey(id)}';
+
+  /// The broker [id] as it is stored, with `isDefault`, its password copied
+  /// aside under [removedSecretKey] so a removal can be undone. Null when
+  /// there is none.
+  Future<Map<String, Object?>?> keepRemoved(String id) async {
+    final broker = _brokers[id];
+    if (broker == null) return null;
+    final secret = await _core.secrets.read(mqttBrokerSecretKey(id));
+    if (secret != null) {
+      await _core.secrets.write(removedSecretKey(id), secret);
+    }
+    return {...broker.toJson(), 'isDefault': id == _default};
+  }
+
+  /// Puts back a broker [keepRemoved] kept, with its password.
+  Future<void> putBack(Map<String, Object?> stored) async {
+    final broker = MqttBroker.parse(stored);
+    _brokers[broker.id] = broker;
+    final aside = removedSecretKey(broker.id);
+    if (await _core.secrets.read(aside) case final secret?) {
+      await _core.secrets.write(mqttBrokerSecretKey(broker.id), secret);
+      await _core.secrets.delete(aside);
+    }
+    if (stored['isDefault'] == true || _default == null) _default = broker.id;
+    _core.flows.defaultMqttBroker = _default;
+    await _save();
+    await sync();
+    _changed();
+  }
+
+  /// Drops the password a removed broker kept aside.
+  Future<void> forgetRemoved(String id) =>
+      _core.secrets.delete(removedSecretKey(id));
+
   Map<String, Object?> backupJson() => {
     'brokers': [for (final b in _brokers.values) b.toJson()],
     'default': ?_default,

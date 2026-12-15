@@ -55,7 +55,8 @@ abstract interface class FlowHost {
 
 /// Runs enabled flows: turns engine events and timers into trigger firings,
 /// and gives each FlowRunner its effects.
-class FlowEngine implements FlowEffects, PeopleSource, HomeSource {
+class FlowEngine
+    implements FlowEffects, PeopleSource, HomeSource, StateSinceSource {
   FlowEngine(
     this._host, {
     this._clock = const SystemFlowClock(),
@@ -97,6 +98,11 @@ class FlowEngine implements FlowEffects, PeopleSource, HomeSource {
 
   @override
   final Map<String, Map<String, Object?>> deviceStates = {};
+
+  @override
+  final Map<String, Map<String, DateTime>> stateSince = {};
+
+  static bool _sameValue(Object? a, Object? b) => compareValues(a, '==', b);
 
   @override
   Stream<Map<String, Object?>> get events => _host.events;
@@ -642,6 +648,13 @@ class FlowEngine implements FlowEffects, PeopleSource, HomeSource {
         final state = Map<String, Object?>.from(device['state'] as Map);
         final before = deviceStates[id] ?? const {};
         deviceStates[id] = state;
+        final since = stateSince.putIfAbsent(id, () => {});
+        final at = _clock.now();
+        for (final key in {...before.keys, ...state.keys}) {
+          if (!since.containsKey(key) || !_sameValue(before[key], state[key])) {
+            since[key] = at;
+          }
+        }
         for (final (r, n) in _triggers('on')) {
           final c = n.config;
           if (c['thing'] != id || c['event'] == true) continue;

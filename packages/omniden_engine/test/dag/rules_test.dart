@@ -751,7 +751,7 @@ void main() {
 
   group('web request step', () {
     Map<String, Object?> rule(Map<String, Object?> http) => {
-      'name': 'Tell the Mac',
+      'name': 'Tell the computer',
       'when': ['manual'],
       'then': [
         {

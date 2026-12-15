@@ -391,7 +391,7 @@ void main() {
       'spec': {
         'name': 'Wake the mac',
         'when': ['manual'],
-        'then': ['mac_mini.display_wake'],
+        'then': ['den_computer.display_wake'],
       },
     });
     expect((risky['approved'], risky['highRisk']), (false, true));

@@ -49,7 +49,7 @@ void _tools({required bool viaHub}) {
       'room': 'Study',
     });
     await engine.handle('device.add', {
-      'id': 'mac_mini',
+      'id': 'den_computer',
       'driver': 'macos_host',
       // TEST-NET: a broken guard fails to connect instead of running here.
       'host': '192.0.2.1',
@@ -138,7 +138,11 @@ void _tools({required bool viaHub}) {
   test('a high-risk capability is refused even at setup', () async {
     final r = await engine.handle('agent.call', {
       'command': 'device.invoke',
-      'args': {'id': 'mac_mini', 'capability': 'display_sleep', 'params': {}},
+      'args': {
+        'id': 'den_computer',
+        'capability': 'display_sleep',
+        'params': {},
+      },
     });
     expect((r['error'] as Map)['type'], 'needs_user');
   });
@@ -149,7 +153,7 @@ void _tools({required bool viaHub}) {
       await engine.devices.mergeState('desk_lamp', {'dimming': 40});
       final result = await call('link_devices', {
         'from': 'desk_lamp.dimming',
-        'to': 'mac_mini.volume',
+        'to': 'den_computer.volume',
         'mode': 'threshold',
         'above': 50,
         'set': 30,
@@ -207,7 +211,7 @@ void _tools({required bool viaHub}) {
     final risky = body(
       await call('save_scene', {
         'name': 'Loud',
-        'actions': ['mac_mini.volume=90'],
+        'actions': ['den_computer.volume=90'],
       }),
     );
     expect((risky['highRisk'], risky['approved']), (true, false));
@@ -323,7 +327,9 @@ void _tools({required bool viaHub}) {
       [for (final m in found['manual'] as List) (m as Map)['driver']],
       ['nfc_tag'],
     );
-    final next = body(await call('next_setup_step', {'deviceId': 'mac_mini'}));
+    final next = body(
+      await call('next_setup_step', {'deviceId': 'den_computer'}),
+    );
     expect((next['next'] as Map)['step'], 'configure');
     expect(
       [
@@ -431,7 +437,10 @@ void _tools({required bool viaHub}) {
           {
             'id': 'w',
             'type': 'device_capability',
-            'config': {'deviceId': 'mac_mini', 'capabilityId': 'display_wake'},
+            'config': {
+              'deviceId': 'den_computer',
+              'capabilityId': 'display_wake',
+            },
           },
         ],
         'edges': [
@@ -450,7 +459,7 @@ void _tools({required bool viaHub}) {
 
   test('an agent cannot run a host-command device directly', () async {
     final result = await call('invoke_device_capability', {
-      'deviceId': 'mac_mini',
+      'deviceId': 'den_computer',
       'capabilityId': 'display_wake',
     });
     expect(result.isError, isTrue);
@@ -504,10 +513,10 @@ void _tools({required bool viaHub}) {
 
   test('pairing and host keys stay with the user', () async {
     for (final (tool, command) in [
-      ('pair_device', 'omni secret set mac_mini sshPrivateKey'),
-      ('trust_ssh_host_key', 'omni device hostkey mac_mini'),
+      ('pair_device', 'omni secret set den_computer sshPrivateKey'),
+      ('trust_ssh_host_key', 'omni device hostkey den_computer'),
     ]) {
-      final result = await call(tool, {'deviceId': 'mac_mini'});
+      final result = await call(tool, {'deviceId': 'den_computer'});
       expect(result.isError, isTrue, reason: tool);
       final error = body(result)['error'] as Map;
       expect(error['type'], 'needs_user');

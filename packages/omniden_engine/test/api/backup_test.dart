@@ -77,7 +77,7 @@ void main() {
     });
     await ok(a, 'device.add', {
       'id': 'mac',
-      'name': 'Mac',
+      'name': 'Computer',
       'driver': 'test_host',
       'host': 'local',
     });

@@ -50,8 +50,18 @@ class LogbookCommands {
     if (skip < 0 || skip > 1000) {
       throw ApiError('invalid', 'skip must be 0 to 1000');
     }
-    final since = optDateArg(args, 'since');
-    final before = optDateArg(args, 'before');
+    var since = optDateArg(args, 'since');
+    var before = optDateArg(args, 'before');
+    // One day, as YYYY-MM-DD in local time: from its midnight to the next.
+    if (optStringArg(args, 'day') case final String day) {
+      final start = DateTime.tryParse(day);
+      if (start == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)) {
+        throw ApiError('invalid', 'day must be YYYY-MM-DD');
+      }
+      since = DateTime(start.year, start.month, start.day);
+      before = DateTime(start.year, start.month, start.day + 1);
+    }
+    final room = optStringArg(args, 'room');
     final device = optStringArg(args, 'device');
     final person = optStringArg(args, 'person');
     final automation = optStringArg(args, 'automation');
@@ -67,6 +77,17 @@ class LogbookCommands {
     }
     if (person != null && devices[person]?.driverId != personDriverId) {
       throw ApiError('not_found', 'no person $person');
+    }
+    // A room shows what its devices did, and no automation runs.
+    final inRoom = room == null
+        ? null
+        : {
+            for (final d in devices.values)
+              if (d.room == room) d.id,
+          };
+    if (room != null &&
+        !(await DriftRoomStore(_core.db).all()).any((r) => r.id == room)) {
+      throw ApiError('not_found', 'no room $room');
     }
     final flows = await DriftFlowStore(_core.db).all();
     final names = {
@@ -88,6 +109,9 @@ class LogbookCommands {
       for (var page = 0; page < _chunks; page++) {
         final rows = await _historyRows(id, since, before, page * _chunk);
         for (final r in rows) {
+          if (inRoom != null && !inRoom.contains(r.read<String>('device_id'))) {
+            continue;
+          }
           final e = _ofHistory(r, devices, names, places, kinds, house);
           if (e != null) entries.add(e);
         }
@@ -99,7 +123,10 @@ class LogbookCommands {
       }
     }
     var runsDone = true;
-    if (kinds.contains('automation') && device == null && person == null) {
+    if (kinds.contains('automation') &&
+        device == null &&
+        person == null &&
+        room == null) {
       final rows = await _runRows(automation, since, before, want);
       runsDone = rows.length < want;
       for (final r in rows) {

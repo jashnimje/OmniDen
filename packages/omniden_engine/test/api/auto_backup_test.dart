@@ -345,7 +345,7 @@ void main() {
       for (final kind in ['folder', 'device_folder', 'share']) {
         expect(
           phoneBackupTargetRefusal({'kind': kind, 'path': '/Users'}),
-          contains('on the Mac'),
+          contains('on the hub computer'),
         );
       }
     });

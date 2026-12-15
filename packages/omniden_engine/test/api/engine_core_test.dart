@@ -166,7 +166,7 @@ void main() {
   }
 
   Future<void> addExecDevice() => ok('device.add', {
-    'id': 'mac_mini',
+    'id': 'den_computer',
     'driver': 'macos_host',
     // TEST-NET: a broken guard fails to connect instead of running here.
     'host': '192.0.2.1',
@@ -177,7 +177,7 @@ void main() {
     [
       node('go', 'manual'),
       node('wake', 'device_capability', {
-        'deviceId': 'mac_mini',
+        'deviceId': 'den_computer',
         'capabilityId': 'display_wake',
       }),
     ],
@@ -567,7 +567,7 @@ void main() {
           node('go', 'manual'),
           node('mode', 'var_equals', {'name': r'$Mode', 'value': 'wake'}),
           node('wake', 'device_capability', {
-            'deviceId': 'mac_mini',
+            'deviceId': 'den_computer',
             'capabilityId': 'display_wake',
           }),
         ],

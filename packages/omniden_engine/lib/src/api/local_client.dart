@@ -35,6 +35,7 @@ const _longCommands = {
   'scene.run',
   'device.pair',
   'android.pair',
+  'remote.adb',
   'board.flash',
   'board.erase',
   'serial.send',
@@ -51,9 +52,16 @@ const _longCommands = {
   'tv.app.backup',
   'tv.record.stop',
   'config.import',
+  // Every lost device asked in turn, and a look on the network.
+  'device.findAll',
+  'thing.found',
+  'device.replace',
 };
 
 const _deviceCommands = {
+  'favourite.toggle',
+  'home.allOff',
+  'scene.undo',
   'device.invoke',
   'device.refresh',
   'room.invoke',

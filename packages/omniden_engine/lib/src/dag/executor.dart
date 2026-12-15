@@ -110,6 +110,12 @@ abstract interface class HomeSource {
   HomeLocation? homeOf(String flowId);
 }
 
+/// When each thing's state keys last changed, for a condition that must
+/// have held for a while.
+abstract interface class StateSinceSource {
+  Map<String, Map<String, DateTime>> get stateSince;
+}
+
 abstract interface class FlowEffects {
   /// Runs a capability for the flow [flowId].
   Future<Map<String, Object?>?> invokeDevice(
@@ -1189,6 +1195,10 @@ class FlowRunner {
         home: switch (_effects) {
           final HomeSource s => s.homeOf(flow.id),
           _ => null,
+        },
+        stateSince: switch (_effects) {
+          final StateSinceSource s => s.stateSince,
+          _ => const {},
         },
       );
 

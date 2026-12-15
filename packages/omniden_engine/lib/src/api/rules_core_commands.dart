@@ -9,6 +9,7 @@ import 'engine_core.dart';
 import 'flow_commands.dart';
 import 'houses.dart' show HouseKind;
 import 'link_commands.dart';
+import 'removed_things.dart' show RemovedThings;
 import 'versions.dart';
 import '../dag/people_triggers.dart' show personDriver;
 import '../dag/rules.dart' show sunConditionWords;
@@ -35,8 +36,9 @@ import '../storage/database.dart';
 /// Removing an automation keeps it, with its versions, in a recently
 /// removed list for 30 days:
 ///
-/// - `automation.remove {id}` (and `flow.remove`, `scene.remove`): the
-///   reply says until when it can be put back.
+/// - `automation.remove {id}` (and `flow.remove`, `scene.remove`,
+///   `link.remove`): the reply says until when it can be put back, and
+///   carries the `undo` that does.
 /// - `automation.removed`: what can be put back, newest first.
 /// - `automation.unremove {id}`: puts it back as it was, with its versions.
 ///   Turned on only when it was on and every thing it uses is still there.
@@ -63,6 +65,7 @@ class RulesCoreCommands {
     'automation.remove': keepingRemoved(_flowCommands.remove),
     'flow.remove': keepingRemoved(_flowCommands.remove),
     'scene.remove': keepingRemoved(_automations.removeScene),
+    'link.remove': keepingRemoved(_links.remove),
     'automation.enable': forgettingTurnedOff(_flowCommands.enable),
     'flow.enable': forgettingTurnedOff(_flowCommands.enable),
     'automation.skips': skips,
@@ -146,14 +149,19 @@ class RulesCoreCommands {
             .add(record, versions, now, house: house);
         await _versions.removeOf(id);
         await TurnedOffByRemoval(_core.db).forgetFlow(id);
-        final until = now.add(removedKeptFor);
         return {
           ...removed,
-          'restorable': true,
-          'keptUntil': until.toUtc().toIso8601String(),
-          'message':
-              'Removed. You can put it back from Recently removed for '
-              '${removedKeptFor.inDays} days.',
+          ...RemovedThings.undoReply(
+            switch (record.source) {
+              FlowRecord.scene => 'scene',
+              FlowRecord.link => 'link',
+              _ => 'automation',
+            },
+            id,
+            now.add(removedKeptFor),
+            command: 'automation.unremove',
+            args: {'id': id},
+          ),
         };
       });
 

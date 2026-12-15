@@ -191,17 +191,17 @@ void main() {
   });
 
   test('the socket_exec probe fails through a phone session and still works '
-      'from the Mac', () async {
+      'from the hub computer', () async {
     final marker = File('${home.path}/ran.txt');
     final hub = await phone('asha_phone');
     final register = await hub.handle('driver.register', {
       'manifest': _execDriver,
     });
     expect(errorOf(register)['type'], 'not_allowed');
-    expect('${errorOf(register)['message']}', contains('on the Mac'));
+    expect('${errorOf(register)['message']}', contains('on the hub computer'));
 
-    // The Mac registers it, and the phone still cannot add, change or
-    // key a thing that runs programs, nor put any thing on the Mac.
+    // The hub computer registers it, and the phone still cannot add, change or
+    // key a thing that runs programs, nor put any thing on the hub computer.
     expect(
       (await engine.handle('driver.register', {'manifest': _execDriver}))['ok'],
       isTrue,
@@ -258,7 +258,7 @@ void main() {
     }
     await hub.close();
 
-    // The Mac's own socket keeps full access.
+    // The hub computer's own socket keeps full access.
     final mac = (await LocalClient.connect(sock()))!;
     final markerDriver = {
       ..._execDriver,
@@ -407,7 +407,7 @@ void main() {
     await hub.close();
   });
 
-  test('a phone reaches what the app needs, and not the Mac', () {
+  test('a phone reaches what the app needs, and not the hub computer', () {
     for (final command in [
       'automation.removed',
       'automation.unremove',
@@ -587,7 +587,7 @@ void main() {
     });
   });
 
-  test('a phone may add a USB board but no other path on the Mac', () {
+  test('a phone may add a USB board but no other path on the hub computer', () {
     expect(phoneAddRefusal('omniden', '/dev/cu.usbserial-1'), isNull);
     expect(phoneAddRefusal('omniden', '192.168.1.20'), isNull);
     expect(phoneAddRefusal('serial', '/dev/ttyUSB0'), isNull);

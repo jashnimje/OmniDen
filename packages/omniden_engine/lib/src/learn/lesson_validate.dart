@@ -1,0 +1,211 @@
+/// Checks every lesson against its track, its circuit and the simulator:
+/// the sections, the circuit, the board, the check, the exercises and the
+/// quiz. `lessons/FORMAT.md` is the rule book.
+library;
+
+import 'package:omniden_sim/omniden_sim.dart';
+
+import 'lesson.dart';
+
+/// Kinds of part a check can read a current from.
+const _currentKinds = {'resistor', 'led', 'diode', 'motor'};
+
+/// Every problem with the lessons in [set], beyond what reading them found.
+/// [requireHex] also asks for the compiled program of every sketch and
+/// answer, as the shipped lessons have.
+List<LessonIssue> validateLessons(LessonSet set, {bool requireHex = true}) {
+  final out = [...set.issues];
+  final ids = <String>{};
+  for (final t in set.tracks) {
+    for (final b in t.boards) {
+      if (boardById(b) == null) {
+        out.add(LessonIssue('tracks.yaml', '${t.id}: no board called "$b".'));
+      }
+    }
+    for (final a in t.after) {
+      if (set.track(a) == null) {
+        out.add(LessonIssue('tracks.yaml', '${t.id}: no track called "$a".'));
+      }
+    }
+  }
+  for (final l in set.lessons) {
+    if (!ids.add(l.id)) {
+      out.add(LessonIssue(l.folder, 'Two lessons are ${l.id}.'));
+    }
+    out.addAll(validateLesson(l, set, requireHex: requireHex));
+  }
+  return out;
+}
+
+/// Every problem with lesson [l].
+List<LessonIssue> validateLesson(
+  Lesson l,
+  LessonSet set, {
+  bool requireHex = true,
+}) {
+  final out = <LessonIssue>[];
+  void issue(String where, String message) =>
+      out.add(LessonIssue('${l.folder}/$where', message));
+
+  final track = set.track(l.track);
+  if (track == null) {
+    issue('lesson.md', 'The track ${l.track} is not in tracks.yaml.');
+  } else if (!track.boards.contains(l.board)) {
+    issue(
+      'lesson.md',
+      'The board is ${l.board}, but the ${track.title} track is for '
+          '${track.boards.join(' and ')}.',
+    );
+  }
+  for (final kind in l.needs) {
+    if (partKindById.containsKey(kind)) {
+      issue(
+        'lesson.md',
+        'needs lists $kind, which the simulator does model. Take it out.',
+      );
+    }
+  }
+  for (final p in l.parts) {
+    if (p.kind != null &&
+        !partKindById.containsKey(p.kind) &&
+        !l.needs.contains(p.kind)) {
+      issue(
+        'lesson.md',
+        'The part ${p.name} is kind ${p.kind}, which the simulator does not '
+            'model. List it under needs.',
+      );
+    }
+  }
+  if (l.next != null && set.byId[l.next] == null) {
+    issue('lesson.md', 'next names ${l.next}, which is not a lesson.');
+  }
+  final circuit = _circuit(l.circuit, l.board, 'circuit.yaml', issue);
+  _checkRefs(l.check, circuit, l.simulates, 'lesson.md: check', issue);
+  if (requireHex && l.hex == null) {
+    issue('sketch', 'There is no sketch.hex. Run tool/lesson_hex.dart.');
+  }
+  if (l.hex != null) _hexLoads(l.hex!, 'sketch/sketch.hex', issue);
+  if (!l.sketch.contains('void setup') || !l.sketch.contains('void loop')) {
+    issue('sketch/sketch.ino', 'A sketch has setup() and loop().');
+  }
+  for (final e in l.exercises) {
+    final dir = 'exercises/${e.number}-${e.slug}';
+    final c = e.circuit == null
+        ? circuit
+        : _circuit(
+            e.circuit!,
+            l.board,
+            '$dir/circuit.yaml',
+            issue,
+            openOnPurpose: e.check.allowProblems.contains(openPinProblem),
+          );
+    _checkRefs(e.check, c, l.simulates, '$dir/exercise.yaml: check', issue);
+    if (requireHex && e.answerHex == null) {
+      issue('$dir/answer', 'There is no answer.hex. Run tool/lesson_hex.dart.');
+    }
+    if (e.answerHex != null) {
+      _hexLoads(e.answerHex!, '$dir/answer/answer.hex', issue);
+    }
+  }
+  return out;
+}
+
+/// The `allow_problems` code an exercise lists when its circuit leaves a
+/// pin unconnected on purpose: a fault for the learner to find, such as the
+/// far half of a split rail.
+const openPinProblem = 'open_pin';
+
+Circuit? _circuit(
+  String text,
+  String board,
+  String where,
+  void Function(String, String) issue, {
+  bool openOnPurpose = false,
+}) {
+  final load = loadCircuit(text);
+  for (final i in load.issues) {
+    if (openOnPurpose && !i.isError && i.message.endsWith('not connected.')) {
+      continue;
+    }
+    issue(
+      where,
+      '${i.isError ? 'Error' : 'Warning'} at ${i.path}: ${i.message}',
+    );
+  }
+  final c = load.circuit;
+  if (c == null || !load.ok) return null;
+  if (c.board != board) {
+    issue(
+      where,
+      'The circuit is for ${c.board}, but the lesson is for $board.',
+    );
+  }
+  return c;
+}
+
+void _hexLoads(String hex, String where, void Function(String, String) issue) {
+  try {
+    if (parseIntelHex(hex).isEmpty) issue(where, 'The program is empty.');
+  } on Object catch (e) {
+    issue(where, 'Not Intel HEX: $e');
+  }
+}
+
+/// Whether the parts and pins [check] names are in [c].
+void _checkRefs(
+  LessonCheck check,
+  Circuit? c,
+  bool simulates,
+  String where,
+  void Function(String, String) issue,
+) {
+  if (c == null || !simulates) return;
+  final board = boardById(c.board)!;
+  PartKind? kindOf(String id) {
+    final p = c.part(id);
+    return p == null ? null : partKindById[p.kind];
+  }
+
+  for (final (i, s) in check.steps.indexed) {
+    final at = '$where.steps[$i]';
+    if (s.part == null) continue;
+    final kind = kindOf(s.part!);
+    if (kind == null) {
+      issue(where, '$at: no part is called ${s.part}.');
+    } else if (s.action == 'press' || s.action == 'release') {
+      if (!kind.controls.any((d) => d.name == 'pressed')) {
+        issue(where, '$at: ${s.part} is a ${kind.name}, which is not pressed.');
+      }
+    } else if (!kind.controls.any((d) => d.name == s.control)) {
+      issue(
+        where,
+        '$at: ${s.part} has no control ${s.control}. It has '
+        '${kind.controls.map((d) => d.name).join(', ')}.',
+      );
+    }
+  }
+  if (check.through case final id?) {
+    final kind = kindOf(id);
+    if (kind == null) {
+      issue(where, '$where.through: no part is called $id.');
+    } else if (!_currentKinds.contains(kind.id)) {
+      issue(where, '$where.through: a ${kind.name} has no current to read.');
+    }
+  }
+  for (final pin in check.between ?? const <String>[]) {
+    final ref = PinRef.tryParse(pin);
+    final ok = switch (ref) {
+      null => false,
+      PinRef(isBoard: true) =>
+        board.resolve(ref.pin)?.unmodelled == null &&
+            board.resolve(ref.pin) != null,
+      _ => kindOf(ref.owner)?.pin(ref.pin) != null,
+    };
+    if (!ok) issue(where, '$where.between: $pin is not a pin in the circuit.');
+  }
+  for (final p in check.pins) {
+    if (board.resolve(p.pin)?.gpio == null) {
+      issue(where, '$where.expect: ${board.name} has no pin ${p.pin}.');
+    }
+  }
+}

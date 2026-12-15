@@ -35,7 +35,7 @@ typedef HubProcessRunner = Future<ProcessResult> Function(
 Future<ProcessResult> _runProcess(String executable, List<String> arguments) =>
     Process.run(executable, arguments);
 
-/// What the hub commands touch on this Mac: the user's home, the SSH host
+/// What the hub commands touch on this computer: the user's home, the SSH host
 /// keys, launchctl and the keychain. Tests pass a temp home, temp host key
 /// files and a fake runner.
 class HubEnvironment {
@@ -54,14 +54,14 @@ class HubEnvironment {
   final String userHome;
 
   /// The process environment: `SSH_ORIGINAL_COMMAND` tells a forced
-  /// command apart from one the Mac's user runs.
+  /// command apart from one the hub computer's user runs.
   final Map<String, String> environment;
   final List<String>? _hostKeyFiles;
   final HubProcessRunner run;
   final DateTime Function() now;
   SecretStore? _secrets;
 
-  /// Where the hub's host key pins live: the keychain on the Mac.
+  /// Where the hub's host key pins live: the keychain on the hub computer.
   SecretStore get secrets => _secrets ??= KeychainSecretStore();
 
   String get installedBinary => '$userHome/.local/bin/omni';
@@ -71,7 +71,7 @@ class HubEnvironment {
   String get sshDir => '$userHome/.ssh';
   String get authorizedKeys => '$sshDir/authorized_keys';
 
-  /// This Mac's SSH host public keys, as macOS Remote Login keeps them.
+  /// This computer's SSH host public keys, as macOS Remote Login keeps them.
   List<String> get hostKeyFiles {
     if (_hostKeyFiles case final files?) return files;
     final dir = Directory('/etc/ssh');
@@ -153,7 +153,7 @@ class HubCommand extends Command<int> {
 }
 
 abstract class _HubSub extends Command<int> implements ApiVerb {
-  /// Most hub verbs work on this Mac (launchd, SSH keys, files) and send
+  /// Most hub verbs work on this computer (launchd, SSH keys, files) and send
   /// no command.
   @override
   Iterable<String> get apiCommands => const [];
@@ -191,10 +191,11 @@ class _HubAttach extends _HubSub {
     final phone = argResults!.option('phone');
     if (phone == null && env.environment.containsKey('SSH_ORIGINAL_COMMAND')) {
       // A forced command without --phone is a phone line written before
-      // phone sessions, which would get the Mac's full access.
+      // phone sessions, which would get the hub computer's full access.
       throw LocalSocketException(
         'this key was allowed by an older omni and has no phone name. On the '
-        'Mac, run omni hub revoke NAME, then omni hub allow NAME KEY again',
+        'hub computer, run omni hub revoke NAME, then omni hub allow NAME KEY '
+        'again',
         exitCode: 77,
       );
     }
@@ -1099,14 +1100,14 @@ int? _keyBits(String type, List<int> blob) {
   return null;
 }
 
-/// `omni hub fingerprint`: this Mac's SSH host keys, to match on a phone.
+/// `omni hub fingerprint`: this computer's SSH host keys, to match on a phone.
 class _HubFingerprint extends _HubSub {
   @override
   String get name => 'fingerprint';
 
   @override
   String get description =>
-      "This Mac's SSH host key fingerprints, to check on the phone.";
+      "This computer's SSH host key fingerprints, to check on the phone.";
 
   @override
   Future<int> run() async {
@@ -1287,7 +1288,7 @@ class _HubApi extends _HubSub {
   }
 }
 
-/// `omni hub discover [--window-ms MS]`: Macs offering Remote Login.
+/// `omni hub discover [--window-ms MS]`: computers offering SSH.
 class _HubDiscover extends _HubSub {
   _HubDiscover() {
     argParser.addOption(
@@ -1305,7 +1306,8 @@ class _HubDiscover extends _HubSub {
 
   @override
   String get description =>
-      'Find Macs on this network that offer Remote Login (SSH), over mDNS.';
+      'Find computers on this network that offer SSH (Remote Login on '
+      'macOS), over mDNS.';
 
   @override
   Future<int> run() async {

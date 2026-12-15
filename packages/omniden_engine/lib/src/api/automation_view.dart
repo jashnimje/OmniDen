@@ -1,4 +1,5 @@
 import '../dag/fade_step.dart' show fadeStepWords;
+import '../dag/hold_triggers.dart' show holdWords;
 import '../dag/node_types.dart';
 import '../dag/rules.dart'
     show
@@ -215,6 +216,11 @@ class SentenceContext {
   };
 
   String condition(Map<String, Object?> c) {
+    // "the door is open for at least 10 minutes".
+    if (c['for'] case final int ms when c['state'] is String) {
+      return '${condition({...c}..remove('for'))} for at least '
+          '${holdWords(ms)}';
+    }
     if (houseConditionWords(c) case final words?) return words;
     if (rulesCoreConditionWords(c) case final words?) return words;
     if (c['between'] case [final start, final end]) {

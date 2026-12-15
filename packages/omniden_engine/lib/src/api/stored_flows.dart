@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'api_error.dart';
@@ -310,6 +311,10 @@ class StoredFlows {
   Set<String> Function()? mqttBrokers;
   Set<String> Function()? webhooks;
 
+  /// The zone key a save sets while it keeps a rule off until home has a
+  /// location, so its sun steps are not refused.
+  static const savingOffForLocation = #omniSavingOffForLocation;
+
   Future<FlowReferences> references({bool? homeLocationSet}) async {
     final devices = {
       for (final d in await DriftDeviceStore(_db).all())
@@ -324,13 +329,16 @@ class StoredFlows {
     final (_, specs, _) = await stored();
     return FlowReferences(
       // A sun rule needs the location of the house it is saved in.
+      // A rule saved off until home has a location is not held to it.
       homeLocationSet:
           homeLocationSet ??
-          houseLocation(
-                _core,
-                _core.houses.commandHouse ?? _core.houses.defaultId,
-              ) !=
-              null,
+          (Zone.current[savingOffForLocation] == true
+              ? null
+              : houseLocation(
+                      _core,
+                      _core.houses.commandHouse ?? _core.houses.defaultId,
+                    ) !=
+                    null),
       devices: devices.keys.toSet(),
       mqttBrokers: mqttBrokers?.call(),
       webhooks: webhooks?.call(),

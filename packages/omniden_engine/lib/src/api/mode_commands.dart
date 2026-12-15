@@ -188,6 +188,9 @@ class HouseModes {
         {'id': houseIdOf(c), 'name': c, 'builtIn': false},
     ],
     'followPresence': _followPresence,
+    // A mode picked by hand while the mode follows who is home lasts
+    // until the next arrival or leaving, which then sets it again.
+    if (_followPresence) 'manualLasts': 'Until someone leaves or comes home',
     'house': house,
   };
 

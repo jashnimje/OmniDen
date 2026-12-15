@@ -2,10 +2,14 @@ import 'dart:convert';
 
 import 'agent_policy.dart' show reservedVariable;
 import 'api_error.dart';
+import 'removed_things.dart' show RemovedThings;
 import 'command_args.dart';
 import 'engine_core.dart';
 import 'home_commands.dart';
 import 'house_helpers.dart';
+import 'organize_commands.dart' show favouriteOrderSetting;
+import 'learn_commands.dart' show LearnCommands;
+import 'sim_commands.dart' show SimCommands;
 import 'houses.dart';
 import 'stored_flows.dart';
 import 'thing_setup.dart';
@@ -42,6 +46,7 @@ const _recordedSettings = {
   setupNeedsSetting,
   'periph',
   boardTypeSetting,
+  favouriteOrderSetting,
 };
 
 /// `config.export` and `config.import`: the whole home as one JSON object,
@@ -102,6 +107,29 @@ class BackupCommands {
   Map<String, Object?> Function()? mqttBackup;
   Future<void> Function(Object? json)? restoreMqtt;
 
+  /// What a backup keeps of the lessons (every lesson's progress, for the
+  /// whole home), how a restore checks it, and how it puts it back. Set by
+  /// the engine.
+  Future<Map<String, Object?>> Function()? lessonsBackup;
+  Future<int> Function(Object? json, {required bool replace})? restoreLessons;
+
+  /// What a backup keeps of the workbench's circuits, and how a restore
+  /// puts them back. Set by the engine.
+  Future<List<Map<String, Object?>>> Function()? circuitsBackup;
+  Future<int> Function(Object? json, {required bool replace})? restoreCircuits;
+
+  /// What a backup keeps of Recently removed (rooms, pins, areas, saved
+  /// values and the rest that are not automations), and how a restore puts
+  /// it back. Set by the engine.
+  Future<List<Map<String, Object?>>> Function({String? house})? removedBackup;
+
+  /// What a backup keeps of each house's Home layout (its sections in
+  /// order and its wide tiles), and how a restore puts it back. Set by the
+  /// engine.
+  Future<Map<String, Object?>> Function()? layoutsBackup;
+  Future<void> Function(Object? json)? restoreLayouts;
+  Future<int> Function(Object? json, {required bool replace})? restoreRemoved;
+
   Future<Map<String, Object?>> export(Map<String, Object?> args) async {
     final houses = _core.houses;
     final only = houses.resolve(args['house']);
@@ -152,6 +180,10 @@ class BackupCommands {
         },
         'home': _homeJson(settingsHouse),
         'mqtt': ?mqttBackup?.call(),
+        'lessons': ?await lessonsBackup?.call(),
+        'circuits': ?await circuitsBackup?.call(),
+        'removed': ?await removedBackup?.call(house: only),
+        'homeLayouts': ?await layoutsBackup?.call(),
         if (only != null)
           'house': {'id': only, 'name': houses.nameOf(only)}
         else ...{
@@ -242,6 +274,18 @@ class BackupCommands {
     }
     final dryRun = args['dryRun'] == true;
     final replace = mode == 'replace';
+    if (backup['lessons'] case final Object lessons) {
+      final why = LearnCommands.backupProblem(lessons);
+      if (why != null) throw ApiError('invalid', why);
+    }
+    if (backup['circuits'] case final Object circuits) {
+      final why = SimCommands.backupProblem(circuits);
+      if (why != null) throw ApiError('invalid', why);
+    }
+    if (backup['removed'] case final Object removed) {
+      final why = RemovedThings.backupProblem(removed);
+      if (why != null) throw ApiError('invalid', why);
+    }
     final into = _core.houses.resolve(args['house']);
     final everyHouse = into == null && backup['houses'] is List;
     _scope = everyHouse ? null : into ?? _core.houses.defaultId;
@@ -918,6 +962,31 @@ class BackupCommands {
     // The brokers come back before the automations that name them are
     // checked. Their passwords are not in a backup.
     if (backup['mqtt'] case final Object mqtt) await restoreMqtt?.call(mqtt);
+
+    // Lesson progress is the whole home's. A backup without it, from an
+    // engine before lessons, leaves the progress here as it is.
+    if (backup['lessons'] case final Object lessons) {
+      await restoreLessons?.call(lessons, replace: replace);
+    }
+
+    // The workbench's circuits are the whole home's too. A backup without
+    // them leaves the circuits here as they are.
+    if (backup['circuits'] case final Object circuits) {
+      await restoreCircuits?.call(circuits, replace: replace);
+    }
+
+    // Home's section order and wide tiles, after the things they name.
+    if (backup['homeLayouts'] case final Object layouts) {
+      await restoreLayouts?.call(layouts);
+    }
+
+    // What was removed lately comes back with the home, so its Undo still
+    // works. Replacing the home drops what was removed from the old one.
+    if (backup['removed'] case final Object removed) {
+      await restoreRemoved?.call(removed, replace: replace);
+    } else if (replace && _scope == null) {
+      await restoreRemoved?.call(const [], replace: true);
+    }
 
     // Every automation is checked against the home the import makes: its
     // things, the other automations it runs, and the location it brings.

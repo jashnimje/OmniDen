@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "omniden_mcu_serial",
-  "name": "Omni Den board (Pico or Arduino over USB serial)",
+  "name": "Omni Den board (Pico or Uno over USB serial)",
   "category": "microcontroller",
   "icon": "usb",
   "transport": { "type": "serial", "baud": 115200, "requestId": true },
@@ -33,7 +33,7 @@
       "label": "Onboard LED (Pico)",
       "command": { "cmd": "led", "value": "{{value}}" }
     },
-    { "id": "relay_on", "type": "action", "label": "Relay on (Arduino)", "command": { "cmd": "relay_on" } },
-    { "id": "relay_off", "type": "action", "label": "Relay off (Arduino)", "command": { "cmd": "relay_off" } }
+    { "id": "relay_on", "type": "action", "label": "Relay on (Uno)", "command": { "cmd": "relay_on" } },
+    { "id": "relay_off", "type": "action", "label": "Relay off (Uno)", "command": { "cmd": "relay_off" } }
   ]
 }

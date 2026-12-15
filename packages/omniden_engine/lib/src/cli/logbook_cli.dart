@@ -70,6 +70,8 @@ Command<int> logbookCommand() => _Read(
     return {
       if (a.option('kinds') case final k?) 'kinds': k.split(','),
       'device': ?a.option('device'),
+      'room': ?a.option('room'),
+      'day': ?a.option('day'),
       'person': ?a.option('person'),
       'automation': ?a.option('automation'),
       'since': ?a.option('since'),
@@ -79,7 +81,8 @@ Command<int> logbookCommand() => _Read(
       'house': ?a.option('house'),
     };
   },
-  '[--kinds K,K] [--device ID] [--person ID] [--automation ID] '
+  '[--kinds K,K] [--device ID] [--room ID] [--day YYYY-MM-DD] [--person ID] '
+      '[--automation ID] '
       '[--since TIME] [--before TIME] [--skip N] [--limit N]',
   (p) => p
     ..addOption(
@@ -87,6 +90,8 @@ Command<int> logbookCommand() => _Read(
       help: 'Any of device, automation, person, mode, security. Default: all.',
     )
     ..addOption('device', help: 'Only this device.')
+    ..addOption('room', help: 'Only the devices in this room.')
+    ..addOption('day', help: 'Only this day, as YYYY-MM-DD in local time.')
     ..addOption('person', help: 'Only this person.')
     ..addOption('automation', help: 'Only this automation\'s runs.')
     ..addOption('since', help: 'Only after this time (ISO 8601).')

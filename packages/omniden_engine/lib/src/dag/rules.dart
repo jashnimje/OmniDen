@@ -726,7 +726,20 @@ class _Normalizer {
     final kind = RuleKeys.conditions.firstWhere(map.containsKey);
     switch (kind) {
       case 'state' || 'var' || 'msg':
-        _only(map, path, {kind, 'op', 'value'}, 'a compare');
+        _only(map, path, {
+          kind,
+          'op',
+          'value',
+          if (kind == 'state') 'for',
+        }, 'a compare');
+        final held = map['for'];
+        if (held != null &&
+            (held is! int || held < 1000 || held > holdLimitMs)) {
+          issues.add(
+            '$path.for',
+            'must be whole milliseconds from 1000 to $holdLimitMs (a week)',
+          );
+        }
         final ref = map[kind];
         _reference(kind, ref, '$path.$kind');
         final op = map['op'] == '=' ? '==' : map['op'] ?? '==';
@@ -741,7 +754,7 @@ class _Normalizer {
         } else if (const {'<', '<=', '>', '>='}.contains(op) && value is! num) {
           issues.add('$path.value', 'must be a number for $op');
         }
-        return {kind: ref, 'op': op, 'value': value};
+        return {kind: ref, 'op': op, 'value': value, 'for': ?held};
       case 'between':
         _only(map, path, {'between'}, 'a time window');
         final b = map['between'];
@@ -1731,9 +1744,11 @@ class _Compiler {
     Map<String, Object?> read(String kind, Object? ref) => {
       kind: kind == 'state' ? stateRef(ref) : ref,
     };
+    if (cond['for'] != null) origin[_join(at, 'forMs')] = '$path.for';
     return {
       'type': 'compare',
       'left': read(kind, cond[kind]),
+      'forMs': ?cond['for'],
       'op': cond['op'],
       'right': _isReference(value)
           ? read((value as Map).keys.single as String, value.values.single)

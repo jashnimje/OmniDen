@@ -104,6 +104,15 @@ class TvMediaRuntime {
         r._remote.sawApp(p.deviceId, p.body['app']);
         core.track(core.devices.applyPush(p.deviceId, p.body).then((_) {}));
       }),
+      // A TV that stopped trusting the engine, or trusts it again, changes
+      // whether device.list says it is paired.
+      channels.atv.trustChanged.listen(
+        (id) => core.emit({
+          'event': 'device.changed',
+          'command': 'remote.pair',
+          'id': id,
+        }),
+      ),
       channels.esphome.pushes.listen(
         (p) =>
             core.track(core.devices.applyPush(p.deviceId, p.body).then((_) {})),

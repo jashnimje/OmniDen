@@ -221,7 +221,7 @@ Future<HubChannel> openSshHubChannel({
       throw HubLinkException(
         'host_key',
         'the hub at $where offered a different host key than the one you '
-            'matched. If the Mac was reinstalled, check the new fingerprint '
+            'matched. If the hub computer was reinstalled, check the new fingerprint '
             'with omni hub fingerprint on it, then set the hub up again',
         details: {'pinned': m.pinned, 'offered': m.offered},
       );

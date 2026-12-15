@@ -11,7 +11,20 @@ class EvalContext {
     this.deviceStates = const {},
     this.people,
     this.home,
+    this.stateSince = const {},
   });
+
+  /// When each thing's state key last changed, for a compare that must
+  /// have held for a while (`forMs`). A key with no time has not held.
+  final Map<String, Map<String, DateTime>> stateSince;
+
+  /// How long `thing.key` has held its value, or null when unknown.
+  Duration? heldFor(String ref) {
+    final dot = ref.indexOf('.');
+    if (dot < 1) return null;
+    final since = stateSince[ref.substring(0, dot)]?[ref.substring(dot + 1)];
+    return since == null ? null : now.difference(since);
+  }
 
   /// Where the run's home is, for a `sun_window` rule. Null when no
   /// location is set, and then a sun window never holds.
@@ -93,11 +106,21 @@ bool evaluateRule(Map<String, Object?> rule, EvalContext ctx) {
     case 'days':
       return (rule['days'] as List).contains(_weekdays[ctx.now.weekday - 1]);
     case 'compare':
-      return compareValues(
+      if (!compareValues(
         ctx.value(rule['left']),
         rule['op'] as String,
         ctx.value(rule['right']),
-      );
+      )) {
+        return false;
+      }
+      // "For at least": the state has held its value that long.
+      if (rule['forMs'] case final int ms) {
+        final left = rule['left'];
+        final ref = left is Map ? left['state'] : null;
+        final held = ref is String ? ctx.heldFor(ref) : null;
+        return held != null && held.inMilliseconds >= ms;
+      }
+      return true;
     case 'sun_window':
       final home = ctx.home;
       if (home == null) return false;

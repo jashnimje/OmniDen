@@ -4,6 +4,7 @@ import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 
 import 'api_verb.dart';
+import 'home_view_cli.dart';
 import 'house_cli.dart';
 import 'omni_command_runner.dart';
 import 'parity_cli.dart' show automationVerbs;
@@ -128,6 +129,22 @@ Command<int> roomCommand() => _Group('room', 'Rooms and their order.', [
   ...roomHelperVerbs(),
 ]);
 
+/// `omni favourite`: the order of Home's favourites.
+Command<int> favouriteCommand() =>
+    _Group('favourite', 'The order of the favourites on Home.', [
+      _Verb(
+        'order',
+        'Put favourites in this order: omni favourite order lamp tv',
+        'favourite.order',
+        (a) {
+          if (a.rest.isEmpty) throw UsageException('needs ID...', '');
+          return {'ids': a.rest};
+        },
+        usageLine: 'ID...',
+      ),
+      ...favouriteViewVerbs(),
+    ]);
+
 /// `omni scene`: named sets of device actions run together.
 Command<int> sceneCommand() =>
     _Group('scene', 'Scenes: device actions run together in one tap.', [
@@ -177,6 +194,7 @@ Command<int> sceneCommand() =>
         (a) => {'id': _one(a, 'ID')},
         usageLine: 'ID',
       ),
+      sceneUndoVerb(),
     ]);
 
 /// `omni device organize`: a device's name, room, favourite mark and order.
@@ -244,6 +262,7 @@ Command<int> deviceHistoryCommand() => _Verb(
 /// `omni automation`: every automation as the app lists it, and templates.
 Command<int> automationCommand() =>
     _Group('automation', 'Every rule, link, scene and flow, as sentences.', [
+      ...automationDraftVerbs(),
       _Verb(
         'list',
         'List automations: omni automation list --device lamp --needs-you',

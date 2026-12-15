@@ -165,13 +165,13 @@ void main() {
       () async {
         fetch = () async => throw ApiError(
           'unavailable',
-          'GitHub is limiting checks right now. Try again in an hour',
+          'The release site is limiting checks right now. Try again in an hour',
         );
         final r = await engine.handle('update.check', const {});
         expect(r['ok'], isFalse);
         expect(
           (r['error'] as Map)['message'],
-          'GitHub is limiting checks right now. Try again in an hour',
+          'The release site is limiting checks right now. Try again in an hour',
         );
         final bad = await engine.handle('update.check', const {'target': 'tv'});
         expect((bad['error'] as Map)['type'], 'invalid');

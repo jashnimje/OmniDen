@@ -343,11 +343,30 @@ void main() {
 
     test('a TV that forgot the pairing says to pair again', () async {
       await pair();
+      final trusted = {...tv.trusted};
       tv.trusted.clear();
+      final told = <String>[];
+      channel.trustChanged.listen(told.add);
       await expectLater(
         channel.send(request({'op': 'key', 'key': 'up'})),
-        throwsA(isA<CommandFailedException>()),
+        throwsA(
+          isA<PairingRequiredException>().having(
+            (e) => e.message,
+            'message',
+            'Lounge TV no longer trusts Omni Den. Pair it again with the '
+                'code the TV shows',
+          ),
+        ),
       );
+      // It answered, so the pairing is lost rather than the TV off.
+      expect(channel.refused('lounge_tv'), isTrue);
+      // Trusted again (paired from another way in): the next connection
+      // clears it.
+      tv.trusted.addAll(trusted);
+      await channel.send(request({'op': 'key', 'key': 'up'}));
+      expect(channel.refused('lounge_tv'), isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(told, ['lounge_tv', 'lounge_tv']);
     });
 
     test('wake on LAN sends the magic packet without connecting', () async {

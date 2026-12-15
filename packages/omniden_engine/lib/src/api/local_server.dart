@@ -53,15 +53,15 @@ Future<void> _chmod(String mode, String absolutePath) async {
 /// The hub's local control sockets, Unix domain sockets at mode 0600 in a
 /// 0700 directory: no network interface, and no other user, can reach them.
 ///
-/// `omni.sock` is the Mac's own: each connection may send any core API
+/// `omni.sock` is the hub computer's own: each connection may send any core API
 /// command and subscribe to engine events, so a client can do nothing the
 /// CLI cannot. `omni-phone.sock` is for phone sessions only, which come
 /// through `omni hub attach --phone NAME`, the forced command of each
 /// phone's key. Its first line names the phone, before any line from the
 /// phone itself, and every command after it passes a [PhoneGate]: no
 /// driver registration, nothing that runs a program or reads a file on the
-/// Mac, and the phone, its person, asks and action replies taken from the
-/// session. Its events are only the ones for that phone.
+/// hub computer, and the phone, its person, asks and action replies taken
+/// from the session. Its events are only the ones for that phone.
 class LocalServer {
   LocalServer._(
     this.path,
@@ -217,7 +217,7 @@ class LocalServer {
     if (got['ok'] != true || device is! Map || device['driver'] != 'phone') {
       return (
         null,
-        'the hub has no phone $phone. On the Mac, run omni hub allow '
+        'the hub has no phone $phone. On the hub computer, run omni hub allow '
             '$phone again',
       );
     }
@@ -299,7 +299,7 @@ class _Connection {
   final _subscriptions = <StreamSubscription<Map<String, Object?>>>[];
 
   /// Completes once the phone session's header was checked: at once on the
-  /// Mac's own socket.
+  /// hub computer's own socket.
   Future<void>? _ready;
   PhoneGate? _gate;
   var _refused = false;
