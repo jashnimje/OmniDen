@@ -303,6 +303,12 @@ void main() {
       [for (final r in undone['skipped'] as List) (r as Map)['id']],
       ['hall'],
     );
+    // The words name what was left too, as they are all a person sees.
+    expect(
+      undone['message'],
+      'Put back Desk lamp. Hall lamp changed again after the scene, so it '
+      'was left as it is',
+    );
     expect((await state('lamp'))['power'], isFalse);
     await fails('scene.undo', {'id': 'movie'}, 'not_found');
   });
@@ -553,5 +559,23 @@ void main() {
     await ok('device.organize', {'id': 'door', 'favourite': false});
     await ok('favourite.suggestion.dismiss', {'id': 'door'});
     expect((await ok('favourite.suggestion'))['suggestion'], isNull);
+  });
+
+  test('found-later reads the last look on the network, and looks again '
+      'only when asked', () async {
+    expect((await ok('thing.found'))['found'], isEmpty);
+    final looked = await ok('thing.found', {'scan': true});
+    expect(looked['found'], isA<List<Object?>>());
+  });
+
+  test('driver.list says what a kind needs before its first step', () async {
+    final drivers = {
+      for (final d in (await ok('driver.list'))['drivers'] as List)
+        (d as Map)['id']: d['needs'],
+    };
+    expect(drivers['philips_hue_light'], 'Needs its bridge on this Wi-Fi');
+    expect(drivers['tuya_plug'], 'Needs its key. The steps help you find it');
+    expect(drivers['mqtt_switch'], isNull, reason: 'its password is optional');
+    expect(drivers['test_light'], isNull);
   });
 }

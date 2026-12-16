@@ -27,21 +27,21 @@ void main() {
     adbd = await FakeAdbd.start();
     tv = FakeTv(adbd);
     tv.apps
-      ..['com.netflix.ninja'] = (FakeApp('com.netflix.ninja')
+      ..['com.streambox.tv'] = (FakeApp('com.streambox.tv')
         ..apkPaths = [
-          '/data/app/~~a==/com.netflix.ninja-b==/base.apk',
-          '/data/app/~~a==/com.netflix.ninja-b==/split_config.arm64_v8a.apk',
+          '/data/app/~~a==/com.streambox.tv-b==/base.apk',
+          '/data/app/~~a==/com.streambox.tv-b==/split_config.arm64_v8a.apk',
         ]
         ..installPermissions = ['android.permission.INTERNET']
         ..runtimePermissions.addAll({
           'android.permission.RECORD_AUDIO': false,
           'android.permission.POST_NOTIFICATIONS': true,
         }))
-      ..['in.startv.hotstar'] = FakeApp('in.startv.hotstar');
+      ..['com.kinoa.tv'] = FakeApp('com.kinoa.tv');
     adbd.fs
-      ..writeFile('/data/app/~~a==/com.netflix.ninja-b==/base.apk', [1, 2, 3])
+      ..writeFile('/data/app/~~a==/com.streambox.tv-b==/base.apk', [1, 2, 3])
       ..writeFile(
-        '/data/app/~~a==/com.netflix.ninja-b==/split_config.arm64_v8a.apk',
+        '/data/app/~~a==/com.streambox.tv-b==/split_config.arm64_v8a.apk',
         [4, 5],
       );
     engine = await OmniEngine.open(
@@ -326,19 +326,19 @@ void main() {
         'screen', () async {
       expect((await ok('tv.processes', {}))['apps'], [
         {
-          'package': 'com.google.android.youtube.tv',
+          'package': 'com.vidly.tv',
           'pid': 1200,
           'memoryKb': 150000,
           'foreground': true,
         },
         {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'pid': 1300,
           'memoryKb': 90000,
           'foreground': false,
         },
         {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'pid': 1301,
           'memoryKb': 30000,
           'foreground': false,
@@ -350,7 +350,7 @@ void main() {
   group('permissions', () {
     test('tv.app.permissions lists install and runtime permissions', () async {
       final got = await ok('tv.app.permissions', {
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
       });
       expect(got['permissions'], [
         {
@@ -378,15 +378,15 @@ void main() {
     });
 
     test('tv.app.permission grants and revokes', () async {
-      final app = tv.apps['com.netflix.ninja']!;
+      final app = tv.apps['com.streambox.tv']!;
       await ok('tv.app.permission', {
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
         'permission': 'android.permission.RECORD_AUDIO',
         'grant': true,
       });
       expect(app.runtimePermissions['android.permission.RECORD_AUDIO'], isTrue);
       final revoked = await ok('tv.app.permission', {
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
         'permission': 'android.permission.RECORD_AUDIO',
         'grant': false,
       });
@@ -396,7 +396,7 @@ void main() {
         isFalse,
       );
       final refused = await err('tv.app.permission', {
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
         'permission': 'android.permission.CAMERA',
         'grant': true,
       });
@@ -410,22 +410,22 @@ void main() {
         final before = adbd.commands.length;
         for (final args in [
           {
-            'package': "com.netflix.ninja'; reboot; '",
+            'package': "com.streambox.tv'; reboot; '",
             'permission': 'android.permission.CAMERA',
             'grant': true,
           },
           {
-            'package': 'com.netflix.ninja',
+            'package': 'com.streambox.tv',
             'permission': 'android.permission.CAMERA; reboot',
             'grant': true,
           },
           {
-            'package': 'com.netflix.ninja',
+            'package': 'com.streambox.tv',
             'permission': r'$(reboot)',
             'grant': true,
           },
           {
-            'package': 'com.netflix.ninja',
+            'package': 'com.streambox.tv',
             'permission': 'android.permission.CAMERA',
             'grant': 'yes',
           },
@@ -449,37 +449,32 @@ void main() {
         final sub = engine.events.listen((e) {
           if (e['event'] == 'tv.progress') progress.add(e);
         });
-        final to = '${local.path}/backup/netflix';
+        final to = '${local.path}/backup/streambox';
         final got = await ok('tv.app.backup', {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'to': to,
         });
         await sub.cancel();
         expect(got['files'], [
-          '$to/com.netflix.ninja.apk',
-          '$to/com.netflix.ninja-config.arm64_v8a.apk',
+          '$to/com.streambox.tv.apk',
+          '$to/com.streambox.tv-config.arm64_v8a.apk',
         ]);
         expect(got['bytes'], 5);
-        expect(await File('$to/com.netflix.ninja.apk').readAsBytes(), [
-          1,
-          2,
-          3,
-        ]);
+        expect(await File('$to/com.streambox.tv.apk').readAsBytes(), [1, 2, 3]);
         expect(
-          await File('$to/com.netflix.ninja-config.arm64_v8a.apk')
-              .readAsBytes(),
+          await File('$to/com.streambox.tv-config.arm64_v8a.apk').readAsBytes(),
           [4, 5],
         );
         expect(progress.last, containsPair('op', 'backup'));
         expect((progress.last['done'], progress.last['total']), (5, 5));
 
         final again = await err('tv.app.backup', {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'to': to,
         });
         expect(again['type'], 'conflict');
         await ok('tv.app.backup', {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'to': to,
           'overwrite': true,
         });
@@ -504,7 +499,7 @@ void main() {
       );
       expect(
         (await err('tv.app.backup', {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'to': 'relative/dir',
         }))['type'],
         'invalid',
@@ -514,9 +509,9 @@ void main() {
     test(
       'a TV that lists something other than an APK path is stopped',
       () async {
-        tv.apps['com.netflix.ninja']!.apkPaths = ['relative/base.apk'];
+        tv.apps['com.streambox.tv']!.apkPaths = ['relative/base.apk'];
         final e = await err('tv.app.backup', {
-          'package': 'com.netflix.ninja',
+          'package': 'com.streambox.tv',
           'to': local.path,
         });
         expect(e['type'], 'device_error');

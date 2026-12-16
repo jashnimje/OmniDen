@@ -153,20 +153,24 @@ class LinkCommands {
       'follow',
       if (!kind.onOff) 'threshold',
     ];
+    // A link is an automation of the source's house, so it can only reach
+    // things of that house.
+    final house = _core.houses.thingHouses[source.id];
     return {
       'from': '$from',
       'modes': modes,
       'targets': [
         for (final d in await DriftDeviceStore(_core.db).all())
-          for (final c
-              in manifestFor(_core.registry, d)?.capabilities ??
-                  const <CapabilitySpec>[])
-            if (_targetModes(c, kind).isNotEmpty)
-              {
-                'to': '${d.id}.${c.id}',
-                'type': c.type.wireName,
-                'modes': _targetModes(c, kind),
-              },
+          if (house == null || _core.houses.thingIn(d.id, house))
+            for (final c
+                in manifestFor(_core.registry, d)?.capabilities ??
+                    const <CapabilitySpec>[])
+              if (_targetModes(c, kind).isNotEmpty)
+                {
+                  'to': '${d.id}.${c.id}',
+                  'type': c.type.wireName,
+                  'modes': _targetModes(c, kind),
+                },
       ],
     };
   }

@@ -196,9 +196,22 @@ class FlowCommands {
     return {'id': id, 'enabled': enabled};
   }
 
+  /// `{id, trigger?, msg?}`, the one run path of `flow.run` and
+  /// `automation.run`. A flow still waiting for the user's approval is
+  /// refused with `needs_user`, which says so, so a caller can offer the
+  /// review rather than a bare "not loaded".
   Future<Map<String, Object?>> run(Map<String, Object?> args) async {
+    final id = stringArg(args, 'id');
+    final record = await DriftFlowStore(_db).get(id);
+    if (record != null && !record.approved) {
+      throw ApiError(
+        'needs_user',
+        '${record.json['name'] ?? id} waits for your approval. Review it in '
+            'Automations, then it can run',
+      );
+    }
     final traces = await _flows.run(
-      stringArg(args, 'id'),
+      id,
       triggerId: optStringArg(args, 'trigger'),
       msg: args['msg'] == null ? const {} : objectArg(args, 'msg'),
     );

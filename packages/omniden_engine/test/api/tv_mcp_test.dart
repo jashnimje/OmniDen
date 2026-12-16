@@ -26,7 +26,7 @@ void main() {
     await secrets.write(adbHostKeySecret, key.toPem());
     adbd = await FakeAdbd.start();
     tv = FakeTv(adbd);
-    tv.apps['in.startv.hotstar'] = FakeApp('in.startv.hotstar');
+    tv.apps['com.kinoa.tv'] = FakeApp('com.kinoa.tv');
     adbd.fs.writeFile('/sdcard/Download/a.txt', [1]);
     engine = await OmniEngine.open(home: home, secrets: secrets);
     await engine.handle('agent.access.set', {'access': 'setup'});
@@ -88,7 +88,7 @@ void main() {
       ('tv_state', <String, dynamic>{}),
       ('tv_remote_keys', <String, dynamic>{}),
       ('tv_list_apps', {'filter': 'user'}),
-      ('tv_app_info', {'package': 'in.startv.hotstar'}),
+      ('tv_app_info', {'package': 'com.kinoa.tv'}),
       ('tv_settings', {'view': 'catalog'}),
       ('tv_settings', {'view': 'list', 'namespace': 'global'}),
       (
@@ -152,7 +152,7 @@ void main() {
         'set_setting',
         {'namespace': 'global', 'key': 'private_dns_mode', 'value': 'off'},
       ),
-      ('manage_app', {'package': 'in.startv.hotstar', 'action': 'uninstall'}),
+      ('manage_app', {'package': 'com.kinoa.tv', 'action': 'uninstall'}),
     ]) {
       final (ok, body) = await call('invoke_device_capability', {
         'deviceId': 'tv',
@@ -164,7 +164,7 @@ void main() {
     }
     expect(adbd.commands, isEmpty);
     expect(tv.settings['global']!['private_dns_mode'], 'hostname');
-    expect(tv.apps['in.startv.hotstar']!.installed, isTrue);
+    expect(tv.apps['com.kinoa.tv']!.installed, isTrue);
 
     final (ok, body) = await call('invoke_device_capability', {
       'deviceId': 'tv',

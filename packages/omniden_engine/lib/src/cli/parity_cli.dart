@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
@@ -274,7 +275,8 @@ Command<int> awayCommand() => _Group(
   ],
 );
 
-/// `omni board ports`, `omni board flash` and `omni board erase`.
+/// `omni board ports`, `omni board flash`, `omni board write` and
+/// `omni board erase`.
 List<Command<int>> boardFlashVerbs() => [
   _Verb(
     'ports',
@@ -325,6 +327,51 @@ List<Command<int>> boardFlashVerbs() => [
       ..addOption('file', help: 'A .bin for ESP chips, an Intel .hex for Uno.')
       ..addOption('offset', help: 'Where an ESP image starts, 0 by default.')
       ..addMultiOption('image', help: 'ADDRESS=FILE, one per file.')
+      ..addFlag('erase', help: 'Erase the whole chip first.')
+      ..addOption(
+        'flash-size',
+        help: 'The flash size in bytes, 4 MB by default.',
+      ),
+  ),
+  _Verb(
+    'write',
+    'Send firmware from this computer to the board on the engine\'s PORT, '
+        'such as a board on the hub with omni --hub: omni board write PORT '
+        '--image 0x0=node.bin. The files are read here and their bytes sent, '
+        'so the engine opens no file.',
+    'board.write',
+    (a) {
+      final images = a.multiOption('image');
+      if (images.isEmpty) throw UsageException('needs --image', '');
+      return {
+        'port': _one(a, 'PORT'),
+        'chip': ?a.option('chip'),
+        'images': [
+          for (final i in images)
+            if (i.split('=') case [final offset, final path])
+              {
+                'offset': offset,
+                'name': File(path).uri.pathSegments.last,
+                'data': base64Encode(_readImage(path)),
+              }
+            else
+              throw UsageException('--image is ADDRESS=FILE', ''),
+        ],
+        if (a.flag('erase')) 'erase': true,
+        'flashSize': ?_int(a.option('flash-size'), 'flash-size'),
+      };
+    },
+    usageLine: 'PORT --image ADDR=FILE ... [--chip CHIP] [--erase]',
+    options: (p) => p
+      ..addOption(
+        'chip',
+        allowed: FlashCommands.chips.keys,
+        help: 'The board\'s chip, checked before anything is written.',
+      )
+      ..addMultiOption(
+        'image',
+        help: 'ADDRESS=FILE, one per file. An Uno takes one .hex at 0.',
+      )
       ..addFlag('erase', help: 'Erase the whole chip first.')
       ..addOption(
         'flash-size',
@@ -648,3 +695,9 @@ Command<int> deviceMoveVerb() => _Verb(
   usageLine: 'ID HOST [--port N]',
   options: (p) => p.addOption('port', help: 'Its port, when not the default.'),
 );
+
+List<int> _readImage(String path) {
+  final file = File(path);
+  if (!file.existsSync()) throw UsageException('no firmware file $path', '');
+  return file.readAsBytesSync();
+}

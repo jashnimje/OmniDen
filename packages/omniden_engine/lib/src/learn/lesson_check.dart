@@ -151,7 +151,7 @@ CheckResult _judge(_SimRun run) {
   final lines = switch (check.kind) {
     'serial' => _serialLines(check, run.serial),
     'plot' => _plotLines(check, run.serial),
-    'meter' => [_meterLine(check, run.meterValue)],
+    'meter' => [_meterLine(check, run.meterValue, name: _namer(sim.circuit))],
     _ => run.pinLines(),
   };
   final dangers = [
@@ -309,11 +309,28 @@ List<CheckLine> _plotLines(LessonCheck check, String serial) {
   ];
 }
 
-CheckLine _meterLine(LessonCheck check, double? value) {
+/// A part or pin of [c] by the name the learner sees: a part's label (the
+/// Blue LED rather than led1), and a board pin as the board names it.
+String Function(String) _namer(Circuit c) => (ref) {
+  final dot = ref.indexOf('.');
+  final owner = dot < 0 ? ref : ref.substring(0, dot);
+  final pin = dot < 0 ? null : ref.substring(dot + 1);
+  if (owner == 'board') return pin ?? ref;
+  final label = c.part(owner)?.label;
+  if (label == null) return ref;
+  return pin == null ? 'the $label' : 'the $label $pin';
+};
+
+CheckLine _meterLine(
+  LessonCheck check,
+  double? value, {
+  String Function(String)? name,
+}) {
+  final n = name ?? (String r) => r;
   final unit = check.measure == 'volts' ? 'V' : 'mA';
   final what = check.measure == 'volts'
-      ? 'volts from ${check.between![0]} to ${check.between![1]}'
-      : 'current through ${check.through}';
+      ? 'volts from ${n(check.between![0])} to ${n(check.between![1])}'
+      : 'current through ${n(check.through!)}';
   return CheckLine(
     '$what between ${check.min} and ${check.max} $unit',
     value != null && value >= check.min! && value <= check.max!,

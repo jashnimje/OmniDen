@@ -62,10 +62,13 @@ class DlnaBackend implements MediaBackend {
   Future<UpnpRenderer> renderer(MediaTarget target) async {
     final known = _renderers[target.id];
     if (known != null && known.$1 == target.host) return known.$3;
+    // Nothing answering the search at its address is a renderer that is
+    // off or moved: a timeout, so the engine looks it up by its USN and
+    // follows it to a new address, as it does any device that moved.
     final location =
         _fromSetting(target) ??
         await _locate(target) ??
-        (throw MediaFailedException(
+        (throw TransportTimeoutException(
           '${target.name} did not answer a search on the network. Check it '
           'is on, or set its description address',
         ));

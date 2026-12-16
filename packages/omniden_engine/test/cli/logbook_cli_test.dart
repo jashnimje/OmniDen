@@ -5,8 +5,9 @@ import 'package:args/command_runner.dart' show UsageException;
 import 'package:omniden_engine/omniden_engine.dart';
 import 'package:test/test.dart';
 
-/// `omni logbook`, `omni history` and `omni energy cost` send the same
-/// commands the app's Logbook, history chart and Energy pages do.
+/// `omni logbook`, `omni activity`, `omni history` and `omni energy cost`
+/// send the same commands the app's Logbook, Home's Activity, the history
+/// chart and Energy pages do.
 void main() {
   late Directory home;
   final secrets = InMemorySecretStore();
@@ -58,5 +59,18 @@ void main() {
       omni(['logbook', '--limit', 'many']),
       throwsA(isA<UsageException>()),
     );
+
+    // Home's Activity: today, as this computer counts it.
+    (code, out) = await omni(['activity', '--limit', '3']);
+    expect(code, 0, reason: out);
+    final activity = jsonDecode(out) as Map;
+    final now = DateTime.now();
+    expect(
+      activity['day'],
+      '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+      '${now.day.toString().padLeft(2, '0')}',
+    );
+    expect(activity['entries'], isEmpty);
+    expect(activity['changes'], 0);
   });
 }

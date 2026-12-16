@@ -210,7 +210,7 @@ void main() {
         ],
       });
       await ok('phone.app', {
-        'package': 'com.netflix',
+        'package': 'com.streambox',
         'event': 'opened',
         'phone': 'asha_phone',
       });

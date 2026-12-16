@@ -40,10 +40,12 @@ class SystemFlowClock implements FlowClock {
     final timer = Timer(duration, () {
       if (!done.isCompleted) done.complete();
     });
-    token.whenCancelled.then((_) {
-      timer.cancel();
-      if (!done.isCompleted) done.completeError(RunCancelled());
-    });
+    unawaited(
+      token.whenCancelled.then((_) {
+        timer.cancel();
+        if (!done.isCompleted) done.completeError(RunCancelled());
+      }),
+    );
     return done.future;
   }
 }
@@ -64,6 +66,10 @@ class InstantFlowClock implements FlowClock {
 }
 
 class RunCancelled implements Exception {}
+
+/// The zone key that holds the id of the flow asking for a room's devices,
+/// for [FlowEffects.roomDevices] to look in that flow's house.
+const runningFlowKey = #omnidenRunningFlow;
 
 /// The msg key carrying the flows a `run_flow` chain has passed through.
 const callStackKey = '_callStack';
@@ -114,6 +120,9 @@ abstract interface class HomeSource {
 /// have held for a while.
 abstract interface class StateSinceSource {
   Map<String, Map<String, DateTime>> get stateSince;
+
+  /// The latest values each state key took, oldest first, with when.
+  Map<String, Map<String, List<(DateTime, Object?)>>> get stateChanges;
 }
 
 abstract interface class FlowEffects {
@@ -1133,7 +1142,12 @@ class FlowRunner {
   ) async {
     final source = c['in'];
     if (source is String && source.startsWith('room:')) {
-      return _effects.roomDevices(source.substring(5).trim());
+      // Two houses may each have a room of that name: the host takes the
+      // one in this flow's house.
+      return runZoned(
+        () => _effects.roomDevices(source.substring(5).trim()),
+        zoneValues: {runningFlowKey: flow.id},
+      );
     }
     final value = const TemplateRenderer().render(
       source,
@@ -1198,6 +1212,10 @@ class FlowRunner {
         },
         stateSince: switch (_effects) {
           final StateSinceSource s => s.stateSince,
+          _ => const {},
+        },
+        stateChanges: switch (_effects) {
+          final StateSinceSource s => s.stateChanges,
           _ => const {},
         },
       );

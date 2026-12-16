@@ -148,7 +148,7 @@ class MicRecorder {
       },
       onDone: () {
         _process = null;
-        out.close();
+        unawaited(out.close());
       },
       onError: out.addError,
     );

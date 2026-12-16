@@ -4,6 +4,7 @@ import 'dart:io';
 import '../devices/adb/adb_commands.dart' show adbPhoneAgentKeys;
 import 'android_names.dart';
 import 'device_history.dart' show changedByAgent;
+import 'sim_commands.dart' show agentSimRunWall, simWallArg;
 
 /// How much an AI agent may do through MCP. The user picks it in the app or
 /// with `omni agent access`, and no agent can change it.
@@ -84,8 +85,9 @@ const _readCommands = {
   'board.describe',
   'board.ports',
   // The lessons: reading them, their wiring, what is next, whether they
-  // work here, and running a check in the simulator. A check on the real
-  // board is the user's (agentRefusal).
+  // work here, and running a check in the simulator, which saves progress
+  // only at setup (agentArgs). A check on the real board is the user's
+  // (agentRefusal).
   'learn.list',
   'learn.show',
   'learn.wiring',
@@ -107,10 +109,12 @@ const _readCommands = {
   'device.discover',
   'device.get',
   'device.history',
-  // Long-term history by the hour, day, week or month, and the home
-  // logbook, with the private keys left out as in device.history.
+  // Long-term history by the hour, day, week or month, the home logbook
+  // and Home's Activity, with the private keys left out as in
+  // device.history.
   'device.history.series',
   'logbook.list',
+  'home.activity',
   'device.list',
   'driver.list',
   'driver.validate',
@@ -163,6 +167,10 @@ const _readCommands = {
   // token).
   'mqtt.broker.list',
   'webhook.list',
+  // A sentence read into the command it stands for, which is never sent,
+  // and the records the app would write on a tag, which are never written.
+  'command.interpret',
+  'tag.write_payload',
 };
 
 /// What [AgentAccess.setup] adds: setting the home up. Automations an agent
@@ -217,6 +225,9 @@ const _setupCommands = {
   'remote.input',
   'remote.power',
   'tv.helper.text',
+  // A TV app opened, stopped or described. Any other action changes or
+  // removes the app, and agentRefusal keeps those the user's.
+  'tv.app',
   // Playing, pausing and volume, casting a link (a file from this phone is
   // the user's), Sonos groups and announcements, light effects and music
   // sync (the engine never opens a microphone), and IR remotes.
@@ -249,7 +260,13 @@ const _setupCommands = {
   'automation.remove',
   'automation.run',
   'automation.save',
+  // The same handlers as automation.enable and automation.remove.
+  'flow.enable',
+  'flow.remove',
   'board.pins',
+  // Sending a board the pins it already has, as board.pins does after a
+  // change.
+  'board.provision',
   // One pin off a board, kept in Recently removed.
   'board.pin.remove',
   // A sensor's rate, a remote's code learned or saved as a button, and
@@ -404,6 +421,12 @@ const _userOnly = {
   'tv.settings.put': 'raw TV setting writes are the user\'s',
   'tv.settings.delete': 'raw TV setting writes are the user\'s',
   'tv.files.delete': 'deleting files is the user\'s',
+  'tv.files.copy': 'changing files on the TV is the user\'s',
+  'tv.files.move': 'changing files on the TV is the user\'s',
+  'tv.files.rename': 'changing files on the TV is the user\'s',
+  'tv.files.mkdir': 'changing files on the TV is the user\'s',
+  'tv.files.download': 'it writes files on this computer',
+  'tv.files.upload': 'it sends a file from this computer to the TV',
   'tv.app.permission': 'granting or revoking app permissions is the user\'s',
   'tv.app.backup': 'it writes files on this computer',
   'tv.cache.trim': 'clearing every app cache is the user\'s',
@@ -430,6 +453,7 @@ const _userOnly = {
   'phone.location': 'what the phone reports would fire automations falsely',
   'zone.remove': 'removing a place deletes it with its history',
   'board.flash': 'writing firmware replaces what a board runs',
+  'board.write': 'writing firmware replaces what a board runs',
   'board.erase': 'erasing a board deletes what it runs',
   'serial.open': 'a serial terminal reaches a board\'s own console',
   'serial.write': 'a serial terminal reaches a board\'s own console',
@@ -437,6 +461,26 @@ const _userOnly = {
   'serial.close': 'a serial terminal reaches a board\'s own console',
   'serial.send': 'a serial terminal reaches a board\'s own console',
   'board.update': 'writing firmware replaces what a board runs',
+  'board.setup': 'it opens a board\'s USB port, which restarts it',
+  'board.periph': 'it opens a board\'s USB port, which restarts it',
+  'board.sleep': 'it opens a board\'s USB port, which restarts it',
+  'nfc.scanned': 'only the phone\'s reader says a tag was scanned',
+  'phone.battery': 'what the phone reports would fire automations falsely',
+  'phone.wifi': 'what the phone reports would fire automations falsely',
+  'phone.ble': 'what the phone reports would fire automations falsely',
+  'sensor.wifi': 'what the phone reports would fire automations falsely',
+  'sensor.ble': 'what the phone reports would fire automations falsely',
+  'device.add':
+      'it can replace a thing and point it at any address, so an agent adds '
+      'things with thing.add',
+  'flow.run':
+      'an agent runs automation.run, which refuses a high-risk automation '
+      'and the inputs a trigger gives',
+  'hub.phone.drop':
+      'which phones may reach the hub is set on the hub computer, and only '
+      'you choose',
+  'hub.start': 'starting the hub runs every automation, and only you do it',
+  'hub.stop': 'stopping the hub stops every automation, and only you do it',
   'device.move':
       'pointing a device at a new address decides where its commands go',
   'house.remove':
@@ -696,6 +740,13 @@ String? agentRefusal(
     return '$command with a file is for the user only: it serves a file '
         'from this phone or computer to a device on the network';
   }
+  if (command == 'thing.add' &&
+      args['replace'] != null &&
+      args['replace'] != false) {
+    return 'adding a thing again over one you have is for the user only: it '
+        'can give the thing another address or driver, which changes what '
+        'every automation that uses it drives';
+  }
   if (houseMoveCommands.contains(command) && args['moveTo'] != null) {
     return 'moving a thing or an automation to another house is for the '
         'user only: it can turn off the automations of the old house';
@@ -738,45 +789,63 @@ String _needsSetup(String command) =>
     'Settings, Agents, What agents can do, choose Set up everything (or '
     'run omni agent allow setup)';
 
+/// The commands that run a stored automation. Whatever level the policy
+/// gives each, `agent.call` refuses one on a high-risk automation, which
+/// only the user starts.
+const agentRunCommands = {'automation.run', 'scene.run', 'flow.run'};
+
 /// The discovery methods an agent may use: none opens a USB port.
 const agentFindMethods = ['udp_broadcast', 'mdns', 'tuya_broadcast', 'hello'];
 
 /// Arguments an agent never chooses: its saves are untrusted, so a
 /// high-risk automation waits for the user, and nothing it runs may start a
-/// pairing prompt.
-Map<String, Object?> agentArgs(String command, Map<String, Object?> args) =>
-    switch (command) {
-      'automation.save' ||
-      'flow.save' ||
-      'scene.save' ||
-      'scene.capture' ||
-      'link.create' => {...args, 'trusted': false},
-      'device.invoke' => {...args, 'allowPairing': false, 'by': changedByAgent},
-      'favourite.toggle' => {...args, 'unlocked': false, 'by': changedByAgent},
-      'home.allOff' ||
-      'device.findAll' ||
-      'scene.undo' => {...args, 'by': changedByAgent},
-      // A room sent by an agent is the agent's change, not a habit.
-      'room.invoke' => {...args, 'by': changedByAgent},
-      _
-          when tvNameOf(command).startsWith(tvCommandPrefix) ||
-              command == 'device.refresh' =>
-        {...args, 'allowPairing': false},
-      // Opening a USB port resets an ESP32 or an Uno, so an agent looks on
-      // the network only.
-      'device.discover' => {...args, 'serial': false},
-      'thing.add' when args['candidate'] == null && args['driver'] == null => {
-        ...args,
-        'methods': agentFindMethods,
-      },
-      // An agent runs an automation as it is: the inputs a trigger gives
-      // are not its to choose.
-      'automation.run' || 'scene.run' => {
-        for (final e in args.entries)
-          if (e.key != 'msg' && e.key != 'trigger') e.key: e.value,
-      },
-      _ => args,
-    };
+/// pairing prompt. Below [level] setup, a lesson check runs but saves no
+/// progress.
+Map<String, Object?> agentArgs(
+  String command,
+  Map<String, Object?> args, {
+  AgentAccess level = AgentAccess.read,
+}) => switch (command) {
+  'learn.verify' when level != AgentAccess.setup => {...args, 'record': false},
+  // A run in the simulator stops after a few seconds of real time, so an
+  // agent cannot keep the hub's processor busy.
+  'sim.run' => {...args, simWallArg: agentSimRunWall.inMilliseconds},
+  'automation.save' ||
+  'flow.save' ||
+  'scene.save' ||
+  'scene.capture' ||
+  'link.create' => {...args, 'trusted': false},
+  'device.invoke' => {...args, 'allowPairing': false, 'by': changedByAgent},
+  'favourite.toggle' => {...args, 'unlocked': false, 'by': changedByAgent},
+  'home.allOff' ||
+  'device.findAll' ||
+  'scene.undo' => {...args, 'by': changedByAgent},
+  // A room sent by an agent is the agent's change, not a habit.
+  'room.invoke' => {...args, 'by': changedByAgent},
+  _
+      when tvNameOf(command).startsWith(tvCommandPrefix) ||
+          command == 'device.refresh' =>
+    {...args, 'allowPairing': false},
+  // Opening a USB port resets an ESP32 or an Uno, so an agent looks on
+  // the network only.
+  'device.discover' => {...args, 'serial': false},
+  'thing.add' when args['candidate'] == null && args['driver'] == null => {
+    ...args,
+    'methods': agentFindMethods,
+  },
+  // A fresh look before listing what was found is a thing.add too.
+  'thing.found' when args['scan'] == true => {
+    ...args,
+    'methods': agentFindMethods,
+  },
+  // An agent runs an automation as it is: the inputs a trigger gives
+  // are not its to choose.
+  'automation.run' || 'scene.run' => {
+    for (final e in args.entries)
+      if (e.key != 'msg' && e.key != 'trigger') e.key: e.value,
+  },
+  _ => args,
+};
 
 /// The access level, kept in `agent.json` next to the database, where only
 /// the engine's own process can write.

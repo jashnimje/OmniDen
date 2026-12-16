@@ -38,6 +38,7 @@ const _phoneDenied = {
   'board.update': 'it reads a firmware file on the hub computer',
   'hub.start': 'starting and stopping the hub is for the hub computer',
   'hub.stop': 'starting and stopping the hub is for the hub computer',
+  'hub.phone.drop': 'which phones may reach the hub is set on the hub computer',
   'agent.access.set':
       'what agents on the hub computer may do is set on the hub computer',
   'agent.call': 'agents use the hub computer, not a phone key',
@@ -132,6 +133,14 @@ const _phoneExtra = {
   'net.speed.history',
   'net.speed.schedule.set',
   'net.wifi',
+  // A board plugged into the hub: firmware sent as bytes, which the hub
+  // writes without opening a file, and the serial terminal on its port.
+  'board.write',
+  'serial.open',
+  'serial.write',
+  'serial.send',
+  'serial.set',
+  'serial.close',
 };
 
 final _denied = withAndroidNames(_phoneDenied);
@@ -165,16 +174,20 @@ String _onTheHub(String command, String why) =>
     'A phone cannot send $command to the hub: $why. Run it on the hub computer '
     'with omni.';
 
-/// The driver and host a `device.add` or `thing.add` would use, read the
-/// way `thing.add` merges a found candidate under its own arguments.
-({String? driver, String? host}) addTarget(Map<String, Object?> args) {
+/// The id, driver and host a `device.add` or `thing.add` would use, read
+/// the way `thing.add` merges a found candidate under its own arguments.
+({String? id, String? driver, String? host}) addTarget(
+  Map<String, Object?> args,
+) {
   final candidate = args['candidate'];
   final base = candidate is Map
       ? (candidate['add'] is Map ? candidate['add'] as Map : candidate)
       : const {};
+  final id = args['id'] ?? base['id'];
   final driver = args['driver'] ?? base['driver'];
   final host = args['host'] ?? base['host'];
   return (
+    id: id is String ? id : null,
     driver: driver is String ? driver : null,
     host: host is String ? host : null,
   );
@@ -212,12 +225,57 @@ String? phoneAddRefusal(String? transport, String? host) {
   return null;
 }
 
+/// The commands that open the USB `port` they are given on the hub
+/// computer. The port is opened as a file for writing, which empties any
+/// other file at that path.
+const _portCommands = {
+  'board.setup',
+  'board.periph',
+  'board.sleep',
+  'board.write',
+  'learn.verify',
+  'serial.open',
+  'serial.write',
+  'serial.send',
+  'serial.set',
+  'serial.close',
+};
+
+/// Null when a phone may have the hub open [port], else why not: only a
+/// USB serial port, never another path on the hub computer.
+String? phonePortRefusal(Object? port) {
+  if (port == null) return null;
+  if (port is String && _serialPort.hasMatch(port)) return null;
+  return '$port is not a USB serial port such as /dev/cu.usbserial-1, and a '
+      'phone cannot open another path on the hub computer';
+}
+
+/// The commands whose `path` is a file the hub serves to a device.
+const _servedFileCommands = {'cast.play', 'sonos.announce'};
+
 /// Why a phone may not change a thing whose driver uses [transport]: an
 /// `exec` thing's settings and keys decide what it runs and where.
 String? phoneChangeRefusal(String? transport) => transport == 'exec'
     ? 'A phone cannot change a thing that runs programs. Change it on the '
           'hub computer with omni.'
     : null;
+
+/// The driver of a phone thing, whose `person` setting is who a phone
+/// session speaks for.
+const _phoneDriver = 'phone';
+
+/// Why a phone may not change who carries a phone thing from [current] to
+/// the `person` in [settings]: the hub takes a session's person from it, so
+/// a phone that changed it would speak for someone else once it connects
+/// again. Null when [settings] keeps the person.
+String? phonePersonRefusal(Object? current, Object? settings) {
+  if (settings is! Map || !settings.containsKey('person')) return null;
+  final next = settings['person'];
+  bool none(Object? p) => p == null || p == '';
+  if (next == current || (none(next) && none(current))) return null;
+  return 'Who carries a phone is set on the hub computer, with omni hub '
+      'allow NAME KEY --person PERSON.';
+}
 
 /// Why a phone may not point the hub's backups at [target]: a folder on
 /// the hub computer is a path there, and a phone folder or the share sheet
@@ -262,6 +320,15 @@ class PhoneGate {
         'speaks only for itself.',
       );
     }
+    if (_portCommands.contains(command)) {
+      if (phonePortRefusal(args['port']) case final why?) return no(why);
+    }
+    if (_servedFileCommands.contains(command) && args['path'] != null) {
+      return no(
+        'A phone cannot have the hub serve a file from the hub computer. Cast '
+        'a link instead, or run it on the hub computer with omni.',
+      );
+    }
     var sent = args;
     if (isPhoneReading(command) || command == 'phone.actionDone') {
       sent = {...args, 'phone': session.phone};
@@ -269,11 +336,14 @@ class PhoneGate {
     switch (command) {
       case 'presence.set':
         final person = args['person'];
-        if (person != null && person != session.person) {
+        // With no person named, the engine sets the household's person, so
+        // a phone of no one on the hub would speak for them.
+        if (session.person == null ||
+            (person != null && person != session.person)) {
           return no(
             '${session.phone} belongs to '
             '${session.person ?? 'no one on the hub'}, so it cannot say '
-            'where $person is.',
+            'where ${person ?? 'anyone'} is.',
           );
         }
         if (session.person case final p?) sent = {...sent, 'person': p};
@@ -286,6 +356,14 @@ class PhoneGate {
         }
       case 'device.add' || 'thing.add':
         final target = addTarget(args);
+        if (args['replace'] == true &&
+            target.id != null &&
+            await _isPhoneThing(target.id!)) {
+          return no(
+            '${target.id} is a phone thing, and who carries it is set on the '
+            'hub computer, so a phone cannot add a thing in its place.',
+          );
+        }
         if (target.driver == null && target.host == null) break;
         final transport = target.driver == null
             ? null
@@ -293,14 +371,33 @@ class PhoneGate {
         if (phoneAddRefusal(transport, target.host) case final why?) {
           return no(why);
         }
+      case 'device.remove':
+        final id = args['id'];
+        if (id is String && id != session.phone && await _isPhoneThing(id)) {
+          return no(
+            '$id is another phone, so ${session.phone} cannot remove it. '
+            'Remove it on the hub computer, or from that phone.',
+          );
+        }
       case 'thing.configure' || 'secret.set':
         final id = args['id'] ?? args['deviceId'];
         if (id is! String) break;
         final got = await _handle('device.get', {'id': id});
-        final driver = (got['device'] as Map?)?['driver'];
+        final device = got['device'];
+        final driver = device is Map ? device['driver'] : null;
         if (driver is! String) break;
         if (phoneChangeRefusal(await _transportOf(driver)) case final why?) {
           return no(why);
+        }
+        if (driver == _phoneDriver) {
+          final settings = (device as Map)['settings'];
+          if (phonePersonRefusal(
+                settings is Map ? settings['person'] : null,
+                args['settings'],
+              )
+              case final why?) {
+            return no(why);
+          }
         }
       case 'backup.auto.set':
         if (phoneBackupTargetRefusal(args['target']) case final why?) {
@@ -323,6 +420,12 @@ class PhoneGate {
       }
     }
     return null;
+  }
+
+  Future<bool> _isPhoneThing(String id) async {
+    final got = await _handle('device.get', {'id': id});
+    final device = got['device'];
+    return device is Map && device['driver'] == _phoneDriver;
   }
 
   Future<String?> _transportOf(String driver) async {

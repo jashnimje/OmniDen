@@ -288,7 +288,7 @@ class FakeTizenTv extends _FakeTv {
     if (!answerPrompt) return;
     if (rejectPairing) {
       sendJson(ws, {'event': 'ms.channel.unauthorized'});
-      ws.close();
+      unawaited(ws.close());
       return;
     }
     final issued = '${10000000 + ++_issued}';

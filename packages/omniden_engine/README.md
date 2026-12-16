@@ -39,7 +39,7 @@ omni tv tv remote home                    # also: --long, --repeat 1..20, or a k
 omni tv tv text 'stranger things'
 omni tv tv volume 25
 omni tv tv apps --filter user --launchable
-omni tv tv apps open|stop|info|clear-cache|clear-data|disable|enable|uninstall com.netflix.ninja
+omni tv tv apps open|stop|info|clear-cache|clear-data|disable|enable|uninstall com.streambox.tv
 omni tv tv apps install ./app.apk --replace
 omni tv tv settings catalog               # curated, typed, by category
 omni tv tv settings list global

@@ -175,18 +175,19 @@ class RulesCoreCommands {
 
   /// `automation.removed`: the automations that can be put back.
   /// `{house?}`: given a house, the ones removed from it.
-  Future<Map<String, Object?>> removedList(Map<String, Object?> args) async => {
-    'removed': [
-      for (final r in await RemovedAutomationStore(
-        _core.db,
-      ).all(DateTime.now()))
-        if (args['house'] == null ||
-            r.house == null ||
-            r.house == args['house'])
-          r.toJson(),
-    ],
-    'keptDays': removedKeptFor.inDays,
-  };
+  /// A house is found by its id or its name, as every command finds it.
+  Future<Map<String, Object?>> removedList(Map<String, Object?> args) async {
+    final house = _core.houses.resolve(args['house']);
+    return {
+      'removed': [
+        for (final r in await RemovedAutomationStore(
+          _core.db,
+        ).all(DateTime.now()))
+          if (house == null || r.house == null || r.house == house) r.toJson(),
+      ],
+      'keptDays': removedKeptFor.inDays,
+    };
+  }
 
   /// `automation.unremove {id}`: puts a removed automation back.
   Future<Map<String, Object?>> unremove(Map<String, Object?> args) =>
@@ -312,9 +313,18 @@ class RulesCoreCommands {
     };
   }
 
+  /// `{id?, house?}`: the automations that fight over a device. Given a
+  /// house, only that house's: a thing is in one house, so two automations
+  /// that fight are always of the same house.
   Future<Map<String, Object?>> conflicts(Map<String, Object?> args) async {
     final id = optStringArg(args, 'id');
-    final records = await DriftFlowStore(_core.db).all();
+    final house = _core.houses.resolve(args['house']);
+    final records = [
+      for (final r in await DriftFlowStore(_core.db).all())
+        if (house == null ||
+            (_core.houses.flowHouses['${r.json['id']}'] ?? house) == house)
+          r,
+    ];
     final flows = {
       for (final r in records)
         if (r.enabled || r.json['id'] == id) '${r.json['id']}': r.json,

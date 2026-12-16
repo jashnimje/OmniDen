@@ -26,7 +26,7 @@ void main() {
     await secrets.write(adbHostKeySecret, key.toPem());
     adbd = await FakeAdbd.start();
     tv = FakeTv(adbd);
-    tv.apps['in.startv.hotstar'] = FakeApp('in.startv.hotstar');
+    tv.apps['com.kinoa.tv'] = FakeApp('com.kinoa.tv');
   });
 
   tearDown(() async {
@@ -99,9 +99,9 @@ void main() {
     await addTv();
     final apps =
         (await json(['tv', 'tv', 'apps', '--filter', 'user']))['apps'] as List;
-    expect((apps.single as Map)['package'], 'in.startv.hotstar');
-    await json(['tv', 'tv', 'apps', 'clear-cache', 'in.startv.hotstar']);
-    expect(tv.apps['in.startv.hotstar']!.cacheCleared, 1);
+    expect((apps.single as Map)['package'], 'com.kinoa.tv');
+    await json(['tv', 'tv', 'apps', 'clear-cache', 'com.kinoa.tv']);
+    expect(tv.apps['com.kinoa.tv']!.cacheCleared, 1);
     final put = await json([
       'tv',
       'tv',
@@ -233,11 +233,11 @@ void main() {
 
   test('permissions, backup, trim-caches and power', () async {
     await addTv();
-    tv.apps['in.startv.hotstar']!
+    tv.apps['com.kinoa.tv']!
       ..apkPaths = ['/data/app/h/base.apk']
       ..runtimePermissions['android.permission.RECORD_AUDIO'] = false;
     adbd.fs.writeFile('/data/app/h/base.apk', [9, 9]);
-    final perms = await json(['tv', 'tv', 'permissions', 'in.startv.hotstar']);
+    final perms = await json(['tv', 'tv', 'permissions', 'com.kinoa.tv']);
     expect(
       (perms['permissions'] as List).single,
       containsPair('runtime', true),
@@ -246,23 +246,20 @@ void main() {
       'tv',
       'tv',
       'permission',
-      'in.startv.hotstar',
+      'com.kinoa.tv',
       'android.permission.RECORD_AUDIO',
       '--grant',
     ]);
-    expect(
-      tv.apps['in.startv.hotstar']!.runtimePermissions.values.single,
-      isTrue,
-    );
+    expect(tv.apps['com.kinoa.tv']!.runtimePermissions.values.single, isTrue);
     final backup = await json([
       'tv',
       'tv',
       'backup',
-      'in.startv.hotstar',
+      'com.kinoa.tv',
       '--to',
       '${local.path}/apks',
     ]);
-    expect(backup['files'], ['${local.path}/apks/in.startv.hotstar.apk']);
+    expect(backup['files'], ['${local.path}/apks/com.kinoa.tv.apk']);
 
     final (no, said, _) = await omni([
       'tv',

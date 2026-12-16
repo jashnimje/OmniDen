@@ -60,7 +60,7 @@ typedef HubChannelOpener = Future<HubChannel> Function();
 /// [HubChannel] over a connected socket, for the hub's own Unix socket.
 class SocketHubChannel implements HubChannel {
   SocketHubChannel(this._socket) {
-    _socket.done.catchError((Object _) {});
+    unawaited(_socket.done.catchError((Object _) {}));
   }
 
   final Socket _socket;
@@ -255,8 +255,8 @@ Future<SSHSocket> _connect(String host, int port, Duration timeout) =>
 
 class _SshHubChannel implements HubChannel {
   _SshHubChannel(this._client, this._session) {
-    _client.done.catchError((Object _) {});
-    _session.done.catchError((Object _) {});
+    unawaited(_client.done.catchError((Object _) {}));
+    unawaited(_session.done.catchError((Object _) {}));
     // The input ends only once stderr is read too, so a refusal such as
     // "no omni hub is running" is in [errors] when the reader sees the end.
     final stderrDone = Completer<void>();

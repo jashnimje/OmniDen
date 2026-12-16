@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:omniden_engine/omniden_engine.dart';
 import 'package:test/test.dart';
@@ -26,11 +25,11 @@ void main() {
     },
   );
 
-  Future<MiniBroker> broker({int port = 0, String password = 'pw'}) async {
+  Future<MiniBroker> broker({bool down = false, String password = 'pw'}) async {
     final b = await MiniBroker.start(
       username: 'omni',
       password: password,
-      port: port,
+      down: down,
     );
     brokers.add(b);
     return b;
@@ -48,13 +47,6 @@ void main() {
     ),
   );
 
-  Future<int> freePort() async {
-    final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final port = s.port;
-    await s.close();
-    return port;
-  }
-
   setUp(() async {
     secrets = InMemorySecretStore();
     channel = MqttChannel(secrets);
@@ -69,15 +61,15 @@ void main() {
   });
 
   test('a watch made while the broker is down starts once it is up', () async {
-    final port = await freePort();
-    final device = lamp('lamp', port);
+    final b = await broker(down: true);
+    final device = lamp('lamp', b.port);
     await secrets.write(deviceSecretKey('lamp', 'password'), 'pw');
     await expectLater(
       channel.watch(device, manifest),
       throwsA(isA<TransportTimeoutException>()),
     );
 
-    final b = await broker(port: port);
+    b.up();
     final state = channel.events.first;
     await power(device, true);
     b.inject('lamp/state', 'ON', retain: true);
@@ -109,20 +101,19 @@ void main() {
   });
 
   test('resetBroker reconnects with the password set since', () async {
-    final port = await freePort();
-    final old = await broker(port: port, password: 'one');
-    final device = lamp('lamp', port);
+    final b = await broker(password: 'one');
+    final device = lamp('lamp', b.port);
     await secrets.write(deviceSecretKey('lamp', 'password'), 'one');
-    final first = old.published.first;
+    final first = b.published.first;
     await power(device, true);
     expect(await first.timeout(const Duration(seconds: 5)), ('lamp/set', 'ON'));
 
-    await old.close();
-    brokers.remove(old);
-    final rotated = await broker(port: port, password: 'two');
+    b
+      ..down()
+      ..up(password: 'two');
     await secrets.write(deviceSecretKey('lamp', 'password'), 'two');
     await channel.resetBroker(device, manifest);
-    final second = rotated.published.first;
+    final second = b.published.first;
     await power(device, false);
     expect(await second.timeout(const Duration(seconds: 5)), (
       'lamp/set',

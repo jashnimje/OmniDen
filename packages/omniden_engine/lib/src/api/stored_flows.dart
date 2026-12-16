@@ -43,8 +43,20 @@ class StoredFlows {
 
   Future<void> loadState() async {
     _flows.globals.addAll(await DriftGlobalStore(_db).all());
+    // A state read back at start has held at least since now, so a "for
+    // at least" condition counts from here instead of never holding until
+    // the next change. The engine's clock, as a change's stamp is.
+    final now = _flows.now();
     for (final d in await DriftDeviceStore(_db).all()) {
       _flows.deviceStates[d.id] = d.state;
+      final since = _flows.stateSince.putIfAbsent(d.id, () => {});
+      final changes = _flows.stateChanges.putIfAbsent(d.id, () => {});
+      for (final key in d.state.keys) {
+        since.putIfAbsent(key, () => now);
+        // The value read back is the first one kept, so a later change
+        // that still passes counts on from here.
+        changes.putIfAbsent(key, () => [(now, d.state[key])]);
+      }
     }
     await reloadFlows();
   }
@@ -174,6 +186,34 @@ class StoredFlows {
     List l => l.any((v) => mentionsThing(v, id)),
     _ => false,
   };
+
+  /// Every thing id a flow's nodes name, by the same reading as
+  /// [mentionsThing]. A templated id (a run's own device) is not one.
+  static Set<String> thingsNamed(Object? value) {
+    final out = <String>{};
+    void visit(Object? v) {
+      switch (v) {
+        case Map m:
+          for (final key in const ['deviceId', 'thing']) {
+            if (m[key] case final String id) out.add(id);
+          }
+          if (m['state'] case final String state when state.contains('.')) {
+            out.add(state.substring(0, state.indexOf('.')));
+          }
+          m.values.forEach(visit);
+        case List l:
+          l.forEach(visit);
+      }
+    }
+
+    visit(value);
+    return {
+      for (final id in out)
+        if (_thingId.hasMatch(id)) id,
+    };
+  }
+
+  static final _thingId = RegExp(r'^[a-z][a-z0-9_]*$');
 
   /// The flow JSON of a stored record, as a copy the caller may change.
   static Map<String, Object?> flowJsonOf(FlowRecord r) => {...r.json};

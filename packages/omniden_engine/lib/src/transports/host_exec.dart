@@ -104,8 +104,11 @@ class LocalExecutor implements HostExecutor {
     );
     final out = _Collected(process.stdout);
     final err = _Collected(process.stderr);
+    // Not awaited: a child that never reads its input would hold the
+    // command past its timeout, and one that exits without reading it
+    // breaks the pipe, which is not the command failing.
     if (stdin != null) process.stdin.write(stdin);
-    await process.stdin.close();
+    process.stdin.close().ignore();
     final int code;
     try {
       code = await process.exitCode.timeout(timeout);

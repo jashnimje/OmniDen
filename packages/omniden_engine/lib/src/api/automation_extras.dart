@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'api_error.dart';
 import 'automation_view.dart' show thingsDriven, thingsIn;
+import 'clock_words.dart' show callHour12, clockWords;
 import 'command_args.dart';
 import 'device_history.dart' show callerOf;
 import 'engine_core.dart';
@@ -13,12 +14,18 @@ import 'scene_capture.dart' show capturedActions;
 import 'stored_flows.dart' show StoredFlows;
 import 'smart_home.dart' show EngineCall;
 import 'things_runtime.dart' show personDriverId;
+import 'versions.dart' show TurnedOffByRemoval;
 import '../devices/board.dart' show manifestFor;
 import '../devices/device.dart';
 import '../devices/device_service.dart' show stateKeyOf;
 import '../manifest/capability.dart';
 import '../manifest/driver_manifest.dart';
 import '../storage/database.dart';
+
+/// What an automation held off by the removal of thing [id] says it needs,
+/// naming the thing as it was called ("Needs Old desk, which was removed").
+String removedThingNeed(String id, String? name) =>
+    'Needs ${name ?? id.replaceAll('_', ' ')}, which was removed';
 
 /// What a rule still needs from the home before it can run: one entry per
 /// step that needs it, with the step's path, the words and what fixes it.
@@ -44,16 +51,34 @@ List<Map<String, Object?>> ruleNeeds(
         (item.containsKey('people') || text.contains('.home"'));
   }
 
+  // A sun condition inside not, anyOf or allOf needs the location too.
+  bool usesSun(Object? item) => switch (item) {
+    Map() => item.containsKey('sun') || item.values.any(usesSun),
+    List() => item.any(usesSun),
+    _ => false,
+  };
+
   for (final group in const ['when', 'onlyIf']) {
     final items = rule[group];
     if (items is! List) continue;
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       if (item is! Map) continue;
-      if (!hasLocation && item.containsKey('sun')) {
-        need('$group[$i]', 'location');
-      }
+      if (!hasLocation && usesSun(item)) need('$group[$i]', 'location');
       if (!hasPeople && usesPeople(item)) need('$group[$i]', 'people');
+    }
+  }
+  // A step's own conditions: an if, or a keep's while.
+  final steps = rule['then'];
+  if (!hasLocation && steps is List) {
+    for (var i = 0; i < steps.length; i++) {
+      final step = steps[i];
+      if (step is! Map) continue;
+      final conditions = [
+        step['if'],
+        if (step['keep'] case final Map keep) keep['while'],
+      ];
+      if (usesSun(conditions)) need('then[$i]', 'location');
     }
   }
   return out;
@@ -67,9 +92,20 @@ final _contact = RegExp(r'contact|door|window|open', caseSensitive: false);
 /// another's place, the automations offered after an add, and the devices
 /// found on the network since setup.
 class AutomationExtras {
-  AutomationExtras(this._core, this._home, this._call);
+  AutomationExtras(
+    this._core,
+    this._home,
+    this._call, {
+    bool Function(DriverManifest manifest, CapabilitySpec capability)?
+    capabilityHighRisk,
+  }) : _highRisk = capabilityHighRisk ?? ((_, c) => c.highRisk);
 
   final EngineCore _core;
+
+  /// Whether a capability needs the user's approval, as a flow step: Undo
+  /// keeps none of those, so it can never run one, for an agent or anyone.
+  final bool Function(DriverManifest manifest, CapabilitySpec capability)
+  _highRisk;
   final Directory _home;
   final EngineCall _call;
 
@@ -85,6 +121,7 @@ class AutomationExtras {
     final enable = inner('automation.enable');
     final list = inner('automation.list');
     final words = inner('rule.words');
+    final add = inner('thing.add');
     return {
       ...table,
       'scene.run': (args) => _runScene(args, runScene),
@@ -97,6 +134,7 @@ class AutomationExtras {
       'device.replace': replace,
       'device.replace.offers': offers,
       'thing.found': found,
+      'thing.add': (args) => _add(args, add),
     };
   }
 
@@ -114,8 +152,19 @@ class AutomationExtras {
     return {};
   }
 
+  /// Each read and write of [_undoFile] in turn, so two scenes run at once
+  /// both keep their Undo.
+  Future<void> _undoTurn = Future.value();
+  var _undoWrites = 0;
+
+  Future<T> _undoLocked<T>(Future<T> Function() body) {
+    final result = _undoTurn.then((_) => body());
+    _undoTurn = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   Future<void> _writeUndo(Map<String, Object?> json) async {
-    final temp = File('${_undoFile.path}.$pid.tmp');
+    final temp = File('${_undoFile.path}.$pid.${_undoWrites++}.tmp');
     await temp.writeAsString(jsonEncode(json), flush: true);
     await temp.rename(_undoFile.path);
   }
@@ -139,51 +188,103 @@ class AutomationExtras {
       final restore = capturedActions(
         device,
         manifest,
-        highRisk: (c) => c.highRisk,
+        highRisk: (c) => _highRisk(manifest, c),
       );
       before[deviceId] = {
         'state': device.state,
         'restore': restore,
-        // What Undo checks has not changed since: every state a person
-        // sets on it, as well as each state the scene changes.
-        'watch': [
+        // What Undo puts back and checks has not changed since: every
+        // state a person sets on it, and each one the Undo steps set. A
+        // reading such as watts or signal is left out, as it moves on
+        // its own.
+        'watch': {
           for (final c in manifest.capabilities)
             if (c.stateJsonPath != null &&
-                const {
-                  CapabilityType.toggle,
-                  CapabilityType.level,
-                  CapabilityType.colorTemp,
-                }.contains(c.type))
-              stateKeyOf(c.stateJsonPath),
-        ],
+                (const {
+                      CapabilityType.toggle,
+                      CapabilityType.level,
+                      CapabilityType.colorTemp,
+                    }.contains(c.type) ||
+                    restore.any((s) => s['do'] == '$deviceId.${c.id}')))
+              ?stateKeyOf(c.stateJsonPath),
+        }.toList(),
       };
     }
     final result = await run(args);
     final devices = <String, Object?>{};
+    var changed = false;
     for (final e in before.entries) {
       final now = await DriftDeviceStore(_core.db).get(e.key);
       if (now == null) continue;
-      devices[e.key] = {...e.value, 'after': now.state};
+      final kept = {...e.value, 'after': now.state};
+      devices[e.key] = kept;
+      if (_changedKeys(kept).isNotEmpty) changed = true;
     }
-    final undo = await _readUndo();
-    undo[id] = {
-      'at': DateTime.now().toUtc().toIso8601String(),
-      'devices': devices,
-    };
-    await _writeUndo(undo);
-    return {...result, 'canUndo': devices.isNotEmpty};
+    final revision = StoredFlows.revisionOf(StoredFlows.flowJsonOf(record));
+    return _undoLocked(() async {
+      final undo = await _readUndo();
+      // A run that changed nothing (the scene ran twice) keeps the Undo of
+      // the run that did, so Undo still puts back how things were before it,
+      // as long as the scene is the same one. An edited scene's old Undo
+      // could put back what the scene no longer touches.
+      final last = undo[id];
+      final sameScene = last is Map && last['revision'] == revision;
+      if (changed || !sameScene) {
+        undo[id] = {
+          'at': DateTime.now().toUtc().toIso8601String(),
+          'revision': revision,
+          'devices': devices,
+        };
+        await _writeUndo(undo);
+      }
+      return {...result, 'canUndo': changed || _changedAny(undo[id])};
+    });
   }
+
+  /// The state keys of a kept device that the scene's run changed, among
+  /// those Undo watches.
+  static Set<String> _changedKeys(Map<Object?, Object?> kept) {
+    final before = kept['state'] as Map? ?? const {};
+    final after = kept['after'] as Map? ?? const {};
+    return {
+      for (final k in (kept['watch'] as List? ?? const []).cast<String>())
+        if (_same(before[k]) != _same(after[k])) k,
+    };
+  }
+
+  /// Whether a kept run changed any device, so Undo has something to do.
+  static bool _changedAny(Object? run) =>
+      run is Map &&
+      run['devices'] is Map &&
+      (run['devices'] as Map).values.any(
+        (d) => d is Map && _changedKeys(d).isNotEmpty,
+      );
 
   static String _same(Object? v) => jsonEncode(v);
 
   /// `{id}`: puts back each device the scene's last run changed, to its
   /// state just before the run, unless it changed again since.
-  Future<Map<String, Object?>> undoScene(Map<String, Object?> args) async {
+  Future<Map<String, Object?>> undoScene(Map<String, Object?> args) =>
+      _undoLocked(() => _undoScene(args));
+
+  Future<Map<String, Object?>> _undoScene(Map<String, Object?> args) async {
     final id = stringArg(args, 'id');
     final undo = await _readUndo();
     final run = undo[id];
     if (run is! Map || run['devices'] is! Map) {
       throw ApiError('not_found', 'There is no run of $id to undo');
+    }
+    final record = await DriftFlowStore(_core.db).get(id);
+    if (record == null ||
+        (run['revision'] != null &&
+            run['revision'] !=
+                StoredFlows.revisionOf(StoredFlows.flowJsonOf(record)))) {
+      undo.remove(id);
+      await _writeUndo(undo);
+      throw ApiError(
+        'not_found',
+        'The scene changed after its last run, so there is nothing to undo',
+      );
     }
     final restored = <Map<String, Object?>>[];
     final skipped = <Map<String, Object?>>[];
@@ -195,14 +296,9 @@ class AutomationExtras {
         skipped.add({'id': deviceId, 'why': 'It was removed'});
         continue;
       }
-      final before = Map<String, Object?>.from(kept['state'] as Map? ?? {});
       final after = Map<String, Object?>.from(kept['after'] as Map? ?? {});
-      final changed = {
-        for (final k in {...before.keys, ...after.keys})
-          if (_same(before[k]) != _same(after[k])) k,
-      };
-      if (changed.isEmpty) continue;
-      final watch = {...changed, ...?(kept['watch'] as List?)?.cast<String>()};
+      if (_changedKeys(kept).isEmpty) continue;
+      final watch = (kept['watch'] as List? ?? const []).cast<String>();
       if (watch.any((k) => _same(device.state[k]) != _same(after[k]))) {
         skipped.add({
           'id': deviceId,
@@ -238,16 +334,47 @@ class AutomationExtras {
       'id': id,
       'restored': restored,
       'skipped': skipped,
-      'message': restored.isEmpty
-          ? 'Nothing to put back'
-          : 'Put back ${[for (final r in restored) r['name']].join(', ')}',
+      'message': _undoWords(restored, skipped),
     };
+  }
+
+  /// What Undo did, in words: what it put back, and each thing it left and
+  /// why, since the person sees only these words.
+  static String _undoWords(
+    List<Map<String, Object?>> restored,
+    List<Map<String, Object?>> skipped,
+  ) {
+    String left(Map<String, Object?> s) => switch (s['why']) {
+      'It was removed' => 'was removed',
+      'It changed again after the scene' =>
+        'changed again after the scene, so it was left as it is',
+      _ => 'did not answer, so it was not put back',
+    };
+    final parts = [
+      if (restored.isNotEmpty)
+        'Put back ${[for (final r in restored) r['name']].join(', ')}',
+      for (final s in skipped)
+        '${s['name'] ?? '${s['id']}'.replaceAll('_', ' ')} ${left(s)}',
+    ];
+    return parts.isEmpty ? 'Nothing to put back' : parts.join('. ');
   }
 
   // Rules that still need something.
 
+  /// The house a save is about: the one it names, its rule's, or, for a
+  /// rule saved again with no house (`device.replace`), the house it is in.
+  String _saveHouse(Map<String, Object?> args) {
+    final houses = _core.houses;
+    final spec = args['spec'];
+    final id = args['id'] ?? (spec is Map ? spec['id'] : null);
+    return houses.resolve(args['house']) ??
+        houses.resolve(spec is Map ? spec['house'] : null) ??
+        (id is String ? houses.flowHouses[id] : null) ??
+        houses.target(args);
+  }
+
   Future<({bool location, bool people})> _has(Map<String, Object?> args) async {
-    final house = _core.houses.target(args);
+    final house = _saveHouse(args);
     final people = (await DriftDeviceStore(
       _core.db,
     ).all()).any((d) => d.driverId == personDriverId);
@@ -318,20 +445,27 @@ class AutomationExtras {
         if (r.source == FlowRecord.rule) '${r.json['id']}': r.spec,
     };
     final has = await _has(args);
+    final waiting = await TurnedOffByRemoval(_core.db).waiting();
     return {
       ...listed,
       'automations': [
-        for (final a in items.cast<Map<String, Object?>>())
-          if (specs[a['id']] case final Map<String, Object?> spec)
+        for (final a in [
+          for (final i in items)
+            if (i is Map) Map<String, Object?>.from(i),
+        ])
+          if (specs[a['id']] != null || waiting[a['id']] != null)
             {
               ...a,
               'needs': [
-                for (final n in ruleNeeds(
-                  spec,
-                  hasLocation: has.location,
-                  hasPeople: has.people,
-                ))
-                  n['words'],
+                for (final d in waiting[a['id']] ?? const [])
+                  removedThingNeed(d.id, d.name),
+                if (specs[a['id']] case final Map spec)
+                  for (final n in ruleNeeds(
+                    Map<String, Object?>.from(spec),
+                    hasLocation: has.location,
+                    hasPeople: has.people,
+                  ))
+                    n['words'],
               ],
             }
           else
@@ -360,6 +494,9 @@ class AutomationExtras {
     if (m == null) return {'ideas': const []};
     final power = m.capability('power');
     final name = device.name;
+    // As the caller reads the time: "7:00 AM" on a 12-hour clock.
+    final morning = clockWords('07:00', hour12: callHour12);
+    final night = clockWords('23:00', hour12: callHour12);
     Map<String, Object?> idea(
       String title,
       String why,
@@ -487,8 +624,8 @@ class AutomationExtras {
       } else {
         out.add(
           idea(
-            '$name on at 7:00 on weekdays',
-            'Turns $name on at 7:00, Monday to Friday.',
+            '$name on at $morning on weekdays',
+            'Turns $name on at $morning, Monday to Friday.',
             {
               'when': [
                 {
@@ -502,7 +639,7 @@ class AutomationExtras {
         );
       }
       out.add(
-        idea('$name off at 23:00', 'Turns $name off at 23:00 every day.', {
+        idea('$name off at $night', 'Turns $name off at $night every day.', {
           'when': [
             {'time': '23:00'},
           ],
@@ -513,12 +650,15 @@ class AutomationExtras {
     return {'device': device.id, 'ideas': out.take(2).toList()};
   }
 
-  /// A light in [d]'s room, else any light.
+  /// A light in [d]'s room, else any light of [d]'s house: an automation
+  /// can only use things of its own house.
   Future<Device?> _lightNear(Device d) async {
+    final house = _core.houses.thingHouses[d.id];
     final lights = [
       for (final l in await DriftDeviceStore(_core.db).all())
         if (_manifest(l)?.category == lightingCategory &&
-            _manifest(l)?.capability('power') != null)
+            _manifest(l)?.capability('power') != null &&
+            (house == null || _core.houses.thingIn(l.id, house)))
           l,
     ];
     return lights
@@ -545,7 +685,18 @@ class AutomationExtras {
     _ => json,
   };
 
-  /// The capabilities [record] uses on [thing].
+  /// What an automation may use on [device]: each capability by its id and
+  /// by the state key it reports under. A rule reads a state by its key, so
+  /// a Home Assistant light's power is `state`, not `power`.
+  Set<String> _canDo(Device device) => {
+    for (final c
+        in _manifest(device)?.capabilities ?? const <CapabilitySpec>[]) ...[
+      c.id,
+      ?stateKeyOf(c.stateJsonPath),
+    ],
+  };
+
+  /// The capabilities and state keys [record] uses on [thing].
   static Set<String> _usedOn(FlowRecord record, String thing) {
     final out = <String>{};
     void walk(Object? v) {
@@ -580,10 +731,7 @@ class AutomationExtras {
     final from = stringArg(args, 'from');
     final to = await _core.device(stringArg(args, 'to'));
     if (from == to.id) throw ApiError('invalid', 'from and to are the same');
-    final can = {
-      for (final c in _manifest(to)?.capabilities ?? const <CapabilitySpec>[])
-        c.id,
-    };
+    final can = _canDo(to);
     final changed = <Map<String, Object?>>[];
     final cannot = <Map<String, Object?>>[];
     for (final r in await _using(from)) {
@@ -638,13 +786,17 @@ class AutomationExtras {
 
   /// `{id}`: the devices [id] could stand in for: one of the same kind that
   /// is not answering, or one removed that automations still name, each
-  /// with the automations that would change.
+  /// with the automations that would change. All of them in [id]'s house,
+  /// since an automation can only use things of its own house.
   Future<Map<String, Object?>> offers(Map<String, Object?> args) async {
     final device = await _core.device(stringArg(args, 'id'));
     final m = _manifest(device);
-    final can = {
-      for (final c in m?.capabilities ?? const <CapabilitySpec>[]) c.id,
-    };
+    final can = _canDo(device);
+    final houses = _core.houses;
+    final house = houses.thingHouses[device.id];
+    bool ofHouse(FlowRecord r) =>
+        house == null ||
+        (houses.flowHouses['${r.json['id']}'] ?? house) == house;
     final stored = {
       for (final d in await DriftDeviceStore(_core.db).all()) d.id: d,
     };
@@ -652,11 +804,15 @@ class AutomationExtras {
     final now = DateTime.now();
     for (final d in stored.values) {
       if (d.id == device.id) continue;
+      if (house != null && !houses.thingIn(d.id, house)) continue;
       final window = _core.onlineWindowOf(d);
       final lost = window != null && !d.isOnline(now, window);
       if (lost && _manifest(d)?.category == m?.category) candidates.add(d.id);
     }
-    final records = await DriftFlowStore(_core.db).all();
+    final records = [
+      for (final r in await DriftFlowStore(_core.db).all())
+        if (ofHouse(r)) r,
+    ];
     for (final r in records) {
       for (final thing in thingsIn(r.json['nodes'])) {
         if (!stored.containsKey(thing) &&
@@ -670,7 +826,7 @@ class AutomationExtras {
     for (final from in candidates) {
       final uses = [
         for (final r in await _using(from))
-          if (_usedOn(r, from).every(can.contains))
+          if (ofHouse(r) && _usedOn(r, from).every(can.contains))
             {'id': r.json['id'], 'name': r.json['name'] ?? r.json['id']},
       ];
       if (uses.isEmpty) continue;
@@ -690,17 +846,49 @@ class AutomationExtras {
 
   // Devices found since setup.
 
-  /// `{}`: what a look on the network finds that is not in the home yet,
-  /// each with a line to show once: "Found a light called Hallway".
+  /// The groups the last look on the network found, from Add or from
+  /// `thing.found {scan: true}`.
+  List<Object?> _lastFind = const [];
+
+  /// A look on the network (a `thing.add` with nothing to add) is kept, so
+  /// Home can mention what it found without looking again.
+  Future<Map<String, Object?>> _add(
+    Map<String, Object?> args,
+    CommandHandler add,
+  ) async {
+    final result = await add(args);
+    final looked = args['candidate'] == null && args['driver'] == null;
+    if (looked && result['groups'] is List) {
+      _lastFind = result['groups'] as List;
+    }
+    return result;
+  }
+
+  /// `{scan?}`: what the last look on the network found that is not in the
+  /// home yet, each with a line to show once: "Found a light called
+  /// Hallway". With `scan` it looks again first.
   Future<Map<String, Object?>> found(Map<String, Object?> args) async {
-    final reply = await _call('thing.add', {'windowMs': 3000});
-    if (reply['ok'] != true) return {'found': const []};
+    if (args['scan'] == true) {
+      // An agent's look names its methods, none of which opens a USB port.
+      await _call('thing.add', {'windowMs': 3000, 'methods': ?args['methods']});
+    }
+    final known = {
+      for (final d in await DriftDeviceStore(_core.db).all()) ...[
+        if (d.stableId != null) d.stableId!.toLowerCase(),
+        d.host,
+      ],
+    };
     final out = <Map<String, Object?>>[];
-    for (final g in (reply['groups'] as List? ?? const [])) {
+    for (final g in _lastFind) {
       if (g is! Map) continue;
       for (final c in (g['candidates'] as List? ?? const [])) {
         if (c is! Map || c['knownAs'] != null) continue;
         final add = c['add'] is Map ? c['add'] as Map : c;
+        // Added since the look.
+        if (known.contains('${add['stableId']}'.toLowerCase()) ||
+            known.contains(add['host'])) {
+          continue;
+        }
         final name = '${add['name'] ?? c['name'] ?? g['name'] ?? 'a device'}';
         final kind = switch (g['category']) {
           lightingCategory => 'a light',

@@ -32,23 +32,23 @@ void main() {
     adbd = await FakeAdbd.start();
     tv = FakeTv(adbd);
     tv.apps
-      ..['com.netflix.ninja'] = FakeApp(
-        'com.netflix.ninja',
+      ..['com.streambox.tv'] = FakeApp(
+        'com.streambox.tv',
         versionName: '13.2.2 build 27249',
         versionCode: 27249,
         system: true,
         updatedSystemApp: true,
         apkSizes: [6196081, 70554426],
       )
-      ..['in.startv.hotstar'] = FakeApp('in.startv.hotstar', versionCode: 4715)
+      ..['com.kinoa.tv'] = FakeApp('com.kinoa.tv', versionCode: 4715)
       ..['com.example.phoneonly'] = FakeApp(
         'com.example.phoneonly',
         leanback: false,
         launcher: true,
         label: 'Phone Only',
       )
-      ..['com.tcl.guard'] = FakeApp(
-        'com.tcl.guard',
+      ..['com.vendor.guard'] = FakeApp(
+        'com.vendor.guard',
         system: true,
         enabled: 3,
         leanback: false,
@@ -97,10 +97,10 @@ void main() {
         'ok': true,
         'id': 'tv',
         'power': 'on',
-        'app': 'com.google.android.youtube.tv',
+        'app': 'com.vidly.tv',
         'activity':
-            'com.google.android.youtube.tv/'
-            'com.google.android.apps.youtube.tv.activity.MainActivity',
+            'com.vidly.tv/'
+            'com.vidly.tv.activity.MainActivity',
         'playing': 'playing',
         'volume': 30,
         'volumeMax': 100,
@@ -111,7 +111,7 @@ void main() {
           (await engine.handle('device.get', {'id': 'tv'}))['device'] as Map;
       expect(device['state'], {
         'power': 'on',
-        'app': 'com.google.android.youtube.tv',
+        'app': 'com.vidly.tv',
         'playing': 'playing',
         'volume': 30,
         'reachable': true,
@@ -129,8 +129,8 @@ void main() {
         ..focus = null
         ..muted = true
         ..sessions = [
-          ('com.netflix.ninja', false, 'PLAYING(3)'),
-          ('com.google.android.youtube.tv', true, 'PAUSED(2)'),
+          ('com.streambox.tv', false, 'PLAYING(3)'),
+          ('com.vidly.tv', true, 'PAUSED(2)'),
         ];
       final state = await ok('tv.state', {});
       expect(
@@ -456,19 +456,19 @@ void main() {
         expect(
           [for (final a in apps) (a as Map)['package']],
           [
-            'com.tcl.guard',
-            'in.startv.hotstar',
-            'com.netflix.ninja',
+            'com.vendor.guard',
+            'com.kinoa.tv',
             'com.example.phoneonly',
+            'com.streambox.tv',
           ],
           reason: 'by label, and com.example.gone is not installed',
         );
-        final netflix = apps.cast<Map>().firstWhere(
-          (a) => a['package'] == 'com.netflix.ninja',
+        final streambox = apps.cast<Map>().firstWhere(
+          (a) => a['package'] == 'com.streambox.tv',
         );
-        expect(netflix, {
-          'package': 'com.netflix.ninja',
-          'label': 'Netflix',
+        expect(streambox, {
+          'package': 'com.streambox.tv',
+          'label': 'Streambox',
           'versionName': '13.2.2 build 27249',
           'versionCode': 27249,
           'system': true,
@@ -476,12 +476,14 @@ void main() {
           'launchable': true,
         }, reason: 'the update, not the factory copy');
         final guard = apps.cast<Map>().firstWhere(
-          (a) => a['package'] == 'com.tcl.guard',
+          (a) => a['package'] == 'com.vendor.guard',
         );
         expect((guard['enabled'], guard['launchable']), (false, false));
         expect(guard['label'], 'Guard', reason: 'named from its package');
         expect(
-          apps.cast<Map>().last['label'],
+          apps.cast<Map>().firstWhere(
+            (a) => a['package'] == 'com.example.phoneonly',
+          )['label'],
           'Phone Only',
           reason: 'the label the TV printed wins over the package',
         );
@@ -493,17 +495,17 @@ void main() {
         for (final a in r['apps'] as List) (a as Map)['package'],
       ];
       expect(names(await ok('tv.apps', {'filter': 'user'})), [
-        'in.startv.hotstar',
+        'com.kinoa.tv',
         'com.example.phoneonly',
       ]);
       expect(names(await ok('tv.apps', {'filter': 'system'})), [
-        'com.tcl.guard',
-        'com.netflix.ninja',
+        'com.vendor.guard',
+        'com.streambox.tv',
       ]);
       expect(names(await ok('tv.apps', {'launchableOnly': true})), [
-        'in.startv.hotstar',
-        'com.netflix.ninja',
+        'com.kinoa.tv',
         'com.example.phoneonly',
+        'com.streambox.tv',
       ]);
       expect((await err('tv.apps', {'filter': 'mine'}))['type'], 'invalid');
     });
@@ -511,7 +513,7 @@ void main() {
     test('info gives the version, size, times and SDK levels', () async {
       final app =
           (await ok('tv.app', {
-                'package': 'com.netflix.ninja',
+                'package': 'com.streambox.tv',
                 'action': 'info',
               }))['app']
               as Map;
@@ -530,46 +532,37 @@ void main() {
     });
 
     test('open, stop, clear, disable, enable and uninstall', () async {
-      await ok('tv.app', {'package': 'in.startv.hotstar', 'action': 'open'});
-      expect(tv.launched, ['in.startv.hotstar']);
-      await ok('tv.app', {'package': 'in.startv.hotstar', 'action': 'stop'});
-      expect(tv.stopped, ['in.startv.hotstar']);
-      final hotstar = tv.apps['in.startv.hotstar']!;
-      await ok('tv.app', {
-        'package': 'in.startv.hotstar',
-        'action': 'clear_cache',
-      });
-      await ok('tv.app', {
-        'package': 'in.startv.hotstar',
-        'action': 'clear_data',
-      });
-      expect((hotstar.cacheCleared, hotstar.dataCleared), (1, 1));
-      await ok('tv.app', {'package': 'in.startv.hotstar', 'action': 'disable'});
-      expect(hotstar.enabled, 3);
-      await ok('tv.app', {'package': 'in.startv.hotstar', 'action': 'enable'});
-      expect(hotstar.enabled, 1);
-      await ok('tv.app', {
-        'package': 'in.startv.hotstar',
-        'action': 'uninstall',
-      });
-      expect(hotstar.installed, isFalse);
-      expect(tv.shellLines, contains("pm uninstall 'in.startv.hotstar'"));
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'open'});
+      expect(tv.launched, ['com.kinoa.tv']);
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'stop'});
+      expect(tv.stopped, ['com.kinoa.tv']);
+      final kinoa = tv.apps['com.kinoa.tv']!;
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'clear_cache'});
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'clear_data'});
+      expect((kinoa.cacheCleared, kinoa.dataCleared), (1, 1));
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'disable'});
+      expect(kinoa.enabled, 3);
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'enable'});
+      expect(kinoa.enabled, 1);
+      await ok('tv.app', {'package': 'com.kinoa.tv', 'action': 'uninstall'});
+      expect(kinoa.installed, isFalse);
+      expect(tv.shellLines, contains("pm uninstall 'com.kinoa.tv'"));
     });
 
     test('a system app is uninstalled for the user only', () async {
       await ok('tv.app', {
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
         'action': 'uninstall',
       });
       expect(
         tv.shellLines,
-        contains("pm uninstall --user 0 'com.netflix.ninja'"),
+        contains("pm uninstall --user 0 'com.streambox.tv'"),
       );
     });
 
     test('an app with no launcher fails to open', () async {
       final e = await err('tv.app', {
-        'package': 'com.tcl.guard',
+        'package': 'com.vendor.guard',
         'action': 'open',
       });
       expect(e['type'], 'device_error');
@@ -579,7 +572,7 @@ void main() {
       for (final args in [
         {'package': "com.x'; reboot; '", 'action': 'open'},
         {'package': 'com.x && reboot', 'action': 'uninstall'},
-        {'package': 'in.startv.hotstar', 'action': 'wipe'},
+        {'package': 'com.kinoa.tv', 'action': 'wipe'},
       ]) {
         expect((await err('tv.app', args))['type'], 'invalid', reason: '$args');
       }
@@ -754,14 +747,14 @@ void main() {
     test('a raw put, a get and a delete', () async {
       final put = await ok('tv.settings.put', {
         'namespace': 'system',
-        'key': 'tcl.custom.key',
+        'key': 'vendor.custom.key',
         'value': "a 'quoted' value",
       });
       expect(put['raw'], isTrue);
-      expect(tv.settings['system']!['tcl.custom.key'], "a 'quoted' value");
+      expect(tv.settings['system']!['vendor.custom.key'], "a 'quoted' value");
       final got = await ok('tv.settings.get', {
         'namespace': 'system',
-        'key': 'tcl.custom.key',
+        'key': 'vendor.custom.key',
       });
       expect(got['value'], "a 'quoted' value");
       expect(got.containsKey('setting'), isFalse);
@@ -772,10 +765,10 @@ void main() {
       expect((known['setting'] as Map)['value'], 600000);
       final deleted = await ok('tv.settings.delete', {
         'namespace': 'system',
-        'key': 'tcl.custom.key',
+        'key': 'vendor.custom.key',
       });
       expect(deleted['previous'], "a 'quoted' value");
-      expect(tv.settings['system']!.containsKey('tcl.custom.key'), isFalse);
+      expect(tv.settings['system']!.containsKey('vendor.custom.key'), isFalse);
       final missing = await ok('tv.settings.get', {
         'namespace': 'system',
         'key': 'nothing',
@@ -1161,7 +1154,7 @@ void main() {
       expect((dns['highRisk'], dns['approved']), (true, false));
       final wipe = await save('Wipe', {
         'do': 'tv.manage_app',
-        'params': {'package': 'in.startv.hotstar', 'action': 'clear_data'},
+        'params': {'package': 'com.kinoa.tv', 'action': 'clear_data'},
       });
       expect((wipe['highRisk'], wipe['approved']), (true, false));
     });
@@ -1254,14 +1247,14 @@ void main() {
         });
         expect(started['ok'], isTrue, reason: '$started');
         tv
-          ..focus = 'com.netflix.ninja/.MainActivity'
-          ..sessions = [('com.netflix.ninja', true, 'PAUSED(2)')];
+          ..focus = 'com.streambox.tv/.MainActivity'
+          ..sessions = [('com.streambox.tv', true, 'PAUSED(2)')];
         await Future<void>.delayed(const Duration(milliseconds: 2500));
         await engine.handle('hub.stop', {});
         expect(changes, isNotEmpty);
         expect(changes.last, {
           'power': 'on',
-          'app': 'com.netflix.ninja',
+          'app': 'com.streambox.tv',
           'playing': 'paused',
           'volume': 30,
           'reachable': true,

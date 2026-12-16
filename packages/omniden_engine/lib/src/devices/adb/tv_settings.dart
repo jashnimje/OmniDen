@@ -153,7 +153,7 @@ TvSetting _scale(String key, String label) => TvSetting(
 );
 
 /// The settings worth changing on an Android TV, by category. Each was read
-/// on a TCL Google TV on Android 14; a key the TV has never stored reads as
+/// on a Google TV on Android 14; a key the TV has never stored reads as
 /// null until it is set. Writes that would cut the engine off from the TV
 /// (ADB, Wi-Fi, airplane mode, developer options) are left out.
 final List<({String category, List<TvSetting> settings})> tvSettingCatalog = [

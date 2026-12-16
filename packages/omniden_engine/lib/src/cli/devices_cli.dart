@@ -32,10 +32,10 @@ List<Command<int>> deviceDriverCommands() => [
       usageLine: 'ID',
     ),
   ]),
-  _Group('tuya', 'Tuya and Wipro devices.', [
+  _Group('tuya', 'Tuya devices, and brands built on Tuya.', [
     _Group(
       'cloud',
-      'Fetch Tuya and Wipro local keys through your own Tuya cloud project. '
+      'Fetch Tuya local keys through your own Tuya cloud project. '
           'Only the devices you name are fetched, and the sign-in is deleted '
           'right after unless you keep it.',
       [
@@ -129,7 +129,7 @@ class _SignIn extends Command<int> with SendsApiCommand {
         'region',
         mandatory: true,
         help:
-            'The data centre of your cloud project: in (India, for Wipro), '
+            'The data centre of your cloud project: in (India, for devices bought there), '
             'us, us-e, eu, eu-w or cn.',
       )
       ..addOption(
@@ -150,7 +150,7 @@ class _SignIn extends Command<int> with SendsApiCommand {
   @override
   final description =
       'Sign in to your Tuya IoT Platform cloud project (iot.tuya.com) with '
-      'its Access ID and Access Secret. Link your Smart Life or Wipro app '
+      'its Access ID and Access Secret. Link your Smart Life or maker app '
       'account to the project first.';
 
   @override

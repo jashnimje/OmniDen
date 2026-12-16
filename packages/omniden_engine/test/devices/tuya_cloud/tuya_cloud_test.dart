@@ -168,7 +168,7 @@ void main() {
       'bfaaaa0000bbbb1111cc',
     ]);
     expect(devices[0]['thing'], {'id': 'hall_plug', 'name': 'Hall plug'});
-    expect(devices[0]['product'], 'Wipro Smart Plug');
+    expect(devices[0]['product'], 'Lumo Smart Plug');
     expect(devices[0]['ip'], '49.36.1.2');
     expect(devices[0]['online'], true);
     expect(devices[0]['hasKey'], false);

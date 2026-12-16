@@ -11,6 +11,7 @@ import 'things_runtime.dart';
 import '../devices/board.dart';
 import '../devices/device.dart';
 import '../devices/presence_push.dart';
+import '../devices/wiz_pilot.dart' show isWizPilot;
 import '../devices/wiz_push.dart';
 import '../manifest/driver_manifest.dart';
 import '../storage/database.dart';
@@ -39,6 +40,9 @@ class HubClient {
   /// Whether the connection streams events rather than sends commands.
   var subscribed = false;
   DateTime? lastCommandAt;
+
+  /// Closes the connection. The control socket sets it.
+  Future<void> Function()? drop;
 
   Map<String, Object?> toJson(DateTime now) => {
     'id': id,
@@ -98,6 +102,21 @@ class HubClients {
     }
   }
 
+  /// Closes every phone session of [phone], at once. Its key may already
+  /// be gone from `authorized_keys`, which stops only new sessions. The
+  /// number of sessions closed.
+  Future<int> dropPhone(String phone) async {
+    final sessions = [
+      for (final c in _open.values)
+        if (c.phoneSession && c.phone == phone) c,
+    ];
+    for (final c in sessions) {
+      _open.remove(c.id);
+      await c.drop?.call();
+    }
+    return sessions.length;
+  }
+
   List<Map<String, Object?>> list() {
     final now = _now();
     return [for (final c in _open.values) c.toJson(now)];
@@ -118,6 +137,13 @@ class HubRuntime {
 
   /// Who is connected to the hub's control socket.
   final clients = HubClients();
+
+  /// `hub.phone.drop {phone}`: closes that phone's live sessions, as
+  /// `omni hub revoke` does once the key line is gone.
+  Future<Map<String, Object?>> dropPhone(Map<String, Object?> args) async {
+    final phone = stringArg(args, 'phone');
+    return {'phone': phone, 'dropped': await clients.dropPhone(phone)};
+  }
 
   /// `hub.clients`: the control socket's connections, named by their hello.
   Future<Map<String, Object?>> clientList(Map<String, Object?> _) async => {
@@ -245,8 +271,10 @@ class HubRuntime {
   }
 
   /// Starts what keeps a device's state live in the hub: board setup, the
-  /// MQTT topics it publishes on, its state poll and WiZ pushes.
-  void startLive(Device d, {bool provision = true}) {
+  /// MQTT topics it publishes on, its state poll and WiZ pushes. [readNow]
+  /// reads a polled device at once rather than a poll interval from now,
+  /// so one just added says whether it answers straight away.
+  void startLive(Device d, {bool provision = true, bool readNow = false}) {
     final manifest = _core.registry[d.driverId];
     if (provision && isBoardDriver(manifest)) {
       _track(_boards.provisionQuietly(d.id));
@@ -258,7 +286,7 @@ class HubRuntime {
         }),
       );
     }
-    if (d.driverId == 'philips_wiz_udp' && d.stableId != null) {
+    if (isWizPilot(manifest) && d.stableId != null) {
       _track(_wizPush?.add(d) ?? Future.value());
     }
     if (d.driverId == presenceDriverId) {
@@ -274,24 +302,24 @@ class HubRuntime {
     final seconds = manifest?.statePoll?['intervalSeconds'];
     if (seconds is int && seconds > 0) {
       final id = d.id;
-      _polls[id] = Timer.periodic(Duration(seconds: seconds), (_) {
-        // Tracked so close() waits for a poll in flight instead of closing
-        // the database under it.
-        _track(() async {
-          try {
-            // A poll runs unattended, so it never puts a pairing prompt on a TV.
-            await _core.devices.refreshState(id, allowPairing: false);
-          } catch (e) {
-            _emit({
-              'event': 'device.pollFailed',
-              'device': id,
-              ...errorFields(e),
-            });
-          }
-        }());
-      });
+      _polls[id] = Timer.periodic(
+        Duration(seconds: seconds),
+        (_) => _pollOnce(id),
+      );
+      if (readNow) _pollOnce(id);
     }
   }
+
+  /// One state poll of [id]. Tracked so close() waits for a poll in flight
+  /// instead of closing the database under it.
+  void _pollOnce(String id) => _track(() async {
+    try {
+      // A poll runs unattended, so it never puts a pairing prompt on a TV.
+      await _core.devices.refreshState(id, allowPairing: false);
+    } catch (e) {
+      _emit({'event': 'device.pollFailed', 'device': id, ...errorFields(e)});
+    }
+  }());
 
   /// The TV's `statePollSeconds` setting, 5 when unset, 0 for none.
   static int tvPollSeconds(Device d) {
@@ -366,11 +394,13 @@ class HubRuntime {
     });
   }
 
-  /// Starts live state from every WiZ device that has a stable id (its MAC).
+  /// Starts live state from every WiZ device that has a stable id (its MAC):
+  /// every device whose driver speaks the WiZ pilot, a copy of the built-in
+  /// one included.
   Future<int> startWizPush({required int listenPort}) async {
     final bulbs = [
       for (final d in await DriftDeviceStore(_core.db).all())
-        if (d.driverId == 'philips_wiz_udp' && d.stableId != null) d,
+        if (isWizPilot(_core.registry[d.driverId]) && d.stableId != null) d,
     ];
     var push = _wizPush;
     if (push == null) {
@@ -378,6 +408,7 @@ class HubRuntime {
         devices: _core.devices,
         listenPort: listenPort,
         tap: _core.tap,
+        portOf: (d) => _core.registry[d.driverId]?.transport.port,
       );
       push.firstBeats.listen(
         (b) => _emit({

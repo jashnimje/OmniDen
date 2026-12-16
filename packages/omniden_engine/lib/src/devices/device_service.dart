@@ -95,7 +95,8 @@ class DeviceService {
   Future<bool> removeDevice(String deviceId) async {
     _removed.add(deviceId);
     final removed = await _store.remove(deviceId);
-    unawaited(_serialised(deviceId, () async => _removed.remove(deviceId)));
+    // Refused once the service closes, which forgets the set anyway.
+    _serialised(deviceId, () async => _removed.remove(deviceId)).ignore();
     return removed;
   }
 
@@ -223,60 +224,81 @@ class DeviceService {
   ///
   /// With [allowPairing] false a device that is not paired yet fails with
   /// [PairingRequiredException] instead of raising a prompt on its screen.
-  Future<Device> refreshState(String deviceId, {bool allowPairing = true}) =>
-      _serialised(deviceId, () async {
-        final (device, manifest) = await _resolve(deviceId);
-        final poll = manifest.statePoll;
-        if (poll == null || poll['command'] == null) {
-          throw DeviceNotFoundException('${manifest.id} has no statePoll');
-        }
-        var (current, reply) = await _sendHealing(
-          device,
-          manifest,
-          poll['command'],
-          const {},
-          allowPairing: allowPairing,
-        );
-        var polled = _extractObject(reply.json, poll['jsonPath'] as String?);
-        // `also` lists more reads whose objects merge into the first, for
-        // a device that spreads its state over several requests. Its
-        // `keys` keep only those keys, so a second read cannot overwrite
-        // a key of the first that means something else (a Shelly meter's
-        // overpower watts against its relay's overpower flag).
-        for (final extra in (poll['also'] as List?) ?? const []) {
-          final (moved, more) = await _sendHealing(
-            current,
-            manifest,
-            (extra as Map)['command'],
-            const {},
-            allowPairing: allowPairing,
-          );
-          current = moved;
-          var part = _extractObject(more.json, extra['jsonPath'] as String?);
-          if (part != null && extra['keys'] is List) {
-            final keep = {...(extra['keys'] as List).cast<String>()};
-            part = {
-              for (final e in part.entries)
-                if (keep.contains(e.key)) e.key: e.value,
-            };
-          }
-          if (part != null) polled = {...?polled, ...part};
-        }
-        final keys = {
-          for (final c in manifest.capabilities) ?stateKeyOf(c.stateJsonPath),
+  ///
+  /// A refresh asked for while another one for the device is still waiting
+  /// its turn joins that one. A poll timer firing faster than an offline
+  /// device fails would otherwise queue reads without end, and every
+  /// command would wait behind them.
+  Future<Device> refreshState(String deviceId, {bool allowPairing = true}) {
+    final key = (deviceId, allowPairing);
+    final waiting = _waitingRefreshes[key];
+    if (waiting != null) return waiting;
+    final refresh = _serialised(deviceId, () {
+      unawaited(_waitingRefreshes.remove(key));
+      return _refresh(deviceId, allowPairing);
+    });
+    _waitingRefreshes[key] = refresh;
+    return refresh;
+  }
+
+  /// Refreshes queued behind another command and not started yet.
+  final _waitingRefreshes = <(String, bool), Future<Device>>{};
+
+  Future<Device> _refresh(String deviceId, bool allowPairing) async {
+    final (device, manifest) = await _resolve(deviceId);
+    final poll = manifest.statePoll;
+    if (poll == null || poll['command'] == null) {
+      // Shown under Try again, so it names the device, not the driver.
+      throw DeviceNotFoundException(
+        '${device.name} reports its state on its own and cannot be asked. '
+        'Check that it is on and on this Wi-Fi',
+      );
+    }
+    var (current, reply) = await _sendHealing(
+      device,
+      manifest,
+      poll['command'],
+      const {},
+      allowPairing: allowPairing,
+    );
+    var polled = _extractObject(reply.json, poll['jsonPath'] as String?);
+    // `also` lists more reads whose objects merge into the first, for
+    // a device that spreads its state over several requests. Its
+    // `keys` keep only those keys, so a second read cannot overwrite
+    // a key of the first that means something else (a Shelly meter's
+    // overpower watts against its relay's overpower flag).
+    for (final extra in (poll['also'] as List?) ?? const []) {
+      final (moved, more) = await _sendHealing(
+        current,
+        manifest,
+        (extra as Map)['command'],
+        const {},
+        allowPairing: allowPairing,
+      );
+      current = moved;
+      var part = _extractObject(more.json, extra['jsonPath'] as String?);
+      if (part != null && extra['keys'] is List) {
+        final keep = {...(extra['keys'] as List).cast<String>()};
+        part = {
+          for (final e in part.entries)
+            if (keep.contains(e.key)) e.key: e.value,
         };
-        if (polled != null &&
-            keys.isNotEmpty &&
-            !keys.any(polled.containsKey)) {
-          return current;
-        }
-        final updated = current.copyWith(
-          state: polled == null ? current.state : _readBack(manifest, polled),
-          lastSeen: _clock(),
-        );
-        await _save(updated);
-        return updated;
-      });
+      }
+      if (part != null) polled = {...?polled, ...part};
+    }
+    final keys = {
+      for (final c in manifest.capabilities) ?stateKeyOf(c.stateJsonPath),
+    };
+    if (polled != null && keys.isNotEmpty && !keys.any(polled.containsKey)) {
+      return current;
+    }
+    final updated = current.copyWith(
+      state: polled == null ? current.state : _readBack(manifest, polled),
+      lastSeen: _clock(),
+    );
+    await _save(updated);
+    return updated;
+  }
 
   /// Sends one literal command (no capability) and returns the reply. The
   /// board setup uses it for `describe`, `pin.mode` and `pin.watch`.
@@ -304,6 +326,20 @@ class DeviceService {
     if (device == null) throw DeviceNotFoundException('no device $deviceId');
     final updated = change(device);
     await _save(updated);
+    return updated;
+  });
+
+  /// Stores what [change] makes of the stored [deviceId] (null when it is
+  /// not stored yet), in order with the commands to it, with no state
+  /// event. A command still on its way read the device before, and saving
+  /// its copy after this one would undo it. Null from [change] stores
+  /// nothing.
+  Future<Device?> storeQuietly(
+    String deviceId,
+    Device? Function(Device? current) change,
+  ) => _serialised(deviceId, () async {
+    final updated = change(await _store.get(deviceId));
+    if (updated != null) await _store.put(updated);
     return updated;
   });
 
@@ -376,12 +412,23 @@ class DeviceService {
 
   Future<T> _serialised<T>(String deviceId, Future<T> Function() task) {
     final previous = _queues[deviceId] ?? Future<void>.value();
-    final result = previous.then((_) => task());
+    final result = previous.then((_) {
+      if (_closing) {
+        throw StateError(
+          'the engine is closing, so nothing was sent to $deviceId',
+        );
+      }
+      return task();
+    });
     final tail = result.then<void>((_) {}, onError: (_) {});
     _queues[deviceId] = tail;
-    tail.whenComplete(() {
-      if (identical(_queues[deviceId], tail)) _queues.remove(deviceId);
-    });
+    unawaited(
+      tail.whenComplete(() {
+        if (identical(_queues[deviceId], tail)) {
+          unawaited(_queues.remove(deviceId));
+        }
+      }),
+    );
     return result;
   }
 
@@ -427,10 +474,14 @@ class DeviceService {
       if (!e.mayHaveMoved) rethrow;
       final locator = _locator;
       final stableId = device.stableId;
-      // An exec host is an address the user typed, never a discovery reply.
+      // An exec host is an address the user typed, never a discovery reply,
+      // and a board on a USB or Bluetooth cable has no network address to
+      // follow: the same board announcing itself on the Wi-Fi is not where
+      // the cable is.
       if (locator == null ||
           stableId == null ||
-          manifest.transport.type == TransportType.exec) {
+          manifest.transport.type == TransportType.exec ||
+          isCabledHost(device.host)) {
         rethrow;
       }
       final host = await locator(manifest, stableId);
@@ -490,5 +541,19 @@ class DeviceService {
     if (!_events.isClosed) _events.add(DeviceStateChanged(device, by: by));
   }
 
-  Future<void> close() => _events.close();
+  var _closing = false;
+
+  /// Lets the command running on each device finish and save what it did,
+  /// refuses the ones still queued (they never reach the device), then ends
+  /// [events]. Call it before the channels and the store close, so a device
+  /// never takes a command whose state is then lost. Waits at most
+  /// [closeWait] for a device that does not answer.
+  Future<void> close() async {
+    _closing = true;
+    await Future.wait([..._queues.values])
+        .timeout(closeWait, onTimeout: () => const []);
+    await _events.close();
+  }
+
+  static const closeWait = Duration(seconds: 10);
 }

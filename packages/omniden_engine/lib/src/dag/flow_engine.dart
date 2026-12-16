@@ -72,6 +72,10 @@ class FlowEngine
   /// The questions runs and ask-first automations are waiting on.
   late final AskBroker asks;
 
+  /// The time as the flows read it: the clock a test or a dry run set, so
+  /// what the engine stamps outside a run agrees with what runs read.
+  DateTime now() => _clock.now();
+
   final FlowHost _host;
   final FlowClock _clock;
   final WebRequester _web;
@@ -101,6 +105,12 @@ class FlowEngine
 
   @override
   final Map<String, Map<String, DateTime>> stateSince = {};
+
+  @override
+  final Map<String, Map<String, List<(DateTime, Object?)>>> stateChanges = {};
+
+  /// How many values [stateChanges] keeps per state key.
+  static const keptChanges = 32;
 
   static bool _sameValue(Object? a, Object? b) => compareValues(a, '==', b);
 
@@ -489,7 +499,7 @@ class FlowEngine
     if (triggers.isEmpty) {
       throw StateError('flow $flowId has no manual trigger');
     }
-    return Future.wait([
+    final runs = [
       for (final t in triggers)
         runner.fire(
           t,
@@ -501,7 +511,13 @@ class FlowEngine
           dryRun: dryRun,
           clock: clock,
         ),
-    ]);
+    ];
+    // Tracked like triggered runs, so close() waits for a run it cancelled
+    // to end and write its log before the database closes.
+    for (final r in runs) {
+      _track(r.then((_) {}, onError: (Object _) {}));
+    }
+    return Future.wait(runs);
   }
 
   /// A dry run of an enabled or disabled flow. Started from a made-up
@@ -650,9 +666,19 @@ class FlowEngine
         deviceStates[id] = state;
         final since = stateSince.putIfAbsent(id, () => {});
         final at = _clock.now();
+        final changes = stateChanges.putIfAbsent(id, () => {});
         for (final key in {...before.keys, ...state.keys}) {
           if (!since.containsKey(key) || !_sameValue(before[key], state[key])) {
             since[key] = at;
+            final kept = changes.putIfAbsent(key, () => [])
+              ..add((at, state[key]));
+            // The two oldest become one span from the older's time, so a
+            // value that changes often still counts back to where its run
+            // of passing values began.
+            if (kept.length > keptChanges) {
+              kept[0] = (kept[0].$1, ValueSpan.merge(kept[0].$2, kept[1].$2));
+              kept.removeAt(1);
+            }
           }
         }
         for (final (r, n) in _triggers('on')) {

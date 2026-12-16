@@ -29,7 +29,7 @@ class CastConnection {
       cancelOnError: true,
     );
     // A write after the device hung up fails here, not at the add.
-    _socket.done.catchError((Object _) => close());
+    unawaited(_socket.done.catchError((Object _) => close()));
     _lastHeard = DateTime.now();
     _ping = Timer.periodic(heartbeat, (_) {
       if (DateTime.now().difference(_lastHeard) > heartbeat * 3) {

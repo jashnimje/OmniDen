@@ -459,7 +459,7 @@ class BoardRuntime {
     return _provisionQueued[id] ??= running
         .then((_) {}, onError: (Object _) {})
         .then((_) {
-          _provisionQueued.remove(id);
+          unawaited(_provisionQueued.remove(id));
           return _startProvision(id);
         });
   }
@@ -467,7 +467,9 @@ class BoardRuntime {
   Future<Map<String, Object?>> _startProvision(String id) {
     late final Future<Map<String, Object?>> started;
     started = _provision(id).whenComplete(() {
-      if (identical(_provisioning[id], started)) _provisioning.remove(id);
+      if (identical(_provisioning[id], started)) {
+        unawaited(_provisioning.remove(id));
+      }
     });
     _provisioning[id] = started;
     return started;

@@ -7,6 +7,7 @@ import 'package:omniden_sim/omniden_sim.dart'
 import 'api_error.dart';
 import 'command_args.dart';
 import 'engine_core.dart';
+import 'error_of.dart' show fileProblem;
 import '../learn/lesson.dart';
 import '../learn/lesson_check.dart';
 import '../learn/lesson_files.dart';
@@ -241,14 +242,15 @@ class LearnCommands {
   }
 
   /// `{id, exercise?, hex?, source?, port?, baud?, seconds?, reading?,
-  /// seen?}`: runs the check. With no [port], [reading] or [seen] it runs in
+  /// seen?, record?}`: runs the check. With no [port], [reading] or [seen] it runs in
   /// the simulator, on the lesson's program, on [hex] (an edited sketch
   /// compiled elsewhere), or on [source] (an edited sketch run on the
   /// offline interpreter, where no compiler is reachable). With [port] it reads what the real board prints
   /// for the check's run time plus [boardStartMs], or [seconds], and types
   /// the check's serial steps at their times. A meter check on the board
   /// takes [reading]; a pin or manual check takes [seen]. A pass is saved
-  /// to the lesson's progress.
+  /// to the lesson's progress, unless [record] is false. An exercise in the
+  /// simulator with no [source] or [hex] runs its answer and saves nothing.
   Future<Map<String, Object?>> verify(Map<String, Object?> args) async {
     final l = _lesson(args);
     final e = _exercise(l, args);
@@ -314,25 +316,38 @@ class LearnCommands {
       }
     }
     final progress = await _store.get(l.id);
-    final now = _now();
-    progress.started ??= now;
-    if (result.passed == true) {
-      if (e != null) {
-        progress.exercises[e.number] ??= now;
-      } else if (result.where == 'board') {
-        progress.boardPassed ??= now;
-      } else if (args['hex'] == null &&
-          (args['source'] == null ||
-              _shippedHex(l, null, args['source'] as String?) != null)) {
-        progress.simPassed ??= now;
+    // An exercise in the simulator passes only from the learner's own code:
+    // with none, the check runs the exercise's answer to show it works.
+    final answerOnly =
+        e != null && !onBoard && args['source'] == null && args['hex'] == null;
+    final record = args['record'] != false;
+    if (record) {
+      final now = _now();
+      progress.started ??= now;
+      if (result.passed == true) {
+        if (e != null) {
+          if (!answerOnly) progress.exercises[e.number] ??= now;
+        } else if (result.where == 'board') {
+          progress.boardPassed ??= now;
+        } else if (args['hex'] == null &&
+            (args['source'] == null ||
+                _shippedHex(l, null, args['source'] as String?) != null)) {
+          progress.simPassed ??= now;
+        }
       }
+      await _store.put(l.id, progress);
     }
-    await _store.put(l.id, progress);
     return {
       'lesson': l.id,
       'exercise': ?e?.number,
       'result': result.toJson(),
       'progress': progress.toJson(),
+      'recorded': record,
+      if (answerOnly)
+        'note':
+            'Ran the exercise\'s answer. Give your own code as source (omni '
+            'learn verify ${l.id} --exercise ${e.number} --sketch FILE) to '
+            'pass the exercise',
     };
   }
 
@@ -497,8 +512,15 @@ class LearnCommands {
 
   /// `{track?}`: the first lesson not done, in track order.
   Future<Map<String, Object?>> next(Map<String, Object?> args) async {
+    final only = optStringArg(args, 'track');
+    if (only != null && lessons.track(only) == null) {
+      throw ApiError(
+        'not_found',
+        'no track $only. Tracks: ${lessons.tracks.map((t) => t.id).join(', ')}',
+      );
+    }
     final progress = await _store.all();
-    final l = _nextOf(progress, optStringArg(args, 'track'));
+    final l = _nextOf(progress, only);
     if (l == null) return {'next': null, 'message': 'Every lesson is done'};
     return {
       'next': l.id,
@@ -537,9 +559,17 @@ class LearnCommands {
             'sketch',
       );
     }
-    await dir.create();
     final file = File('${dir.path}/$name.ino');
-    await file.writeAsString(e?.answer ?? l.sketch, flush: true);
+    try {
+      await dir.create();
+      await file.writeAsString(e?.answer ?? l.sketch, flush: true);
+    } on FileSystemException catch (err) {
+      throw ApiError(
+        'invalid',
+        'Could not write the sketch into ${to.path}: '
+            '${fileProblem(err)}. Pick a folder you can write to',
+      );
+    }
     return {
       'lesson': l.id,
       'exercise': ?e?.number,
@@ -565,11 +595,21 @@ class LearnCommands {
     final imported = <Map<String, Object?>>[];
     final already = <Map<String, Object?>>[];
     final unmatched = <String>[];
+    final taken = <String>{};
     final now = _now();
-    final dirs = [
-      for (final d in from.listSync().whereType<Directory>())
-        d.uri.pathSegments.where((s) => s.isNotEmpty).last,
-    ]..sort();
+    final List<String> dirs;
+    try {
+      dirs = [
+        for (final d in from.listSync().whereType<Directory>())
+          d.uri.pathSegments.where((s) => s.isNotEmpty).last,
+      ]..sort();
+    } on FileSystemException catch (err) {
+      throw ApiError(
+        'invalid',
+        'Could not read the sketch folders in ${from.path}: '
+            '${fileProblem(err)}. Pick a folder you can read',
+      );
+    }
     for (final name in dirs) {
       final m = numbered.firstMatch(name);
       if (m == null) continue;
@@ -581,7 +621,9 @@ class LearnCommands {
       }
       final progress = await _store.get(l.id);
       final entry = {'folder': name, 'lesson': l.id, 'title': l.title};
-      if (progress.done != null) {
+      // Two folders for one lesson: the second is already done, in a dry
+      // run too.
+      if (progress.done != null || !taken.add(l.id)) {
         already.add(entry);
         continue;
       }
@@ -726,8 +768,8 @@ class LearnCommands {
     return null;
   }
 
-  /// Takes a backup's progress back: merged over what is here, or, with
-  /// [replace], exactly the backup's.
+  /// Takes a backup's progress back: merged over what is here lesson by
+  /// lesson and step by step, or, with [replace], exactly the backup's.
   Future<int> restore(Object? json, {required bool replace}) async {
     final why = backupProblem(json);
     if (why != null) throw ApiError('invalid', why);
@@ -737,11 +779,15 @@ class LearnCommands {
       final have = [for (final k in kit) '$k'];
       await _store.putKit(replace ? have : {...await _store.kit(), ...have});
     }
+    final here = replace
+        ? const <String, LessonProgress>{}
+        : await _store.all();
     for (final MapEntry(:key, :value) in progress.entries) {
-      await _store.put(
-        key as String,
-        LessonProgress.fromJson((value as Map).cast<String, Object?>()),
+      final theirs = LessonProgress.fromJson(
+        (value as Map).cast<String, Object?>(),
       );
+      // Merged field by field, so a step done only here is kept.
+      await _store.put(key as String, here[key]?.mergedWith(theirs) ?? theirs);
     }
     return progress.length;
   }

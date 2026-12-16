@@ -168,7 +168,7 @@ bool _notPacket(Map<String, Object?> e) => e['event'] != 'packet.captured';
 /// `{"id":N,"command":...,"args":{...}}` answered by `{"id":N,"result":...}`.
 class LocalClient implements EngineConnection {
   LocalClient._(this.path, this._socket) {
-    _socket.done.catchError((Object _) {});
+    unawaited(_socket.done.catchError((Object _) {}));
     _lines(_socket)
         .listen(_onLine, onError: (Object _) => _shutDown(), onDone: _shutDown);
   }
@@ -359,7 +359,7 @@ class LocalClient implements EngineConnection {
           );
         }
         socket.destroy();
-        out.close();
+        unawaited(out.close());
       },
     );
     out.onCancel = () async {

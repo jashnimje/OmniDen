@@ -3,6 +3,7 @@ import 'command_args.dart';
 import 'device_history.dart' show callerOf;
 import 'engine_core.dart';
 import 'error_of.dart';
+import 'houses.dart' show HouseKind;
 import 'smart_lights.dart' show kelvinToDevice, percentToDevice;
 import 'stored_flows.dart';
 import '../devices/board.dart' show manifestFor;
@@ -16,16 +17,29 @@ import '../storage/database.dart';
 const lightingCategory = 'lighting';
 
 /// The room [room] names, by id or by name in any case, with its devices
-/// in the user's order.
+/// in the user's order. In a command that names a house, only that house's
+/// rooms count, since two houses may each have a room of the same name.
 Future<(Room, List<Device>)> roomWithDevices(
   EngineCore core,
   String room,
 ) async {
   final wanted = room.trim().toLowerCase();
+  final house = core.houses.commandHouse;
+  final roomHouses = house == null
+      ? const <String, String>{}
+      : await core.houses.housesOf(HouseKind.room);
   final match = (await DriftRoomStore(core.db).all())
+      .where((r) => house == null || (roomHouses[r.id] ?? house) == house)
       .where((r) => r.id == room || r.name.trim().toLowerCase() == wanted)
       .firstOrNull;
-  if (match == null) throw ApiError('not_found', 'there is no room $room');
+  if (match == null) {
+    throw ApiError(
+      'not_found',
+      house == null
+          ? 'there is no room $room'
+          : 'there is no room $room in ${core.houses.nameOf(house)}',
+    );
+  }
   final devices = [
     for (final d in await DriftDeviceStore(core.db).all())
       if (d.room == match.id) d,

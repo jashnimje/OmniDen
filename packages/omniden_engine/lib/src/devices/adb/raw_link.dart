@@ -93,7 +93,7 @@ class RawLink {
     );
     unawaited(
       pending.then<void>((s) {
-        if (abandoned) s.close();
+        if (abandoned) unawaited(s.close());
       }, onError: (Object _) {}),
     );
     final RawSecureSocket secure;

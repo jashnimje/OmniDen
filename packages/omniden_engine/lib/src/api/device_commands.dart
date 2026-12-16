@@ -64,6 +64,7 @@ class DeviceCommands {
           // A WiZ home's lights come in at once from the WiZ app's export.
           if (isWizPilot(m)) 'importFrom': 'wiz',
           if (m.pairingSpec case final p?) 'pairing': p.method.wireName,
+          'needs': ?driverNeeds(m),
           'settings': [
             for (final s in m.settings)
               {
@@ -204,14 +205,19 @@ class DeviceCommands {
       _core.adb.forget(id);
       _pairedHere.remove(id);
     }
-    await DriftDeviceStore(_db).put(device);
+    // Through the device's queue: a read or command to a device being
+    // added again holds its older copy, and saving that after this would
+    // put the old address and name back.
+    await _devices.storeQuietly(id, (_) => device);
     if (virtual) await _things.reload();
     final missingSecrets = [
       for (final s in manifest.settings.where((s) => s.secret))
         if (await _core.secrets.read(deviceSecretKey(id, s.key)) == null) s.key,
     ];
     final missingSettings = missingRequiredSettings(manifest, device.settings);
-    if (_hub.running) _hub.startLive(device, provision: false);
+    if (_hub.running) {
+      _hub.startLive(device, provision: false, readNow: true);
+    }
     Map<String, Object?>? board;
     String? boardError;
     if (isBoardDriver(manifest) && args['provision'] != false) {
@@ -516,6 +522,10 @@ class DeviceCommands {
     // An ADB TV's remote pin is not one of its declared settings.
     await _core.secrets.delete(deviceSecretKey(id, atvRemotePinOnAdb));
     _core.flows.deviceStates.remove(id);
+    // What it reported before goes too, so a device added again under the
+    // same id does not count "for at least" from its old values.
+    _core.flows.stateSince.remove(id);
+    _core.flows.stateChanges.remove(id);
     _pairedHere.remove(id);
     await _core.serial.release(id);
     final removed = await _devices.removeDevice(id);
@@ -550,7 +560,7 @@ class DeviceCommands {
       );
       disabled.add(r.json['id'] as String);
     }
-    await turnedOff.add(id, [...disabled, ...alsoHeld]);
+    await turnedOff.add(id, [...disabled, ...alsoHeld], name: device?.name);
     await _stored.reloadFlows();
     for (final f in disabled) {
       _automationChanged('device.remove', f);
@@ -768,4 +778,24 @@ List<String> missingRequiredSettings(
     for (final key in required)
       if (declared.contains(key) && !present(key)) key,
   ];
+}
+
+/// What a kind needs before it can be added, said before its first step:
+/// a bridge on the Wi-Fi, a pairing, or a key the steps help find. Null
+/// when the steps need nothing from the person beforehand.
+String? driverNeeds(DriverManifest m) {
+  if (m.pairingSpec?.method.wireName == 'hue_bridge') {
+    return 'Needs its bridge on this Wi-Fi';
+  }
+  final required = [
+    for (final s in m.setup)
+      if (!s.optional) s.kind,
+  ];
+  if (required.contains(SetupKind.pair)) {
+    return 'Needs pairing. The steps walk you through it';
+  }
+  if (required.contains(SetupKind.secret)) {
+    return 'Needs its key. The steps help you find it';
+  }
+  return null;
 }

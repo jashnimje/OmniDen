@@ -10,7 +10,7 @@ import 'api_verb.dart';
 import 'omni_command_runner.dart';
 
 /// `omni mirror ID --out FILE.h264`: mirrors a TV or phone screen and
-/// saves the live H.264 stream as plain Annex B, for a player such as ffplay or VLC
+/// saves the live H.264 stream as plain Annex B, for a player such as ffplay
 /// (`ffplay -f h264 FILE.h264`). The desktop app has no decoder, so this is
 /// how a computer watches the stream. It stops after `--seconds` or on
 /// Ctrl-C, and prints how many pictures came.
@@ -19,11 +19,19 @@ class MirrorCommand extends Command<int> implements ApiVerb {
   Iterable<String> get apiCommands => const [
     'tv.mirror.start',
     'tv.mirror.stop',
+    'tv.mirror.status',
   ];
 
   MirrorCommand() {
     argParser
       ..addOption('out', abbr: 'o', help: 'The file the stream is saved to.')
+      ..addOption(
+        'status',
+        valueHelp: 'SESSION',
+        help:
+            'Show a mirror session the engine runs, such as one the app '
+            'started through the hub: its pictures, bytes and frame rate.',
+      )
       ..addOption(
         'seconds',
         help: 'Stop after this many seconds. Without it, Ctrl-C stops.',
@@ -63,11 +71,28 @@ class MirrorCommand extends Command<int> implements ApiVerb {
   @override
   String get invocation =>
       'omni mirror ID --out FILE.h264 [--seconds N] [--max-size N] '
-      '[--max-fps N] [--bit-rate N] [--server FILE]';
+      '[--max-fps N] [--bit-rate N] [--server FILE], or '
+      'omni mirror --status SESSION';
 
   @override
   Future<int> run() async {
     final rest = argResults!.rest;
+    if (argResults!.option('status') case final session?) {
+      if (rest.isNotEmpty) {
+        throw UsageException('--status takes no device ID', usage);
+      }
+      final omni = runner! as OmniCommandRunner;
+      final engine = await omni.connect();
+      try {
+        final status = await engine.handle('tv.mirror.status', {
+          'session': session,
+        });
+        omni.out.writeln(const JsonEncoder.withIndent('  ').convert(status));
+        return status['ok'] == true ? 0 : 1;
+      } finally {
+        await engine.close();
+      }
+    }
     if (rest.length != 1) throw UsageException('needs one device ID', usage);
     final out = argResults!.option('out');
     if (out == null) throw UsageException('needs --out FILE.h264', usage);

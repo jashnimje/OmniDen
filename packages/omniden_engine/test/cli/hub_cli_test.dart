@@ -527,7 +527,7 @@ void main() {
       ).readAsString()).trim();
       for (final (args, why) in [
         (['bad name', key], 'NAME is 1 to 32'),
-        (['Pixel', key], 'NAME is 1 to 32'),
+        (['Phone', key], 'NAME is 1 to 32'),
         (['a' * 33, key], 'NAME is 1 to 32'),
         (['x;rm', key], 'NAME is 1 to 32'),
         (['p', 'command="sh" $key'], 'with no options'),

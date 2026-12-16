@@ -199,6 +199,23 @@ class SerialChannel implements DriverChannel {
         .where((p) => p.path == device.host && !p.closed)
         .firstOrNull;
     if (held != null) return held;
+    // A port still opening for another device (or discovery) is waited
+    // for, not opened a second time beside it.
+    final opening = _opening[device.host];
+    if (opening != null) return opening;
+    final open = _openPort(device, baud);
+    _opening[device.host] = open;
+    try {
+      return await open;
+    } finally {
+      if (identical(_opening[device.host], open)) _opening.remove(device.host);
+    }
+  }
+
+  /// Ports being opened, by path.
+  final _opening = <String, Future<_SerialPort>>{};
+
+  Future<_SerialPort> _openPort(Device device, int baud) async {
     if (_flashing.contains(device.host)) {
       throw TransportTimeoutException(
         '${device.host} is being flashed: try again when it is done',
@@ -344,6 +361,7 @@ class _SerialPort {
   final PacketTap? _tap;
   StreamSubscription<NdjsonLine>? _subscription;
   final _waiting = <int, Completer<Map<String, Object?>>>{};
+  Future<void> _writes = Future.value();
   var closed = false;
 
   Future<Map<String, Object?>> request(
@@ -374,8 +392,13 @@ class _SerialPort {
       ),
     );
     final clock = Stopwatch()..start();
+    // Writes go out one after another. Two devices (or discovery) share a
+    // port, and a write the adapter takes in parts would otherwise mix two
+    // lines into one the board cannot read.
+    final write = _writes.then((_) => _writer.write(bytes));
+    _writes = write.then((_) {}, onError: (Object _) {});
     try {
-      await _writer.write(bytes).timeout(timeout);
+      await write.timeout(timeout);
     } on TimeoutException {
       // A port that cannot take one line within the reply timeout is stuck
       // (flow control held, a wedged adapter). Drop it so the next attempt

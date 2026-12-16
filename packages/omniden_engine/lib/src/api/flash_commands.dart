@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -61,7 +62,25 @@ class FlashCommands {
   /// its saved settings stays. Progress goes out as `board.flashProgress`
   /// events.
   Future<Map<String, Object?>> flash(Map<String, Object?> args) async {
-    final port = stringArg(args, 'port');
+    final chip = _chip(args);
+    return _flashImages(args, chip, await _images(args, chip));
+  }
+
+  /// `{port, chip?, images: [{data, offset}], erase?, flashSize?}`: what
+  /// `board.flash` does, with each image's bytes sent in `data` as base64
+  /// instead of read from a file on this computer. A phone in hub mode
+  /// flashes a board plugged into the hub this way, and the hub opens no
+  /// file for it. An Uno's `data` is the .hex file's text.
+  Future<Map<String, Object?>> write(Map<String, Object?> args) async {
+    final chip = _chip(args);
+    return _flashImages(args, chip, _sentImages(args, chip));
+  }
+
+  /// The most image bytes one `board.write` takes, all images together. It
+  /// keeps the request, as base64, under the control socket's line limit.
+  static const maxSentBytes = 6 << 20;
+
+  String _chip(Map<String, Object?> args) {
     final chip = optStringArg(args, 'chip') ?? 'esp';
     if (!chips.containsKey(chip)) {
       throw ApiError(
@@ -70,7 +89,15 @@ class FlashCommands {
             'BOOTSEL drive',
       );
     }
-    final images = await _images(args, chip);
+    return chip;
+  }
+
+  Future<Map<String, Object?>> _flashImages(
+    Map<String, Object?> args,
+    String chip,
+    List<FlashImage> images,
+  ) async {
+    final port = stringArg(args, 'port');
     final erase = args['erase'] == true;
     if (chip == 'uno' && erase) {
       throw ApiError('invalid', 'an Uno is not erased first: just flash it');
@@ -151,6 +178,73 @@ class FlashCommands {
       throw ApiError('invalid', 'flashSize is 1, 2, 4, 8 or 16 MB in bytes');
     }
     return EspRomFlasher(link, flashSize: size);
+  }
+
+  List<FlashImage> _sentImages(Map<String, Object?> args, String chip) {
+    if (args['file'] != null) {
+      throw ApiError(
+        'invalid',
+        'board.write takes the bytes in images, not a file. Use board.flash '
+            'for a file on this computer',
+      );
+    }
+    final listed = args['images'];
+    if (listed is! List || listed.isEmpty) {
+      if (args['erase'] == true && chip != 'uno') return const [];
+      throw ApiError('invalid', 'needs images: [{data, offset}]');
+    }
+    if (chip == 'uno' && listed.length != 1) {
+      throw ApiError('invalid', 'an Uno takes one .hex file');
+    }
+    final images = <FlashImage>[];
+    var total = 0;
+    for (final (i, entry) in listed.indexed) {
+      final data = entry is Map ? entry['data'] : null;
+      if (data is! String) {
+        throw ApiError('invalid', 'each image is {data, offset}');
+      }
+      final Uint8List raw;
+      try {
+        raw = base64Decode(data);
+      } on FormatException {
+        throw ApiError('invalid', 'image ${i + 1} is not base64');
+      }
+      total += raw.length;
+      if (total > maxSentBytes) {
+        throw ApiError(
+          'invalid',
+          'the images are over ${maxSentBytes >> 20} MB. Flash this one on '
+              'the computer it is plugged into',
+        );
+      }
+      final Uint8List bytes;
+      try {
+        bytes = chip == 'uno' ? parseIntelHex(utf8.decode(raw)) : raw;
+      } on FormatException {
+        throw ApiError('invalid', 'the .hex file is not text');
+      } on FlashException catch (e) {
+        throw ApiError('invalid', e.message);
+      }
+      if (bytes.isEmpty) {
+        throw ApiError('invalid', 'image ${i + 1} is empty');
+      }
+      final name = (entry as Map)['name'];
+      images.add(
+        FlashImage(
+          _offset(entry['offset'] ?? 0),
+          bytes,
+          name: name is String ? name : 'image ${i + 1}',
+        ),
+      );
+    }
+    if (chip != 'uno') {
+      try {
+        checkImages(images, optIntArg(args, 'flashSize') ?? 4 << 20);
+      } on FlashException catch (e) {
+        throw ApiError('invalid', e.message);
+      }
+    }
+    return images;
   }
 
   Future<List<FlashImage>> _images(

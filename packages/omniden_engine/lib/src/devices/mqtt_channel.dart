@@ -14,6 +14,7 @@ import '../transports/packet_tap.dart';
 import '../transports/udp_transport.dart';
 import 'channels.dart';
 import 'device.dart';
+import 'mqtt_contained.dart';
 
 export '../dag/message_parts.dart' show mqttTopicMatches;
 
@@ -213,11 +214,15 @@ class MqttChannel implements DriverChannel {
     );
     _brokers[key] = connecting;
     // A failed connection is forgotten, so the next command tries again.
-    connecting.then<void>(
-      (_) {},
-      onError: (Object _) {
-        if (identical(_brokers[key], connecting)) _brokers.remove(key);
-      },
+    unawaited(
+      connecting.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_brokers[key], connecting)) {
+            unawaited(_brokers.remove(key));
+          }
+        },
+      ),
     );
     return connecting;
   }
@@ -229,22 +234,20 @@ class MqttChannel implements DriverChannel {
     String? username,
   ) async {
     final id = 'omniden_${_random.nextInt(1 << 32).toRadixString(16)}';
-    final client = MqttServerClient.withPort(device.host, id, port)
-      ..logging(on: false)
-      ..setProtocolV311()
-      ..keepAlivePeriod = 30
-      ..connectTimeoutPeriod = 3000
-      ..autoReconnect = true
-      ..resubscribeOnAutoReconnect = true;
     final password = username == null
         ? null
         : await _secrets.read(deviceSecretKey(device.id, 'password'));
-    Object? failure;
-    try {
-      await client.connect(username, password);
-    } on Exception catch (e) {
-      failure = e;
-    }
+    final (:client, :failure) = await connectContained(
+      () => MqttServerClient.withPort(device.host, id, port)
+        ..logging(on: false)
+        ..setProtocolV311()
+        ..keepAlivePeriod = 30
+        ..connectTimeoutPeriod = 3000
+        ..autoReconnect = true
+        ..resubscribeOnAutoReconnect = true,
+      username,
+      password,
+    );
     final status = client.connectionStatus;
     if (status?.state != MqttConnectionState.connected) {
       client.disconnect();
@@ -256,7 +259,7 @@ class MqttChannel implements DriverChannel {
         );
       }
       throw TransportTimeoutException(
-        'MQTT broker ${device.host}:$port did not accept a connection${failure == null ? '' : ': $failure'}',
+        'MQTT broker ${device.host}:$port did not accept a connection${failure == null ? '' : ': ${mqttFailureWords(failure)}'}',
       );
     }
     client.updates?.listen((messages) {

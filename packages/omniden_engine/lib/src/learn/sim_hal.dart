@@ -82,7 +82,7 @@ class SimHal implements BoardHal {
   void analogWrite(int pin, int duty, int range) {
     _output[pin] = true;
     _stopWave(pin);
-    if (!_pwmPins.contains(pin)) {
+    if (!_hasPwm(pin)) {
       // The core can only write a level on a pin with no timer behind it:
       // low below half, high from half up.
       _pin(pin)?.setDrive(duty * 2 >= range ? Drive.high : Drive.low);
@@ -97,11 +97,26 @@ class SimHal implements BoardHal {
   }
 
   /// The Uno and Nano pins with a timer behind them.
-  static const _pwmPins = {3, 5, 6, 9, 10, 11};
+  static const _avrPwmPins = {3, 5, 6, 9, 10, 11};
+
+  bool get _isAvr => sim.board.family.id == avr5v.id;
+
+  /// Whether [pin] has PWM: six timer pins on the Uno and Nano, every GPIO
+  /// on the ESP32 and the Pico, and GPIO 0 to 15 on the ESP8266.
+  bool _hasPwm(int pin) => switch (sim.board.family.id) {
+    'avr-5v' => _avrPwmPins.contains(pin),
+    'esp8266-3v3' => pin >= 0 && pin <= 15,
+    _ => true,
+  };
 
   /// The PWM rate of [pin]: 980 Hz on the Uno's pins 5 and 6, which run
-  /// from timer 0, and 490 Hz on the others.
-  int pwmHz(int pin) => pin == 5 || pin == 6 ? 980 : 490;
+  /// from timer 0, and 490 Hz on its others. The ESP32, ESP8266 and Pico
+  /// cores default to 1 kHz on every pin.
+  int pwmHz(int pin) => !_isAvr
+      ? 1000
+      : pin == 5 || pin == 6
+      ? 980
+      : 490;
 
   /// Drives [pin] high for [highNs] of every [periodNs], from now until
   /// [untilNs] when given.

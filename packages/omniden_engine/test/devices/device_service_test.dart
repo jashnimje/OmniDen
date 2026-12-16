@@ -260,6 +260,128 @@ void main() {
     },
   );
 
+  test('polls that fire faster than a device answers do not pile up '
+      'ahead of commands', () async {
+    await store.put(lamp());
+    final gate = Completer<void>();
+    var polls = 0;
+    channel.outcomes.add((_) async {
+      polls++;
+      await gate.future;
+      throw TransportTimeoutException('no reply');
+    });
+    for (var i = 0; i < 4; i++) {
+      channel.outcomes.add((r) {
+        if (r.command case {'method': 'getPilot'}) polls++;
+        return const ChannelReply({
+          'method': 'getPilot',
+          'result': {'state': true, 'dimming': 70},
+        });
+      });
+    }
+    final s = service();
+    final first = s.refreshState('desk_lamp', allowPairing: false);
+    await Future<void>.delayed(Duration.zero);
+    // Four more ticks of a poll timer while the first read is still out.
+    final later = [
+      for (var i = 0; i < 4; i++)
+        s.refreshState('desk_lamp', allowPairing: false),
+    ];
+    final command = s.invoke('desk_lamp', 'brightness', {'value': 20});
+    gate.complete();
+    await expectLater(first, throwsA(isA<TransportTimeoutException>()));
+    final refreshed = await Future.wait(later);
+    expect(refreshed.map((d) => d.state['dimming']).toSet(), {70});
+    await command;
+    expect(polls, 2, reason: 'the waiting ticks share one read');
+    expect((await store.get('desk_lamp'))!.state['dimming'], 20);
+  });
+
+  test('a push that lands while a poll is out is applied after it, so the '
+      'newer value stays', () async {
+    await store.put(lamp());
+    final gate = Completer<void>();
+    channel.outcomes.add((_) async {
+      await gate.future;
+      return const ChannelReply({
+        'method': 'getPilot',
+        'result': {'state': true, 'dimming': 55, 'temp': 2700},
+      });
+    });
+    final s = service();
+    final poll = s.refreshState('desk_lamp');
+    await Future<void>.delayed(Duration.zero);
+    final push = s.applyPush('desk_lamp', {
+      'method': 'syncPilot',
+      'params': {'mac': 'a8bb50aabbcc', 'state': true, 'dimming': 70},
+    });
+    gate.complete();
+    expect((await poll).state['dimming'], 55);
+    expect((await push)!.state['dimming'], 70);
+    expect((await store.get('desk_lamp'))!.state['dimming'], 70);
+  });
+
+  test('a failed command leaves the stored state and last seen time as they '
+      'were', () async {
+    final seen = DateTime.utc(2026, 11, 6, 9);
+    await store.put(lamp().copyWith(lastSeen: seen));
+    channel.outcomes.add((_) => throw TransportTimeoutException('no reply'));
+    final s = service();
+    final events = <DeviceStateChanged>[];
+    s.events.listen(events.add);
+    await expectLater(
+      s.invoke('desk_lamp', 'brightness', {'value': 90}),
+      throwsA(isA<TransportTimeoutException>()),
+    );
+    final stored = (await store.get('desk_lamp'))!;
+    expect(stored.state['dimming'], 30);
+    expect(stored.lastSeen, seen);
+    await Future<void>.delayed(Duration.zero);
+    expect(events, isEmpty);
+  });
+
+  test('close lets the running command save and refuses the queued ones '
+      'before they reach the device', () async {
+    await store.put(lamp());
+    final gate = Completer<void>();
+    channel.outcomes.add((_) async {
+      await gate.future;
+      return const ChannelReply({});
+    });
+    final s = service();
+    final running = s.invoke('desk_lamp', 'brightness', {'value': 45});
+    await Future<void>.delayed(Duration.zero);
+    final queued = s.invoke('desk_lamp', 'brightness', {'value': 85});
+    final queuedFailure = expectLater(queued, throwsA(isA<StateError>()));
+    final closed = s.close();
+    gate.complete();
+    await closed;
+    expect((await running).device.state['dimming'], 45);
+    await queuedFailure;
+    expect(channel.requests, hasLength(1));
+    expect((await store.get('desk_lamp'))!.state['dimming'], 45);
+  });
+
+  test('a refresh after a failed one reads the device again', () async {
+    await store.put(lamp());
+    channel.outcomes.add((_) => throw TransportTimeoutException('no reply'));
+    channel.outcomes.add(
+      (_) => const ChannelReply({
+        'method': 'getPilot',
+        'result': {'state': false, 'dimming': 10},
+      }),
+    );
+    final s = service();
+    await expectLater(
+      s.refreshState('desk_lamp'),
+      throwsA(isA<TransportTimeoutException>()),
+    );
+    expect((await store.get('desk_lamp'))!.state['dimming'], 30);
+    final device = await s.refreshState('desk_lamp');
+    expect(device.state['dimming'], 10);
+    expect(channel.requests, hasLength(2));
+  });
+
   group('removeDevice', () {
     test('during a slow command, the device stays gone', () async {
       await store.put(lamp());

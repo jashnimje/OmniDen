@@ -23,28 +23,28 @@ void main() {
 
   test('launch and open_url quote their value', () {
     expect(
-      shellOf({'op': 'launch', 'package': 'com.netflix.ninja'}),
-      TvShell.launch('com.netflix.ninja'),
+      shellOf({'op': 'launch', 'package': 'com.streambox.tv'}),
+      TvShell.launch('com.streambox.tv'),
     );
     expect(
-      TvShell.launch('com.netflix.ninja'),
+      TvShell.launch('com.streambox.tv'),
       allOf(
         contains(
-          "-c android.intent.category.LEANBACK_LAUNCHER 'com.netflix.ninja'",
+          "-c android.intent.category.LEANBACK_LAUNCHER 'com.streambox.tv'",
         ),
         contains('am start -n "\$c"'),
         contains(
-          "monkey -p 'com.netflix.ninja' -c android.intent.category.LAUNCHER 1",
+          "monkey -p 'com.streambox.tv' -c android.intent.category.LAUNCHER 1",
         ),
       ),
     );
     expect(
       shellOf({
         'op': 'open_url',
-        'url': r'https://www.youtube.com/watch?v=abc&t=1;x=$HOME',
+        'url': r'https://video.example.com/watch?v=abc&t=1;x=$HOME',
       }),
       "am start -a android.intent.action.VIEW -d "
-      r"'https://www.youtube.com/watch?v=abc&t=1;x=$HOME'",
+      r"'https://video.example.com/watch?v=abc&t=1;x=$HOME'",
     );
   });
 

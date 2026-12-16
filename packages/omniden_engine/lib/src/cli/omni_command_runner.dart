@@ -16,7 +16,7 @@ import '../devices/board.dart' show boardPeriphTypes, isSerialHost;
 import '../devices/nfc/ndef.dart' show tagUriPrefix, uriRecord;
 import '../mcp/omni_mcp.dart';
 import '../storage/database.dart' show DatabaseInUseException;
-import '../storage/keychain_secret_store.dart';
+import '../storage/file_secret_store.dart';
 import '../transports/packet_tap.dart';
 import '../version.dart';
 import '../api/ssh_hub_client.dart';
@@ -25,6 +25,7 @@ import '../lights/mic_recorder.dart';
 import 'api_verb.dart';
 import 'backup_cli.dart';
 import 'hub_cli.dart';
+import 'hub_platform.dart';
 import 'one_shot.dart';
 import 'home_view_cli.dart';
 import 'house_cli.dart';
@@ -55,21 +56,17 @@ typedef EngineFactory = Future<OmniEngine> Function(
   PacketTap? tap,
 });
 
-/// The default engine for the CLI: data in [home], secrets in the macOS keychain.
-Future<OmniEngine> defaultEngine(Directory home, {PacketTap? tap}) {
-  if (!Platform.isMacOS) {
-    throw UnsupportedError(
-      'the omni CLI keeps secrets in the macOS keychain, so it runs on macOS for now',
-    );
-  }
-  return OmniEngine.open(home: home, secrets: KeychainSecretStore(), tap: tap);
-}
+/// The default engine for the CLI: data in [home], secrets in the macOS
+/// keychain or, on Linux and Windows, a private file in [home].
+Future<OmniEngine> defaultEngine(Directory home, {PacketTap? tap}) =>
+    OmniEngine.open(home: home, secrets: platformSecretStore(home), tap: tap);
 
 Directory defaultHome() {
   final env = Platform.environment;
   final explicit = env['OMNIDEN_HOME'];
   if (explicit != null && explicit.isNotEmpty) return Directory(explicit);
-  return Directory('${env['HOME']}/.omniden');
+  // Windows names the user's folder USERPROFILE.
+  return Directory('${env['HOME'] ?? env['USERPROFILE']}/.omniden');
 }
 
 /// The `omni` CLI. Every subcommand sends one core API command, so the CLI
@@ -379,6 +376,7 @@ class OmniCommandRunner extends CommandRunner<int> {
     addCommand(presenceCommand());
     addCommand(energyCommand());
     addCommand(logbookCommand());
+    addCommand(activityCommand());
     addCommand(historyCommand());
     addCommand(weatherCommand());
     addCommand(sunlightCommand());
@@ -646,7 +644,7 @@ class OmniCommandRunner extends CommandRunner<int> {
         ),
         _ApiCommand(
           'app',
-          'An app opened or closed: omni phone app com.netflix.mediaclient opened',
+          'An app opened or closed: omni phone app com.example.video opened',
           'phone.app',
           (rest, _) async {
             if (rest.length < 2 ||
@@ -664,7 +662,7 @@ class OmniCommandRunner extends CommandRunner<int> {
         ),
         _ApiCommand(
           'notification',
-          'A notification arrived: omni phone notification com.whatsapp [TITLE] [TEXT]',
+          'A notification arrived: omni phone notification com.example.chat [TITLE] [TEXT]',
           'phone.notification',
           (rest, _) async {
             if (rest.isEmpty || rest.length > 3) {
@@ -1767,6 +1765,7 @@ class _Hub extends Command<int> implements ApiVerb {
     final wizPort = _port(a, 'wiz-port', usage);
     final helloPort = _port(a, 'hello-port', usage);
     final seconds = _seconds(a, usage);
+    if (hubServeRefusal() case final why?) throw UsageException(why, usage);
     await preparePrivateHome(omni.home);
     // The tap is for socket clients (omni watch --packets, the MCP packet
     // sniffer). The hub's own output leaves packets out.
@@ -1797,6 +1796,18 @@ class _Hub extends Command<int> implements ApiVerb {
       if (started['ok'] != true) {
         omni.out.writeln(jsonEncode(started));
         return 1;
+      }
+      final upgraded = await upgradeOldPhoneLines(
+        omni.hubEnvironment,
+        InProcessConnection(engine),
+        home: omni.homeOption == null
+            ? null
+            : Directory(omni.homeOption!).absolute.path,
+      );
+      if (upgraded.isNotEmpty) {
+        omni.out.writeln(
+          jsonEncode({'event': 'hub.phonesUpgraded', 'phones': upgraded}),
+        );
       }
       omni.out.writeln(
         jsonEncode({

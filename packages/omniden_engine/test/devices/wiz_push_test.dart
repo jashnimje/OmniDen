@@ -238,4 +238,29 @@ void main() {
       },
     );
   });
+
+  test('a manager stopped while its first registration is out arms no '
+      'renewal timer', () async {
+    final gate = Completer<void>();
+    var lookups = 0;
+    final early = await WizPushManager.start(
+      devices: devices,
+      listenPort: 0,
+      renewEvery: const Duration(milliseconds: 20),
+      localAddressFor: (_) async {
+        lookups++;
+        await gate.future;
+        return '127.0.0.1';
+      },
+    );
+    final watching = early.watch([(await store.get('desk_lamp'))!]);
+    while (lookups == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await early.stop();
+    gate.complete();
+    await watching;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(lookups, 1, reason: 'no renewal runs after stop');
+  });
 }

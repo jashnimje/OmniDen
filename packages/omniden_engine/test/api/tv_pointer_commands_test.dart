@@ -278,7 +278,9 @@ void main() {
       adbd.listening = false;
       final e = await err('tv.pointer', {'show': true});
       expect(e['type'], 'not_ready');
-      expect(e['message'], contains('tv.helper.install'));
+      // The CLI's own words, which the app swaps for its Install button.
+      expect(e['message'], contains('omni tv tv helper install'));
+      expect(e['message'], isNot(contains('running on tv')));
       adbd.listening = true;
       await ok('tv.pointer', {'show': true});
     });
@@ -378,7 +380,7 @@ class _PointerAdbd {
 
   void _serve(Socket socket) {
     _sockets.add(socket);
-    socket.done.then<void>((_) {}, onError: (Object _) {});
+    unawaited(socket.done.then<void>((_) {}, onError: (Object _) {}));
     final reader = AdbMessageReader();
     final pointerIds = <int>{};
     final partial = <int, List<int>>{};

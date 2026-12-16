@@ -46,7 +46,8 @@ class FakeMdns implements MDnsClient {
       '${query.fullyQualifiedName}',
     );
     final controller = StreamController<T>();
-    Future<void>(() async {
+    // Records are only added and the stream closed, so this never errors.
+    unawaited(() async {
       for (final r in records) {
         if (r.resourceRecordType == query.resourceRecordType &&
             r.name.toLowerCase() == query.fullyQualifiedName.toLowerCase()) {
@@ -55,7 +56,7 @@ class FakeMdns implements MDnsClient {
         }
       }
       await controller.close();
-    });
+    }());
     return controller.stream;
   }
 }

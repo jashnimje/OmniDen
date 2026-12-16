@@ -12,6 +12,7 @@ class EvalContext {
     this.people,
     this.home,
     this.stateSince = const {},
+    this.stateChanges = const {},
   });
 
   /// When each thing's state key last changed, for a compare that must
@@ -24,6 +25,29 @@ class EvalContext {
     if (dot < 1) return null;
     final since = stateSince[ref.substring(0, dot)]?[ref.substring(dot + 1)];
     return since == null ? null : now.difference(since);
+  }
+
+  /// The latest values each thing's state keys took, oldest first, with
+  /// when each was taken, for a compare such as "above 25 for 10 minutes"
+  /// that holds across several values.
+  final Map<String, Map<String, List<(DateTime, Object?)>>> stateChanges;
+
+  /// How long `thing.key` has had values that [holds], counting back
+  /// through [stateChanges], or [heldFor] when it has none. Null when
+  /// unknown.
+  Duration? heldWhile(String ref, bool Function(Object? value) holds) {
+    final dot = ref.indexOf('.');
+    if (dot < 1) return null;
+    final changes =
+        stateChanges[ref.substring(0, dot)]?[ref.substring(dot + 1)];
+    if (changes == null || changes.isEmpty) return heldFor(ref);
+    DateTime? start;
+    for (final (at, value) in changes.reversed) {
+      if (!holds(value)) break;
+      start = at;
+    }
+    // The oldest kept value holds too: it has held at least since then.
+    return start == null ? null : now.difference(start);
   }
 
   /// Where the run's home is, for a `sun_window` rule. Null when no
@@ -117,7 +141,18 @@ bool evaluateRule(Map<String, Object?> rule, EvalContext ctx) {
       if (rule['forMs'] case final int ms) {
         final left = rule['left'];
         final ref = left is Map ? left['state'] : null;
-        final held = ref is String ? ctx.heldFor(ref) : null;
+        // Held while each value it took kept the compare true, so "above
+        // 25" counts on from 26 to 27.
+        final right = ctx.value(rule['right']);
+        final op = rule['op'] as String;
+        final held = ref is String
+            ? ctx.heldWhile(
+                ref,
+                (v) => v is ValueSpan
+                    ? v.holds(op, right)
+                    : compareValues(v, op, right),
+              )
+            : null;
         return held != null && held.inMilliseconds >= ms;
       }
       return true;
@@ -160,6 +195,72 @@ const _weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 /// `==` and `!=` take any values, numbers by value and lists and objects by
 /// content. The ordering operators hold only between two numbers, so a
 /// missing value never passes a threshold.
+/// Several values a state key took one after another, kept as one entry
+/// of [EvalContext.stateChanges] once there are too many to keep each: the
+/// lowest and highest number, and each other value. A compare holds over
+/// the span when it holds for every value in it.
+class ValueSpan {
+  const ValueSpan._(this.low, this.high, this.others, {this.lost = false});
+
+  /// The most other values a span keeps before it can no longer say.
+  static const keptOthers = 8;
+
+  final num? low;
+  final num? high;
+  final List<Object?> others;
+
+  /// More different values than a span keeps went into it, so no compare
+  /// is known to hold over it.
+  final bool lost;
+
+  /// [a] and then [b], each a value or a span, as one span.
+  static ValueSpan merge(Object? a, Object? b) {
+    num? low;
+    num? high;
+    final others = <Object?>[];
+    var lost = false;
+    void take(Object? v) {
+      switch (v) {
+        case ValueSpan s:
+          lost |= s.lost;
+          take(s.low);
+          take(s.high);
+          s.others.forEach(take);
+        case num n:
+          low = low == null || n < low! ? n : low;
+          high = high == null || n > high! ? n : high;
+        case null:
+          break;
+        default:
+          if (!others.any((o) => valuesEqual(o, v))) others.add(v);
+      }
+    }
+
+    take(a);
+    take(b);
+    // A null value is kept as one of the others, so a compare sees it.
+    if (a == null || b == null) others.add(null);
+    if (others.length > keptOthers) {
+      lost = true;
+      others.removeRange(keptOthers, others.length);
+    }
+    return ValueSpan._(low, high, others, lost: lost);
+  }
+
+  /// Whether `value op right` held for every value in the span.
+  bool holds(String op, Object? right) {
+    if (lost) return false;
+    for (final v in [?low, ?high, ...others]) {
+      if (!compareValues(v, op, right)) return false;
+    }
+    // A number between the lowest and the highest may have been [right].
+    if (op == '!=' && right is num && low != null && high != null) {
+      if (right > low! && right < high!) return false;
+    }
+    return true;
+  }
+}
+
 bool compareValues(Object? left, String op, Object? right) => switch (op) {
   '==' => valuesEqual(left, right),
   '!=' => !valuesEqual(left, right),

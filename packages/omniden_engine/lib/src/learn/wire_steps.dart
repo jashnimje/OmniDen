@@ -70,6 +70,8 @@ List<WireStep> wireSteps(Circuit circuit) {
     final pins = <String>[];
     var at = start;
     var entry = first;
+    var branched = false;
+    var endsOnSignal = false;
     while (true) {
       done.add(at);
       final here = nets[at].pins;
@@ -84,6 +86,7 @@ List<WireStep> wireSteps(Circuit circuit) {
       if (others.isEmpty) break;
       if (others.length > 1) {
         words.add(others.map((p) => _word(circuit, p)).join(' and '));
+        branched = true;
         break;
       }
       final next = others.single;
@@ -96,6 +99,7 @@ List<WireStep> wireSteps(Circuit circuit) {
           _throughKinds.contains(kind.id);
       if (!through) {
         words.add(_word(circuit, next));
+        endsOnSignal = next.isBoard && _isSignal(next.pin);
         break;
       }
       final otherLeg = kind.pins.firstWhere((d) => !d.matches(next.pin));
@@ -107,9 +111,12 @@ List<WireStep> wireSteps(Circuit circuit) {
       entry = PinRef.tryParse(legRef!)!;
     }
     // A supply with nothing past its one part reads from the part:
-    // "4.7 kOhm resistor -> GND".
+    // "4.7 kOhm resistor -> GND". A run that started at a part and walked
+    // to a signal pin reads from the pin: "pin 9 -> ... -> LED long leg".
     final fromSupply = first.isBoard && !_isSignal(first.pin);
-    final ordered = fromSupply && words.length == 2
+    final ordered =
+        (fromSupply && words.length == 2 && !branched) ||
+            (!first.isBoard && endsOnSignal)
         ? words.reversed.toList()
         : words;
     steps.add(WireStep(ordered.join(' -> '), pins));

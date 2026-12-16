@@ -145,11 +145,24 @@ class SshExecutor implements HostExecutor {
     } on Exception catch (e) {
       throw TransportTimeoutException('cannot reach $host:$port over SSH ($e)');
     }
+    // A key that does not parse closes the socket it would have used. The
+    // parse error is not repeated: a FormatException quotes the text it
+    // failed on, which is the key.
+    final List<SSHKeyPair> identities;
+    try {
+      identities = SSHKeyPair.fromPem(pem);
+    } catch (_) {
+      socket.destroy();
+      throw ArgumentError(
+        'the $privateKeySecret secret is not a private key SSH can use. '
+        'Store an OpenSSH, RSA or EC key without a passphrase',
+      );
+    }
     HostKeyMismatchException? mismatch;
     final client = SSHClient(
       socket,
       username: username,
-      identities: SSHKeyPair.fromPem(pem),
+      identities: identities,
       onVerifyHostKey: (type, fingerprint) async {
         try {
           await _pins.verify(host, port, type, utf8.decode(fingerprint));

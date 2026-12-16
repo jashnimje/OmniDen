@@ -77,9 +77,10 @@ class RemovedThingStore {
   final OmniDatabase _db;
 
   static const _table = 'removed_things';
-  static final _made = Expando<Future<void>>('removed things table');
 
-  Future<void> _ensure() => _made[_db] ??= _db.customStatement(
+  /// Makes the table when it is missing, every time: made inside a
+  /// transaction that rolls back (a dry-run import), it is gone again.
+  Future<void> _ensure() => _db.customStatement(
     'CREATE TABLE IF NOT EXISTS $_table ('
     'kind TEXT NOT NULL, thing_id TEXT NOT NULL, name TEXT NOT NULL, '
     'house TEXT, removed_at TEXT NOT NULL, data_json TEXT NOT NULL, '
@@ -142,8 +143,17 @@ class RemovedThingStore {
     ];
   }
 
-  Future<RemovedThing?> get(RemovedKind kind, String id, DateTime now) async =>
-      (await all(now)).where((r) => r.kind == kind && r.id == id).firstOrNull;
+  /// The row of [kind] and [id] kept as at [now], or null. [expired] is
+  /// told of each row past [removedKeptFor], as [all] tells it.
+  Future<RemovedThing?> get(
+    RemovedKind kind,
+    String id,
+    DateTime now, {
+    Future<void> Function(RemovedThing r)? expired,
+  }) async => (await all(
+    now,
+    expired: expired,
+  )).where((r) => r.kind == kind && r.id == id).firstOrNull;
 
   Future<void> forget(RemovedKind kind, String id) async {
     await _ensure();
@@ -153,9 +163,12 @@ class RemovedThingStore {
     );
   }
 
-  Future<void> clear() async {
+  /// Drops every row, or with [house] the rows removed from that house.
+  Future<void> clear({String? house}) async {
     await _ensure();
-    await _db.customStatement('DELETE FROM $_table');
+    await (house == null
+        ? _db.customStatement('DELETE FROM $_table')
+        : _db.customStatement('DELETE FROM $_table WHERE house = ?', [house]));
   }
 }
 
@@ -184,9 +197,9 @@ class RemovedParts {
   /// Whether there is a broker [id].
   final bool Function(String id) hasBroker;
 
-  /// The broker [id] as it is stored, with `isDefault`, its password kept
-  /// aside; or null.
-  final Future<Map<String, Object?>?> Function(String id) keepBroker;
+  /// The broker [id] (the default broker when null) as it is stored, with
+  /// `id` and `isDefault`, its password kept aside; or null.
+  final Future<Map<String, Object?>?> Function(String? id) keepBroker;
   final Future<void> Function(Map<String, Object?> stored) putBackBroker;
 
   /// Drops the password kept aside for a removed broker.
@@ -367,10 +380,12 @@ class RemovedThings {
         if (hook == null) return null;
         return (id: id, name: '${hook['name'] ?? id}', house: null, data: hook);
       case RemovedKind.broker:
-        final id = optStringArg(args, 'broker') ?? optStringArg(args, 'id');
-        if (id == null) return null;
-        final broker = await _parts.keepBroker(id);
+        // With no broker named, mqtt.broker.remove removes the default one,
+        // so that is the one kept.
+        final named = optStringArg(args, 'broker') ?? optStringArg(args, 'id');
+        final broker = await _parts.keepBroker(named);
         if (broker == null) return null;
+        final id = '${broker['id']}';
         return (
           id: id,
           name: '${broker['name'] ?? id}',
@@ -411,9 +426,10 @@ class RemovedThings {
   }
 
   /// `{house?, kind?}`: every removed thing that can be put back, newest
-  /// first. Given a house, the ones removed from it, and those of no house.
+  /// first. Given a house (by id or name), the ones removed from it, and
+  /// those of no house.
   Future<Map<String, Object?>> list(Map<String, Object?> args) async {
-    final house = optStringArg(args, 'house');
+    final house = _core.houses.resolve(args['house']);
     final only = optStringArg(args, 'kind');
     bool inHouse(String? h) => house == null || h == null || h == house;
     final now = DateTime.now();
@@ -481,7 +497,7 @@ class RemovedThings {
             '${[...automationKinds, for (final k in RemovedKind.values) k.name].join(', ')}',
       );
     }
-    final r = await _store.get(kind, id, DateTime.now());
+    final r = await _store.get(kind, id, DateTime.now(), expired: _expired);
     if (r == null) {
       throw ApiError(
         'not_found',
@@ -628,10 +644,25 @@ class RemovedThings {
   ];
 
   /// Takes what a backup keeps of Recently removed. Replacing the home
-  /// drops what was removed from the old one first. A row the backup
-  /// cannot read is left out. Returns how many it took.
-  Future<int> restoreBackup(Object? json, {required bool replace}) async {
-    if (replace) await _store.clear();
+  /// drops what was removed from the old one first. With [house], the
+  /// backup goes into that one house: a replace drops only what was
+  /// removed from it, and each row that had a house comes back in it. A
+  /// row the backup cannot read is left out. Returns how many it took.
+  Future<int> restoreBackup(
+    Object? json, {
+    required bool replace,
+    String? house,
+  }) async {
+    if (replace) {
+      // A broker row going here takes the password it kept aside with it.
+      for (final r in await _store.all(DateTime.now(), expired: _expired)) {
+        if (r.kind == RemovedKind.broker &&
+            (house == null || r.house == house)) {
+          await _parts.forgetBroker(r.id);
+        }
+      }
+      await _store.clear(house: house);
+    }
     if (json is! List) return 0;
     var taken = 0;
     for (final row in json.whereType<Map>()) {
@@ -646,7 +677,9 @@ class RemovedThings {
           kind: kind,
           id: row['id'] as String,
           name: '${row['name'] ?? row['id']}',
-          house: row['house'] is String ? row['house'] as String : null,
+          house: row['house'] is String
+              ? house ?? row['house'] as String
+              : null,
           removedAt: at,
           data: Map<String, Object?>.from(data),
         ),

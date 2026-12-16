@@ -199,8 +199,9 @@ class TvPointerCommands {
     if (!keyboards.contains(tvHelperKeyboard)) {
       throw ApiError(
         'not_ready',
-        'the Omni Den helper on $id has no keyboard yet. Install it again '
-            'from the Mouse tab, or with tv.helper.install',
+        'the Omni Den helper on ${tv.device.name} has no keyboard yet. '
+            'Install it again from the TV\'s Mouse tab, or with omni tv $id '
+            'helper install',
       );
     }
     final before = (await _run(
@@ -344,7 +345,7 @@ class TvPointerCommands {
     _queues[id] = settled;
     unawaited(
       settled.then((_) {
-        if (identical(_queues[id], settled)) _queues.remove(id);
+        if (identical(_queues[id], settled)) unawaited(_queues.remove(id));
       }),
     );
     return next;
@@ -406,8 +407,8 @@ class TvPointerCommands {
     } on AdbStreamRefusedException {
       throw ApiError(
         'not_ready',
-        'the pointer helper is not running on $id. Install it from the '
-            'Mouse tab, or with tv.helper.install',
+        'the pointer helper is not running on the TV. Install it from the '
+            'TV\'s Mouse tab, or with omni tv $id helper install',
       );
     } on AdbConnectionClosedException {
       throw ApiError('device_error', '$id closed the ADB connection');

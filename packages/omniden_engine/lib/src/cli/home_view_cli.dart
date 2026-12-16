@@ -214,12 +214,19 @@ List<Command<int>> homeViewVerbs() => [
   ),
   _Verb(
     'found',
-    'What a look on the network finds that is not in the home yet.',
+    'What the last look on the network found that is not in the home '
+        'yet: omni home found --scan',
     'thing.found',
     (a) {
       _none(a);
-      return const {};
+      return {if (a.flag('scan')) 'scan': true};
     },
+    usageLine: '[--scan]',
+    options: (p) => p.addFlag(
+      'scan',
+      negatable: false,
+      help: 'Look on the network again first.',
+    ),
   ),
 ];
 

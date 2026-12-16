@@ -78,7 +78,7 @@ void main() {
       for (final args in [
         ['key', 'home', '--long'],
         ['text', 'stranger', 'things', '--enter'],
-        ['launch', 'com.netflix.ninja'],
+        ['launch', 'com.streambox.tv'],
         ['link', 'https://example.com/watch'],
         ['input', 'hdmi2'],
         ['state'],

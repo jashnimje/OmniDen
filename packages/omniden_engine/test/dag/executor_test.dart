@@ -17,9 +17,11 @@ class FakeClock implements FlowClock {
   Future<void> sleep(Duration duration, CancelToken token) {
     final done = Completer<void>();
     _sleepers.add((_now.add(duration), done, token));
-    token.whenCancelled.then((_) {
-      if (!done.isCompleted) done.completeError(RunCancelled());
-    });
+    unawaited(
+      token.whenCancelled.then((_) {
+        if (!done.isCompleted) done.completeError(RunCancelled());
+      }),
+    );
     return done.future;
   }
 

@@ -74,6 +74,32 @@ class LessonProgress {
   /// The key of the Code section's copy in [sketches].
   static const lessonSketch = 'lesson';
 
+  /// This progress with [over], a backup's, merged over it: a step done in
+  /// either stays done at the first time it was done, and [over]'s quiz
+  /// score and code win where it has them.
+  LessonProgress mergedWith(LessonProgress over) {
+    String? first(String? a, String? b) =>
+        a == null ? b : (b == null || a.compareTo(b) <= 0 ? a : b);
+    final doneHere =
+        done != null && (over.done == null || first(done, over.done) == done);
+    final quizOver = over.quizRight != null && over.quizOf != null;
+    return LessonProgress(
+      started: first(started, over.started),
+      simPassed: first(simPassed, over.simPassed),
+      boardPassed: first(boardPassed, over.boardPassed),
+      exercises: {
+        ...exercises,
+        for (final MapEntry(:key, :value) in over.exercises.entries)
+          key: first(exercises[key], value)!,
+      },
+      quizRight: quizOver ? over.quizRight : quizRight,
+      quizOf: quizOver ? over.quizOf : quizOf,
+      done: first(done, over.done),
+      how: doneHere ? how : over.how,
+      sketches: {...sketches, ...over.sketches},
+    );
+  }
+
   /// `done`, `checked` (a check passed, not yet done), `started` or `new`.
   String get state => done != null
       ? 'done'

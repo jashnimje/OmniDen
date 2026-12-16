@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:pointycastle/export.dart';
 
 /// The Tuya IoT Platform OpenAPI data centres, by the short name the user
-/// picks. Wipro Next accounts in India are in `in`.
+/// picks. Accounts for devices bought in India are in `in`.
 const tuyaCloudRegions = {
   'in': 'openapi.tuyain.com',
   'us': 'openapi.tuyaus.com',

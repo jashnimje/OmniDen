@@ -16,7 +16,7 @@ final adbUrlPattern = RegExp(
 );
 
 /// A settings key as the settings provider names them, dotted and coloned
-/// ones included (`dropbox:data_app_anr`, `com.tcl.initSetup.BASICMODEL`).
+/// ones included (`dropbox:data_app_anr`, `com.vendor.initSetup.BASICMODEL`).
 final adbSettingKeyPattern = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_.:\-]{0,199}$');
 
 const adbSettingNamespaces = ['system', 'secure', 'global'];

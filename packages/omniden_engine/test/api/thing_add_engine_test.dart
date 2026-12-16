@@ -6,6 +6,7 @@ import 'package:omniden_engine/omniden_engine.dart';
 import 'package:test/test.dart';
 
 import '../devices/fake_mdns.dart';
+import '../support/hub_ports.dart';
 
 const shellyInstance = 'shellyplus1-a8032ab10001._shelly._tcp.local';
 
@@ -119,10 +120,7 @@ void main() {
 
   test('a hello the hub hears becomes a candidate', () async {
     if (!registered()) return;
-    final probe = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final helloPort = probe.port;
-    probe.close();
-    await ok('hub.start', {'wizPort': 0, 'helloPort': helloPort});
+    final helloPort = await startHubOnFreeHelloPort(engine);
     final heard = engine.events.firstWhere((e) => e['event'] == 'board.found');
     final board = await UdpTransport.bind();
     addTearDown(board.close);

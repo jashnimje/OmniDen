@@ -489,10 +489,22 @@ class LessonSet {
   Lesson? find(String ref) {
     final text = ref.trim().toLowerCase();
     if (byId[text] case final l?) return l;
-    final m = RegExp(r'^([a-z][a-z0-9_]*)?[\s/-]*0*(\d+)$').firstMatch(text);
+    // The track is matched against the known ids, as a greedy pattern
+    // would read "uno10" as track "uno1".
+    String? track;
+    var rest = text;
+    for (final t
+        in tracks.map((t) => t.id).toList()
+          ..sort((a, b) => b.length.compareTo(a.length))) {
+      if (text.startsWith(t)) {
+        track = t;
+        rest = text.substring(t.length);
+        break;
+      }
+    }
+    final m = RegExp(r'^[\s/-]*0*(\d+)$').firstMatch(rest);
     if (m == null) return null;
-    final number = int.parse(m.group(2)!);
-    final track = m.group(1);
+    final number = int.parse(m.group(1)!);
     final matches = [
       for (final l in lessons)
         if (l.number == number && (track == null || l.track == track)) l,

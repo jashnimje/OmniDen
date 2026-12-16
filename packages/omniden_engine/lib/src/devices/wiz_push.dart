@@ -34,6 +34,7 @@ class WizPushManager {
     this._renewEvery,
     this._bulbPort,
     this._acceptFrom,
+    this._portOf,
   ) {
     _socket.incoming.listen(_onDatagram);
   }
@@ -46,6 +47,7 @@ class WizPushManager {
     Future<String?> Function(String bulbHost)? localAddressFor,
     PacketTap? tap,
     bool Function(InternetAddress from) acceptFrom = isLocalNetworkAddress,
+    int? Function(Device bulb)? portOf,
   }) async {
     final socket = await UdpTransport.bind(port: listenPort, tap: tap);
     return WizPushManager._(
@@ -55,6 +57,7 @@ class WizPushManager {
       renewEvery,
       bulbPort,
       acceptFrom,
+      portOf,
     );
   }
 
@@ -64,6 +67,10 @@ class WizPushManager {
   final Duration _renewEvery;
   final int _bulbPort;
   final bool Function(InternetAddress from) _acceptFrom;
+
+  /// The port a bulb listens on when the device does not name one: its
+  /// driver's, for a copy of the WiZ driver on another port.
+  final int? Function(Device bulb)? _portOf;
   final _phoneMac = _randomMac();
 
   /// Device id by lower-case MAC.
@@ -80,14 +87,18 @@ class WizPushManager {
   Stream<Object> get errors => _errors.stream;
 
   /// Registers with [bulbs] now and every renewal interval after that.
+  ///
+  /// The renewal timer is armed before the first round goes out, so a
+  /// [stop] while that round runs cancels it.
   Future<void> watch(Iterable<Device> bulbs) async {
+    if (_stopped) return;
     _bulbs.clear();
     for (final d in bulbs) {
       _track(d);
     }
-    await _registerAll();
     _timer?.cancel();
     _timer = Timer.periodic(_renewEvery, (_) => _registerAll());
+    await _registerAll();
   }
 
   /// Starts registering with one more bulb, now and at every renewal.
@@ -126,7 +137,7 @@ class WizPushManager {
       try {
         _socket.send(
           InternetAddress(bulb.host),
-          bulb.port ?? _bulbPort,
+          bulb.port ?? _portOf?.call(bulb) ?? _bulbPort,
           registrationMessage(ip, _phoneMac),
         );
       } on SocketException {
@@ -179,7 +190,10 @@ class WizPushManager {
     if (!_errors.isClosed) _errors.add(error);
   }
 
+  var _stopped = false;
+
   Future<void> stop() async {
+    _stopped = true;
     _timer?.cancel();
     _socket.close();
     await _firstBeats.close();

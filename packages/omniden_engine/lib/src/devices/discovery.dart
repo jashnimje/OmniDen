@@ -51,13 +51,22 @@ class DiscoveredDevice {
 /// What [DeviceDiscovery.discoverAll] found, by driver id, and the methods
 /// that could not open their sockets.
 class DiscoverySweep {
-  const DiscoverySweep(this.found, this.failures, this.runs);
+  const DiscoverySweep(
+    this.found,
+    this.failures,
+    this.runs, {
+    this.localNetworkRefused = false,
+  });
 
   final Map<String, List<DiscoveredDevice>> found;
   final List<String> failures;
 
   /// How many listens ran. When every one failed nothing could be heard.
   final int runs;
+
+  /// Whether the system refused a method because Omni Den may not use the
+  /// local network, so the app should ask for that access.
+  final bool localNetworkRefused;
 }
 
 /// Runs every network discovery method a driver declares and merges the
@@ -116,7 +125,10 @@ class DeviceDiscovery {
       portOverride: portOverride,
     );
     if (sweep.runs > 0 && sweep.failures.length == sweep.runs) {
-      throw ApiError('unavailable', sweep.failures.join('. '));
+      throw ApiError(
+        sweep.localNetworkRefused ? 'needs_local_network' : 'unavailable',
+        sweep.failures.join('. '),
+      );
     }
     return sweep.found[driver.id] ?? const [];
   }
@@ -139,10 +151,16 @@ class DeviceDiscovery {
     // runs were started so the result does not depend on which answers first.
     final runs = <Future<List<(String, DiscoveredDevice)>>>[];
     final failures = <String>[];
+    var refused = false;
     void run(String method, Future<List<(String, DiscoveredDevice)>> work) =>
         runs.add(
           work.catchError((Object e) {
-            failures.add(_cannotListen(method, e as SocketException));
+            if (isLocalNetworkRefusal(e)) {
+              refused = true;
+              failures.add('$method discovery: $localNetworkRefusedText');
+            } else {
+              failures.add(_cannotListen(method, e as SocketException));
+            }
             return const <(String, DiscoveredDevice)>[];
           }, test: (e) => e is SocketException),
         );
@@ -296,6 +314,7 @@ class DeviceDiscovery {
       {for (final MapEntry(:key, :value) in found.entries) key: _merged(value)},
       failures,
       runs.length,
+      localNetworkRefused: refused,
     );
   }
 
@@ -470,6 +489,11 @@ class UdpDiscovery {
       }
     } finally {
       await subscription.cancel();
+    }
+    // Every probe refused: nothing could answer, and the app should ask
+    // for local network access rather than say nothing is there.
+    if (found.isEmpty && _udp.localNetworkRefused) {
+      throw localNetworkRefusal('udp_broadcast');
     }
     return found.values.toList();
   }

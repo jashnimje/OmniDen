@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:io' show SocketException;
 
 import 'engine_core.dart';
+import 'houses.dart' show HouseKind;
 import 'rules_host.dart';
 import '../dag/error_text.dart';
+import '../dag/executor.dart' show runningFlowKey;
 import '../dag/flow_engine.dart';
 import '../dag/web_request.dart';
 import '../storage/database.dart';
@@ -113,7 +116,14 @@ class EngineFlowHost with EngineRulesHost implements FlowHost {
   @override
   Future<List<String>> roomDevices(String room) async {
     final wanted = room.trim().toLowerCase();
+    // Read before the first await: the flow's id is in the zone it asked in.
+    final flow = Zone.current[runningFlowKey];
+    final house = flow is String ? _core.houses.flowHouses[flow] : null;
+    final roomHouses = house == null
+        ? const <String, String>{}
+        : await _core.houses.housesOf(HouseKind.room);
     final match = (await DriftRoomStore(_core.db).all())
+        .where((r) => house == null || (roomHouses[r.id] ?? house) == house)
         .where((r) => r.id == room || r.name.trim().toLowerCase() == wanted)
         .firstOrNull;
     if (match == null) throw StateError('there is no room called $room');

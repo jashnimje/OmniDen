@@ -20,6 +20,8 @@ export 'src/api/agent_policy.dart';
 export 'src/api/rule_words_commands.dart'
     show keepStepsLast, ruleMissing, stepsFilled, typedValue;
 export 'src/api/omni_engine.dart';
+export 'src/api/smart_lights.dart'
+    show deviceToKelvin, deviceToPercent, isWhiteScale;
 export 'src/api/update_check.dart' show FetchLatestRelease, UpdateCheck;
 export 'src/api/security_mode.dart'
     show
@@ -30,6 +32,7 @@ export 'src/api/security_mode.dart'
 export 'src/api/thing_setup.dart'
     show nextSetupStep, pairingProofSecret, settingPresent;
 export 'src/cli/hub_cli.dart';
+export 'src/cli/logbook_cli.dart' show dayOffsets;
 export 'src/cli/omni_command_runner.dart';
 export 'src/codecs/crc32.dart';
 export 'src/codecs/tuya_codec.dart';
@@ -91,7 +94,10 @@ export 'src/manifest/driver_manifest.dart';
 export 'src/manifest/driver_registry.dart';
 export 'src/manifest/param_spec.dart';
 export 'src/manifest/validation.dart';
+export 'src/platform/platform_parity.dart';
+export 'src/platform/platform_parity_doc.dart';
 export 'src/storage/database.dart';
+export 'src/storage/file_secret_store.dart';
 export 'src/storage/keychain_secret_store.dart';
 export 'src/storage/secret_store.dart';
 export 'src/template/template_renderer.dart';

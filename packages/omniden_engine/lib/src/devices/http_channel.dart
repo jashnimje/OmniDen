@@ -52,9 +52,10 @@ const _hueLinkButtonNotPressed = 101;
 
 /// Why an HTTP manifest's secret options cannot work, or an empty list.
 ///
-/// Checks the `auth` and `authErrorTypes` transport options, `flattenReply`,
-/// and every `:secret:<setting>` path segment in the capability and poll
-/// commands. A secret named anywhere must be a declared secret setting.
+/// Checks the `auth`, `basicAuth` and `authErrorTypes` transport options,
+/// `flattenReply`, and every `:secret:<setting>` path segment in the
+/// capability and poll commands. A secret named anywhere must be a declared
+/// secret setting.
 List<ValidationIssue> httpTransportIssues(DriverManifest manifest) {
   if (manifest.transport.type != TransportType.http) return const [];
   final issues = IssueCollector();
@@ -89,6 +90,41 @@ List<ValidationIssue> httpTransportIssues(DriverManifest manifest) {
         if (!const {'header', 'scheme', 'secret'}.contains(key)) {
           issues.add('$at.auth.$key', 'is not an auth option');
         }
+      }
+    }
+  }
+  final basic = options['basicAuth'];
+  if (basic != null) {
+    if (basic is! Map) {
+      issues.add('$at.basicAuth', 'must be an object');
+    } else {
+      final secret = basic['secret'];
+      if (secret is! String || !secretKeys.contains(secret)) {
+        issues.add('$at.basicAuth.secret', 'must name a secret setting');
+      }
+      final user = basic['user'];
+      if (user != null &&
+          (user is! String ||
+              !manifest.settings.any((s) => s.key == user && !s.secret))) {
+        issues.add('$at.basicAuth.user', 'must name a plain setting');
+      }
+      final fallback = basic['defaultUser'];
+      if (fallback != null &&
+          (fallback is! String ||
+              fallback.contains(':') ||
+              _controlChar.hasMatch(fallback))) {
+        issues.add(
+          '$at.basicAuth.defaultUser',
+          'must be a user name without a colon',
+        );
+      }
+      for (final key in basic.keys) {
+        if (!const {'user', 'defaultUser', 'secret'}.contains(key)) {
+          issues.add('$at.basicAuth.$key', 'is not a basicAuth option');
+        }
+      }
+      if (auth is Map && '${auth['header']}'.toLowerCase() == 'authorization') {
+        issues.add('$at.basicAuth', 'cannot share the Authorization header');
       }
     }
   }
@@ -166,11 +202,16 @@ bool _mentionsSecret(Object? node) => switch (node) {
 /// answer is a transport timeout, so address healing can run.
 ///
 /// Secrets come from the [SecretStore], under `deviceSecretKey(device.id,
-/// setting)`, and templates never see them. Two places take one:
+/// setting)`, and templates never see them. Three places take one:
 ///
 /// - the transport option `"auth": {"header": "Authorization", "scheme":
 ///   "Bearer", "secret": "token"}` sends `Authorization: Bearer` and the
 ///   token.
+/// - the transport option `"basicAuth": {"user": "username", "defaultUser":
+///   "kodi", "secret": "password"}` signs in with HTTP basic auth when the
+///   password is stored, as the user setting or else the default user. The
+///   password is optional: without one nothing signs in, and a 401 is a
+///   missing secret.
 /// - a whole path segment `:secret:username` in the driver's own path
 ///   template is replaced by the secret, URL encoded. The same text coming
 ///   from a param or setting stays literal.
@@ -229,6 +270,30 @@ class HttpChannel implements DriverChannel {
       for (final key in {...pathKeys, ?authKey})
         key: await _readSecret(device, key),
     };
+    final basic = options['basicAuth'] is Map
+        ? options['basicAuth'] as Map
+        : null;
+    final basicKey = basic?['secret'] as String?;
+    final password = basicKey == null
+        ? null
+        : await _optionalSecret(device, basicKey);
+    String? basicToken;
+    if (password != null) {
+      final named = device.settings[basic!['user']];
+      final user = named is String && named.isNotEmpty
+          ? named
+          : basic['defaultUser'] as String? ?? '';
+      if (user.contains(':') ||
+          _controlChar.hasMatch(user) ||
+          _controlChar.hasMatch(password)) {
+        throw ArgumentError(
+          'the user name of ${device.id} cannot hold a colon, and neither it '
+          'nor the $basicKey secret a control character',
+        );
+      }
+      basicToken = base64Encode(utf8.encode('$user:$password'));
+      secrets[basicKey!] = password;
+    }
 
     final marker = pathKeys.isEmpty ? null : _newMarker();
     final template = marker == null
@@ -282,6 +347,10 @@ class HttpChannel implements DriverChannel {
       headers[header] = scheme == null ? token : '$scheme $token';
       shown += '\n$header: ${scheme == null ? '***' : '$scheme ***'}';
     }
+    if (basicToken != null) {
+      headers['Authorization'] = 'Basic $basicToken';
+      shown += '\nAuthorization: Basic ***';
+    }
     final soap = rendered['soap'] == null
         ? null
         : soapRequest(rendered['soap']);
@@ -299,7 +368,7 @@ class HttpChannel implements DriverChannel {
       body: soap == null ? rendered['body'] : null,
       xmlBody: soap?.$1,
       shown: shown,
-      secrets: secrets.values,
+      secrets: [...secrets.values, ?basicToken],
       timeout: Duration(milliseconds: reliability.timeoutMs),
       retries: reliability.retries,
     );
@@ -316,6 +385,13 @@ class HttpChannel implements DriverChannel {
         'wrong or expired: store a new one with omni secret set',
         secretKey: usedKeys,
       );
+    }
+    // The password is optional, so a device asking for one without it
+    // stored is a missing secret, which setup asks the user for.
+    if (basicKey != null &&
+        password == null &&
+        (status == 401 || status == 403)) {
+      throw MissingSecretException(deviceSecretKey(device.id, basicKey));
     }
     if (status >= 400) {
       final upnp = xmlReply ? flattenXml(text) : null;
@@ -509,6 +585,12 @@ class HttpChannel implements DriverChannel {
     final value = await store.read(name);
     if (value == null || value.isEmpty) throw MissingSecretException(name);
     return value;
+  }
+
+  /// The secret [key] of [device], or null when none is stored.
+  Future<String?> _optionalSecret(Device device, String key) async {
+    final value = await _secrets?.read(deviceSecretKey(device.id, key));
+    return value == null || value.isEmpty ? null : value;
   }
 
   /// A per-request marker for the secret segments. Rendered params cannot

@@ -532,7 +532,7 @@ void main() {
     final records = <ResourceRecord>[
       ptr('_adb-tls-pairing._tcp', pairing),
       srv(pairing, 'Android_X.local', 37011),
-      txt(pairing, ['name=Pixel 9', 'serial=SERIAL01', 'v=2.0']),
+      txt(pairing, ['name=Den Phone', 'serial=SERIAL01', 'v=2.0']),
       ptr('_adb-tls-connect._tcp', connect),
       srv(connect, 'Android_X.local', 41235),
       a('Android_X.local', '192.168.1.50'),
@@ -546,7 +546,7 @@ void main() {
         {
           'service': '_adb-tls-pairing._tcp',
           'guid': 'adb-SERIAL01-AbC123',
-          'name': 'Pixel 9',
+          'name': 'Den Phone',
           'host': '192.168.1.50',
           'port': 37011,
         },

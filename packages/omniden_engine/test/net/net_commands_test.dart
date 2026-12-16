@@ -125,7 +125,7 @@ void main() {
       expect('${rule['spec']}', contains('network.new_device'));
       net.hosts['192.168.1.77'] = FakeHost(
         mac: 'DA:A1:19:00:00:77',
-        mdns: 'Asha-iPhone',
+        mdns: 'Asha-Phone',
       );
       final r = await ok('net.scan', {'ports': false});
       expect(r['new'], 1);
@@ -137,7 +137,7 @@ void main() {
       final raised = events.firstWhere((e) => e['event'] == 'thing.event');
       expect(raised['thing'], 'network');
       expect(raised['key'], 'new_device');
-      expect((raised['payload'] as Map)['label'], 'Asha-iPhone, 192.168.1.77');
+      expect((raised['payload'] as Map)['label'], 'Asha-Phone, 192.168.1.77');
       await Future<void>.delayed(const Duration(milliseconds: 300));
       final log = await ok('automation.log', {'id': 'network_new_device'});
       expect(log['runs'] as List, isNotEmpty);

@@ -255,9 +255,11 @@ class IrRuntime {
         .mergeState(id, state.toThing())
         .then<void>((_) {}, onError: (_) {});
     _writes[id] = write;
-    write.whenComplete(() {
-      if (identical(_writes[id], write)) _writes.remove(id);
-    });
+    unawaited(
+      write.whenComplete(() {
+        if (identical(_writes[id], write)) unawaited(_writes.remove(id));
+      }),
+    );
   }
 
   /// Waits for the AC state write for [id], if one is queued.

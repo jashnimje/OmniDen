@@ -576,11 +576,13 @@ void main() {
         await ok('automation.save', {
           ...sunRule('Hall at sunset', 'hall_lamp'),
         });
-        final refused = await err('automation.save', {
+        // Saved off, with the missing location named on its step.
+        final off = await ok('automation.save', {
           ...sunRule('Desk at sunset', 'desk_lamp'),
           'house': 'bangalore',
         });
-        expect('$refused', contains('home'));
+        expect(off['enabled'], isFalse);
+        expect('${off['needs']}', contains("home's location"));
         final curve = await err('sunlight.set', {
           'targets': ['desk_lamp'],
           'enabled': true,
@@ -594,6 +596,12 @@ void main() {
         });
         await ok('automation.save', {
           ...sunRule('Desk at sunset', 'desk_lamp'),
+          'house': 'bangalore',
+          'replace': true,
+        });
+        await ok('automation.enable', {
+          'id': 'desk_at_sunset',
+          'enabled': true,
           'house': 'bangalore',
         });
       },

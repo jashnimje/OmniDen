@@ -38,8 +38,9 @@ class AddCommands {
       : _addOne(args);
 
   /// `{windowMs?, methods?, drivers?}` -> `{groups, methods, failures?,
-  /// manual}`. `manual` lists the drivers no method can find, added by
-  /// address with `{driver, host}`.
+  /// needsLocalNetwork?, manual}`. `manual` lists the drivers no method can
+  /// find, added by address with `{driver, host}`. `needsLocalNetwork` is
+  /// true when the phone refused the look for want of local network access.
   Future<Map<String, Object?>> _find(Map<String, Object?> args) async {
     final windowMs = optIntArg(args, 'windowMs') ?? 3000;
     if (windowMs < 100 || windowMs > 60000) {

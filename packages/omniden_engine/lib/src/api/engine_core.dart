@@ -129,7 +129,7 @@ class EngineCore {
       emit({'event': 'board.error', ...errorFields(e)});
     });
     _pending.add(tracked);
-    tracked.whenComplete(() => _pending.remove(tracked));
+    unawaited(tracked.whenComplete(() => _pending.remove(tracked)));
   }
 
   /// Waits until no tracked work is left, including work started meanwhile.

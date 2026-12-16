@@ -14,6 +14,7 @@ import 'package:test/test.dart';
 
 import '../devices/fake_mdns.dart';
 
+import '../support/hub_ports.dart';
 import '../support/virtual_board.dart';
 
 /// The engine against the real firmware protocol core, built natively with
@@ -400,8 +401,7 @@ void boardTests() {
   });
 
   test('a hello for a known board does not move it while it answers', () async {
-    final helloPort = await VirtualBoard.freePort();
-    await engine.startHub(wizListenPort: 0, boardHelloPort: helloPort);
+    final helloPort = await startHubOnFreeHelloPort(engine);
     final b = await board(node: 'hall_board');
     await ok('device.add', {
       'id': 'hall',
@@ -450,8 +450,7 @@ void boardTests() {
   });
 
   test('the hub finds new boards, follows a moved one and restores it after a reboot', () async {
-    final helloPort = await VirtualBoard.freePort();
-    await engine.startHub(wizListenPort: 0, boardHelloPort: helloPort);
+    final helloPort = await startHubOnFreeHelloPort(engine);
     final found = engine.events.firstWhere((e) => e['event'] == 'board.found');
     final first = await board(node: 'hall_board', helloTo: helloPort);
     final hello = await found.timeout(const Duration(seconds: 5));

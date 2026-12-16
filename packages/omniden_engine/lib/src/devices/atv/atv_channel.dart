@@ -197,7 +197,7 @@ class AtvRemoteChannel implements DriverChannel {
     // wait for it, and so for itself.
     return _connecting[device.id] ??= _connect(device, manifest).whenComplete(
       () {
-        _connecting.remove(device.id);
+        unawaited(_connecting.remove(device.id));
       },
     );
   }

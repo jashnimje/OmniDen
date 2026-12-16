@@ -150,11 +150,14 @@ class LightStreamer {
     }
     _pending = null;
     _busy = true;
-    _deliver(look).whenComplete(() {
-      _busy = false;
-      _lastAt = _now();
-      _pump();
-    });
+    // _deliver counts its own failures, so this future never errors.
+    unawaited(
+      _deliver(look).whenComplete(() {
+        _busy = false;
+        _lastAt = _now();
+        _pump();
+      }),
+    );
   }
 
   Future<void> _deliver(LightLook look) async {

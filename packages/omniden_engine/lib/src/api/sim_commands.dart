@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:omniden_interp/omniden_interp.dart' as interp;
@@ -13,9 +14,20 @@ import '../storage/database.dart';
 import 'api_error.dart';
 import 'command_args.dart';
 import 'engine_core.dart';
+import 'isolated.dart';
 
 /// The longest `sim.run` runs, in simulated milliseconds.
 const simRunMaxMs = 60000;
+
+/// The most real time one `sim.run` may take before it is stopped.
+const simRunWall = Duration(minutes: 2);
+
+/// The real time an agent's `sim.run` may take, set for it by the agent
+/// policy whatever it asks: short, so an agent cannot keep a core busy.
+const agentSimRunWall = Duration(seconds: 5);
+
+/// The argument that lowers [simRunWall] for one run, in milliseconds.
+const simWallArg = 'wallMs';
 
 /// The edit commands, by their `sim.*` name and the workbench command they
 /// run.
@@ -153,15 +165,27 @@ class SimCommands {
     _db.simEditRecords,
   )..where((e) => e.circuitId.equals(id))).go();
 
+  /// The edit-history row a removed circuit leaves, so its id is never
+  /// given to another circuit: a CLI script, an agent or a page still
+  /// holding the old id then finds nothing, not someone else's circuit.
+  static const _removedSeq = -1;
+
+  /// The next id, one past every id in use or once used.
   Future<String> _newId() async {
     final ids = {
       for (final r in await _db.select(_db.simCircuitRecords).get()) r.id,
+      for (final r in await (_db.select(
+        _db.simEditRecords,
+      )..where((e) => e.seq.equals(_removedSeq))).get())
+        r.circuitId,
     };
-    var n = 1;
-    while (ids.contains('c$n')) {
-      n++;
+    var n = 0;
+    for (final id in ids) {
+      if (RegExp(r'^c(\d+)$').firstMatch(id) case final m?) {
+        n = math.max(n, int.parse(m[1]!));
+      }
     }
-    return 'c$n';
+    return 'c${n + 1}';
   }
 
   Future<SimCircuitRow> _insert({
@@ -365,6 +389,11 @@ class SimCommands {
       doc = BenchDoc(board: board, breadboard: size);
     }
     if (args['program'] case final Map p) {
+      for (final k in ['label', 'hex', 'sketch']) {
+        if (p[k] != null && p[k] is! String) {
+          throw ApiError('invalid', 'program.$k must be a string');
+        }
+      }
       program = {
         'label': ?p['label'],
         'hex': ?p['hex'],
@@ -372,7 +401,12 @@ class SimCommands {
       };
     }
     final title = name ?? await _nextName();
-    doc.title ??= title;
+    // A name the caller gives is the file's title too.
+    if (args['name'] != null) {
+      doc.title = title;
+    } else {
+      doc.title ??= title;
+    }
     final row = await _insert(
       name: title,
       doc: doc,
@@ -435,9 +469,12 @@ class SimCommands {
   /// `{id, name}`.
   Future<Map<String, Object?>> rename(Map<String, Object?> args) {
     final id = _id(args);
-    final name = stringArg(args, 'name');
+    final name = stringArg(args, 'name').trim();
+    if (name.isEmpty) throw ApiError('invalid', 'name is required');
     return _locked(id, () async {
       final o = await _load(id);
+      o.session.doc.title = name;
+      await _writeDoc(o);
       await (_db.update(
         _db.simCircuitRecords,
       )..where((r) => r.id.equals(id))).write(
@@ -460,6 +497,15 @@ class SimCommands {
         _db.simCircuitRecords,
       )..where((r) => r.id.equals(id))).go();
       await _clearHistory(id);
+      await _db
+          .into(_db.simEditRecords)
+          .insert(
+            SimEditRecordsCompanion.insert(
+              circuitId: id,
+              seq: _removedSeq,
+              editJson: '{"removed":true}',
+            ),
+          );
       _open.remove(id);
       return {'removed': id};
     });
@@ -476,6 +522,13 @@ class SimCommands {
         e = o.session.apply(simEditCommands[command]!, {...args}..remove('id'));
       } on BenchError catch (err) {
         throw ApiError('invalid', err.message);
+      } on TypeError {
+        // An argument of the wrong type (`color: 5`, `bends: 'x'`).
+        throw ApiError(
+          'invalid',
+          '${command.replaceFirst('sim.', '')}: an '
+              'argument has the wrong type',
+        );
       }
       if (e.changes.isNotEmpty) {
         await _db.transaction(() async {
@@ -680,62 +733,20 @@ class SimCommands {
       sketch = stored?['sketch'] as String?;
     }
     final circuit = o.session.doc.toCircuit();
-    final Simulation sim;
-    try {
-      sim = Simulation(circuit, hex: hex);
-    } on UnsupportedError catch (e) {
-      throw ApiError('invalid', '${e.message}');
-    } on FormatException catch (e) {
-      throw ApiError('invalid', 'the program is not Intel HEX: ${e.message}');
-    }
-    sim.historyLimit = 1 << 22;
-    final end = sim.timeNs + ms * nsPerMs;
-    final serial = StringBuffer();
-    String? halted;
-    if (hex == null && sketch != null) {
-      try {
-        final s = interp.Sketch.compile(
-          sketch,
-          board: interp.Board.byId(circuit.board) ?? interp.Board.uno,
-        );
-        final hal = SimHal(sim, List.filled(1024, 0xff));
-        final r = s.start(hal);
-        r.runForMicros(ms * 1000);
-        if (r.error case final e?) halted = e.describe;
-        serial.write(hal.serial);
-      } on interp.SketchError catch (e) {
-        halted = e.describe;
-      }
-    }
-    if (sim.timeNs < end) sim.runUntilNs(end);
-    serial.write(sim.serialText);
-    halted ??= sim.chip?.halted;
-    final board = sim.board;
-    final gpios = <int>{
-      for (final n in circuit.nets)
-        for (final p in n.pins)
-          if (p.isBoard) ?board.resolve(p.pin)?.gpio,
-    }.toList()..sort();
-    final result = {
-      'ms': ms,
-      'serial': serial.toString(),
-      'problems': [for (final p in sim.problems) p.toJson()],
-      'pins': {
-        for (final g in gpios)
-          board.labelOf(g): {
-            'changes': sim.history(g).length,
-            'level': switch (sim.wiring.pins[g]?.level) {
-              true => 'high',
-              false => 'low',
-              null => 'floating',
-            },
-          },
-      },
-      'parts': {for (final p in sim.wiring.parts.values) p.id: p.state},
-      'halted': ?halted,
-    };
-    await sim.dispose();
-    return jsonDecode(jsonEncode(result)) as Map<String, Object?>;
+    // A minute of simulated time can be minutes of work for a busy loop,
+    // so it runs on an isolate of its own, and the engine keeps answering
+    // meanwhile. It stops after a budget of real time: an agent's, which it
+    // may call at read, is short.
+    final wall = math.min(
+      optIntArg(args, simWallArg) ?? simRunWall.inMilliseconds,
+      simRunWall.inMilliseconds,
+    );
+    if (wall < 1) throw ApiError('invalid', '$simWallArg is at least 1');
+    return runIsolated(
+      () => runCircuit(circuit, hex: hex, sketch: sketch, ms: ms),
+      within: Duration(milliseconds: wall),
+      what: 'The simulation',
+    );
   }
 
   // ----------------------------------------------------------------- backup
@@ -777,8 +788,9 @@ class SimCommands {
     return null;
   }
 
-  /// Takes a backup's circuits back: merged over what is here by id, or,
-  /// with [replace], exactly the backup's.
+  /// Takes a backup's circuits back: merged over what is here by id, a
+  /// circuit here with the same id but made at another time kept beside
+  /// the backup's, or, with [replace], exactly the backup's.
   Future<int> restore(Object? json, {required bool replace}) async {
     final why = backupProblem(json);
     if (why != null) throw ApiError('invalid', why);
@@ -791,8 +803,17 @@ class SimCommands {
     for (final raw in list) {
       final c = (raw as Map).cast<String, Object?>();
       final doc = benchFromCircuit(loadCircuitJson(c['circuit']).circuit!);
-      final id = c['id'] as String;
       final now = DateTime.now().toUtc();
+      final created = DateTime.tryParse('${c['created']}');
+      var id = c['id'] as String;
+      // Ids count up in each home, so another home's c1 is not this home's
+      // c1: a circuit made at another time keeps both, the backup's under
+      // a new id.
+      final here = replace ? null : await _row(id);
+      if (here != null &&
+          (created == null || !here.createdAt.isAtSameMomentAs(created))) {
+        id = await _newId();
+      }
       await _db
           .into(_db.simCircuitRecords)
           .insertOnConflictUpdate(
@@ -806,7 +827,7 @@ class SimCommands {
               ),
               fromRef: Value(c['from'] as String?),
               historyAt: const Value(0),
-              createdAt: DateTime.tryParse('${c['created']}') ?? now,
+              createdAt: created ?? now,
               updatedAt: DateTime.tryParse('${c['updated']}') ?? now,
             ),
           );
@@ -815,4 +836,71 @@ class SimCommands {
     _open.clear();
     return list.length;
   }
+}
+
+/// Runs [circuit] with a program for [ms] of simulated time: what it
+/// printed, what was wrong, and how each wired pin moved. Pure, so it runs
+/// on an isolate of its own.
+Future<Map<String, Object?>> runCircuit(
+  Circuit circuit, {
+  String? hex,
+  String? sketch,
+  required int ms,
+}) async {
+  final Simulation sim;
+  try {
+    sim = Simulation(circuit, hex: hex);
+  } on UnsupportedError catch (e) {
+    throw ApiError('invalid', '${e.message}');
+  } on FormatException catch (e) {
+    throw ApiError('invalid', 'the program is not Intel HEX: ${e.message}');
+  }
+  sim.historyLimit = 1 << 22;
+  final end = sim.timeNs + ms * nsPerMs;
+  final serial = StringBuffer();
+  String? halted;
+  if (hex == null && sketch != null) {
+    try {
+      final s = interp.Sketch.compile(
+        sketch,
+        board: interp.Board.byId(circuit.board) ?? interp.Board.uno,
+      );
+      final hal = SimHal(sim, List.filled(1024, 0xff));
+      final r = s.start(hal);
+      r.runForMicros(ms * 1000);
+      if (r.error case final e?) halted = e.describe;
+      serial.write(hal.serial);
+    } on interp.SketchError catch (e) {
+      halted = e.describe;
+    }
+  }
+  if (sim.timeNs < end) sim.runUntilNs(end);
+  serial.write(sim.serialText);
+  halted ??= sim.chip?.halted;
+  final board = sim.board;
+  final gpios = <int>{
+    for (final n in circuit.nets)
+      for (final p in n.pins)
+        if (p.isBoard) ?board.resolve(p.pin)?.gpio,
+  }.toList()..sort();
+  final result = {
+    'ms': ms,
+    'serial': serial.toString(),
+    'problems': [for (final p in sim.problems) p.toJson()],
+    'pins': {
+      for (final g in gpios)
+        board.labelOf(g): {
+          'changes': sim.history(g).length,
+          'level': switch (sim.wiring.pins[g]?.level) {
+            true => 'high',
+            false => 'low',
+            null => 'floating',
+          },
+        },
+    },
+    'parts': {for (final p in sim.wiring.parts.values) p.id: p.state},
+    'halted': ?halted,
+  };
+  await sim.dispose();
+  return jsonDecode(jsonEncode(result)) as Map<String, Object?>;
 }

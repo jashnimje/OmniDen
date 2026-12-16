@@ -18,7 +18,7 @@ void main() {
   final records = <ResourceRecord>[
     ptr('_adb-tls-connect._tcp', connect),
     srv(connect, 'Android_X.local', 41235),
-    txt(connect, ['name=Pixel 9']),
+    txt(connect, ['name=Den Phone']),
     a('Android_X.local', '192.168.1.50'),
   ];
 

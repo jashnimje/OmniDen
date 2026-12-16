@@ -241,11 +241,34 @@ class HomeView {
       throw ApiError('invalid', 'on must be true or false');
     }
     final want = on as bool? ?? !(_on(device, m) ?? false);
-    final result = await _core.devices.invoke(device.id, s.id, {
-      'value': want,
-    }, by: callerOf(args));
-    return {'tile': _tile(result.device)};
+    try {
+      final result = await _core.devices.invoke(device.id, s.id, {
+        'value': want,
+      }, by: callerOf(args));
+      return {'tile': _tile(result.device)};
+    } on Object catch (e) {
+      throw toggleError(device.name, apiErrorOf(e));
+    }
   }
+
+  /// The error a widget or a system control shows under a favourite's
+  /// name. Those surfaces show the message as it comes, so a transport's
+  /// own text (a broker's exception, an address) becomes words naming the
+  /// device and what to do, and the type is kept.
+  static ApiError toggleError(String name, ApiError e) => ApiError(
+    e.type,
+    switch (e.type) {
+      'timeout' || 'unavailable' =>
+        '$name did not answer. Check that it is on and on this Wi-Fi.',
+      'needs_user' || 'pairing_failed' => 'Open $name in Omni Den to pair it.',
+      'missing_secret' ||
+      'secret_rejected' => 'Open $name in Omni Den to add its key or password.',
+      'asleep' => '$name is asleep. Try again when it wakes.',
+      'not_found' => '$name is not in this home any more.',
+      'device_error' => '$name said no. Open it in Omni Den to see why.',
+      _ => 'Could not switch $name. Open it in Omni Den to see why.',
+    },
+  );
 
   /// `{house?}`: Home's row of kinds, each with its state and the devices
   /// in it: how many lights are on, whether the doors are shut, the

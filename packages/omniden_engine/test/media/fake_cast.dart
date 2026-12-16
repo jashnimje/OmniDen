@@ -56,7 +56,7 @@ class FakeCastReceiver {
     connections++;
     var buffer = <int>[];
     Timer? pinger;
-    socket.done.catchError((Object _) => pinger?.cancel());
+    unawaited(socket.done.catchError((Object _) => pinger?.cancel()));
     if (pingEvery case final every?) {
       pinger = Timer.periodic(every, (_) {
         _send(socket, 'urn:x-cast:com.google.cast.tp.heartbeat', 'sender-0', {

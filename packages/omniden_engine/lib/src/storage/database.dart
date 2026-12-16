@@ -372,8 +372,20 @@ class OmniDatabase extends _$OmniDatabase {
       ).get()).isNotEmpty;
 
   /// Before version 5 a device kept its room as a name. Each name becomes a
-  /// room record, in name order, and the device keeps the record's id.
+  /// room record, in name order, and the device keeps the record's id. A
+  /// name is read without the spaces around it, so ` Study` is Study's room
+  /// and a name of only spaces is no room.
   Future<void> _moveRoomNamesToRecords() async {
+    for (final row in await customSelect(
+      'SELECT id, room FROM devices WHERE room IS NOT NULL',
+    ).get()) {
+      final name = row.read<String>('room');
+      if (name.trim() == name) continue;
+      await customStatement('UPDATE devices SET room = ? WHERE id = ?', [
+        name.trim().isEmpty ? null : name.trim(),
+        row.read<String>('id'),
+      ]);
+    }
     await customStatement("UPDATE devices SET room = NULL WHERE room = ''");
     final names = [
       for (final row in await customSelect(

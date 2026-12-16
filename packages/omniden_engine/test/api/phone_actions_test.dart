@@ -443,7 +443,7 @@ void main() {
       await rule({
         'name': 'Titles',
         'when': [
-          onEvent('media_started', {'label': 'Spotify'}),
+          onEvent('media_started', {'label': 'Tunely'}),
           onEvent('calendar_started', {'words': 'gym'}),
         ],
         'then': ['notify:title {{msg.payload.title}}'],
@@ -453,8 +453,8 @@ void main() {
       await ok('phone.media', {'playing': false});
       await ok('phone.media', {
         'playing': true,
-        'package': 'com.spotify.music',
-        'label': 'Spotify',
+        'package': 'com.tunely.app',
+        'label': 'Tunely',
         'title': 'A song',
       });
       expect((await phoneState())['media_playing'], isTrue);

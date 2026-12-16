@@ -15,8 +15,14 @@ import 'package:omniden_engine/src/api/things_runtime.dart';
 /// table lists `automation.*`. It is an [EngineConnection], so the MCP
 /// server and the CLI can drive it too.
 class AutomationHarness implements EngineConnection {
-  AutomationHarness._(this.home, this.db, this._udp, this.core) {
-    core.flows = FlowEngine(EngineFlowHost(core));
+  AutomationHarness._(
+    this.home,
+    this.db,
+    this._udp,
+    this.core, {
+    FlowClock clock = const SystemFlowClock(),
+  }) {
+    core.flows = FlowEngine(EngineFlowHost(core), clock: clock);
     core.devices.events.listen(
       (e) => core.emit({
         'event': 'device.stateChanged',
@@ -113,6 +119,7 @@ class AutomationHarness implements EngineConnection {
   static Future<AutomationHarness> open(
     Directory home, {
     bool addThings = true,
+    FlowClock clock = const SystemFlowClock(),
   }) async {
     final db = OmniDatabase.file(File('${home.path}/omniden.sqlite'));
     if (addThings) {
@@ -143,7 +150,7 @@ class AutomationHarness implements EngineConnection {
       tv: TvWebSocketChannel(secrets),
       adb: AdbChannel(secrets),
     );
-    final harness = AutomationHarness._(home, db, udp, core);
+    final harness = AutomationHarness._(home, db, udp, core, clock: clock);
     await harness.stored.migrateStored();
     await harness.stored.loadState();
     return harness;

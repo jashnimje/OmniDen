@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import '../devices/fake_mdns.dart';
+import '../support/hub_ports.dart';
 
 /// Waits until [done] holds, failing after five seconds.
 Future<void> until(FutureOr<bool> Function() done) async {
@@ -186,13 +187,13 @@ void main() {
 
   group('hub', () {
     test('hub.start twice listens once, and hub.stop stops it', () async {
-      final helloPort = await _freeUdpPort();
-      final started = await ok('hub.start', {
+      final helloPort = await startHubOnFreeHelloPort(engine);
+      expect((await ok('engine.status', {}))['hubRunning'], isTrue);
+      final again = await ok('hub.start', {
         'wizPort': 0,
         'helloPort': helloPort,
       });
-      expect(started['running'], isTrue);
-      await ok('hub.start', {'wizPort': 0, 'helloPort': helloPort});
+      expect(again['running'], isTrue);
       expect((await ok('engine.status', {}))['hubRunning'], isTrue);
 
       final found = <Map>[];
@@ -278,11 +279,10 @@ void main() {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         var polls = 0;
-        server.listen((r) {
+        server.listen((r) async {
           polls++;
-          r.response
-            ..write('{"on": true}')
-            ..close();
+          r.response.write('{"on": true}');
+          await r.response.close();
         });
         await ok('driver.register', {
           'manifest': {
@@ -893,11 +893,4 @@ void main() {
     await engine.close();
     engine = await open();
   });
-}
-
-Future<int> _freeUdpPort() async {
-  final s = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
-  final port = s.port;
-  s.close();
-  return port;
 }

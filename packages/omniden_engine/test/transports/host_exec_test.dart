@@ -1,6 +1,8 @@
 @TestOn('mac-os || linux')
 library;
 
+import 'dart:io';
+
 import 'package:omniden_engine/omniden_engine.dart';
 import 'package:test/test.dart';
 
@@ -57,6 +59,31 @@ void main() {
     expect(result.stdout, 'hi');
   });
 
+  test('a child that never reads a large stdin is still killed at its '
+      'timeout', () async {
+    final watch = Stopwatch()..start();
+    await expectLater(
+      local.run(
+        ['/bin/sleep', '5'],
+        stdin: 'x' * 300000,
+        timeout: const Duration(milliseconds: 500),
+      ),
+      throwsA(isA<CommandTimeoutException>()),
+    );
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+  });
+
+  test('a child that exits without reading stdin is a result, not a '
+      'broken pipe', () async {
+    final result = await local.run([
+      '/bin/sh',
+      '-c',
+      'echo done; exit 4',
+    ], stdin: 'x' * 300000);
+    expect(result.exitCode, 4);
+    expect(result.stdout, 'done');
+  });
+
   test('a backslash is refused for SSH and passed through locally', () async {
     const argv = ['/usr/bin/printf', '%s', r"\';touch /tmp/pwn;echo \"];
     expect(() => checkSshArgv(argv), throwsArgumentError);
@@ -70,6 +97,49 @@ void main() {
     await expectLater(ssh.run(argv), throwsArgumentError);
     final result = await local.run(argv);
     expect(result.stdout, r"\';touch /tmp/pwn;echo \");
+  });
+
+  test('an SSH key that does not parse leaves no connection open and is '
+      'not quoted in the error', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final open = <Socket>[];
+    final closed = <Socket>{};
+    server.listen((s) {
+      open.add(s);
+      s.listen((_) {}, onDone: () => closed.add(s), onError: (_) {});
+    });
+    final secrets = InMemorySecretStore();
+    const body = 'KEYMATERIAL!!not base64';
+    await secrets.write(
+      'ssh/bad',
+      '-----BEGIN OPENSSH PRIVATE KEY-----\n$body\n'
+          '-----END OPENSSH PRIVATE KEY-----',
+    );
+    final ssh = SshExecutor(
+      host: '127.0.0.1',
+      port: server.port,
+      username: 'pi',
+      privateKeySecret: 'ssh/bad',
+      secrets: secrets,
+    );
+    Object? error;
+    try {
+      await ssh.run(['uptime']);
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isA<ArgumentError>());
+    expect('$error', isNot(contains('KEYMATERIAL')));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(
+      open.where((s) => !closed.contains(s)),
+      isEmpty,
+      reason: 'no SSH socket is left open',
+    );
+    for (final s in open) {
+      s.destroy();
+    }
+    await server.close();
   });
 
   test('renderArgv rejects a template that is not a list of strings', () {

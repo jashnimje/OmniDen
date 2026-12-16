@@ -43,15 +43,16 @@ void main() {
   });
 
   test('a sun rule needs home set first, then saves', () async {
-    final refused = await engine.handle(
+    // Saved off until home has a location, the need on its step.
+    final off = await engine.handle(
       'automation.save',
       rule({'sun': 'sunset', 'offset': -30}),
     );
-    final error = refused['error'] as Map;
-    expect(error['type'], 'invalid');
-    final issue = (error['issues'] as List).single as Map;
-    expect(issue['path'], 'when[0]');
-    expect(issue['message'], startsWith('Set where home is first'));
+    expect(off['ok'], isTrue, reason: '$off');
+    expect(off['enabled'], isFalse);
+    final need = (off['needs'] as List).single as Map;
+    expect(need['path'], 'when[0]');
+    expect(need['words'], "Needs the home's location");
 
     final set = await engine.handle('home.location.set', {
       'latitude': 51.5074,
@@ -60,10 +61,10 @@ void main() {
     expect(set['ok'], isTrue, reason: '$set');
     expect((set['today'] as Map).keys, containsAll(['sunrise', 'sunset']));
 
-    final saved = await engine.handle(
-      'automation.save',
-      rule({'sun': 'sunset', 'offset': -30}),
-    );
+    final saved = await engine.handle('automation.save', {
+      ...rule({'sun': 'sunset', 'offset': -30}),
+      'replace': true,
+    });
     expect(saved['ok'], isTrue, reason: '$saved');
     final flow = (await engine.handle('flow.get', {'id': saved['id']}))['flow'];
     final trigger = ((flow as Map)['nodes'] as List).first as Map;

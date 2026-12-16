@@ -356,6 +356,56 @@ void main() {
     }
   });
 
+  test('removed.list finds a house by its name as well as its id, called '
+      'on its own', () async {
+    final dir = await Directory.systemTemp.createTemp('omni_removed_house');
+    final harness = await AutomationHarness.open(dir, addThings: false);
+    try {
+      final houses = harness.core.houses;
+      await houses.open();
+      await houses.add({'name': 'Bangalore'});
+      await RemovedThingStore(harness.db).add(
+        RemovedThing(
+          kind: RemovedKind.room,
+          id: 'study',
+          name: 'Study',
+          house: 'bangalore',
+          removedAt: DateTime.now(),
+          data: const {},
+        ),
+      );
+      final removed = RemovedThings(
+        harness.core,
+        (_, _) async => const {'ok': true},
+        RemovedParts(
+          zones: () async => const {},
+          webhook: (_) => null,
+          putBackWebhook: (_) async {},
+          hasBroker: (_) => false,
+          keepBroker: (_) async => null,
+          putBackBroker: (_) async {},
+          forgetBroker: (_) async {},
+          template: (_) => null,
+          putBackTemplate: (_) async {},
+        ),
+      );
+      List<Object?> ids(Map<String, Object?> r) => [
+        for (final e in r['removed'] as List) (e as Map)['id'],
+      ];
+      expect(ids(await removed.list({'house': 'bangalore'})), ['study']);
+      expect(ids(await removed.list({'house': 'Bangalore'})), ['study']);
+      expect(ids(await removed.list({'house': 'home'})), isEmpty);
+      await expectLater(
+        removed.list({'house': 'Nowhere'}),
+        throwsA(isA<ApiError>().having((e) => e.type, 'type', 'not_found')),
+      );
+      await houses.close();
+    } finally {
+      await harness.shutdown();
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('a device set not to alert is never told, and one set to alert is '
       'told after its own minutes while the house is off', () async {
     final dir = await Directory.systemTemp.createTemp('omni_device_alerts');

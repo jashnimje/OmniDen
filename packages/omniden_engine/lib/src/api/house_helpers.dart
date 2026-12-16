@@ -232,8 +232,18 @@ class HouseHelpers {
     for (final id in _modes.keys) id: backupJson(id),
   };
 
-  /// Takes what a backup's `home` holds of them, into [house].
-  Future<void> restore(Object? home, [String? house]) async {
+  /// Takes what a backup's `home` holds of them, into [house]. With
+  /// [replace] the house's device alert choices become the backup's, so a
+  /// device the backup lacks keeps none.
+  Future<void> restore(
+    Object? home, {
+    String? house,
+    bool replace = false,
+  }) async {
+    if (replace) {
+      await _opening;
+      await alertsOf(house).clearDevices();
+    }
     if (home is! Map) return;
     await _opening;
     await modesOf(house).restore(home);

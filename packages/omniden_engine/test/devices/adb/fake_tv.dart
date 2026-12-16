@@ -146,8 +146,8 @@ class FakeTv {
   var serial = 'FAKE0123456789';
   var wakefulness = 'Awake';
   String? focus =
-      'com.google.android.youtube.tv/'
-      'com.google.android.apps.youtube.tv.activity.MainActivity';
+      'com.vidly.tv/'
+      'com.vidly.tv.activity.MainActivity';
   var volume = 30;
   var volumeMax = 100;
   var muted = false;
@@ -157,8 +157,8 @@ class FakeTv {
 
   /// Media sessions as (package, active, PlaybackState name).
   var sessions = <(String, bool, String)>[
-    ('com.google.android.youtube.tv', true, 'PLAYING(3)'),
-    ('com.netflix.ninja', false, 'STOPPED(1)'),
+    ('com.vidly.tv', true, 'PLAYING(3)'),
+    ('com.streambox.tv', false, 'STOPPED(1)'),
   ];
 
   final settings = <String, Map<String, String>>{
@@ -212,9 +212,9 @@ class FakeTv {
       '    1  9000 init\n'
       '    2     0 [kthreadd]\n'
       '  410 20000 /system/bin/surfaceflinger\n'
-      ' 1200 150000 com.google.android.youtube.tv\n'
-      ' 1300  90000 com.netflix.ninja\n'
-      ' 1301  30000 com.netflix.ninja:remote\n'
+      ' 1200 150000 com.vidly.tv\n'
+      ' 1300  90000 com.streambox.tv\n'
+      ' 1301  30000 com.streambox.tv:remote\n'
       ' 1400   5000 system_server_helper\n';
 
   var hasScreenrecord = true;

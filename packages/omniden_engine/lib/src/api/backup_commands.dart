@@ -8,21 +8,25 @@ import 'engine_core.dart';
 import 'home_commands.dart';
 import 'house_helpers.dart';
 import 'organize_commands.dart' show favouriteOrderSetting;
+import 'home_view.dart' show favouriteSuggestionSetting;
 import 'learn_commands.dart' show LearnCommands;
+import 'mqtt_brokers.dart' show MqttBroker;
 import 'sim_commands.dart' show SimCommands;
 import 'houses.dart';
 import 'stored_flows.dart';
 import 'thing_setup.dart';
-import 'versions.dart' show keepingVersionsOf;
+import 'versions.dart' show TurnedOffByRemoval, keepingVersionsOf;
 import 'things_runtime.dart';
 import '../dag/canonical.dart';
 import '../dag/flow.dart';
+import '../dag/node_types.dart' show FlowReferences;
 import '../dag/sun.dart';
 import '../dag/validator.dart';
 import '../devices/adb/adb_key.dart' show adbHostKeySecret;
 import '../devices/board.dart';
 import '../devices/device.dart';
 import '../devices/device_service.dart' show setupNeedsSetting;
+import '../devices/esphome/esphome_manifest.dart' show esphomeEntitiesSetting;
 import '../devices/wiz_pilot.dart' show wizBulbSetting;
 import '../manifest/driver_manifest.dart';
 import '../manifest/validation.dart';
@@ -38,15 +42,22 @@ final _id = RegExp(r'^[a-z][a-z0-9_]*$');
 final _variableName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
 
 /// Settings the engine records on a thing itself, which no driver lists:
-/// what a WiZ bulb said it is, what a device refused commands without, and
-/// the peripherals a board described. A backup carries them like any plain
-/// setting.
+/// what a WiZ bulb said it is, what a device refused commands without, the
+/// peripherals, sleep and sensor timing a board has and the remote buttons
+/// learned on it, the entities an ESPHome device listed, and where a
+/// favourite sits or that its suggestion was turned down. A backup carries
+/// them like any plain setting.
 const _recordedSettings = {
   wizBulbSetting,
   setupNeedsSetting,
   'periph',
   boardTypeSetting,
+  boardSleepSetting,
+  boardSensorEverySetting,
+  'buttons',
+  esphomeEntitiesSetting,
   favouriteOrderSetting,
+  favouriteSuggestionSetting,
 };
 
 /// `config.export` and `config.import`: the whole home as one JSON object,
@@ -128,7 +139,12 @@ class BackupCommands {
   /// engine.
   Future<Map<String, Object?>> Function()? layoutsBackup;
   Future<void> Function(Object? json)? restoreLayouts;
-  Future<int> Function(Object? json, {required bool replace})? restoreRemoved;
+
+  /// Puts back Recently removed. With [house], the import restores into
+  /// that house: a replace drops only what was removed from it, and what
+  /// comes back is put in it.
+  Future<int> Function(Object? json, {required bool replace, String? house})?
+  restoreRemoved;
 
   Future<Map<String, Object?>> export(Map<String, Object?> args) async {
     final houses = _core.houses;
@@ -149,6 +165,7 @@ class BackupCommands {
             });
     }
     final settingsHouse = only ?? houses.defaultId;
+    final waiting = await TurnedOffByRemoval(_db).waiting();
     return {
       'backup': {
         'schema': backupSchema,
@@ -172,6 +189,11 @@ class BackupCommands {
                 ..._automationJson(r),
                 if (only == null)
                   'house': ?houses.flowHouses['${r.json['id']}'],
+                // The removed things it is off for, by the names they had.
+                if (waiting['${r.json['id']}'] case final things?)
+                  'waitsFor': [
+                    for (final t in things) {'id': t.id, 'name': ?t.name},
+                  ],
               },
         ],
         'variables': {
@@ -183,7 +205,10 @@ class BackupCommands {
         'lessons': ?await lessonsBackup?.call(),
         'circuits': ?await circuitsBackup?.call(),
         'removed': ?await removedBackup?.call(house: only),
-        'homeLayouts': ?await layoutsBackup?.call(),
+        'homeLayouts': ?switch (await layoutsBackup?.call()) {
+          final layouts? when only != null => {only: ?layouts[only]},
+          final layouts => layouts,
+        },
         if (only != null)
           'house': {'id': only, 'name': houses.nameOf(only)}
         else ...{
@@ -322,8 +347,17 @@ class BackupCommands {
     await _core.houses.load();
     final result = report!;
     final held = _Held(result);
-    if (!dryRun) await _settle(plan, held, replace: replace);
-    if (!dryRun) await _restoreSettings(backup);
+    if (!dryRun) {
+      // Kept in files, so only an import that went in takes them. The
+      // brokers come back before the automations that name them start.
+      // Their passwords are not in a backup.
+      if (backup['mqtt'] case final Object mqtt) await restoreMqtt?.call(mqtt);
+      if (backup['homeLayouts'] case final Object layouts) {
+        await restoreLayouts?.call(_layoutsInScope(layouts, backup));
+      }
+      await _settle(plan, held, replace: replace);
+      await _restoreSettings(backup, replace: replace);
+    }
     return {
       'dryRun': dryRun,
       'mode': mode,
@@ -334,18 +368,26 @@ class BackupCommands {
   }
 
   /// Takes the mode and alerts a backup holds: into the house it restores
-  /// into, or for a backup of every house, each house's own.
-  Future<void> _restoreSettings(Map<String, Object?> backup) async {
+  /// into, or for a backup of every house, each house's own. A replace
+  /// keeps only the device alert choices the backup holds.
+  Future<void> _restoreSettings(
+    Map<String, Object?> backup, {
+    required bool replace,
+  }) async {
     final helpers = house;
     if (helpers == null) return;
     final scope = _scope;
-    if (scope != null) return helpers.restore(backup['home'], scope);
+    if (scope != null) {
+      return helpers.restore(backup['home'], house: scope, replace: replace);
+    }
     final each = backup['houseSettings'];
-    if (each is! Map) return helpers.restore(backup['home']);
+    if (each is! Map) {
+      return helpers.restore(backup['home'], replace: replace);
+    }
     for (final e in each.entries) {
       final id = '${e.key}';
       if (_core.houses.byId(id) == null) continue;
-      await helpers.restore(e.value, id);
+      await helpers.restore(e.value, house: id, replace: replace);
       final location = e.value is Map ? (e.value as Map)['location'] : null;
       if (id != (_core.houses.defaultId) && location != null) {
         try {
@@ -356,6 +398,56 @@ class BackupCommands {
       }
     }
   }
+
+  /// The layouts an import takes: for a backup of every house restored as
+  /// such, each house's own. Restoring into one house takes only the
+  /// layout of the house the backup was made from, as that house's, and
+  /// leaves the other houses' layouts alone.
+  Object? _layoutsInScope(Object? layouts, Map<String, Object?> backup) {
+    final scope = _scope;
+    if (scope == null || layouts is! Map) return layouts;
+    final from = switch ((backup['house'], backup['houses'])) {
+      ({'id': final Object id}, _) => '$id',
+      (_, [{'id': final Object id}, ...]) => '$id',
+      _ => firstHouseId,
+    };
+    final own = layouts[from];
+    return own == null ? const <String, Object?>{} : {scope: own};
+  }
+
+  /// The ids of the brokers [mqtt], a backup's `mqtt`, puts back.
+  static Set<String> _brokerIds(Object? mqtt) => {
+    if (mqtt is Map && mqtt['brokers'] is List)
+      for (final b in (mqtt['brokers'] as List).whereType<Map>())
+        if (_brokerOf(b) case final broker?) broker.id,
+  };
+
+  static MqttBroker? _brokerOf(Map<Object?, Object?> json) {
+    try {
+      return MqttBroker.parse(Map<String, Object?>.from(json));
+    } on ApiError {
+      return null;
+    }
+  }
+
+  /// [refs] with [brokers] beside the brokers already here.
+  static FlowReferences _withBrokers(
+    FlowReferences refs,
+    Set<String> brokers,
+  ) => brokers.isEmpty || refs.mqttBrokers == null
+      ? refs
+      : FlowReferences(
+          capabilityOf: refs.capabilityOf,
+          devices: refs.devices,
+          flows: refs.flows,
+          calls: refs.calls,
+          stateKeysOf: refs.stateKeysOf,
+          eventsOf: refs.eventsOf,
+          homeLocationSet: refs.homeLocationSet,
+          people: refs.people,
+          mqttBrokers: {...refs.mqttBrokers!, ...brokers},
+          webhooks: refs.webhooks,
+        );
 
   /// Puts what the import wrote in its house: every record in the house it
   /// restores into, or for a backup of every house each in the house it
@@ -586,6 +678,9 @@ class BackupCommands {
       if (a['spec'] != null && a['spec'] is! Map) {
         issues.add('$at.spec', 'must be an object');
       }
+      if (a['waitsFor'] != null && a['waitsFor'] is! List) {
+        issues.add('$at.waitsFor', 'must be a list');
+      }
     }
 
     final variables = <String, Object?>{};
@@ -710,6 +805,14 @@ class BackupCommands {
       } on ValidationException catch (e) {
         _nest(issues, '$at.pins', e.issues);
       }
+      try {
+        parseBoardButtons(
+          settings['buttons'],
+          reserved: {for (final c in manifest.capabilities) c.id},
+        );
+      } on ValidationException catch (e) {
+        _nest(issues, '$at.buttons', e.issues);
+      }
     }
     if (manifest.id == nfcTagDriverId &&
         settings['uid'] != null &&
@@ -717,6 +820,29 @@ class BackupCommands {
       issues.add('$at.uid', 'must be hex, like 04:A2:2B:1C');
     }
   }
+
+  static final _nodeAt = RegExp(r'^\$\.nodes\[(\d+)\]');
+
+  /// Whether [issue] is about a step that names one of [gone], which
+  /// cannot be checked until that thing is back.
+  static bool _onGoneThing(
+    ValidationIssue issue,
+    Object? nodes,
+    Set<String> gone,
+  ) {
+    if (gone.isEmpty || nodes is! List) return false;
+    final at = _nodeAt.firstMatch(issue.path);
+    if (at == null) return false;
+    final node = nodes.elementAtOrNull(int.parse(at.group(1)!));
+    return gone.any((t) => StoredFlows.mentionsThing(node, t));
+  }
+
+  /// The names a backup gives the removed things an automation waits for.
+  static Map<String, String> _waitsFor(Object? json) => {
+    if (json is List)
+      for (final w in json)
+        if (w case {'id': final String id, 'name': final String name}) id: name,
+  };
 
   static void _nest(
     IssueCollector issues,
@@ -959,40 +1085,45 @@ class BackupCommands {
         ? null
         : here;
 
-    // The brokers come back before the automations that name them are
-    // checked. Their passwords are not in a backup.
-    if (backup['mqtt'] case final Object mqtt) await restoreMqtt?.call(mqtt);
-
-    // Lesson progress is the whole home's. A backup without it, from an
-    // engine before lessons, leaves the progress here as it is.
+    // Lesson progress and the workbench's circuits are the person's, not a
+    // house's, so only a restore of the whole home takes them. A restore
+    // into one house leaves them as they are, whatever the mode, and says
+    // so. A backup without them, from an engine before lessons, leaves them
+    // as they are too.
+    final kept = <String>[];
     if (backup['lessons'] case final Object lessons) {
-      await restoreLessons?.call(lessons, replace: replace);
+      scope == null
+          ? await restoreLessons?.call(lessons, replace: replace)
+          : kept.add('lessons');
     }
-
-    // The workbench's circuits are the whole home's too. A backup without
-    // them leaves the circuits here as they are.
     if (backup['circuits'] case final Object circuits) {
-      await restoreCircuits?.call(circuits, replace: replace);
-    }
-
-    // Home's section order and wide tiles, after the things they name.
-    if (backup['homeLayouts'] case final Object layouts) {
-      await restoreLayouts?.call(layouts);
+      scope == null
+          ? await restoreCircuits?.call(circuits, replace: replace)
+          : kept.add('circuits');
     }
 
     // What was removed lately comes back with the home, so its Undo still
-    // works. Replacing the home drops what was removed from the old one.
+    // works. Replacing the home drops what was removed from the old one,
+    // and replacing one house only what was removed from that house.
     if (backup['removed'] case final Object removed) {
-      await restoreRemoved?.call(removed, replace: replace);
-    } else if (replace && _scope == null) {
+      await restoreRemoved?.call(removed, replace: replace, house: scope);
+    } else if (replace && scope == null) {
       await restoreRemoved?.call(const [], replace: true);
     }
 
     // Every automation is checked against the home the import makes: its
-    // things, the other automations it runs, and the location it brings.
-    final refs = await _stored.references(homeLocationSet: location != null);
+    // things, the other automations it runs, the location and the MQTT
+    // brokers it brings. The brokers and Home's layouts live outside the
+    // database, so they are put back only once the import is committed.
+    final refs = _withBrokers(
+      await _stored.references(homeLocationSet: location != null),
+      _brokerIds(backup['mqtt']),
+    );
     final issues = IssueCollector();
     final specs = <FlowSpec>[];
+    // An automation that is off and names a thing removed from the home
+    // comes back off, held for that thing as its removal held it.
+    final holds = <(String thing, String? name, String flow)>[];
     for (var i = 0; i < plan.automations.length; i++) {
       final a = plan.automations[i];
       final id = '${a['id']}';
@@ -1002,7 +1133,18 @@ class BackupCommands {
           StoredFlows.flowJsonOf(record),
         );
         final flow = FlowSpec.parse(migrated);
-        _nest(issues, 'automations[$i].flow', validateFlow(flow, refs: refs));
+        final gone = record.enabled
+            ? const <String>{}
+            : StoredFlows.thingsNamed(migrated['nodes'])
+                  .difference(refs.devices);
+        _nest(issues, 'automations[$i].flow', [
+          for (final issue in validateFlow(flow, refs: refs))
+            if (!_onGoneThing(issue, migrated['nodes'], gone)) issue,
+        ]);
+        final names = _waitsFor(a['waitsFor']);
+        for (final thing in gone) {
+          holds.add((thing, names[thing], id));
+        }
         specs.add(flow);
         if (canonicalJson(migrated) != canonicalJson(record.json)) {
           await flows.put(
@@ -1026,6 +1168,10 @@ class BackupCommands {
             'nothing was imported',
         issues: issues.issues,
       );
+    }
+    final turnedOff = TurnedOffByRemoval(_db);
+    for (final (thing, name, flow) in holds) {
+      await turnedOff.add(thing, [flow], name: name);
     }
 
     // Approval is never restored: what is high risk waits for the user.
@@ -1064,6 +1210,9 @@ class BackupCommands {
       'location': locationChange,
       'waitForApproval': waiting,
       'needsSecrets': await _needsSecrets(plan),
+      // What the backup holds for the whole home that a restore into one
+      // house leaves alone.
+      if (kept.isNotEmpty) 'keptForWholeHome': kept,
       '_removed': removed.of('things'),
       '_removedVariables': removed.of('variables'),
       '_changed': [...changed.of('things'), ...add.of('things')],

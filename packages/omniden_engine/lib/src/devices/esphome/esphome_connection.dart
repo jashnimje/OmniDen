@@ -299,9 +299,9 @@ class EsphomeConnection {
     _failure ??= error;
     if (!_closed.isCompleted) _closed.complete();
     _socket.destroy();
-    _incoming.close();
-    _handshake.close();
-    _states.close();
+    unawaited(_incoming.close());
+    unawaited(_handshake.close());
+    unawaited(_states.close());
   }
 
   /// Says goodbye when it can, then closes.

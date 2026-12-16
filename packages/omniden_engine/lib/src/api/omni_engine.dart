@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'add_commands.dart';
+import 'agent_mqtt.dart';
 import 'agent_policy.dart';
 import 'android_names.dart';
 import 'android_pair_commands.dart';
@@ -56,6 +57,7 @@ import 'tv_commands.dart';
 import 'tv_media_runtime.dart';
 import 'tv_pointer_commands.dart';
 import 'update_check.dart';
+import '../dag/executor.dart' show FlowClock, SystemFlowClock;
 import '../dag/flow_engine.dart';
 import '../devices/adb/adb_channel.dart';
 import '../devices/board.dart';
@@ -97,12 +99,13 @@ class OmniEngine {
     this._lock,
     UdpTransport udp,
     TuyaChannel tuya,
-    this._closers,
-  ) : registry = _core.registry,
-      devices = _core.devices,
-      discovery = _core.discovery,
-      serial = _core.serial {
-    flows = _core.flows = FlowEngine(EngineFlowHost(_core));
+    this._closers, {
+    FlowClock clock = const SystemFlowClock(),
+  }) : registry = _core.registry,
+       devices = _core.devices,
+       discovery = _core.discovery,
+       serial = _core.serial {
+    flows = _core.flows = FlowEngine(EngineFlowHost(_core), clock: clock);
     flows.asks.personOf = _things.personOfThing;
     _inputs.addAll([
       serial.events.listen((e) => _boards.boardEvent(e.json, e.deviceId)),
@@ -164,6 +167,10 @@ class OmniEngine {
     NetPlatform? net,
     SpeedServer Function(String base)? speedServer,
     FetchLatestRelease? latestRelease,
+
+    /// The time the flows read. Tests set it so a "for at least" or a
+    /// timer does not hang on how fast the machine runs.
+    FlowClock clock = const SystemFlowClock(),
   }) async {
     await home.create(recursive: true);
     final file = File('${home.path}/omniden.sqlite');
@@ -261,9 +268,9 @@ class OmniEngine {
           mqtt.close,
           tv.close,
           adb.close,
-          devices.close,
           phone.close,
         ],
+        clock: clock,
       );
       engine._phone = phone;
       final emit = engine._core.emit;
@@ -500,7 +507,12 @@ class OmniEngine {
   late final HouseHelpers _house;
   late final _homeView = HomeView(_core, _engineHome, handle);
   late final Directory _engineHome;
-  late final _extras = AutomationExtras(_core, _engineHome, handle);
+  late final _extras = AutomationExtras(
+    _core,
+    _engineHome,
+    handle,
+    capabilityHighRisk: (m, c) => _stored.capabilityIsHighRisk(m, c),
+  );
   late final HomeLocationStore _homeLocation;
   late final SmartHome _smartHome;
   late final _homeCommands = HomeCommands(_core, _stored, _homeLocation);
@@ -588,6 +600,20 @@ class OmniEngine {
         '${capability.id} on ${device.id} is high risk, so only you can '
             'run it. An automation that does it waits for your approval',
       );
+    }
+  }
+
+  /// An agent publishes only on the topics a device of the house uses.
+  Future<void> _refuseStrayPublish(Map<String, Object?> args) async {
+    final house = _core.houses.resolve(args['house']) ?? _core.houses.defaultId;
+    final used = {
+      for (final d in await DriftDeviceStore(_core.db).all())
+        if (_core.houses.thingIn(d.id, house))
+          if (_core.registry[d.driverId] case final manifest?)
+            ...deviceMqttTopics(d, manifest),
+    };
+    if (agentPublishRefusal(args['topic'], used) case final why?) {
+      throw ApiError('needs_user', why);
     }
   }
 
@@ -683,16 +709,17 @@ class OmniEngine {
         );
         if (why != null) throw ApiError('needs_user', why);
         if (command == 'device.invoke') await _refuseHighRiskInvoke(inner);
+        if (command == 'mqtt.publish') await _refuseStrayPublish(inner);
         // The engine's state decides these: a high-risk automation runs only
         // when the user starts it, and the globals it reads are not an agent's
         // to set.
-        if (command == 'automation.run' ||
-            command == 'scene.run' ||
+        if (agentRunCommands.contains(command) ||
             command == 'var.set' ||
             command == 'var.remove' ||
+            command == 'removed.restore' ||
             command == 'device.discover') {
           final risk = await _stored.riskSummary();
-          if ((command == 'automation.run' || command == 'scene.run') &&
+          if (agentRunCommands.contains(command) &&
               risk.flows.contains(inner['id'])) {
             throw ApiError(
               'needs_user',
@@ -700,12 +727,17 @@ class OmniEngine {
                   'only you can run it',
             );
           }
-          if (command.startsWith('var.') &&
-              risk.globals.contains(inner['name'])) {
+          // Putting a saved value back sets it, as var.set does.
+          final global = command.startsWith('var.')
+              ? inner['name']
+              : command == 'removed.restore' && inner['kind'] == 'value'
+              ? inner['id']
+              : null;
+          if (global != null && risk.globals.contains(global)) {
             throw ApiError(
               'needs_user',
-              '${inner['name']} is read by a high-risk automation, so only you '
-                  'can change it',
+              '$global is read by a high-risk automation, so only you can '
+                  'change it',
             );
           }
           final driver = _core.registry['${inner['driver']}'];
@@ -717,7 +749,10 @@ class OmniEngine {
             );
           }
         }
-        final result = await handle(command, agentArgs(command, inner));
+        final result = await handle(
+          command,
+          agentArgs(command, inner, level: level),
+        );
         if (result['ok'] != true) {
           final error = result['error'] as Map;
           // The issues carry the paths an agent fixes, so they go back too.
@@ -748,8 +783,19 @@ class OmniEngine {
         }
 
         final automations = await handle('automation.list', view);
+        final house = _core.houses.resolve(args['house']);
+        final engine = await read('engine.status');
         return {
-          'engine': await read('engine.status'),
+          // Given a house, only the running flows of that house.
+          'engine': house == null || engine is! Map
+              ? engine
+              : {
+                  ...engine,
+                  'flows': [
+                    for (final f in engine['flows'] as List? ?? const [])
+                      if ((_core.houses.flowHouses['$f'] ?? house) == house) f,
+                  ],
+                },
           'agentAccess': await read('agent.access'),
           'things': await read('device.list', 'devices'),
           'houses': await read('house.list', 'houses'),
@@ -823,6 +869,7 @@ class OmniEngine {
         return {'running': true, 'flows': flows.loadedFlows.toList()};
       },
       'hub.clients': _hub.clientList,
+      'hub.phone.drop': _hub.dropPhone,
       'hub.discover': _hub.discover,
       'hub.stop': (_) async {
         await stopHub();
@@ -838,6 +885,7 @@ class OmniEngine {
       'board.pins': _boardCommands.pins,
       'board.setup': _boardCommands.setup,
       'board.flash': _flashCommands.flash,
+      'board.write': _flashCommands.write,
       'board.erase': _flashCommands.erase,
       'board.ports': _flashCommands.ports,
       ..._learn.commands,
@@ -1092,6 +1140,14 @@ class OmniEngine {
         await s.cancel();
       }
       await flows.close();
+      // Before the channels close, so a command a device is answering gets
+      // its reply and is saved, and before settle, so the history writes
+      // that save starts are waited for too.
+      try {
+        await _core.devices.close();
+      } catch (_) {
+        // The database and lock still have to be released.
+      }
       await _core.settle();
       for (final close in _closers) {
         try {

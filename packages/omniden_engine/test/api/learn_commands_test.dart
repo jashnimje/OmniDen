@@ -233,11 +233,34 @@ void main() {
       );
     });
 
-    test('runs an exercise check against its answer', () async {
+    test('runs an exercise check against its answer, and saves no pass '
+        'without the learner\'s own code', () async {
       final r = await call('learn.verify', {'id': 'uno-06', 'exercise': 2});
       expect((r['result'] as Map)['passed'], isTrue);
-      expect((r['progress'] as Map)['exercises'], {'2': isA<String>()});
+      expect((r['progress'] as Map)['exercises'], isNull);
       expect((r['progress'] as Map)['simPassed'], isNull);
+      expect('${r['note']}', contains('your own code'));
+      final shown = await call('learn.show', {'id': 'uno-06', 'answers': true});
+      expect((shown['progress'] as Map)['exercises'], isNull);
+      // The same answer handed in as the learner's code passes it.
+      final answer = ((shown['lesson'] as Map)['exercises'] as List)
+          .cast<Map>()
+          .firstWhere((e) => e['number'] == 2)['answer'];
+      final mine = await call('learn.verify', {
+        'id': 'uno-06',
+        'exercise': 2,
+        'source': answer,
+      });
+      expect((mine['progress'] as Map)['exercises'], {'2': isA<String>()});
+      expect(mine.containsKey('note'), isFalse);
+    });
+
+    test('record: false runs the check and saves nothing', () async {
+      final r = await call('learn.verify', {'id': 'uno-06', 'record': false});
+      expect((r['result'] as Map)['passed'], isTrue);
+      expect(r['recorded'], isFalse);
+      final shown = await call('learn.show', {'id': 'uno-06'});
+      expect((shown['progress'] as Map)['state'], 'new');
     });
 
     test('runs an edited program, and a wrong one fails', () async {
@@ -575,7 +598,15 @@ void main() {
 
     test('read and run lessons in the simulator, and no more', () async {
       expect((await asAgent('learn.list'))['ok'], isTrue);
-      expect((await asAgent('learn.verify', {'id': 'uno-06'}))['ok'], isTrue);
+      final checked = await asAgent('learn.verify', {'id': 'uno-06'});
+      expect(checked['ok'], isTrue);
+      // A check at read level saves no progress.
+      expect(checked['recorded'], isFalse);
+      expect(
+        ((await call('learn.show', {'id': 'uno-06'}))['progress']
+            as Map)['state'],
+        'new',
+      );
       for (final (command, args) in [
         ('learn.verify', {'id': 'uno-06', 'port': 'usb:2341:0043'}),
         ('learn.verify', {'id': 'foundations-01', 'reading': 9.1}),
@@ -590,6 +621,13 @@ void main() {
         expect((r['error'] as Map)['type'], 'needs_user', reason: command);
       }
       expect(links.opened, isEmpty);
+    });
+
+    test('save a check\'s pass only once the user allows setup', () async {
+      await call('agent.access.set', {'access': 'setup'});
+      final r = await asAgent('learn.verify', {'id': 'uno-06'});
+      expect(r['recorded'], isTrue);
+      expect((r['progress'] as Map)['simPassed'], isNotNull);
     });
   });
 

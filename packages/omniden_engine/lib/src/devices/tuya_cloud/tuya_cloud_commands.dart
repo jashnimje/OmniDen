@@ -25,7 +25,7 @@ final _devIdPattern = RegExp(r'^[A-Za-z0-9]{6,64}$');
 /// A Tuya local key: 16 printable characters, never a control character.
 final _localKeyPattern = RegExp(r'^[\x21-\x7e]{8,64}$');
 
-/// The `tuya.cloud.*` commands: fetching Tuya and Wipro local keys through
+/// The `tuya.cloud.*` commands: fetching Tuya local keys through
 /// the user's own Tuya IoT Platform cloud project, opt-in per device (design
 /// doc Decision 3).
 ///
@@ -185,7 +185,7 @@ class TuyaCloudCommands {
     final device = await _devices.get(id);
     if (device == null) return 'there is no thing $id';
     if (_registry[device.driverId]?.transport.type != TransportType.tuya) {
-      return '${device.name} is not a Tuya or Wipro device';
+      return '${device.name} is not a Tuya device';
     }
     final devId = _devIdOf(device);
     if (devId == null || !_devIdPattern.hasMatch(devId)) {

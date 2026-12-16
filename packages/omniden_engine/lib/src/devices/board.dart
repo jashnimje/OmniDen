@@ -1118,6 +1118,10 @@ bool isSerialHost(String host) =>
     host.startsWith('usb:') ||
     RegExp(r'^COM\d+$').hasMatch(host);
 
+/// True when [host] is a cable rather than a network address: a serial
+/// port, or a Bluetooth serial link (`bt:` and its address).
+bool isCabledHost(String host) => isSerialHost(host) || host.startsWith('bt:');
+
 /// The Omni Den board protocol over whichever link the device has: its
 /// serial port when the host is a port path, Wi-Fi UDP otherwise.
 class BoardChannel implements DriverChannel {

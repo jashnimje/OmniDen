@@ -10,6 +10,8 @@ import 'package:test/test.dart';
 class _Board implements SerialLink {
   _Board(List<String> greeting) {
     Timer(const Duration(milliseconds: 30), () {
+      // On a loaded machine a test can unplug the board before it greets.
+      if (_out.isClosed) return;
       for (final line in greeting) {
         _out.add(utf8.encode(line));
       }
@@ -337,6 +339,17 @@ void main() {
     expect('$read', contains('lamp'));
     final lamp = await ok(['device', 'get', 'lamp']);
     expect(((lamp['device'] as Map)['state'] as Map)['power'], isNot(true));
+  });
+
+  test('mirror --status reads a session as the TV mirror page does', () async {
+    final (code, out, err) = await omni(['mirror', '--status', 'nope']);
+    expect(code, 1, reason: '$out $err');
+    final error = (jsonDecode(out) as Map)['error'] as Map;
+    expect(error['type'], 'not_found');
+    expect(error['message'], contains('mirror session nope'));
+    final (both, _, usage) = await omni(['mirror', 'tv', '--status', 'nope']);
+    expect(both, isNot(0));
+    expect(usage, contains('--status takes no device ID'));
   });
 
   group('omni update check', () {

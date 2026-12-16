@@ -31,6 +31,7 @@ const clockWordCommands = {
   'suggest.list',
   'flow.dryRun',
   'command.interpret',
+  'automation.ideas',
 };
 
 /// [hhmm] (`"19:30"`) as the person reads the time: `"7:30 PM"` on a

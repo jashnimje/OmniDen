@@ -61,7 +61,7 @@ const rokuDeviceInfo =
     '<is-tv>true</is-tv>\n<power-mode>POWER</power-mode>\n</device-info>';
 const rokuActiveApp =
     '<?xml version="1.0" encoding="UTF-8" ?>\n<active-app>\n'
-    '<app id="12" type="appl" version="4.1.218">Netflix</app>\n</active-app>';
+    '<app id="12" type="appl" version="4.1.218">Streambox</app>\n</active-app>';
 
 String soapReply(String action, String service, String inner) =>
     '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
@@ -267,7 +267,7 @@ void main() {
     test('the poll merges device-info and the app on screen', () async {
       final device = await service.refreshState('it');
       expect(device.state['power_mode'], true);
-      expect(device.state['app'], 'Netflix');
+      expect(device.state['app'], 'Streambox');
       expect(device.state['app_id'], 12);
       expect(device.state['friendly_device_name'], 'Living Room Roku');
       expect(

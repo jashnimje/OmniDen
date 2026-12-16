@@ -146,7 +146,7 @@ class FakeMirrorAdbd {
 
   void _serve(Socket socket) {
     _sockets.add(socket);
-    socket.done.then<void>((_) {}, onError: (Object _) {});
+    unawaited(socket.done.then<void>((_) {}, onError: (Object _) {}));
     final reader = AdbMessageReader();
     var nextId = 500;
     final syncs = <int, _Sync>{};
@@ -256,7 +256,12 @@ class FakeMirrorAdbd {
                 send(AdbCommand.okay, remote, local);
                 write(remote, local, stream);
                 if (dropAfterVideo) {
-                  socket.flush().whenComplete(socket.destroy);
+                  unawaited(
+                    socket
+                        .flush()
+                        .catchError((Object _) {})
+                        .whenComplete(socket.destroy),
+                  );
                 }
               } else {
                 send(AdbCommand.clse, 0, local);

@@ -108,7 +108,7 @@ class HomeFile {
     _locks[path] = done;
     unawaited(
       done.then((_) {
-        if (identical(_locks[path], done)) _locks.remove(path);
+        if (identical(_locks[path], done)) unawaited(_locks.remove(path));
       }),
     );
     return next;

@@ -39,33 +39,7 @@ DateTime? sunEventUtc(
   // The sun moves a little between noon and the event, so each later pass
   // recomputes its position at the last estimate.
   for (var pass = 0; pass < 3; pass++) {
-    final t = (jd0 + minutes / 1440 - 2451545) / 36525;
-    final l0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360;
-    final m = 357.52911 + t * (35999.05029 - 0.0001537 * t);
-    final e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
-    final c =
-        math.sin(_rad(m)) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
-        math.sin(_rad(2 * m)) * (0.019993 - 0.000101 * t) +
-        math.sin(_rad(3 * m)) * 0.000289;
-    final omega = 125.04 - 1934.136 * t;
-    final apparent = l0 + c - 0.00569 - 0.00478 * math.sin(_rad(omega));
-    final meanObliquity =
-        23 +
-        (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60;
-    final obliquity = meanObliquity + 0.00256 * math.cos(_rad(omega));
-    final declination = math.asin(
-      math.sin(_rad(obliquity)) * math.sin(_rad(apparent)),
-    );
-    final y = math.pow(math.tan(_rad(obliquity / 2)), 2).toDouble();
-    final eqTime =
-        4 *
-        _deg(
-          y * math.sin(2 * _rad(l0)) -
-              2 * e * math.sin(_rad(m)) +
-              4 * e * y * math.sin(_rad(m)) * math.cos(2 * _rad(l0)) -
-              0.5 * y * y * math.sin(4 * _rad(l0)) -
-              1.25 * e * e * math.sin(2 * _rad(m)),
-        );
+    final (:declination, :eqTime) = _sunAt(jd0 + minutes / 1440);
     final lat = _rad(latitude);
     final cosHa =
         math.cos(_rad(_zenith)) / (math.cos(lat) * math.cos(declination)) -
@@ -76,6 +50,53 @@ DateTime? sunEventUtc(
     minutes = event == SunEvent.sunrise ? noon - 4 * ha : noon + 4 * ha;
   }
   return midnight.add(Duration(microseconds: (minutes * 60e6).round()));
+}
+
+/// The sun's declination (radians) and the equation of time (minutes) at
+/// Julian day [jd], by the NOAA solar calculator.
+({double declination, double eqTime}) _sunAt(double jd) {
+  final t = (jd - 2451545) / 36525;
+  final l0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360;
+  final m = 357.52911 + t * (35999.05029 - 0.0001537 * t);
+  final e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+  final c =
+      math.sin(_rad(m)) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
+      math.sin(_rad(2 * m)) * (0.019993 - 0.000101 * t) +
+      math.sin(_rad(3 * m)) * 0.000289;
+  final omega = 125.04 - 1934.136 * t;
+  final apparent = l0 + c - 0.00569 - 0.00478 * math.sin(_rad(omega));
+  final meanObliquity =
+      23 +
+      (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60;
+  final obliquity = meanObliquity + 0.00256 * math.cos(_rad(omega));
+  final declination = math.asin(
+    math.sin(_rad(obliquity)) * math.sin(_rad(apparent)),
+  );
+  final y = math.pow(math.tan(_rad(obliquity / 2)), 2).toDouble();
+  final eqTime =
+      4 *
+      _deg(
+        y * math.sin(2 * _rad(l0)) -
+            2 * e * math.sin(_rad(m)) +
+            4 * e * y * math.sin(_rad(m)) * math.cos(2 * _rad(l0)) -
+            0.5 * y * y * math.sin(4 * _rad(l0)) -
+            1.25 * e * e * math.sin(2 * _rad(m)),
+      );
+  return (declination: declination, eqTime: eqTime);
+}
+
+/// Whether the sun's centre is above the line sunrise and sunset are
+/// counted at, at the moment [at], at [home].
+bool sunUpAt(DateTime at, HomeLocation home) {
+  final us = at.microsecondsSinceEpoch;
+  final (:declination, :eqTime) = _sunAt(us / 86400e6 + 2440587.5);
+  final minutes = (us / 60e6) % 1440;
+  final hourAngle = _rad((minutes + eqTime + 4 * home.longitude) / 4 - 180);
+  final lat = _rad(home.latitude);
+  final cosZenith =
+      math.sin(lat) * math.sin(declination) +
+      math.cos(lat) * math.cos(declination) * math.cos(hourAngle);
+  return cosZenith > math.cos(_rad(_zenith));
 }
 
 /// When [event] happens on the calendar day of [day], in [day]'s own zone
@@ -159,28 +180,13 @@ DateTime _dayOf(DateTime now, int add) => now.isUtc
     ? DateTime.utc(now.year, now.month, now.day + add, 12)
     : DateTime(now.year, now.month, now.day + add, 12);
 
-/// Whether the sun stays up the whole calendar day of [day] at [home]
-/// (true), stays down (false), or rises and sets (null), at local noon.
-bool? sunUpAllDay(DateTime day, HomeLocation home) {
-  if (sunEventOn(day, SunEvent.sunrise, home) != null ||
-      sunEventOn(day, SunEvent.sunset, home) != null) {
-    return null;
-  }
-  // No event: the sun's height at noon says which. The sun is highest at
-  // noon, and its declination is near the season's: north of the equator
-  // it is up all day in June and down all day in December.
-  final dayOfYear = day.difference(DateTime(day.year)).inDays + 1;
-  final declination = -23.44 * math.cos(2 * math.pi / 365 * (dayOfYear + 10));
-  final noonHeight = 90 - (home.latitude - declination).abs();
-  return noonHeight > 0;
-}
-
 /// Whether [now] is inside the sun window from [after] (moved by
 /// [afterOffset] minutes) to the next [before] (moved by [beforeOffset]):
 /// after sunset and before sunrise is the dark of the night. The start
-/// is inside and the end is not, as with a time window. On a day with no
-/// sunrise or sunset (polar day or night) a daylight window holds while
-/// the sun stays up and a dark one while it stays down.
+/// is inside and the end is not, as with a time window. Around a polar day
+/// or night, where a sunrise or sunset is missing, the sun itself decides:
+/// a daylight window holds while the sun is up and a dark one while it is
+/// down.
 bool inSunWindow(
   DateTime now,
   HomeLocation home, {
@@ -191,27 +197,37 @@ bool inSunWindow(
 }) {
   DateTime? at(int add, SunEvent event, int offset) =>
       sunEventOn(_dayOf(now, add), event, home)?.add(Duration(minutes: offset));
-  // The latest start at or before now, over the days an offset of up to
-  // twelve hours can reach.
-  DateTime? start;
-  for (var add = -2; add <= 1; add++) {
-    final t = at(add, after, afterOffset);
-    if (t != null && !t.isAfter(now) && (start == null || t.isAfter(start))) {
-      start = t;
-    }
-  }
-  if (start == null) {
-    final up = sunUpAllDay(now, home);
-    if (up == null) return false;
-    return up == (after == SunEvent.sunrise);
-  }
-  // The first end after that start.
-  DateTime? end;
+  // The nearest start and end on each side of now, over the days an offset
+  // of up to twelve hours can reach.
+  DateTime? lastStart, lastEnd, nextStart, nextEnd;
+  DateTime? later(DateTime? a, DateTime b) => a == null || b.isAfter(a) ? b : a;
+  DateTime? sooner(DateTime? a, DateTime b) =>
+      a == null || b.isBefore(a) ? b : a;
   for (var add = -2; add <= 3; add++) {
-    final t = at(add, before, beforeOffset);
-    if (t != null && t.isAfter(start) && (end == null || t.isBefore(end))) {
-      end = t;
+    if (at(add, after, afterOffset) case final t?) {
+      t.isAfter(now)
+          ? nextStart = sooner(nextStart, t)
+          : lastStart = later(lastStart, t);
+    }
+    if (at(add, before, beforeOffset) case final t?) {
+      t.isAfter(now)
+          ? nextEnd = sooner(nextEnd, t)
+          : lastEnd = later(lastEnd, t);
     }
   }
-  return end == null || now.isBefore(end);
+  // Inside when a start came last and an end comes next, outside the other
+  // way round.
+  final startedLast =
+      lastStart != null && (lastEnd == null || lastStart.isAfter(lastEnd));
+  final endedLast =
+      lastEnd != null && (lastStart == null || !lastStart.isAfter(lastEnd));
+  final endsNext =
+      nextEnd != null && (nextStart == null || nextEnd.isBefore(nextStart));
+  final startsNext =
+      nextStart != null && (nextEnd == null || !nextEnd.isBefore(nextStart));
+  if (startedLast && endsNext) return true;
+  if (endedLast && startsNext) return false;
+  // A sunrise or sunset is missing: the polar day or night, and the days
+  // it begins and ends.
+  return sunUpAt(now, home) == (after == SunEvent.sunrise);
 }

@@ -8,9 +8,11 @@ import 'package:pointycastle/digests/sha256.dart';
 
 import '../api/hub_phone_session.dart';
 import '../api/local_client.dart';
+import '../storage/file_secret_store.dart';
 import '../storage/keychain_secret_store.dart';
 import '../storage/secret_store.dart';
 import 'api_verb.dart';
+import 'hub_platform.dart';
 import 'hub_templates.g.dart';
 import 'omni_command_runner.dart';
 import 'one_shot.dart';
@@ -46,12 +48,18 @@ class HubEnvironment {
     this._secrets,
     DateTime Function()? now,
     Map<String, String>? environment,
+    String? os,
   }) : userHome = userHome ?? Platform.environment['HOME'] ?? '',
        run = run ?? _runProcess,
        now = now ?? DateTime.now,
-       environment = environment ?? Platform.environment;
+       environment = environment ?? Platform.environment,
+       os = os ?? Platform.operatingSystem;
 
   final String userHome;
+
+  /// The computer's system, as `Platform.operatingSystem` names it: launchd
+  /// on `macos`, a user service on `linux`.
+  final String os;
 
   /// The process environment: `SSH_ORIGINAL_COMMAND` tells a forced
   /// command apart from one the hub computer's user runs.
@@ -61,12 +69,22 @@ class HubEnvironment {
   final DateTime Function() now;
   SecretStore? _secrets;
 
-  /// Where the hub's host key pins live: the keychain on the hub computer.
-  SecretStore get secrets => _secrets ??= KeychainSecretStore();
+  /// Where the hub's host key pins live: the keychain on a Mac, the
+  /// engine home's private secrets file on Linux.
+  SecretStore get secrets => _secrets ??= os == 'macos'
+      ? KeychainSecretStore()
+      : FileSecretStore(
+          Directory(environment['OMNIDEN_HOME'] ?? '$userHome/.omniden'),
+        );
 
   String get installedBinary => '$userHome/.local/bin/omni';
   String get launchAgents => '$userHome/Library/LaunchAgents';
-  String get logDir => '$userHome/Library/Logs/OmniDen';
+
+  /// The Linux user units, written by `omni hub install`.
+  String get userUnits => '$userHome/.config/systemd/user';
+  String get logDir => os == 'linux'
+      ? '$userHome/.local/state/omniden'
+      : '$userHome/Library/Logs/OmniDen';
   String get backupDir => '$userHome/OmniDen/backups';
   String get sshDir => '$userHome/.ssh';
   String get authorizedKeys => '$sshDir/authorized_keys';
@@ -189,13 +207,13 @@ class _HubAttach extends _HubSub {
   @override
   Future<int> run() async {
     final phone = argResults!.option('phone');
-    if (phone == null && env.environment.containsKey('SSH_ORIGINAL_COMMAND')) {
+    if (phone == null && sshKeySession(env.environment)) {
       // A forced command without --phone is a phone line written before
       // phone sessions, which would get the hub computer's full access.
       throw LocalSocketException(
         'this key was allowed by an older omni and has no phone name. On the '
-        'hub computer, run omni hub revoke NAME, then omni hub allow NAME KEY '
-        'again',
+        'hub computer, restart the hub, which gives each such key its phone '
+        'name, or run omni hub revoke NAME and omni hub allow NAME KEY again',
         exitCode: 77,
       );
     }
@@ -221,6 +239,65 @@ class _HubAttach extends _HubSub {
     }
     return attachStreams(socket, omni.input, omni.out);
   }
+}
+
+/// Whether [environment] is a session sshd started for a key, rather than
+/// the hub computer's user at its own terminal: sshd names the command the
+/// client asked for, or the session has no terminal, as a phone key's
+/// `restrict` line never gets one. Over SSH with no command, as a client
+/// that asks for a shell does, only the missing terminal tells it apart.
+bool sshKeySession(Map<String, String> environment) =>
+    environment.containsKey('SSH_ORIGINAL_COMMAND') ||
+    (environment.containsKey('SSH_CONNECTION') &&
+        !environment.containsKey('SSH_TTY'));
+
+/// Gives each phone line an older omni wrote, whose forced command is a
+/// plain `omni hub attach`, its phone name, so that phone keeps working as
+/// a phone session and never gets the hub computer's full access. Makes
+/// the phone thing a line names when the hub has none. A line whose name
+/// is not a phone name, or names a thing that is not a phone, is left as
+/// it is, and `omni hub attach` refuses it. Only lines for the hub of
+/// [home] (the absolute `--home`, null for the default) are this hub's to
+/// change. The names of the lines changed.
+Future<List<String>> upgradeOldPhoneLines(
+  HubEnvironment env,
+  EngineConnection engine, {
+  String? home,
+}) async {
+  final keys = _AuthorizedKeys(env);
+  final lines = await keys.read();
+  final upgraded = <String>[];
+  final out = [...lines];
+  for (final (i, line) in lines.indexed) {
+    final phone = PhoneKeyLine.parse(line);
+    if (phone == null || phone.phoneSession) continue;
+    if (!_phoneName.hasMatch(phone.name)) continue;
+    final command = RegExp(r'command="([^"]*)"').firstMatch(line)?[1] ?? '';
+    final lineHome = RegExp(r' --home (\S+)').firstMatch(command)?[1];
+    if (lineHome != home) continue;
+    final plain = RegExp(r'( hub attach)"').allMatches(line).toList();
+    if (plain.length != 1) continue;
+    final got = await engine.handle('device.get', {'id': phone.name});
+    final device = got['device'];
+    if (got['ok'] == true) {
+      if (device is! Map || device['driver'] != 'phone') continue;
+    } else {
+      final added = await engine.handle('device.add', {
+        'id': phone.name,
+        'driver': 'phone',
+        'name': phone.name,
+      });
+      if (added['ok'] != true) continue;
+    }
+    out[i] = line.replaceRange(
+      plain.single.start,
+      plain.single.end,
+      ' hub attach --phone ${phone.name}"',
+    );
+    upgraded.add(phone.name);
+  }
+  if (upgraded.isNotEmpty) await keys.write(out);
+  return upgraded;
 }
 
 /// The message `omni hub attach` writes in place of a line it dropped.
@@ -434,6 +511,24 @@ class _HubInstall extends _HubSub {
       '--binary',
     );
     final omniArgv = _omniArgv(omni, binary);
+    if (env.os == 'linux') {
+      await installLinuxHub(
+        env,
+        omni.out,
+        omniArgv: omniArgv,
+        binary: binary,
+        dryRun: dryRun,
+        usage: usage,
+      );
+      omni.out
+        ..writeln()
+        ..writeln(
+          'Put this in $sshdSnippetPath (it needs sudo, so omni does not '
+          'write it):',
+        )
+        ..write(renderHubTemplate('omniden.sshd.conf', const {}));
+      return 0;
+    }
     final hubPlist = '${env.launchAgents}/$hubLaunchLabel.plist';
     final backupPlist = '${env.launchAgents}/$backupLaunchLabel.plist';
     final files = {
@@ -1021,9 +1116,12 @@ class _HubRevoke extends _HubSub {
   String get name => 'revoke';
 
   @override
+  Iterable<String> get apiCommands => const ['hub.phone.drop'];
+
+  @override
   String get description =>
-      'Shut a phone out: removes its authorized_keys line. Its phone thing '
-      'stays.';
+      'Shut a phone out: removes its authorized_keys line and closes its '
+      'open session. Its phone thing stays.';
 
   @override
   String get invocation => 'omni hub revoke NAME';
@@ -1046,10 +1144,22 @@ class _HubRevoke extends _HubSub {
       return 1;
     }
     await keys.write(kept);
+    // The key line only stops new sessions: one open now is closed too.
+    final hub = await LocalClient.connect(omni.socketPath);
+    var closed = 0;
+    if (hub != null) {
+      try {
+        final dropped = await hub.handle('hub.phone.drop', {'phone': name});
+        closed = dropped['dropped'] as int? ?? 0;
+      } finally {
+        await hub.close();
+      }
+    }
     reply({
       'ok': true,
       'name': name,
       'removed': true,
+      'sessionsClosed': closed,
       'note':
           'the phone thing $name stays on the hub with its history. Remove it '
           'with omni device remove $name',
@@ -1192,12 +1302,15 @@ class _HubUpdate extends _HubSub {
       throw FileSystemException('cannot make it executable', temp);
     }
     await File(temp).rename(installed);
-    final uid = await env.uid();
-    final restart = await env.run('/bin/launchctl', [
-      'kickstart',
-      '-k',
-      'gui/$uid/$hubLaunchLabel',
-    ]);
+    final restartArgv = env.os == 'linux'
+        ? linuxRestartCommand
+        : [
+            '/bin/launchctl',
+            'kickstart',
+            '-k',
+            'gui/${await env.uid()}/$hubLaunchLabel',
+          ];
+    final restart = await env.run(restartArgv.first, restartArgv.sublist(1));
     reply({
       'ok': restart.exitCode == 0,
       'installed': installed,
@@ -1206,8 +1319,9 @@ class _HubUpdate extends _HubSub {
         'error': {
           'type': 'unavailable',
           'message':
-              'the binary is in place, but launchctl kickstart failed: '
-              '${'${restart.stderr}'.trim()}. Run omni hub install',
+              'the binary is in place, but ${restartArgv.first} could not '
+              'restart the hub: ${'${restart.stderr}'.trim()}. Run omni hub '
+              'install',
         },
     });
     return restart.exitCode == 0 ? 0 : 1;

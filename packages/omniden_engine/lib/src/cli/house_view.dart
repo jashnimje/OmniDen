@@ -110,6 +110,10 @@ class HouseViewConnection implements EngineConnection {
     'energy.price.set',
     'awaylight.set',
     'sunlight.set',
+    'home.allOff',
+    'home.layout.set',
+    'automation.draft.save',
+    'automation.draft.remove',
   }.contains(command);
 
   @override

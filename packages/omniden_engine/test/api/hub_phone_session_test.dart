@@ -103,7 +103,7 @@ class ScriptedChannel implements HubChannel {
 
   void hangUp() {
     closed = true;
-    _out.close();
+    unawaited(_out.close());
   }
 
   @override
@@ -291,6 +291,71 @@ void main() {
     expect(ran['ok'], isTrue, reason: '$ran');
     expect(marker.readAsStringSync().trim(), 'ran');
     await mac.close();
+  });
+
+  test('a phone cannot open or serve a file on the hub computer', () async {
+    // A port is opened for writing, which would empty this file.
+    final kept = File('${home.path}/keep.txt')..writeAsStringSync('keep me');
+    final hub = await phone('asha_phone');
+    for (final (command, args) in [
+      ('board.setup', {'port': kept.path, 'name': 'desk_board'}),
+      ('board.periph', {'port': kept.path, 'type': 'ir_tx'}),
+      ('board.sleep', {'port': kept.path, 'minutes': 5}),
+      ('learn.verify', {'lesson': 'blink', 'port': kept.path}),
+      ('cast.play', {'id': 'tv', 'mime': 'text/plain', 'path': kept.path}),
+      ('sonos.announce', {'id': 'sonos', 'path': kept.path}),
+    ]) {
+      final r = await hub.handle(command, args);
+      expect(errorOf(r)['type'], 'not_allowed', reason: '$command $r');
+      expect(kept.readAsStringSync(), 'keep me', reason: command);
+    }
+    await hub.close();
+    expect(phonePortRefusal('/dev/cu.usbserial-1'), isNull);
+    expect(phonePortRefusal(null), isNull);
+    expect(phonePortRefusal('/etc/passwd'), isNotNull);
+    expect(phonePortRefusal('usb:1'), isNotNull);
+  });
+
+  test('a phone cannot change who carries a phone', () async {
+    final hub = await phone('asha_phone');
+    for (final (command, args) in [
+      (
+        'thing.configure',
+        {
+          'id': 'asha_phone',
+          'settings': {'person': 'ravi'},
+        },
+      ),
+      (
+        'thing.configure',
+        {
+          'id': 'ravi_phone',
+          'settings': {'person': ''},
+        },
+      ),
+      (
+        'device.add',
+        {
+          'id': 'asha_phone',
+          'driver': 'phone',
+          'replace': true,
+          'settings': {'person': 'ravi'},
+        },
+      ),
+    ]) {
+      final r = await hub.handle(command, args);
+      expect(errorOf(r)['type'], 'not_allowed', reason: '$command $r');
+    }
+    // Its other settings, and the same person, are still the phone's.
+    final same = await hub.handle('thing.configure', {
+      'id': 'asha_phone',
+      'settings': {'person': 'asha'},
+    });
+    expect(same['ok'], isTrue, reason: '$same');
+    await hub.close();
+    final again = await phone('asha_phone');
+    expect(again.hubPerson, 'asha');
+    await again.close();
   });
 
   test('a phone can still do what the app does', () async {
@@ -496,6 +561,24 @@ void main() {
       expect(spoofed.refusal, contains('speaks only for itself'));
       final presence = await gate().admit('presence.set', {'home': true});
       expect(presence.args['person'], 'asha');
+    });
+
+    test('a phone of no one says where no one is', () async {
+      // Left out, the person is the household's, so this phone would set it.
+      final nobody = PhoneGate(
+        const PhoneSession('spare_phone'),
+        (command, args) async => {'ok': true},
+      );
+      for (final args in [
+        {'home': false},
+        {'home': false, 'person': 'asha'},
+      ]) {
+        expect(
+          (await nobody.admit('presence.set', args)).refusal,
+          contains('no one on the hub'),
+          reason: '$args',
+        );
+      }
     });
   });
 

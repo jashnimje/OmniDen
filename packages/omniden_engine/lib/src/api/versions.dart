@@ -369,15 +369,29 @@ class TurnedOffByRemoval {
   final OmniDatabase _db;
 
   static const _table = 'automation_turned_off';
+
+  /// The name each removed device had, so an automation it holds off can
+  /// say what it waits for once the device is gone.
+  static const _names = 'automation_turned_off_name';
   static final _made = Expando<Future<void>>('turned off table');
 
-  Future<void> _ensure() => _made[_db] ??= _db.customStatement(
-    'CREATE TABLE IF NOT EXISTS $_table ('
-    'device_id TEXT NOT NULL, flow_id TEXT NOT NULL, '
-    'PRIMARY KEY (device_id, flow_id))',
-  );
+  Future<void> _ensure() => _made[_db] ??= () async {
+    await _db.customStatement(
+      'CREATE TABLE IF NOT EXISTS $_table ('
+      'device_id TEXT NOT NULL, flow_id TEXT NOT NULL, '
+      'PRIMARY KEY (device_id, flow_id))',
+    );
+    await _db.customStatement(
+      'CREATE TABLE IF NOT EXISTS $_names ('
+      'device_id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)',
+    );
+  }();
 
-  Future<void> add(String deviceId, Iterable<String> flowIds) async {
+  Future<void> add(
+    String deviceId,
+    Iterable<String> flowIds, {
+    String? name,
+  }) async {
     await _ensure();
     for (final f in flowIds) {
       await _db.customStatement(
@@ -385,6 +399,34 @@ class TurnedOffByRemoval {
         [deviceId, f],
       );
     }
+    if (name != null && flowIds.isNotEmpty) {
+      await _db.customStatement(
+        'INSERT OR REPLACE INTO $_names (device_id, name) VALUES (?, ?)',
+        [deviceId, name],
+      );
+    }
+  }
+
+  /// The removed devices each held automation waits for, by automation,
+  /// with the name each device had (null when it was removed before names
+  /// were kept).
+  Future<Map<String, List<({String id, String? name})>>> waiting() async {
+    await _ensure();
+    final out = <String, List<({String id, String? name})>>{};
+    for (final r
+        in await _db
+            .customSelect(
+              'SELECT t.flow_id, t.device_id, n.name FROM $_table t '
+              'LEFT JOIN $_names n ON n.device_id = t.device_id '
+              'ORDER BY t.flow_id, t.device_id',
+            )
+            .get()) {
+      (out[r.read<String>('flow_id')] ??= []).add((
+        id: r.read<String>('device_id'),
+        name: r.readNullable<String>('name'),
+      ));
+    }
+    return out;
   }
 
   /// Every automation a removal holds off.
@@ -410,6 +452,9 @@ class TurnedOffByRemoval {
         )
         .get();
     await _db.customStatement('DELETE FROM $_table WHERE device_id = ?', [
+      deviceId,
+    ]);
+    await _db.customStatement('DELETE FROM $_names WHERE device_id = ?', [
       deviceId,
     ]);
     final free = <String>[];

@@ -109,20 +109,20 @@ void main() {
       () async {
         await ok('phone.app', {'package': 'x', 'event': 'opened'});
         await rule({
-          'name': 'Netflix opened',
+          'name': 'Streambox opened',
           'when': [
-            onEvent('app_opened', {'package': 'com.netflix'}),
+            onEvent('app_opened', {'package': 'com.streambox'}),
           ],
           'then': ['notify:opened {{msg.payload.label}} on {{msg.device}}'],
         });
         await ok('phone.app', {
-          'package': 'com.netflix',
-          'label': 'Netflix',
+          'package': 'com.streambox',
+          'label': 'Streambox',
           'event': 'opened',
         });
-        await until(() => titles().contains('opened Netflix on phone'));
-        expect((await phoneState())['app_on_screen'], 'com.netflix');
-        await ok('phone.app', {'package': 'com.netflix', 'event': 'closed'});
+        await until(() => titles().contains('opened Streambox on phone'));
+        expect((await phoneState())['app_on_screen'], 'com.streambox');
+        await ok('phone.app', {'package': 'com.streambox', 'event': 'closed'});
         expect((await phoneState())['app_on_screen'], isNull);
         await fails('phone.app', {'package': 'a', 'event': 'gone'}, 'invalid');
         await fails('phone.app', {'event': 'opened'}, 'invalid');

@@ -158,7 +158,7 @@ class FakeAdbd {
   void _serve(Socket socket) {
     connections++;
     _sockets.add(socket);
-    socket.done.then<void>((_) {}, onError: (Object _) {});
+    unawaited(socket.done.then<void>((_) {}, onError: (Object _) {}));
     final reader = AdbMessageReader();
     Uint8List? token;
     Uint8List? signedToken;
@@ -274,7 +274,7 @@ class FakeAdbd {
               final remoteId = nextRemoteId++;
               send(AdbCommand.okay, remoteId, m.arg0);
               if (dropAfterOkay) {
-                socket.flush().whenComplete(socket.destroy);
+                _flushThenDrop(socket);
                 return;
               }
               if (command.startsWith('exec:')) {
@@ -294,7 +294,7 @@ class FakeAdbd {
               }
               final output = respond(command);
               if (dropsConnection(command)) {
-                socket.flush().whenComplete(socket.destroy);
+                _flushThenDrop(socket);
                 return;
               }
               if (output.isNotEmpty) {
@@ -446,4 +446,11 @@ class FakeSyncSession {
         throw StateError('fake adbd: unknown sync request $id');
     }
   }
+}
+
+/// Sends what is queued, then hangs up. A client already gone fails the flush.
+void _flushThenDrop(Socket socket) {
+  unawaited(
+    socket.flush().catchError((Object _) {}).whenComplete(socket.destroy),
+  );
 }

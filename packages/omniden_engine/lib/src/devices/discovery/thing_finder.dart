@@ -100,6 +100,7 @@ class ThingFinder {
     return FoundThings(
       groups: candidateGroups(drivers, found, devices),
       failures: sweep.failures,
+      localNetworkRefused: sweep.localNetworkRefused,
       methods: [
         for (final m in addMethods)
           if (wanted(m)) m,
@@ -114,16 +115,22 @@ class FoundThings {
     required this.groups,
     required this.failures,
     required this.methods,
+    this.localNetworkRefused = false,
   });
 
   final List<Map<String, Object?>> groups;
   final List<String> failures;
   final List<String> methods;
 
+  /// Whether the phone refused the look because Omni Den may not use the
+  /// local network: `needsLocalNetwork` in the result, for the app to ask.
+  final bool localNetworkRefused;
+
   Map<String, Object?> toJson() => {
     'groups': groups,
     'methods': methods,
     if (failures.isNotEmpty) 'failures': failures,
+    if (localNetworkRefused) 'needsLocalNetwork': true,
   };
 }
 

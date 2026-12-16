@@ -41,15 +41,13 @@ void main() {
   };
 
   test('waits for home to have a location, then runs only when dark', () async {
-    final refused = await engine.handle('automation.save', {
+    final off = await engine.handle('automation.save', {
       'form': 'rule',
       'spec': spec,
     });
-    expect(refused['ok'], isFalse);
-    expect(
-      '${(refused['error'] as Map)['issues']}',
-      contains('Set where home is'),
-    );
+    expect(off['ok'], isTrue, reason: '$off');
+    expect(off['enabled'], isFalse, reason: 'it waits for a location');
+    expect('${off['needs']}', contains("home's location"));
     final located = await engine.handle('home.location.set', {
       'latitude': 51.5,
       'longitude': 0.0,
@@ -59,6 +57,7 @@ void main() {
       'form': 'rule',
       'trusted': true,
       'spec': spec,
+      'replace': true,
     });
     expect(saved['ok'], isTrue, reason: '$saved');
     final got = await engine.handle('automation.get', {'id': 'only_when_dark'});

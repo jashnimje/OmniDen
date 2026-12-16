@@ -365,7 +365,13 @@ class ThingsRuntime {
       return;
     }
     if (quiet) {
-      await _store.put(device.copyWith(state: {...current, ...values}));
+      // Through the device's queue, merged into the state it has then, so
+      // a command to it still on its way does not lose these values or
+      // have its own lost.
+      await _core.devices.storeQuietly(
+        id,
+        (now) => now?.copyWith(state: {...now.state, ...values}),
+      );
     } else {
       await _core.devices.mergeState(id, values);
     }

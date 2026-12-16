@@ -22,9 +22,13 @@ class FakeAndroidTv {
     _remoteServer.listen(_serveRemote);
   }
 
+  /// [remotePort] and [pairingPort] pin the two services, as a real TV
+  /// keeps pairing one port above the remote. 0 picks free ports.
   static Future<FakeAndroidTv> start({
     required AdbHostKey key,
     required String clientCertificatePem,
+    int remotePort = 0,
+    int pairingPort = 0,
   }) async {
     final context = SecurityContext()
       ..useCertificateChainBytes(
@@ -32,13 +36,14 @@ class FakeAndroidTv {
       )
       ..usePrivateKeyBytes(utf8.encode(key.toPem()))
       ..setTrustedCertificatesBytes(utf8.encode(clientCertificatePem));
-    Future<SecureServerSocket> bind() => SecureServerSocket.bind(
+    Future<SecureServerSocket> bind(int port) => SecureServerSocket.bind(
       InternetAddress.loopbackIPv4,
-      0,
+      port,
       context,
       requestClientCertificate: true,
     );
-    return FakeAndroidTv._(key, await bind(), await bind());
+    final pairing = await bind(pairingPort);
+    return FakeAndroidTv._(key, pairing, await bind(remotePort));
   }
 
   final AdbHostKey key;

@@ -108,6 +108,7 @@ const houseViewCommands = {
   ...houseSaveCommands,
   'var.list',
   'var.set',
+  'var.remove',
   'timer.list',
   'timer.start',
   'device.add',
@@ -139,12 +140,39 @@ const houseViewCommands = {
   'alerts.set',
   'energy.price',
   'energy.price.set',
+  'energy.cost',
+  // The house's logbook, its security mode, the automations that fight
+  // over its things, and its rooms by name (two houses may each have a
+  // Living room).
+  'logbook.list',
+  'home.activity',
+  'security.get',
+  'security.set',
+  'security.arm',
+  'security.disarm',
+  'automation.conflicts',
+  'room.invoke',
+  'room.state',
+  // An agent publishes only on the topics its house's things use.
+  'mqtt.publish',
   'awaylight.get',
   'awaylight.set',
   'awaylight.preview',
   'sunlight.get',
   'sunlight.set',
   'sunlight.apply',
+  // Home's own view of a house: its tiles, kinds, layout, suggested
+  // favourite, all-off, find-again and the automation drafts kept for it.
+  'favourite.tiles',
+  'favourite.suggestion',
+  'home.kinds',
+  'home.allOff',
+  'home.layout',
+  'home.layout.set',
+  'device.findAll',
+  'automation.draft.save',
+  'automation.draft.list',
+  'automation.draft.remove',
 };
 
 /// The list command names, for [houseViewCommands].
@@ -575,6 +603,8 @@ class Houses {
       await checkNames(inner, saveTarget);
     } else if (view != null && _readsOneHouse.contains(command)) {
       await _checkInView(inner, view);
+    } else if (view != null && _setsOneValue.contains(command)) {
+      await _checkValueInView(inner, view);
     }
     // Code deep in a command (a room named on device.add) reads the house
     // from the zone rather than through every call between.
@@ -596,12 +626,13 @@ class Houses {
     // The flow loaded before it had a house, so it runs again as its own
     // house's: that house's mode, timers and location.
     if (placed && into != firstHouseId) await reloadFlows?.call();
+    // A new value goes in the house in view. One set again keeps its
+    // house, as a saved automation does.
     if (command == 'var.set' && result['name'] is String) {
-      await put(
-        HouseKind.variable,
-        result['name'] as String,
-        view ?? defaultId,
-      );
+      final name = result['name'] as String;
+      if (await houseOf(HouseKind.variable, name) == null) {
+        await put(HouseKind.variable, name, view ?? defaultId);
+      }
     }
     final spec = houseLists[command];
     if (spec != null) return _filtered(result, spec, view);
@@ -623,6 +654,23 @@ class Houses {
     'rule.words',
     'automation.diagram',
   };
+
+  /// The commands that set or remove one value, which in a house may only
+  /// touch that house's values and those of no house.
+  static const _setsOneValue = {'var.set', 'var.remove'};
+
+  /// Refuses a value of another house: "guests is a value of Bangalore,
+  /// not Mumbai". Values share one set of names across the home.
+  Future<void> _checkValueInView(Map<String, Object?> args, String view) async {
+    final name = args['name'];
+    if (name is! String) return;
+    final house = await houseOf(HouseKind.variable, name);
+    if (house == null || house == view || byId(house) == null) return;
+    throw ApiError(
+      'invalid',
+      '$name is a value of ${nameOf(house)}, not ${nameOf(view)}',
+    );
+  }
 
   /// A stored automation is read in its own house, whatever the view, and
   /// an unsaved rule in the house in view.

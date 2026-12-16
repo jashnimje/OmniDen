@@ -323,39 +323,58 @@ void main() {
         ),
       );
       expect(allow, 0);
-      final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      port = free.port;
-      await free.close();
-      final config = File('${dir.path}/sshd_config')
-        ..writeAsStringSync(
-          [
-            'Port $port',
-            'ListenAddress 127.0.0.1',
-            'HostKey $hostKey',
-            'AuthorizedKeysFile ${userHome.path}/.ssh/authorized_keys',
-            'PidFile ${dir.path}/sshd.pid',
-            'UsePAM no',
-            'StrictModes no',
-            'PasswordAuthentication no',
-            'KbdInteractiveAuthentication no',
-            'PerSourcePenalties no',
-            '',
-          ].join('\n'),
-        );
-      daemon = await Process.start(sshd.path, ['-D', '-e', '-f', config.path]);
-      final ready = Completer<void>();
+      // The port is free when picked, but sshd binds it itself, so another
+      // socket can take it first. sshd then exits, and it starts again on
+      // another free port.
       final log = StringBuffer();
-      daemon.stderr.transform(utf8.decoder).listen((text) {
-        log.write(text);
-        if (text.contains('Server listening') && !ready.isCompleted) {
-          ready.complete();
+      for (var attempt = 1; ; attempt++) {
+        final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        port = free.port;
+        await free.close();
+        final config = File('${dir.path}/sshd_config')
+          ..writeAsStringSync(
+            [
+              'Port $port',
+              'ListenAddress 127.0.0.1',
+              'HostKey $hostKey',
+              'AuthorizedKeysFile ${userHome.path}/.ssh/authorized_keys',
+              'PidFile ${dir.path}/sshd.pid',
+              'UsePAM no',
+              'StrictModes no',
+              'PasswordAuthentication no',
+              'KbdInteractiveAuthentication no',
+              'PerSourcePenalties no',
+              '',
+            ].join('\n'),
+          );
+        daemon = await Process.start(sshd.path, [
+          '-D',
+          '-e',
+          '-f',
+          config.path,
+        ]);
+        final ready = Completer<bool>();
+        daemon.stderr.transform(utf8.decoder).listen((text) {
+          log.write(text);
+          if (text.contains('Server listening') && !ready.isCompleted) {
+            ready.complete(true);
+          }
+        });
+        daemon.stdout.drain<void>().ignore();
+        unawaited(
+          daemon.exitCode.then((_) {
+            if (!ready.isCompleted) ready.complete(false);
+          }),
+        );
+        final listening = await ready.future.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => fail('sshd did not start: $log'),
+        );
+        if (listening) break;
+        if (attempt == 5 || !'$log'.contains('Address already in use')) {
+          fail('sshd did not start: $log');
         }
-      });
-      daemon.stdout.drain<void>().ignore();
-      await ready.future.timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => fail('sshd did not start: $log'),
-      );
+      }
     });
 
     tearDown(() async {

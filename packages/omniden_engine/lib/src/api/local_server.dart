@@ -245,6 +245,7 @@ class LocalServer {
       _engine.hubClients.disconnect(client);
       _connections.remove(connection);
     });
+    client.drop = connection.drop;
     _connections.add(connection);
   }
 
@@ -280,7 +281,7 @@ class _Connection {
     this._phones,
     this._onClosed,
   ) {
-    _socket.done.catchError((Object _) {});
+    unawaited(_socket.done.catchError((Object _) {}));
     if (_phones == null) _ready = Future.value();
     _lines = _socket
         .cast<List<int>>()
@@ -477,6 +478,22 @@ class _Connection {
   Future<void>? _closing;
 
   Future<void> close() => _closing ??= _close();
+
+  /// Closes at once, for a phone whose key was revoked: nothing queued or
+  /// still running gets an answer, and no event goes out after this.
+  Future<void> drop() => _closing ??= _dropNow();
+
+  Future<void> _dropNow() async {
+    _refused = true;
+    _waiting.clear();
+    _closed = true;
+    for (final s in _subscriptions) {
+      await s.cancel();
+    }
+    _socket.destroy();
+    _lines.cancel().ignore();
+    _onClosed();
+  }
 
   Future<void> _close() async {
     for (final s in _subscriptions) {

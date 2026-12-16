@@ -220,6 +220,19 @@ class HouseAlerts {
     };
   }
 
+  /// Drops this house's device choices, and those of devices that are no
+  /// longer there, for a replace that brings in a backup's own.
+  Future<void> clearDevices() async {
+    final here = deviceChoices.keys.toSet();
+    final devices = {
+      for (final d in await DriftDeviceStore(_core.db).all()) d.id,
+    };
+    _core.deviceAlerts.removeWhere(
+      (id, _) => here.contains(id) || !devices.contains(id),
+    );
+    await _file.update({_devicesKey: deviceChoices});
+  }
+
   /// Takes the device choices a backup keeps.
   Future<void> restoreDevices(Object? json) async {
     if (json is! Map) return;

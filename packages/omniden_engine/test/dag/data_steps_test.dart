@@ -187,9 +187,9 @@ void main() {
             {
               'ask': {
                 'title': 'Which app?',
-                'choices': ['Netflix', 'YouTube'],
+                'choices': ['Streambox', 'Vidly'],
                 'input': false,
-                'default': 'Netflix',
+                'default': 'Streambox',
               },
             },
             {
@@ -407,7 +407,7 @@ void main() {
               'ask': {
                 'title': 'Which app?',
                 'body': 'For the TV',
-                'choices': ['Netflix', 'YouTube'],
+                'choices': ['Streambox', 'Vidly'],
                 'default': ?fallback,
                 'timeoutMs': 60000,
               },
@@ -427,41 +427,41 @@ void main() {
         final request = events.single;
         expect(request['event'], 'ask.request');
         expect(request['kind'], 'choose');
-        expect(request['choices'], ['Netflix', 'YouTube']);
+        expect(request['choices'], ['Streambox', 'Vidly']);
         expect(request['body'], 'For the TV');
         expect(request['expiresAt'], isA<String>());
         expect(asks.pending.single['askId'], request['askId']);
         expect(
-          asks.answer('${request['askId']}', 'Disney'),
-          contains('one of Netflix, YouTube'),
+          asks.answer('${request['askId']}', 'Kinoa'),
+          contains('one of Streambox, Vidly'),
         );
-        expect(asks.answer('${request['askId']}', 'YouTube'), isNull);
+        expect(asks.answer('${request['askId']}', 'Vidly'), isNull);
         final trace = await done;
         expect(trace.outcome, RunOutcome.completed);
-        expect(effects.announced.single['title'], 'open YouTube');
+        expect(effects.announced.single['title'], 'open Vidly');
         expect(events.last, {
           'event': 'ask.closed',
           'askId': request['askId'],
-          'answer': 'YouTube',
+          'answer': 'Vidly',
           'reason': 'answered',
         });
         expect(asks.pending, isEmpty);
         expect(
-          asks.answer('${request['askId']}', 'YouTube'),
+          asks.answer('${request['askId']}', 'Vidly'),
           contains('not waiting'),
         );
       },
     );
 
     test('a timeout takes the default', () async {
-      final done = runner(choose(fallback: 'Netflix')).fire('when_0', {});
+      final done = runner(choose(fallback: 'Streambox')).fire('when_0', {});
       await pump();
       await clock.advance(const Duration(minutes: 1));
       final trace = await done;
       expect(trace.outcome, RunOutcome.completed);
-      expect(effects.announced.single['title'], 'open Netflix');
+      expect(effects.announced.single['title'], 'open Streambox');
       expect(events.last['reason'], 'timeout');
-      expect(events.last['answer'], 'Netflix');
+      expect(events.last['answer'], 'Streambox');
     });
 
     test(
@@ -508,7 +508,7 @@ void main() {
     });
 
     test('a dry run takes the default without asking', () async {
-      final trace = await runner(choose(fallback: 'YouTube'))
+      final trace = await runner(choose(fallback: 'Vidly'))
           .fire('when_0', {}, dryRun: true);
       expect(trace.outcome, RunOutcome.completed);
       expect(events, isEmpty);

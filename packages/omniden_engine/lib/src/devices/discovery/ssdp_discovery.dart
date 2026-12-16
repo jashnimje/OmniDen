@@ -110,6 +110,7 @@ class SsdpDiscovery {
     }
     final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
     final found = <String, SsdpReply>{};
+    SocketException? failed;
     final subscription = socket.listen(
       (event) {
         if (event != RawSocketEvent.read) return;
@@ -128,9 +129,11 @@ class SsdpDiscovery {
           ),
         );
       },
-      onError: (Object _) {
-        // A send the OS could not route (no network, no broadcast route)
-        // comes back here on some systems. It is not a reply: ignore it.
+      onError: (Object e) {
+        // A send the OS could not route (no network, no broadcast route, no
+        // local network permission) comes back here, and Dart closes the
+        // socket after it. It is not a reply.
+        if (e is SocketException) failed ??= e;
       },
     );
     try {
@@ -149,6 +152,10 @@ class SsdpDiscovery {
     } finally {
       await subscription.cancel();
       socket.close();
+    }
+    final refused = failed;
+    if (found.isEmpty && refused != null && isLocalNetworkRefusal(refused)) {
+      throw refused;
     }
     return found.values.toList();
   }

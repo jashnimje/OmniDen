@@ -14,6 +14,7 @@ import 'package:pointycastle/export.dart' show SHA256Digest;
 import 'package:test/test.dart';
 
 import '../devices/fake_mdns.dart';
+import '../support/hub_ports.dart';
 import '../support/virtual_board.dart';
 
 /// Sensors, LED strips, receivers, wireless updates and deep sleep, against
@@ -610,8 +611,7 @@ void partTests() {
   test(
     'a sleeping board is asleep, not offline, and wakes with a hello',
     () async {
-      final helloPort = await VirtualBoard.freePort();
-      await engine.startHub(wizListenPort: 0, boardHelloPort: helloPort);
+      final helloPort = await startHubOnFreeHelloPort(engine);
       final b = await addBoard('garden', helloTo: helloPort, minuteMs: 3000);
       await ok('board.periph', {
         'port': b.tty,

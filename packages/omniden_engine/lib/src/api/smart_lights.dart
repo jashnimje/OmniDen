@@ -90,6 +90,47 @@ num kelvinToDevice(CapabilitySpec capability, num kelvin) {
   return _whole(spec, min + (max - min) * f);
 }
 
+/// A value in a light's own units, back as kelvin: the other way from
+/// [kelvinToDevice], for a white temperature as `device.list` sends its
+/// capability (`{id, type, params: {value: {min, max, unit}}}`). Null for a
+/// mired value of 0, which has no kelvin.
+num? deviceToKelvin(Map<String, Object?> capability, num value) {
+  final spec = _valueSpecOf(capability);
+  final unit = '${spec['unit'] ?? ''}'.toLowerCase();
+  if (unit == 'mired' || unit == 'mireds') {
+    return value <= 0 ? null : 1e6 / value;
+  }
+  if (unit == 'k' || capability['type'] == 'color_temp') return value;
+  final min = spec['min'] is num ? spec['min'] as num : 0;
+  final max = spec['max'] is num ? spec['max'] as num : 100;
+  if (max <= min) return null;
+  final f = ((value - min) / (max - min)).clamp(0, 1);
+  return _scaleWarmK + (_scaleCoolK - _scaleWarmK) * f;
+}
+
+/// A brightness in a light's own units (Hue's 1 to 254, Tuya's 10 to 1000)
+/// as a percent of its range, 0 to 100, as rooms and Home words read it.
+/// A brightness already in percent is itself.
+num deviceToPercent(Map<String, Object?> capability, num value) {
+  final spec = _valueSpecOf(capability);
+  if ('${spec['unit'] ?? ''}' == '%') return value;
+  final max = spec['max'] is num ? spec['max'] as num : 100;
+  if (max <= 0) return value;
+  return (value * 100 / max).clamp(0, 100);
+}
+
+/// Whether [capability], as `device.list` sends it, is a white temperature
+/// on a scale of the light's own (mireds, or Tuya's 0 to 1000), which
+/// reads in kelvin.
+bool isWhiteScale(Map<String, Object?> capability) =>
+    capability['id'] == 'color_temp' && capability['type'] == 'level';
+
+Map<String, Object?> _valueSpecOf(Map<String, Object?> capability) {
+  final params = capability['params'];
+  final value = params is Map ? params['value'] : null;
+  return value is Map ? Map<String, Object?>.from(value) : const {};
+}
+
 /// [percent] (1 to 100) in the light's own brightness units.
 num percentToDevice(CapabilitySpec capability, num percent) {
   final spec = capability.params['value'];

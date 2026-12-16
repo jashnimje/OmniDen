@@ -274,11 +274,18 @@ class ExecChannel implements DriverChannel {
       renderer: _renderer,
     );
     final stdin = request.context.params['stdin'];
-    final result = await _executorFor(request.device).run(
-      argv,
-      stdin: stdin is String ? stdin : null,
-      timeout: Duration(milliseconds: request.manifest.reliability.timeoutMs),
-    );
+    final CommandResult result;
+    try {
+      result = await _executorFor(request.device).run(
+        argv,
+        stdin: stdin is String ? stdin : null,
+        timeout: Duration(milliseconds: request.manifest.reliability.timeoutMs),
+      );
+    } on ProcessException catch (e) {
+      // A program this machine does not have is the device's command
+      // failing, not a fault in the engine.
+      throw CommandFailedException('cannot run ${argv.first}: ${e.message}');
+    }
     if (!result.succeeded) {
       throw CommandFailedException(
         '${argv.first} exited ${result.exitCode}: ${result.stderr}',

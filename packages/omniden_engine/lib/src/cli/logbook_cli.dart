@@ -72,6 +72,9 @@ Command<int> logbookCommand() => _Read(
       'device': ?a.option('device'),
       'room': ?a.option('room'),
       'day': ?a.option('day'),
+      // The day is this computer's, which may not be the hub's time zone,
+      // and ends at its next midnight, a clock change apart.
+      ...dayOffsets(a.option('day')),
       'person': ?a.option('person'),
       'automation': ?a.option('automation'),
       'since': ?a.option('since'),
@@ -101,6 +104,36 @@ Command<int> logbookCommand() => _Read(
     ..addOption('house', help: 'Only this house.'),
 );
 
+/// `omni activity [--day YYYY-MM-DD] [--limit N] [--house H]`.
+Command<int> activityCommand() => _Read(
+  'activity',
+  'What changed and ran at home today, as Home\'s Activity shows it: one '
+      'line per device or automation, newest first. omni activity --limit 10',
+  'home.activity',
+  (a) {
+    if (a.rest.isNotEmpty) throw UsageException('takes no words', '');
+    final day = a.option('day') ?? _today();
+    return {
+      'day': day,
+      // Today is this computer's, which may not be the hub's time zone.
+      ...dayOffsets(day),
+      'limit': ?_int(a.option('limit'), 'limit'),
+      'house': ?a.option('house'),
+    };
+  },
+  '[--day YYYY-MM-DD] [--limit N] [--house H]',
+  (p) => p
+    ..addOption('day', help: 'This day instead, as YYYY-MM-DD in local time.')
+    ..addOption('limit', help: 'How many lines, 1 to 20. Default: 5.')
+    ..addOption('house', help: 'Only this house.'),
+);
+
+String _today() {
+  final now = DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${now.year}-${two(now.month)}-${two(now.day)}';
+}
+
 /// `omni history DEVICE KEY [--from T] [--to T] [--bucket B]`.
 Command<int> historyCommand() => _Read(
   'history',
@@ -127,3 +160,16 @@ Command<int> historyCommand() => _Read(
       help: 'Bucket size. Default: auto, by the length of the range.',
     ),
 );
+
+/// The offsets from UTC of [day]'s midnight and the next, on this
+/// computer's clock, for `logbook.list`: they differ on a day the clocks
+/// change.
+Map<String, Object?> dayOffsets(String? day) {
+  final start = DateTime.tryParse(day ?? '');
+  if (start == null) return const {};
+  final next = DateTime(start.year, start.month, start.day + 1);
+  return {
+    'utcOffsetMinutes': start.timeZoneOffset.inMinutes,
+    'nextUtcOffsetMinutes': next.timeZoneOffset.inMinutes,
+  };
+}

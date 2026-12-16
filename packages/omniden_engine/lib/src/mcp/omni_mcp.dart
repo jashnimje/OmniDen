@@ -344,12 +344,20 @@ McpServer createOmniMcpServerFor(EngineConnection engine) {
       properties: {'command': JsonSchema.string(), 'args': freeObject},
       required: ['command'],
     ),
-    callback: (args, _) async => reply(
-      await engine.handle('agent.call', {
-        'command': args['command'],
-        'args': args['args'] ?? const <String, Object?>{},
-      }),
-    ),
+    // Through asAgent, so the tool's house reaches the command. Arguments
+    // that are not an object go to agent.call as given, which refuses them.
+    callback: (args, _) async =>
+        reply(switch ((args['command'], args['args'])) {
+          (final String command, final Map inner) => await asAgent(
+            command,
+            inner.cast<String, Object?>(),
+          ),
+          (final String command, null) => await asAgent(command, const {}),
+          (final command, final inner) => await engine.handle('agent.call', {
+            'command': command,
+            'args': inner,
+          }),
+        }),
   );
 
   tool(
@@ -1013,6 +1021,9 @@ void _registerTvTools(
         'command': 'device.get',
         'args': {'id': id},
       });
+      // A device that is not there, or one the agent may not read, is the
+      // answer, not a change it may make.
+      if (got['ok'] != true) return reply(got);
       final category = (got['device'] as Map?)?['category'];
       final level = AgentAccess.parse(
         (await engine.handle('agent.access', {}))['access'],

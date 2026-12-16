@@ -117,6 +117,12 @@ class MdnsDiscovery {
 
   /// The instances of [service] that answer within [window] and resolve.
   /// Instances that do not resolve to a local IPv4 address are left out.
+  ///
+  /// A query the system refuses (Android 17 without the local network
+  /// permission) arrives as an error on the client's socket, not from
+  /// [MDnsClient.lookup], and Dart closes the socket after it. That error is
+  /// kept here and thrown once the browse ends with nothing found, as a
+  /// [SocketException] the sweep reports, never an uncaught error.
   Future<List<MdnsService>> browse(
     String service, {
     Duration window = const Duration(seconds: 3),
@@ -130,7 +136,12 @@ class MdnsDiscovery {
     }
     final domain = '$service.local';
     final client = _client();
-    await client.start();
+    SocketException? failed;
+    await client.start(
+      onError: (Object e) {
+        if (e is SocketException) failed ??= e;
+      },
+    );
     try {
       final seen = <String>{};
       final pending = <Future<MdnsService?>>[];
@@ -143,8 +154,9 @@ class MdnsDiscovery {
         if (seen.length > maxInstances) break;
         pending.add(_resolve(client, service, domain, name));
       }
-      final resolved = await Future.wait(pending);
-      return [for (final s in resolved) ?s];
+      final resolved = [for (final s in await Future.wait(pending)) ?s];
+      if (resolved.isEmpty && failed != null) throw failed!;
+      return resolved;
     } finally {
       client.stop();
     }

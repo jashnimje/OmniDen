@@ -122,22 +122,22 @@ void main() {
     final service = serviceFor(newChannel());
 
     final launched = await service.invoke('tv', 'launch_app', {
-      'package': 'com.netflix.ninja',
+      'package': 'com.streambox.tv',
     });
     await service.invoke('tv', 'remote', {'value': 'down'});
     await service.invoke('tv', 'open_url', {
-      'url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'url': 'https://video.example.com/watch?v=abc123',
     });
 
     expect(launched.reply.json, {
-      'shell': TvShell.launch('com.netflix.ninja'),
+      'shell': TvShell.launch('com.streambox.tv'),
       'output': 'Starting: Intent\n',
     });
     expect(adbd.commands, [
-      TvShell.launch('com.netflix.ninja'),
+      TvShell.launch('com.streambox.tv'),
       'input keyevent 20',
       "am start -a android.intent.action.VIEW -d "
-          "'https://www.youtube.com/watch?v=dQw4w9WgXcQ'",
+          "'https://video.example.com/watch?v=abc123'",
     ]);
     expect(adbd.connections, 1);
   });

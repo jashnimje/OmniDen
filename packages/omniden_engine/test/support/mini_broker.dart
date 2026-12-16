@@ -6,23 +6,32 @@ import 'dart:typed_data';
 /// A small MQTT 3.1.1 broker on loopback for tests: CONNECT with optional
 /// credentials, PUBLISH at QoS 0 and 1, retained messages, SUBSCRIBE with
 /// `+` and `#`, UNSUBSCRIBE, PINGREQ and DISCONNECT.
+///
+/// A broker [down] is off as far as a client can tell, yet keeps its port:
+/// a test that brings a broker up, or back, on a port a client already
+/// names does not let the port go, so no other socket can take it between.
 class MiniBroker {
-  MiniBroker._(this._server, this.username, this.password) {
+  MiniBroker._(this._server, this.username, this.password, this._down) {
     _server.listen(_accept);
   }
 
+  /// [down] starts it off, for a client that tries before it is up.
   static Future<MiniBroker> start({
     String? username,
     String? password,
-    int port = 0,
+    bool down = false,
   }) async {
-    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
-    return MiniBroker._(server, username, password);
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    return MiniBroker._(server, username, password, down);
   }
 
   final ServerSocket _server;
   final String? username;
-  final String? password;
+
+  /// The password it takes, which [up] may change, as a broker whose
+  /// password was rotated.
+  String? password;
+  bool _down;
   final _clients = <_Client>[];
   final _retained = <String, Uint8List>{};
   final _published = StreamController<(String, String)>.broadcast();
@@ -33,6 +42,13 @@ class MiniBroker {
   Stream<(String, String)> get published => _published.stream;
 
   void _accept(Socket socket) {
+    if (_down) {
+      // Hung up on gracefully, what the client sent read first, so the
+      // client sees the broker go away rather than a reset.
+      socket.listen((_) {}, onError: (Object _) {});
+      unawaited(socket.close().catchError((Object _) => socket));
+      return;
+    }
     final client = _Client(socket);
     _clients.add(client);
     final buffer = BytesBuilder();
@@ -177,6 +193,22 @@ class MiniBroker {
         c.send(_publish(topic, bytes, retain: false));
       }
     }
+  }
+
+  /// Goes off as a broker that stopped: every client is cut off, each new
+  /// connection is dropped, and what it retained is gone.
+  void down() {
+    _down = true;
+    _retained.clear();
+    for (final c in [..._clients]) {
+      c.socket.destroy();
+    }
+  }
+
+  /// Comes back on its port, with [password] when given.
+  void up({String? password}) {
+    if (password != null) this.password = password;
+    _down = false;
   }
 
   Future<void> close() async {

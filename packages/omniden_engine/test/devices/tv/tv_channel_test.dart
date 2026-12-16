@@ -417,7 +417,7 @@ void main() {
       final device = _tv('lg_webos_tv', tv.port);
       expect(
         () => webOs.capability('launch_app')!.validateParams({
-          'app': 'netflix; reboot',
+          'app': 'streambox; reboot',
         }),
         throwsA(isA<ValidationException>()),
       );

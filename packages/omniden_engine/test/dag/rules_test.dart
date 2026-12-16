@@ -510,9 +510,9 @@ void main() {
           'do': 'lamp.power',
           'params': {'value': true},
         },
-        'tv.launch_app={"app":"netflix"}': {
+        'tv.launch_app={"app":"streambox"}': {
           'do': 'tv.launch_app',
-          'params': {'app': 'netflix'},
+          'params': {'app': 'streambox'},
         },
         'tv.home': {'do': 'tv.home'},
         'toggle:lamp.power': {'toggle': 'lamp.power'},

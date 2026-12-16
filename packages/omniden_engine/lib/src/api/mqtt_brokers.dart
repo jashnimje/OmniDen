@@ -12,6 +12,7 @@ import 'engine_core.dart';
 import 'house_things.dart' show houseIdOf;
 import 'mode_commands.dart' show HomeFile;
 import '../dag/message_parts.dart';
+import '../devices/mqtt_contained.dart';
 import '../transports/packet_tap.dart';
 
 /// Where a broker's password is kept in the secret store.
@@ -498,16 +499,18 @@ class MqttBrokers {
     if (existing != null) return existing;
     final connecting = _connect(link);
     link.client = connecting;
-    connecting.then<void>(
-      (c) {
-        link
-          ..ready = c
-          ..error = null;
-      },
-      onError: (Object e) {
-        if (identical(link.client, connecting)) link.client = null;
-        link.error = '$e'.replaceFirst('Bad state: ', '');
-      },
+    unawaited(
+      connecting.then<void>(
+        (c) {
+          link
+            ..ready = c
+            ..error = null;
+        },
+        onError: (Object e) {
+          if (identical(link.client, connecting)) link.client = null;
+          link.error = '$e'.replaceFirst('Bad state: ', '');
+        },
+      ),
     );
     return connecting;
   }
@@ -515,22 +518,22 @@ class MqttBrokers {
   Future<MqttServerClient> _connect(_Link link) async {
     final b = link.broker;
     final id = 'omniden_${_random.nextInt(1 << 32).toRadixString(16)}';
-    final client = MqttServerClient.withPort(b.host, id, b.port)
-      ..logging(on: false)
-      ..setProtocolV311()
-      ..keepAlivePeriod = 30
-      ..connectTimeoutPeriod = 3000
-      ..autoReconnect = true
-      ..resubscribeOnAutoReconnect = true
-      ..secure = b.tls;
     final password = b.username == null
         ? null
         : await _core.secrets.read(mqttBrokerSecretKey(b.id));
-    try {
-      await client.connect(b.username, password);
-    } on Exception {
-      // Told below from the connection status.
-    }
+    // What stopped it is told below from the connection status.
+    final (:client, failure: _) = await connectContained(
+      () => MqttServerClient.withPort(b.host, id, b.port)
+        ..logging(on: false)
+        ..setProtocolV311()
+        ..keepAlivePeriod = 30
+        ..connectTimeoutPeriod = 3000
+        ..autoReconnect = true
+        ..resubscribeOnAutoReconnect = true
+        ..secure = b.tls,
+      b.username,
+      password,
+    );
     final status = client.connectionStatus;
     if (status?.state != MqttConnectionState.connected) {
       client.disconnect();
@@ -639,12 +642,13 @@ class MqttBrokers {
   static String removedSecretKey(String id) =>
       'removed/${mqttBrokerSecretKey(id)}';
 
-  /// The broker [id] as it is stored, with `isDefault`, its password copied
-  /// aside under [removedSecretKey] so a removal can be undone. Null when
-  /// there is none.
-  Future<Map<String, Object?>?> keepRemoved(String id) async {
-    final broker = _brokers[id];
-    if (broker == null) return null;
+  /// The broker [named] (the default broker when null) as it is stored,
+  /// with `isDefault`, its password copied aside under [removedSecretKey]
+  /// so a removal can be undone. Null when there is none.
+  Future<Map<String, Object?>?> keepRemoved(String? named) async {
+    final id = named ?? _default;
+    final broker = id == null ? null : _brokers[id];
+    if (id == null || broker == null) return null;
     final secret = await _core.secrets.read(mqttBrokerSecretKey(id));
     if (secret != null) {
       await _core.secrets.write(removedSecretKey(id), secret);
