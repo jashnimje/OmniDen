@@ -1,7 +1,12 @@
 name: CI
 
-# The checks in CONTRIBUTING.md, for both packages, on every push to main
+# The checks in CONTRIBUTING.md, for every package, on every push to main
 # and every pull request. Live hardware tests stay skipped.
+#
+# Each package's tests collect line coverage, and tool/coverage_gate.dart
+# fails the job when it drops below that package's minimum. The minimums
+# sit just under the coverage measured when they were set, so a change that
+# adds code without tests fails here. Raise a minimum when coverage rises.
 on:
   push:
     branches: [main]
@@ -9,11 +14,12 @@ on:
 
 env:
   FLUTTER_VERSION: 3.47.9
+  COVERAGE_VERSION: 1.16.2
 
 jobs:
   # macOS, because the engine ships on Android and macOS, and its serial,
   # ADB and Tuya tests are written against macOS behaviour.
-  checks:
+  engine:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,7 +29,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-
+      - run: dart pub global activate coverage ${{ env.COVERAGE_VERSION }}
       - name: Engine
         working-directory: packages/omniden_engine
         run: |
@@ -32,14 +38,188 @@ jobs:
           dart run tool/embed_drivers.dart --check
           dart run tool/hub/embed_templates.dart --check
           dart run tool/embed_lessons.dart --check
-          dart test
+          dart test --coverage=coverage
+      - name: Engine coverage
+        working-directory: packages/omniden_engine
+        run: |
+          dart pub global run coverage:format_coverage --lcov --check-ignore \
+            --in=coverage --out=coverage/lcov.info --report-on=lib
+          dart ../../tool/coverage_gate.dart coverage/lcov.info 88.0 omniden_engine
 
+  # The simulator and the sketch interpreter, both pure Dart.
+  dart-packages:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: omniden_sim, minimum: '89.5' }
+          - { package: omniden_interp, minimum: '79.0' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart pub global activate coverage ${{ env.COVERAGE_VERSION }}
+      - name: ${{ matrix.package }}
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          dart analyze
+          dart format --output=none --set-exit-if-changed lib test tool
+          dart test --coverage=coverage
+      - name: ${{ matrix.package }} coverage
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          dart pub global run coverage:format_coverage --lcov --check-ignore \
+            --in=coverage --out=coverage/lcov.info --report-on=lib
+          dart ../../tool/coverage_gate.dart coverage/lcov.info ${{ matrix.minimum }} ${{ matrix.package }}
+
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
       - name: App
         working-directory: packages/omniden_app
         run: |
           flutter analyze
-          dart format --output=none --set-exit-if-changed lib test tool
-          flutter test
+          dart format --output=none --set-exit-if-changed lib test tool integration_test
+          flutter test --coverage
+      - name: App coverage
+        working-directory: packages/omniden_app
+        run: dart ../../tool/coverage_gate.dart coverage/lcov.info 87.5 omniden_app
+
+  # The app's headless flow tests on their own, so a broken user flow is
+  # named in the checks list, and the on-device smoke suite run headless
+  # (its bulb then runs in the test's own process) as a quick check before
+  # the emulator job's longer run.
+  app-flows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Flow tests
+        working-directory: packages/omniden_app
+        run: |
+          if [ -z "$(find test/flows -name '*_test.dart' 2>/dev/null)" ]; then
+            echo "test/flows has no flow tests"
+            exit 1
+          fi
+          flutter test test/flows
+      - name: Smoke test, headless
+        working-directory: packages/omniden_app
+        run: flutter test integration_test/smoke_test.dart -d flutter-tester
+
+  # The smoke suite on an Android emulator, integration_test/smoke_test.dart:
+  # the app on a real engine, its hub running, from a first run to Home,
+  # adding a light by the Add form, switching it from its page and its
+  # tile, an automation built and test run, a scene run and undone, a
+  # lesson's Check, a sample circuit on the workbench, Settings search and
+  # a backup export. Its WiZ bulb runs on the runner (tool/smoke_bulb.dart,
+  # loopback only), which the emulator reaches at 10.0.2.2. The suite runs
+  # in about three minutes on an emulator. The runner, API level and image
+  # are pinned, and the AVD is cached so a run boots from its snapshot.
+  #
+  # Android 17 and later let an app reach the LAN, 10.0.2.2 included, only
+  # with the local network permission. It runs twice: on API 34, which has
+  # no such permission, and on Android 17 (API 37.0, Google APIs), where
+  # the first run's engine opens without it, as on a new install, and
+  # tool/grant_local_network.sh grants it when the suite asks, part way
+  # through the first run, as a person would allow it there. API 34 has no
+  # such permission, and the script says so and exits.
+  android-smoke:
+    name: android-smoke (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api-level: '34'
+            target: default
+          # system-images;android-37.0;google_apis;x86_64, revision 8.
+          - api-level: '37.0'
+            target: google_apis
+    env:
+      API_LEVEL: ${{ matrix.api-level }}
+      TARGET: ${{ matrix.target }}
+      ARCH: x86_64
+      SERIAL: emulator-5554
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: AVD cache
+        uses: actions/cache@v6
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-${{ env.TARGET }}-${{ env.ARCH }}
+      - name: Create the AVD and its snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: ${{ env.TARGET }}
+          arch: ${{ env.ARCH }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "The AVD snapshot is made."
+      # On the WiZ port, so the Add form adds it with the built-in WiZ
+      # driver. It runs until the job ends.
+      - name: Start the smoke bulb
+        working-directory: packages/omniden_app
+        run: |
+          nohup dart run tool/smoke_bulb.dart > "$RUNNER_TEMP/smoke_bulb.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            grep -q 'smoke bulb on' "$RUNNER_TEMP/smoke_bulb.log" && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/smoke_bulb.log"
+          exit 1
+      - name: Smoke suite on the emulator
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: ${{ env.TARGET }}
+          arch: ${{ env.ARCH }}
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: packages/omniden_app
+          script: |
+            tool/grant_local_network.sh "$SERIAL" > "$RUNNER_TEMP/grant.log" 2>&1 &
+            flutter test integration_test/smoke_test.dart -d "$SERIAL" --dart-define=OMNI_SMOKE_BULB=10.0.2.2:38899
+      - name: Smoke bulb log
+        if: failure()
+        run: cat "$RUNNER_TEMP/smoke_bulb.log" "$RUNNER_TEMP/grant.log" || true
 
   # The lesson programs: every lesson sketch and exercise answer compiled
   # again, failing when a checked-in .hex is missing or no longer matches its

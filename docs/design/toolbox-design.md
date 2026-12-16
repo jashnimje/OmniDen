@@ -31,7 +31,7 @@ Out of scope: a cloud account for Omni Den, and a hosted relay. Access from outs
 | Broadcast discovery and Wake-on-LAN | yes | needs the multicast entitlement | yes | yes | yes | The unsigned iOS build lacks it |
 | Widgets, tiles, notification remote | yes | widgets and controls | menu bar | tray | tray | |
 | Volume buttons as a TV remote | yes | no | n/a | n/a | n/a | iOS gives no volume-key events |
-| Voice shortcuts | Assistant actions | Siri intents | no | no | no | |
+| Voice shortcuts | Assistant actions | App Intents | no | no | no | |
 
 ## Batches
 
@@ -80,7 +80,7 @@ Each batch is one builder's work, with files that do not overlap the batch runni
 - Live TV mirroring at video frame rates over ADB.
 - Sonos groups, favourites and announcements that resume what was playing.
 - Plex, Jellyfin and Kodi remote control.
-- WLED and ESPHome devices, Matter devices through the hub, and Tuya and Wipro set up inside the app.
+- WLED and ESPHome devices, Matter devices through the hub, and Tuya devices set up inside the app.
 - Music sync and custom moving scenes for colour lights, and fades as one step.
 - The phone's IR blaster with a code library for TVs and air conditioners, where the phone has one.
 
@@ -94,5 +94,5 @@ Each batch is one builder's work, with files that do not overlap the batch runni
 
 1. **Control from outside the home** [Approved]: only through the user's own hub, reached over the hub's SSH or a private network the user runs. A hosted relay [Rejected]: it puts a service between the home and the phone that someone has to run and secure.
 2. **Using Omni Den devices from other home apps and voice assistants** [Approved, hub only]: a bridge on the hub that listens on the home network behind that standard's own pairing and encryption. The phone app never listens. Keeping Omni Den closed [Rejected]: the user wants those apps and speakers to see the devices.
-3. **Cloud sign-in for a few devices** [Approved, opt-in per device]: the user signs in with their own account only for the step that needs it, such as fetching a Tuya or Wipro device's local key or choosing where streaming music plays. The sign-in stays in the secret store. No cloud at all [Rejected]: it leaves Tuya keys to be pasted by hand.
+3. **Cloud sign-in for a few devices** [Approved, opt-in per device]: the user signs in with their own account only for the step that needs it, such as fetching a Tuya device's local key or choosing where streaming music plays. The sign-in stays in the secret store. No cloud at all [Rejected]: it leaves Tuya keys to be pasted by hand.
 4. **A webhook trigger** [Approved, hub only]: a listener on the hub with a secret token per webhook, reached over the user's private network. No inbound triggers [Rejected]: the user wants other services to start automations.

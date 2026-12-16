@@ -1,6 +1,6 @@
 # A Single UI System for Every Screen: Tokens, Components and Page Shapes
 
-> Status: proposed, 2026-12-10. Audit of every reachable screen and every design component, for tokens and spacing and also for hierarchy, grouping, labels, information architecture, interaction, states, accessibility and wide layouts. Screens were walked on a phone emulator (dark and light), at tablet width and on the desktop build, plus a source count of `packages/omniden_app/lib/ui/**`. Builds on `docs/ui/design-v2.md`, `docs/ui/page-templates.md` and `lib/ui/design/`. No code changed for this doc.
+> Status: proposed, 2026-12-10. Audit of every reachable screen and every design component, for tokens and spacing and also for hierarchy, grouping, labels, information architecture, interaction, states, accessibility and wide layouts. Screens were walked on a phone emulator (dark and light), at tablet width and on the desktop build, plus a source count of `packages/omniden_app/lib/ui/**`. Builds on `docs/ui/design-v2.md`, `docs/ui/page-templates.md` and `lib/ui/design/`. Visual refinement added 2026-12-15 from a fresh capture of the app. No code changed for this doc.
 
 Paths below are relative to `packages/omniden_app/lib/ui/` unless they start with `docs/` or `test/`. Screenshot names refer to the audit set listed in the appendix.
 
@@ -793,6 +793,170 @@ Severity: **blocks use**, **looks broken**, **inconsistent**, **polish**. Area: 
 | Every page | inconsistent | a11y | Control edges 1.5:1; muted on `highest` 4.41:1 | `outline` and the new muted | Tokens |
 | Every page | not verified | a11y | 200 % text not run on the device in this audit | Batch 0 goldens at 100, 130 and 200 % | Harness |
 
+## Visual refinement
+
+How clean, calm and structured the screens look, once the behaviour above is settled. Today's app was built from the tree on 2026-12-15 and captured on a phone emulator at 427 by 952 dp, light and dark, with a home of one working light, one light that does not answer, a TV, the phone, one automation and one scene. The captures are in `~/scratch/visual-refine/now/`. They were set beside a hands-on walk of two of the home apps compared (`~/scratch/home-apps/`, here app A and app B with the walk's own shot numbers), measured from the screenshots and the screen dumps. The walk's homes held no devices, so device controls are compared with the apps' empty and list states and with app A's widget preview of its tiles (A-116). Every value below goes through a token or a component. No screen changes on its own.
+
+### What the compared apps do that reads clean
+
+- **Colour is rare.** On seven of their screens (A-44, A-66, A-98, A-116, B-60, B-64, B-100) strong colour covers 0.1 to 1.6 % of the screen, and any tint at all covers 0.3 to 6.4 % on all but B-60. Colour marks a switch that is on, a primary button, a warning line under a step ("Allow access to your location" in B-64) or the selected tab. App B's one exception is a gradient wallpaper behind its lists (B-60), which this doc already leaves out.
+- **Three or four text sizes per screen.** Text lines measure 16 to 24 dp for body and subtitle text and 36 to 48 dp for the page title, with almost nothing between. Section headers ("Your automations" in A-44, "Starters" in A-48) are the same size as row titles or smaller, set apart by weight and space.
+- **Titles in a regular or medium weight.** App A's large titles ("Add name" in A-48, "Household" in A-112) are regular weight. App B keeps a small bold title in the bar and uses bold only for the If and Then headings (B-64).
+- **Bare glyphs in rows.** Rows lead with a 24 dp glyph in a quiet colour and no box, with the row text starting 58 to 80 dp from the screen edge (A-98, B-34). A filled circle appears only where the icon itself carries meaning, such as a partner app's own mark (A-32).
+- **One card per group of rows.** Settings and pickers are runs of rows in one card with inset dividers (B-34, B-67, A-98). Where rows are separate cards they sit 8 dp apart (A-44) or 10 dp apart (B-63), close enough to read as one list.
+- **Compact rows for things you run.** An automation is an 88 dp row with a name and a round run button (A-44), so four fit above the fold before the suggestions start. A tile in the widget preview is small, tinted only when on, with its state in a word under the name (A-116).
+- **A quiet header.** Neither app puts a coloured card at the top of a tab. App A has an assistant pill, an add button and the account picture (A-11), app B the home's name with a switcher arrow (B-30).
+
+They also get things wrong that Omni Den already gets right, listed under What Omni Den keeps.
+
+### Today, measured
+
+| Measure | Omni Den today | The two apps |
+| --- | --- | --- |
+| Text sizes on one screen | Five on Home and on Automations (32, 18, 16, 14, 12), with 18 at 600 for both section headers and card names | Three or four |
+| Title weight | 600 at 32 on every tab and pushed page | Regular at 28 to 32, or a small bold bar title |
+| Section header | 18 / 24 at 600, larger than the row titles under it | The size of a row title or smaller |
+| Strong colour on screen | 22 % on Automations light and 24 % dark, 20 % on Home dark, 15 % on a light's page dark | 0.1 to 1.6 % |
+| Any tint on screen (light theme) | 27 % on Home, 25 % on a light's page and on Automations, 31 % in the rule editor | 0.3 to 6.4 % |
+| What colour means | The on state, the primary action, and also decoration: the Home hero's gradient and blur, the hero edge, each automation's whole card, the editor's block fills | The on state, the primary action, a warning |
+| Surfaces, light theme | Cards #E3EAE8 are darker than the page #F5FAF8, so groups read as hollows, against the rule that each level is one step lighter | Cards lighter than the page (B), or one soft tone on white (A) |
+| Row icon | A 40 dp filled box on every row, disclosure and settings entry | A bare 24 dp glyph |
+| Tile | 191 by 120 dp, icon circle, chevron, name, a state line that wraps ("On · Warm white 2700 K · 90%"), a level fill from the left and a border when on | Small, a word for state, tinted only when on |
+| Offline tile | Grey like an off tile, told apart only by the words "Not answering" | Not shown (no devices in the walk) |
+| Automations above the fold | Two, as 191 by 220 dp cards in the automation's colour with white text | Four 88 dp rows |
+| Pushed page header | Back and actions, then a 32 dp title on its own band, then the hero | A small title in the bar (B), or a large regular title (A) |
+| Secondary blocks on a device page | Three disclosure cards 12 dp apart, each with its own 40 dp icon box | One group of rows |
+| Corner radii | 24 on cards and tiles, 28 on the hero and sheets, full on buttons, chips and segments, 12 on fields | 16 to 28 on cards, full on buttons |
+| Spacing | On the 4 dp grid: tiles 12 apart, 32 above a section, 8 under its header | 8 or 10 between cards, 0 between grouped rows, 10 to 78 between editor blocks (B-64) |
+
+One defect showed up in the capture. On a light's page in dark, the Warmth slider's warm fill sits under its white label, about 1.4 to 1 where the label is covered (`light-dark`).
+
+### Rules adopted
+
+Ranked by how much each one changes how the app looks, most first.
+
+1. **Colour marks state and the one primary action, and nothing else.** Decoration takes the most colour on today's screens, so taking it out does the most to calm them.
+2. **An automation or scene is a row, and its colour lives in its icon circle.** A filled card per automation is the loudest block in the app, and a row keeps the person's colour while showing twice as many.
+3. **Home opens on its title.** The greeting needs no frame, and the hero's 120 dp go to tiles.
+4. **A tile is 72 dp high, laid out across, and says its state in a short phrase.** Twice as many things fit, and the detail ("Warm white 2700 K") belongs on the thing's page.
+5. **In the light theme a card is lighter than the page.** The dark theme already raises a card by making it lighter, and doing the same in light makes a group read as one lifted block.
+6. **A tab root uses four text sizes and a detail page five, and only the hero's reading is larger than the title.** Fewer sizes means each one carries meaning.
+7. **Rows lead with a bare glyph.** A box behind every icon adds a second shape to every row without saying anything.
+8. **A run of rows is one card.** Disclosures and single entries stacked as separate cards look like unrelated things.
+9. **A pushed page puts its title in the bar.** On a thing's page the state is the news, so the hero is the loudest text.
+10. **The rule editor's blocks are neutral, and the step colour marks the block's label, icon and connector.** The editor is the second most tinted screen today, and the colour still tells When, Only if and Then apart.
+11. **A slider's label and value sit above its track.** A fill that runs under its own label cannot keep the label readable for every colour it shows.
+
+### Token changes
+
+Spacing, the gap and inset roles, touch targets, motion and breakpoints do not change.
+
+Type, in `OmniText`:
+
+| Role | Today | After | Used for after the change |
+| --- | --- | --- | --- |
+| `headline` | 32 / 40, 600 | 28 / 36, 500 | The open title of a tab root or a list page, and Home's greeting |
+| `title` | 22 / 28, 600 | unchanged | The collapsed title, sheet and dialog titles, and now the title of every pushed detail page |
+| `reading` | 28 / 36, 600, tabular | 32 / 40, 500, tabular | The hero's state only. Tiles say their state in `bodyMedium` |
+| `heading` | 18 / 24, 600 | 16 / 24, 600 | Section headers only |
+| `bodyStrong` | 16 / 24, 600 | 16 / 24, 500 | Tile, card, automation and disclosure names, and emphasis |
+| `display`, `step`, `bodyLarge`, `button`, `bodyMedium`, `label`, `labelSmall`, `mono` roles | as in Type scale | unchanged | |
+
+A tab root then shows 28, 16, 14 and 12. A detail page shows 22, 32 for the reading, 16, 14 and 12.
+
+Colour, light theme (`OmniPalette.tealLight`):
+
+| Role | Today | After | Checked |
+| --- | --- | --- | --- |
+| `background` | #F5FAF8 | #EEF2F1 | text 15.2, muted 8.2, accent 5.8, `outline` 3.7, `bad` 5.7, `warn` 5.7 |
+| `card` | #E3EAE8 | #FFFFFF | text 17.1, muted 9.3, accent 6.5, `outline` 4.2, `warn` 6.4 |
+| `bar` and `sheet` | #EBF1EF | #FFFFFF, with a `line` hairline above the navigation bar | as `card` |
+| `raised` | #D7DFDD | #E9EEED | text 14.6, muted 7.9 |
+| `highest` | #CDD6D3 | #DCE3E1 | the switch track off keeps its `outline` edge |
+| `line` (outline variant) | #C5CFCC | #DDE3E1 | dividers only, 1.3 on white |
+| `accentSoft` / `onAccentSoft` | #A5F2E3 / #00201C | #D3F1EA / #00201C | 14.3, and `accent` on it 5.4 |
+| `heroTop`, `heroBottom` | #A5F2E3, #C9F3EA | retired | the hero is flat |
+| `text`, `muted`, `outline`, `accent`, `onAccent`, `sliderFill` and the state colours | as in Colour roles | unchanged | |
+
+Colour, dark theme (`OmniPalette.teal`):
+
+| Role | Today | After | Checked |
+| --- | --- | --- | --- |
+| `accent` | #00F5D4 | #5FD9C6 (Decision 14) | 11.2 on background, 9.7 on card |
+| `onAccent` | #00382F | unchanged | 7.6 on the new accent |
+| `heroTop`, `heroBottom` | #134A43, #0F2E2A | retired | the hero is flat |
+| Every other role | as in Colour roles | unchanged | |
+
+State on tiles and the hero, from `mutedTint` and the palette:
+
+| State | Container | Icon circle (40 dp) | Words |
+| --- | --- | --- | --- |
+| On | The thing's own colour (a light's colour, otherwise `accent`) mixed into `card` at 26 % in light and 16 % in dark, backing off until text holds 4.5 to 1. Today 20 % with a 38 % level fill and a border | The tint, solid, with its ink (`LightWhite.onWarm` 9.9 on a warm light, `onAccent` 6.5 light and 7.6 dark) | Name and state in `text`. On a lit tile `muted` falls to 4.4 in dark, so it is not used there |
+| Off | `card` | `raised`, glyph in `muted` | State in `muted` |
+| Not answering | `card` | `raised`, glyph in `muted` | A 16 dp link-off glyph, then "Not answering" in `muted`. Never red on a tile, since a lamp on a wall switch is often off by design |
+| Pending | As the state it is moving to | As the state it is moving to | The busy bar along the bottom edge, as today |
+
+Measured lit containers: a warm light #FFEDD9 (text 15.0) and an accent thing #BDD8D6 (text 11.4) in light, #3F372F (text 9.8) and #253C3E (text 9.9) in dark.
+
+Shape and icons:
+
+| Token | Today | After |
+| --- | --- | --- |
+| `OmniRadii.tile` | 24 | 20, so a 72 dp tile keeps its corners in proportion |
+| `OmniIconSize.box` in rows | 40 container, 24 glyph, on every row | Used only by tiles, the hero and rows whose icon carries its own colour (an automation, a scene, an app badge), drawn as a circle. Other rows lead with `standard` 24 |
+| Every other radius and icon size | as in Shape and Icon sizes | unchanged |
+
+### Component changes
+
+| Component | Today | After |
+| --- | --- | --- |
+| `OmniTile` | 120 dp, upright: icon circle, chevron, name, a state line that wraps, level fill from the left, border when on | 72 dp at least, across: the icon circle on the left (its 48 dp target switches the thing), name in `bodyStrong`, a short state ("On · 90%") in `bodyMedium`. No chevron, no level fill, no border. Tiles in a row keep one height |
+| `OmniListRow` | A 40 dp icon box, text about 84 dp from the screen edge in a grouped card | A bare 24 dp glyph in `muted`, text 56 dp in from the card edge. The divider starts at the text and runs to the card's edge |
+| `OmniListGroup` | Used by Settings. Disclosures and single entries are their own cards 12 dp apart | Every run of rows, disclosures included, is one group card with dividers. A disclosure row opens in place inside the group |
+| `OmniPageHeader` | A 32 dp, 600 title on a band below the back arrow | Tab roots and lists: the 28 dp, 500 title on the actions' row, as Automations does today. Pushed detail pages: back, the 22 dp title and the actions on one 56 dp row. Home: the house switcher on the actions' row and the greeting as the title |
+| `OmniSectionHeader` | 18 / 24, 600 | 16 / 24, 600 in `text`. Action in `label` and `accent`, count in `bodyMedium` and `muted` |
+| `OmniHeroCard` | Gradient from `heroTop` to `heroBottom`, an accent edge, a blur on Home, a 28 dp reading | One flat fill: the on container when lit, in the thing's own colour as on its tile, and `card` when off or not answering. The reading is 32 / 40 at 500, the subtitle in `text` on a lit hero. Power stays 72 dp, `accent` when on and `raised` when off. Home has no hero |
+| `OmniSliderRow` | Label and value inside a 56 dp track, under the fill | Label (`label`) and value (`bodyMedium`, `muted`) on a 20 dp line, then a 48 dp track. The handle carries the 3 to 1 edge, since a soft fill on the track does not |
+| `OmniSegmented` | A `raised` track with an `outline` edge | No fill on the track, the `outline` edge kept, the selected segment in `accentSoft` |
+| Automation card | A 191 by 220 dp card filled with the automation's colour, white text, the name in `heading` over up to three lines, a long summary | A row in a group: the 40 dp circle in the automation's colour, the name in `bodyStrong` that wraps, one summary line, and the switch or the run button in one 48 dp trailing slot. A problem line ("Off. Needs the home's location") is in `warn` with an icon |
+| Rule editor block | A step-soft container with a step-colour edge | `card` with no edge. The step colour is on the block's label chip, its icon and the connector. The step-soft container shows only on the step being edited |
+| `OmniSheet` | `sheet` #EBF1EF in light | White in light, unchanged in dark |
+| `OmniButton`, `OmniChip`, `OmniChipRow`, `OmniEmptyState`, `OmniBanner` | | Unchanged in shape. They pick up the new surfaces and, in dark, the softer accent |
+
+### By screen kind
+
+| Screen kind | What changes | Why |
+| --- | --- | --- |
+| Dashboard (Home) | No hero card. The house switcher sits on the header row, the greeting is the 28 dp title, the status chips follow, then Favourites, Scenes and Rooms as 72 dp tiles. In the mock-up all three sections and the start of a room are above the fold, where today Favourites and one scene are | The first screen is about the house, and the frame around the greeting was the loudest thing on it |
+| Device list (Devices) | Rows keep the plain collection by room (Decision 1) with bare glyphs, white surface in light, the status dot backed by its word as today | Already close to the apps compared. Only the icon box goes |
+| Device page (a light) | Title in the bar, a flat hero with "On · 90%" at 32, sliders with labels above, Automations, Activity and More settings as one group. Everything fits above the fold, where today the third disclosure is cut by the navigation bar | The state leads, and the secondary blocks read as one set |
+| TV page | Title in the bar and the remote keys on `card` with bare glyphs. The D-pad, keys and More buttons stay as built | The remote is already the page's middle band. The change is the header and the surfaces |
+| Automation list | Rules and Scenes as groups of rows, a More group for helpers, saved values and ideas. Strong colour drops from 22 % to 3 % in light and from 24 % to 5 % in dark in the mock-up, and four automations show above the fold where two do today | The tab read as two posters. It now reads as a list of things that run |
+| Rule editor | Neutral blocks, step colour as a mark, the same 12 dp between blocks | The colour coding stays, without filling a third of the screen |
+| Add flow | Add-by-hand kinds stay a two-column grid, on white tiles in light. Forms keep the field components | Already structured. The surfaces carry it |
+| Settings | Groups on white in light, bare glyphs, title at 28 / 500 | The page is already grouped. The box behind each icon was the noise |
+| Make and Learn | The Up next card keeps its one primary Continue. Lesson tracks are rows with the lesson number in the leading circle | One strong action per screen stays the rule |
+
+### What Omni Den keeps
+
+These already read better than the apps compared, so the refinement leaves them alone.
+
+- **The spacing rhythm.** One 4 dp grid with 32 above a section, 8 under its header and 12 between tiles. App B's editor puts 10, 24 and 78 dp between blocks on one screen (B-64).
+- **Targets of 48 dp and text at 4.5 to 1 everywhere.** The apps' bar text buttons are about 64 by 36 dp, a day picker 46 by 28 dp (B-26, B-73), and app B puts grey text on its gradient (B-60).
+- **State in words on every tile.** App A's tile shows a dash and ignores a tap with no reason (A-15 to A-17).
+- **One labelled primary per screen.** App B greys its primary out with no reason (B-26).
+- **A light's own colour on its tile.** It tells the colour at a glance, which neither app's tile does, and the hero now takes the same colour.
+- **Five labelled tabs and Settings as a tab.**
+- **Selected as the soft accent with a check**, the dark theme's tonal surfaces, the corner scale apart from tiles, and empty states with an icon, one line and one button and no illustration.
+
+### Mock-ups
+
+Drawn from the tokens and components above, in light and dark, beside today's captures. They are for judging the look before anything is built. Two rows on the Automations mock-up (Bedtime off, and a sunset rule that needs the home's location) were added to show the off and needs-fixing rows.
+
+- Home: `~/scratch/visual-refine/mock/compare-home.png`
+- A light's page: `~/scratch/visual-refine/mock/compare-light-page.png`
+- Automations: `~/scratch/visual-refine/mock/compare-automations.png`
+
 ## Enforcement
 
 ### The token test
@@ -931,6 +1095,10 @@ These do not wait for the tokens, because they are wrong whatever the tokens say
     - B [Rejected]. Discard or Keep editing only. The half-built rule is lost, or the person stays on a page they wanted to leave.
     - C [Rejected]. Save on leaving with no question. Nothing is lost, but a half-built rule is kept that nobody chose to keep, and an edit made by mistake replaces the working version.
 13. **Single-choice pickers commit on the row tap** [Approved]. A sheet that picks one thing (a room, a mode, a step kind) closes as soon as a row is tapped, with the choice made. Sheets that pick several things, or that hold fields, keep their action bar. A Done button on every picker [Rejected]: one more tap on the most common sheet in the app, with nothing gained, since a wrong pick is undone by picking again.
+14. **The dark theme's accent.** #00F5D4 is the Omni Den colour, and in dark it fills the primary button, the power button, Try again, Continue and the selected navigation icon, so it is the brightest thing on every dark screen (15 to 20 % of a light's page and Home in strong colour today).
+    - A [Approved]. #5FD9C6 everywhere in dark, 11.2 to 1 on the background and 7.6 to 1 under `onAccent`. The colour reads as the same teal, and a filled button stops glowing. The light theme's #006A60 does not change.
+    - B [Rejected]. #5FD9C6 for large fills (buttons, the power button, the switch track) and #00F5D4 kept for small marks (the favourite star, accent text, the focus ring). The brand colour stays visible, at the cost of two accents to keep apart in code and review.
+    - C [Rejected]. Keep #00F5D4. The dark theme keeps its look, and the other rules still remove most of its uses.
 
 ## Appendix: audit evidence
 

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Puts every build output folder outside OneDrive. Each one becomes a link
-# to ~/.cache/omniden/<path>, so Flutter and Gradle find it where they
-# expect it, and OneDrive syncs only the link, never gigabytes of build
+# Puts every build output folder outside a cloud-synced folder. Each one
+# becomes a link to ~/.cache/omniden/<path>, so Flutter and Gradle find it
+# where they expect it, and the sync client syncs only the link, never gigabytes of build
 # files with paths too long to upload.
 #
 # A folder that already exists as a real folder is left alone and named:

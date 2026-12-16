@@ -40,7 +40,7 @@ Each screen lists what it shows, the engine calls behind it, its states and its 
 
 - **Shows**: a greeting with the person's name; a status line (things on, automations active); status chips (presence, what the TV plays, problems such as an offline device); scenes; favourites as tiles; then one tile grid per room.
 - **Engine**: `device.list` with capabilities and state, live `device.stateChanged` events; presence from the person thing (`alex.home`); scenes and favourites (new, see Engine additions); `automation.list` for the count.
-- **Tile**: icon by capability, name, one-line state ("80% · warm", "Netflix · vol 35", "Offline"). On-state tiles use the accent gradient; offline tiles are dimmed. Tap toggles a device with a power capability, otherwise opens it. Long press opens the quick sheet.
+- **Tile**: icon by capability, name, one-line state ("80% · warm", "Streambox · vol 35", "Offline"). On-state tiles use the accent gradient; offline tiles are dimmed. Tap toggles a device with a power capability, otherwise opens it. Long press opens the quick sheet.
 - **States**: loading shows tile skeletons; empty shows 8.2; a problem chip appears when any device is offline.
 
 ### 1.2 Quick control sheet

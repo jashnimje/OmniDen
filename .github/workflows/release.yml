@@ -100,6 +100,12 @@ jobs:
           dart run tool/embed_drivers.dart --check
           dart run tool/embed_lessons.dart --check
           dart test
+      - name: Simulator
+        working-directory: packages/omniden_sim
+        run: dart test
+      - name: Interpreter
+        working-directory: packages/omniden_interp
+        run: dart test
       - name: App
         working-directory: packages/omniden_app
         run: flutter test

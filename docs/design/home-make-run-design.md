@@ -62,7 +62,7 @@ flowchart LR
 ### Automations
 
 - In front: All, Rules and Scenes, cards with switches, New, and the waiting-for-approval banner.
-- Collapsed: Home helpers (Follow the sun, Away lighting, both moved from Settings), Saved values (moved from Settings), Ideas for you, Recently removed.
+- One More group at the end, each row a page of its own with a forward chevron, as the visual refinement mock-up draws it: Home helpers (Follow the sun, Away lighting, both moved from Settings), Saved values (moved from Settings), Ideas for you, Recently removed. Help sits in the More menu on the tab's header.
 - Ideas for you appears here only, no longer on Home as well.
 
 ### Devices

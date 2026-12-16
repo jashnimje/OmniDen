@@ -29,7 +29,7 @@ Each [release](https://github.com/jashnimje/OmniDen/releases/latest) opens with 
 - **macOS:** `omniden-<version>-macos.zip`. Right-click Omni Den and pick Open the first time, since it is unsigned.
 - **Windows:** `omniden-<version>-windows-x64.zip`. At the SmartScreen prompt pick More info, then Run anyway.
 - **Linux:** `omniden-<version>-linux-x64.tar.gz`.
-- **iPhone:** `omniden-<version>-ios-unsigned.ipa`, for sideloading.
+- **iOS:** `omniden-<version>-ios-unsigned.ipa`, for sideloading.
 - **The macOS hub and `omni` CLI:** `omniden-<version>-hub-macos.tar.gz`, with `arm64/` and `x64/` builds.
 
 Other Android builds, the Play bundle and the Android TV helper are in `android-extras.zip`, and the board firmware in `firmware.zip`. `SHA256SUMS` covers every file.

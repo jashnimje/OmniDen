@@ -103,7 +103,7 @@ dart test -t live test/devices/adb/tv_live_test.dart
 - The keychain test writes and deletes one item in the login keychain, and runs only with `OMNI_KEYCHAIN_TEST=1`.
 - The SSH test runs one command on the host named by `OMNI_SSH_HOST`, `OMNI_SSH_USER` and `OMNI_SSH_KEY`, and is skipped without them.
 - The Android TV test uses the engine home in `OMNI_LIVE_HOME` (default `~/.cache/omniden/tvhome`) that holds a paired TV, and the device id in `OMNI_LIVE_TV` (default `tv`). It changes only the volume by one step and back, presses Home, sets `animator_duration_scale` to 1 and back, and works in `/sdcard/Download/omniden_test`, which it removes.
-- The weather test in `test/api/smart_home_test.dart` calls Open-Meteo over the internet.
+- The weather test in `test/api/smart_home_test.dart` calls the weather service over the internet.
 
 A few other tests skip themselves where the machine cannot run them: the virtual board needs a C++ compiler, the loopback `sshd` test needs macOS with OpenSSH, and three loopback address tests run on macOS only. The skip reason says which.
 
@@ -148,7 +148,7 @@ On Android, Settings, About, Check for updates asks `api.github.com` for the lat
 
 The Android app bundles the firmware and the TV helper that the same run built. It is signed with the release key from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` secrets. A tag build fails without them, since an APK signed with another key cannot update an installed one. A run by hand without them is signed with the debug key. Everything else is unsigned.
 
-Off Android the app runs the engine inside itself while it is open, with its data in the app's support folder rather than `~/.omniden`. `DeviceFeatures` (`lib/state/device_features.dart`) says what the device has, and the screens hide the rest: the background service and Phone setup, the phone's own triggers and actions, NFC tags, USB boards, hub mode and shake to run a scene. The iOS and macOS bundle id is `com.jashnm.omnidenApp`, since Apple ids cannot hold an underscore. Android keeps `com.jashnm.omniden`.
+Off Android the app runs the engine inside itself while it is open, with its data in the app's support folder rather than `~/.omniden`. `DeviceFeatures` (`lib/state/device_features.dart`) says what the device has, and the screens hide the rest: the background service and Phone setup, the phone's own triggers and actions, NFC tags, USB boards, hub mode and shake to run a scene. The iOS and macOS bundle id is `com.jashnm.omnidenApp`, since iOS and macOS bundle ids cannot hold an underscore. Android keeps `com.jashnm.omniden`.
 
 There is no web build. The engine reaches devices over UDP, TCP and mDNS with `dart:io` and keeps its data in SQLite through FFI, and a browser has neither.
 
