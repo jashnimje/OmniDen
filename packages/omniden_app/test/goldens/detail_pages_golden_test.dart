@@ -418,7 +418,20 @@ final _cases = <String, (_Case, {bool wide})>{
   ),
   'detail-tag': (
     _page(
-      () => FakeEngine()..devices = [tag()],
+      // Two minutes back at any hour, so the hero always reads
+      // "Scanned 2 min ago" and the image does not move with the clock.
+      () => FakeEngine()
+        ..devices = [
+          tag(
+            state: {
+              'last_scanned': DateTime.now()
+                  .toUtc()
+                  .subtract(const Duration(minutes: 2))
+                  .toIso8601String(),
+              'last_source': 'phone',
+            },
+          ),
+        ],
       const TagPage(id: 'front_door'),
       overrides: [nfcAdapterProvider.overrideWithValue(WritingNfc())],
     ),

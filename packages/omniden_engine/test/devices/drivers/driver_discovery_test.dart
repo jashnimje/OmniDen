@@ -69,7 +69,11 @@ void main() {
       final service = spec.config['service'] as String;
       final idTxt = spec.config['idTxt'] as String?;
       final idInstance = spec.config['idInstance'] == true;
-      final label = 'fixture-${driver.id.replaceAll('_', '-')}';
+      // A driver that only takes names with its own prefix gets one.
+      final prefix = spec.config['instancePrefix'] as String?;
+      final label = prefix == null
+          ? 'fixture-${driver.id.replaceAll('_', '-')}'
+          : '$prefix-fixture';
       final instance = '$label.$service.local';
       List<ResourceRecord> records({String address = '192.168.1.50'}) => [
         ptr(service, instance),

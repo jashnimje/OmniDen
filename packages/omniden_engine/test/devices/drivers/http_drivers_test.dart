@@ -60,8 +60,8 @@ void main() {
     await quickService.close();
   });
 
-  test('there are 11 HTTP drivers', () {
-    expect(http.map((d) => d.id), hasLength(11));
+  test('there are 12 HTTP drivers', () {
+    expect(http.map((d) => d.id), hasLength(12));
   });
 
   for (final driver in http) {

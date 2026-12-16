@@ -31,9 +31,9 @@ void main() {
 
   tearDown(() => service.close());
 
-  test('every file in drivers/ is a built-in, and there are 35', () {
+  test('every file in drivers/ is a built-in, and there are 36', () {
     expect(files.keys.toSet(), {for (final d in registry.all) d.id});
-    expect(files, hasLength(35));
+    expect(files, hasLength(36));
   });
 
   test('the wire check refuses what each real channel refuses', () {

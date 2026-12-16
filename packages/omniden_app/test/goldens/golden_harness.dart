@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -32,9 +33,19 @@ void setUpGoldens() {
   setUpAll(() async {
     await loadShotFonts();
     final local = goldenFileComparator as LocalFileComparator;
-    goldenFileComparator = TolerantComparator(local.basedir.resolve('x.dart'));
+    goldenFileComparator = TolerantComparator(
+      local.basedir.resolve('x.dart'),
+      tolerance: goldenTolerance,
+    );
   });
 }
+
+/// How far an image may differ from its golden, as a share of its pixels.
+/// The goldens are recorded on a developer Mac. A CI runner's macOS draws
+/// the same text with its own font smoothing, measured at 0.05 to 0.48 %
+/// of the pixels across every golden, so CI allows 0.75 %. A real layout
+/// change moves far more, and the strict check stays on the Mac.
+final goldenTolerance = Platform.environment['CI'] == 'true' ? 0.0075 : 0.0005;
 
 /// Passes an image that differs from its golden by less than [tolerance]
 /// of its pixels: antialiasing can shift by a pixel between machines
