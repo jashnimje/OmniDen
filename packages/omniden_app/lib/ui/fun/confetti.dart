@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -63,7 +65,7 @@ class _ConfettiBurstState extends State<ConfettiBurst>
           round: random.nextBool(),
         ),
     ];
-    _controller.forward().whenComplete(() => widget.onDone?.call());
+    unawaited(_controller.forward().whenComplete(() => widget.onDone?.call()));
   }
 
   @override

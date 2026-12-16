@@ -7,6 +7,8 @@
 /// the list of sections to jump to, and moves on to the next one.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -319,6 +321,7 @@ class _LessonBodyState extends ConsumerState<_LessonBody> {
                   ),
                   LessonSection.simulate => _SimulateSection(
                     lesson: l,
+                    edited: _edited,
                     checkAtOnce: widget.go && widget.section == s,
                     sim: _sim,
                     onBuild: canBuild ? () => _jump(LessonSection.build) : null,
@@ -789,6 +792,9 @@ class _WireSectionState extends ConsumerState<_WireSection> {
     final palette = OmniPalette.of(context);
     final wide = OmniWidth.of(context) != OmniWidth.compact;
     final lit = _step;
+    // Each drawing gets the card's whole width, one above the other: side
+    // by side on a tablet they came out half as big, with holes too small
+    // to read.
     Widget view(CircuitViewKind kind) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -797,7 +803,7 @@ class _WireSectionState extends ConsumerState<_WireSection> {
           style: OmniText.label.copyWith(color: palette.muted),
         ),
         const SizedBox(height: OmniGap.inline),
-        CircuitView(controller: c, kind: kind, maxHeight: wide ? 0.4 : 0.36),
+        CircuitView(controller: c, kind: kind, maxHeight: wide ? 0.6 : 0.36),
       ],
     );
     final caption = Semantics(
@@ -844,25 +850,13 @@ class _WireSectionState extends ConsumerState<_WireSection> {
               children: [
                 caption,
                 const SizedBox(height: OmniGap.item),
-                if (wide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: view(CircuitViewKind.breadboard)),
-                      const SizedBox(width: OmniGap.field),
-                      Expanded(child: view(CircuitViewKind.schematic)),
-                    ],
-                  )
-                else
-                  view(CircuitViewKind.breadboard),
+                view(CircuitViewKind.breadboard),
                 if (steps.isNotEmpty) ...[
                   const SizedBox(height: OmniGap.item),
                   _stepper(steps),
                 ],
-                if (!wide) ...[
-                  const SizedBox(height: OmniGap.field),
-                  view(CircuitViewKind.schematic),
-                ],
+                const SizedBox(height: OmniGap.field),
+                view(CircuitViewKind.schematic),
               ],
             ),
           ),
@@ -977,12 +971,17 @@ class _WireLine extends StatelessWidget {
 class _SimulateSection extends ConsumerStatefulWidget {
   const _SimulateSection({
     required this.lesson,
+    this.edited,
     this.checkAtOnce = false,
     required this.sim,
     required this.onBuild,
   });
 
   final LessonView lesson;
+
+  /// The learner's edited sketch from the Code section, which Check checks
+  /// in place of the lesson's own, or null while it is the lesson's.
+  final String? edited;
   final SimController sim;
   final VoidCallback? onBuild;
   final bool checkAtOnce;
@@ -993,30 +992,51 @@ class _SimulateSection extends ConsumerStatefulWidget {
 
 class _SimulateSectionState extends ConsumerState<_SimulateSection> {
   CheckView? _result;
+
+  /// The code [_result] came from: the learner's edit, or null for the
+  /// lesson's own.
+  String? _resultOf;
   var _checking = false;
   final _resultKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(_SimulateSection old) {
+    super.didUpdateWidget(old);
+    // A result for other code no longer says anything about this code.
+    if (old.edited != widget.edited && _resultOf != widget.edited) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _resultOf != widget.edited) {
+          setState(() => _result = null);
+        }
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     if (widget.checkAtOnce && widget.lesson.simulates) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _check();
+        if (mounted) unawaited(_check());
       });
     }
   }
 
   Future<void> _check() async {
+    final code = widget.edited;
     setState(() => _checking = true);
     final r = await callEngine(
       ref,
       LearnCalls.verify,
-      LearnCalls.verifyArgs(widget.lesson.id),
+      LearnCalls.verifyArgs(widget.lesson.id, source: code),
     );
     if (!mounted) return;
     setState(() {
       _checking = false;
-      _result = r['ok'] == true ? CheckView(r) : null;
+      // The learner edited again while it ran: this result is for old code.
+      final current = code == widget.edited;
+      _result = r['ok'] == true && current ? CheckView(r) : null;
+      _resultOf = code;
     });
     revealSoon(_resultKey);
     if (r['ok'] == true) refreshLesson(ref, widget.lesson.id);
@@ -1025,6 +1045,7 @@ class _SimulateSectionState extends ConsumerState<_SimulateSection> {
   @override
   Widget build(BuildContext context) {
     final l = widget.lesson;
+    final edited = widget.edited != null;
     return OmniFlow(
       children: [
         if (!l.simulates)
@@ -1043,13 +1064,28 @@ class _SimulateSectionState extends ConsumerState<_SimulateSection> {
             title: 'The lesson\'s circuit',
           ),
         ),
-        if (l.simulates)
+        if (l.simulates) ...[
+          // Says which code Check runs. It stays in place and only its words
+          // change, so a result below never moves.
+          Text(
+            edited
+                ? 'Checking your edited code, from the Code section. Use the '
+                      'lesson\'s code there to check the lesson\'s own.'
+                : 'Checks the lesson\'s own code.',
+            key: const ValueKey('lesson-check-which'),
+            style: OmniText.captionOf(context),
+          ),
           OmniButton(
             key: const ValueKey('lesson-check'),
-            label: _checking ? 'Checking…' : 'Check',
+            label: _checking
+                ? 'Checking…'
+                : edited
+                ? 'Check my code'
+                : 'Check',
             icon: OmniIcons.check,
             onPressed: _checking ? null : _check,
           ),
+        ],
         if (_result case final r?)
           OmniBlock.item(
             key: _resultKey,
@@ -1058,7 +1094,7 @@ class _SimulateSectionState extends ConsumerState<_SimulateSection> {
               key: const ValueKey('lesson-result'),
             ),
           )
-        else if (l.simPassed)
+        else if (l.simPassed && !edited)
           Text('This check passed before.', style: OmniText.captionOf(context)),
         OpenOnWorkbench(
           key: const ValueKey('lesson-sim-workbench'),

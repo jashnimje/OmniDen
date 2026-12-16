@@ -13,6 +13,7 @@ import UIKit
 
   private var geofences: GeofenceBridge?
   private var favourites: FavouritesBridge?
+  private var notify: NotifyBridge?
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
@@ -21,6 +22,9 @@ import UIKit
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FavouritesBridge") {
       favourites = FavouritesBridge(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NotifyBridge") {
+      notify = NotifyBridge(messenger: registrar.messenger())
     }
   }
 }

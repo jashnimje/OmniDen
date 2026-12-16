@@ -37,7 +37,7 @@ Map<String, Object?> tv({String power = 'on'}) => {
   'favourite': false,
   'state': {
     'power': power,
-    'app': 'com.netflix.ninja',
+    'app': 'com.streambox.tv',
     'playing': 'playing',
     'volume': 35,
   },
@@ -287,9 +287,9 @@ void main() {
       expect(find.textContaining(', Jade'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-status')), findsNothing);
       expect(find.text('You are home'), findsOneWidget);
-      // What the TV plays is on its tile, not a chip in front.
+      // That the TV plays is on its tile, not a chip in front.
       expect(find.byKey(const ValueKey('chip-tv-lounge_tv')), findsNothing);
-      expect(find.text('Netflix · Playing · vol 35'), findsOneWidget);
+      expect(find.text('Playing · vol 35'), findsOneWidget);
       expect(find.text('Hall bulb is not answering'), findsOneWidget);
     });
 
@@ -308,9 +308,10 @@ void main() {
       // The hall's only device is offline, so it has no grid of its own.
       expect(find.text('Hall'), findsNothing);
       expect(find.byKey(const ValueKey('tile-desk_lamp')), findsNWidgets(2));
+      // A short state: the white is on the light's page.
       expect(find.text('80% · warm'), findsNothing);
-      expect(find.text('80%'), findsNWidgets(2));
-      expect(find.text('Netflix · Playing · vol 35'), findsOneWidget);
+      expect(find.text('On · 80%'), findsNWidgets(2));
+      expect(find.text('Playing · vol 35'), findsOneWidget);
       expect(find.byKey(const ValueKey('tile-hall_bulb')), findsNothing);
       expect(find.text('Hall bulb is not answering'), findsOneWidget);
       expect(find.text('24.5 °C'), findsOneWidget);
@@ -327,7 +328,7 @@ void main() {
     testWidgets('an offline TV drops its tile until it is heard again', (
       tester,
     ) async {
-      const playing = 'Netflix · Playing · vol 35';
+      const playing = 'Playing · vol 35';
       await pump(tester, engine);
       expect(find.text(playing), findsOneWidget);
       engine.eventsOut.add({
@@ -550,7 +551,7 @@ void main() {
       await pump(tester, engine);
       await tester.longPress(find.byKey(const ValueKey('tile-lounge_tv')));
       await tester.pumpAndSettle();
-      expect(find.text('Netflix · playing'), findsOneWidget);
+      expect(find.text('Streambox · playing'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('tv-card-power-lounge_tv')));
       await tester.pumpAndSettle();
       expect(engine.callsOf('tv.key').last.$2, {

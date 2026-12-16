@@ -5,7 +5,7 @@ import 'package:omniden_app/ui/add/tuya_cloud_page.dart';
 import '../fake_engine.dart';
 import 'shots.dart';
 
-/// The answers `tuya.cloud.*` gives for an account with a Wipro plug that
+/// The answers `tuya.cloud.*` gives for an account with a Lumo plug that
 /// is a thing here, a bulb that already has its key, and a strip not added.
 FakeEngine tuyaEngine({bool kept = false, bool refuse = false}) {
   final engine = FakeEngine();
@@ -43,7 +43,7 @@ FakeEngine tuyaEngine({bool kept = false, bool refuse = false}) {
       {
         'id': 'bf1234567890abcdef12',
         'name': 'Hall plug',
-        'product': 'Wipro Smart Plug',
+        'product': 'Lumo Smart Plug',
         'online': true,
         'thing': {'id': 'hall_plug', 'name': 'Hall plug'},
         'hasKey': false,
@@ -51,7 +51,7 @@ FakeEngine tuyaEngine({bool kept = false, bool refuse = false}) {
       {
         'id': 'bf0987654321fedcba98',
         'name': 'Bedroom bulb',
-        'product': 'Wipro Smart Bulb',
+        'product': 'Lumo Smart Bulb',
         'online': false,
         'thing': {'id': 'bed_bulb', 'name': 'Bed bulb'},
         'hasKey': true,

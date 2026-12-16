@@ -87,19 +87,23 @@ void main() {
   test('up to three choices are actions, more open a list', () async {
     await notifier.start();
     await send(
-      request('choose', askId: 'few', choices: ['Netflix', 'YouTube', 'Prime']),
+      request(
+        'choose',
+        askId: 'few',
+        choices: ['Streambox', 'Vidly', 'Cinemo'],
+      ),
     );
     await send(
       request(
         'choose',
         askId: 'many',
-        choices: ['Netflix', 'YouTube', 'Prime', 'Hotstar'],
+        choices: ['Streambox', 'Vidly', 'Cinemo', 'Kinoa'],
       ),
     );
-    expect(asked[0].actions, ['Netflix', 'YouTube', 'Prime']);
+    expect(asked[0].actions, ['Streambox', 'Vidly', 'Cinemo']);
     expect(asked[0].chooser, isEmpty);
     expect(asked[1].actions, isEmpty);
-    expect(asked[1].chooser, ['Netflix', 'YouTube', 'Prime', 'Hotstar']);
+    expect(asked[1].chooser, ['Streambox', 'Vidly', 'Cinemo', 'Kinoa']);
   });
 
   test('an input ask gets a reply box that names the default', () async {

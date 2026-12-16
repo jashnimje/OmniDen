@@ -11,6 +11,9 @@ import '../boards/board_page.dart' show saveBoardPins;
 import '../boards/board_pins.dart';
 import '../boards/pin_sheet.dart' show PinSheet;
 import '../design/design.dart';
+import '../devices/stand_in.dart' show showAddedNext;
+import 'add_page.dart' show openAddRoute;
+import 'reset_drawing.dart';
 import '../devices/open_device.dart' show DeviceRoute;
 import '../help/setting_help.dart' show settingHelpLine;
 import 'pair_sheet.dart' show pairFailureText;
@@ -81,8 +84,14 @@ Future<void> followAdded(
   }
   if (thingId == null ||
       (!always && next.kind == NextKind.done && next.optional.isEmpty)) {
-    showMessage('Added $name');
     if (replaceRoute) navigator.pop();
+    // The automations people make next for its kind, and the devices it
+    // could stand in for, or only "Added" when there are none.
+    if (thingId == null) {
+      showMessage('Added $name');
+    } else {
+      await showAddedNext(navigator, id: thingId, name: name);
+    }
     return;
   }
   final route = MaterialPageRoute<void>(
@@ -348,14 +357,33 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
       if (!reply.ok) return;
       await devices.refresh();
     }
-    showMessage('Added ${name.isEmpty ? widget.name : name}');
+    final added = name.isEmpty ? widget.name : name;
     if (widget.stepsBefore == 0) {
       navigator.pop();
-      return;
+    } else {
+      unawaited(_openDevice(navigator));
     }
-    await navigator.pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => DeviceRoute(id: widget.id)),
+    // Then what people usually make next for its kind, and any device it
+    // could stand in for, or only "Added" when there is none (gaps 5, 14).
+    await showAddedNext(navigator, id: widget.id, name: added);
+  }
+
+  /// Opens the new device's page in place of these steps, and in place of
+  /// the Add page they came from, so Back goes where Add was opened from.
+  Future<void> _openDevice(NavigatorState navigator) {
+    final page = MaterialPageRoute<void>(
+      builder: (_) => DeviceRoute(id: widget.id),
     );
+    final add = openAddRoute;
+    if (add == null || add.navigator != navigator) {
+      return navigator.pushReplacement(page);
+    }
+    var leftAdd = false;
+    return navigator.pushAndRemoveUntil(page, (route) {
+      if (leftAdd) return true;
+      leftAdd = identical(route, add);
+      return false;
+    });
   }
 
   TextEditingController _field(String key) =>
@@ -616,7 +644,8 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
     NextKind.done => [
       OmniHeroCard(
         key: const ValueKey('setup-done'),
-        icon: OmniIcons.check,
+        // A check only once it answers: saved but silent is not done.
+        icon: _offline ? OmniIcons.notAnswering : OmniIcons.check,
         centered: true,
         title: _offline
             ? '${widget.name} is saved, but not answering'
@@ -670,6 +699,9 @@ class _GuidedStepsPageState extends ConsumerState<GuidedStepsPage> {
             ? 'Type the code $waitingFor shows'
             : step.instruction ?? 'Get ${widget.name} ready to pair.',
       ),
+      // The step that readies it, drawn as well as said.
+      if (!_tv && !_needsCode)
+        ResetDrawing(bridge: step.method == 'hue_bridge'),
       if (_needsCode)
         OmniBlock.field(
           child: PairingCodeField(

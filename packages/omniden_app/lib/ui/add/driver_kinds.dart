@@ -91,7 +91,7 @@ final addKinds = <AddKind>[
   AddKind(
     'hubs',
     'Bridges',
-    'Things behind Home Assistant, a Hue bridge or Zigbee',
+    'Things behind a home hub, a light bridge or Zigbee',
     OmniIcons.zigbee,
     (d) => _hubDrivers.contains(d['id']) || _category(d) == 'zigbee',
   ),

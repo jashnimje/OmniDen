@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,8 +46,8 @@ class _SonosPageState extends ConsumerState<SonosPage> {
   @override
   void initState() {
     super.initState();
-    _loadGroups();
-    _loadLists();
+    unawaited(_loadGroups());
+    unawaited(_loadLists());
   }
 
   @override

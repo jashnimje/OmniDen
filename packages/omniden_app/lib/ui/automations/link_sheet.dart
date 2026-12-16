@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -113,7 +115,7 @@ class _LinkSheetState extends ConsumerState<LinkSheet> {
   void _choose(String from) {
     _from = from;
     _mode = suggestedMode(_modesOf(_options[from]));
-    if (!_options.containsKey(from)) _loadOptions(from);
+    if (!_options.containsKey(from)) unawaited(_loadOptions(from));
   }
 
   Future<void> _loadOptions(String from) async {

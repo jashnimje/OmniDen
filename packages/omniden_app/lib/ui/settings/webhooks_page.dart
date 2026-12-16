@@ -34,7 +34,7 @@ class _WebhooksPageState extends ConsumerState<WebhooksPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
     _changes = _client.events
         .where((e) => e['event'] == WebhookCalls.changed)
         .listen((_) => _load());
@@ -42,7 +42,7 @@ class _WebhooksPageState extends ConsumerState<WebhooksPage> {
 
   @override
   void dispose() {
-    _changes?.cancel();
+    unawaited(_changes?.cancel());
     super.dispose();
   }
 
@@ -224,8 +224,9 @@ class _WebhooksPageState extends ConsumerState<WebhooksPage> {
   }
 }
 
-void _copy(String text, String said) {
-  Clipboard.setData(ClipboardData(text: text));
+/// Says [said] once [text] is on the clipboard.
+Future<void> _copy(String text, String said) async {
+  await Clipboard.setData(ClipboardData(text: text));
   showMessage(said);
 }
 

@@ -43,12 +43,12 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage> {
         setState(() => _stage = '${e['stage']}');
       }
     });
-    _load();
+    unawaited(_load());
   }
 
   @override
   void dispose() {
-    _events?.cancel();
+    unawaited(_events?.cancel());
     super.dispose();
   }
 

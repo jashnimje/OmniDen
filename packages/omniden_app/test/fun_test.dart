@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/ui/design/design.dart';
@@ -7,9 +8,7 @@ import 'package:omniden_app/ui/fun/confetti.dart';
 import 'package:omniden_app/ui/fun/fun_prefs.dart';
 import 'package:omniden_app/ui/fun/home_stats.dart';
 import 'package:omniden_app/ui/fun/home_today_card.dart';
-import 'package:omniden_app/ui/fun/springy_press.dart';
 import 'package:omniden_app/ui/fun/your_home_page.dart';
-import 'package:omniden_app/ui/home/home_hero.dart';
 import 'package:omniden_app/ui/home/run_section.dart';
 
 import 'fake_engine.dart';
@@ -71,18 +70,6 @@ Map<String, Object?> statsReply({
   'newlyEarned': newly,
 };
 
-class _CardPage extends StatelessWidget {
-  const _CardPage();
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: Padding(
-      padding: EdgeInsets.all(14),
-      child: HomeHero(title: 'Good evening, Jade', subtitle: 'Home mode'),
-    ),
-  );
-}
-
 void main() {
   group('words', () {
     test('the card line says what ran and the taps saved', () {
@@ -121,20 +108,6 @@ void main() {
         '3 days in a row with something running. '
         'Your best is 9 days.',
       );
-    });
-  });
-
-  group('the hero', () {
-    testWidgets('keeps the greeting and status, with no numbers', (
-      tester,
-    ) async {
-      final engine = FakeEngine()..answers['home.stats'] = statsReply();
-      await pumpScreen(tester, engine, const _CardPage());
-      expect(find.text('Good evening, Jade'), findsOneWidget);
-      expect(find.text('Home mode'), findsOneWidget);
-      expect(find.byKey(const ValueKey('home-today')), findsNothing);
-      expect(find.textContaining('ran today'), findsNothing);
-      expect(engine.callsOf('home.stats'), isEmpty);
     });
   });
 
@@ -414,10 +387,11 @@ void main() {
 
     testWidgets('a tile sinks while pressed and springs back', (tester) async {
       await pumpScreen(tester, FakeEngine(), section([movie]));
+      // The scene is a tile, which springs as every tile does.
       double scale() => tester
           .widget<AnimatedScale>(
             find.descendant(
-              of: find.byType(SpringyPress),
+              of: find.byKey(const ValueKey('scene-movie')),
               matching: find.byType(AnimatedScale),
             ),
           )
@@ -426,8 +400,9 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.byKey(const ValueKey('scene-movie'))),
       );
-      await tester.pump();
-      expect(scale(), SpringyPress.pressedScale);
+      // A press in a list shows once it is held past the tap timeout.
+      await tester.pump(kPressTimeout + const Duration(milliseconds: 10));
+      expect(scale(), lessThan(1));
       await gesture.up();
       await tester.pump();
       expect(scale(), 1);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,10 +64,12 @@ class RuleViewNotifier extends Notifier<RuleView> {
 
   @override
   RuleView build() {
-    ref.read(ruleViewStoreProvider).read().then((v) {
-      // A choice made before the stored one was read wins.
-      if (v != null && ref.mounted && !_chosen) state = v;
-    });
+    unawaited(
+      ref.read(ruleViewStoreProvider).read().then((v) {
+        // A choice made before the stored one was read wins.
+        if (v != null && ref.mounted && !_chosen) state = v;
+      }),
+    );
     return RuleView.sentence;
   }
 

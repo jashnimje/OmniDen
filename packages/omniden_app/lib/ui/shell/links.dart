@@ -97,6 +97,8 @@ sealed class ShellLink {
       [] || ['home'] => const TabLink(ShellTab.home),
       ['automations'] => const TabLink(ShellTab.automations),
       ['automations', 'import'] => const ImportLink(),
+      ['automations', 'new'] => const NewAutomationLink(),
+      ['automations', 'scenes', 'new'] => const NewSceneLink(),
       ['devices'] => const TabLink(ShellTab.devices),
       ['make'] => const TabLink(ShellTab.make),
       ['settings'] => const TabLink(ShellTab.settings),
@@ -219,6 +221,28 @@ class AddLink extends ActionLink {
 
   @override
   String get location => '/add';
+}
+
+/// New automation, from the launcher's shortcut.
+class NewAutomationLink extends ActionLink {
+  const NewAutomationLink();
+
+  @override
+  ShellTab get tab => ShellTab.automations;
+
+  @override
+  String get location => '/automations/new';
+}
+
+/// New scene, from the launcher's shortcut.
+class NewSceneLink extends ActionLink {
+  const NewSceneLink();
+
+  @override
+  ShellTab get tab => ShellTab.automations;
+
+  @override
+  String get location => '/automations/scenes/new';
 }
 
 /// Add, From the WiZ app, as a share from the WiZ app opens it.

@@ -107,9 +107,8 @@ void main() {
       expect(_key('manual-firmware'), findsNothing);
     });
 
-    testWidgets('the trigger library has no This phone and no NFC tag', (
-      tester,
-    ) async {
+    testWidgets('the trigger library has no This phone, and says why an NFC '
+        'tag cannot be used', (tester) async {
       final engine = rules.automationsEngine()
         ..devices = [...rules.household(), _phone];
       await pumpScreen(
@@ -133,10 +132,14 @@ void main() {
         'pick-phone-app',
         'pick-phone-charging',
         'pick-thing-phone',
-        'pick-tag',
       ]) {
         expect(_key(key), findsNothing, reason: key);
       }
+      // An NFC tag stays listed, dimmed, and a tap says why (Decision 10).
+      expect(_key('pick-tag'), findsOneWidget);
+      await tester.tap(_key('pick-tag'));
+      await tester.pump();
+      expect(find.textContaining('no NFC reader'), findsOneWidget);
     });
 
     testWidgets('an empty home skips the first run, which asks for Android '

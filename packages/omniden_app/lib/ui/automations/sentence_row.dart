@@ -15,7 +15,9 @@ import 'rule_words.dart';
 /// a [ReorderableListView] without default handles), the icon, the words,
 /// and a remove button or a [trailingText] for a group. An [error] draws
 /// it red with the reason under it. A [note] is a heads-up under it that
-/// does not block saving, such as a device that is not answering.
+/// does not block saving, such as a device that is not answering, with
+/// [noteAction] beside it when the page that fixes it is one tap away
+/// (Set it, for a step that needs the home's location).
 class SentenceRow extends StatefulWidget {
   const SentenceRow({
     super.key,
@@ -30,6 +32,7 @@ class SentenceRow extends StatefulWidget {
     this.reorderIndex,
     this.error,
     this.note,
+    this.noteAction,
   });
 
   final List<WordPart> parts;
@@ -43,6 +46,7 @@ class SentenceRow extends StatefulWidget {
   final int? reorderIndex;
   final String? error;
   final String? note;
+  final ({String label, VoidCallback onTap})? noteAction;
 
   /// The sentence as plain words.
   String get text => joinParts(parts);
@@ -219,7 +223,8 @@ class _SentenceRowState extends State<SentenceRow> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _named(card),
-          if (w.note != null && w.error == null) OfflineNote(w.note!),
+          if (w.note != null && w.error == null)
+            OfflineNote(w.note!, action: w.noteAction),
           if (w.error != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -244,9 +249,12 @@ class _SentenceRowState extends State<SentenceRow> {
 /// A heads-up under a step in the warning colour, with its icon, such as
 /// "Desk lamp is not answering right now".
 class OfflineNote extends StatelessWidget {
-  const OfflineNote(this.text, {super.key});
+  const OfflineNote(this.text, {super.key, this.action});
 
   final String text;
+
+  /// The one button that fixes it, at the end of the line.
+  final ({String label, VoidCallback onTap})? action;
 
   @override
   Widget build(BuildContext context) {
@@ -266,6 +274,12 @@ class OfflineNote extends StatelessWidget {
           Expanded(
             child: Text(text, style: OmniText.caption.copyWith(color: warn)),
           ),
+          if (action case final action?)
+            TextButton(
+              key: const ValueKey('note-action'),
+              onPressed: action.onTap,
+              child: Text(action.label),
+            ),
         ],
       ),
     );

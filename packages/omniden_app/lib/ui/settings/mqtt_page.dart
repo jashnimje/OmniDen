@@ -32,7 +32,7 @@ class _MqttBrokersPageState extends ConsumerState<MqttBrokersPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
     _changes = ref
         .read(engineClientProvider)
         .events
@@ -42,7 +42,7 @@ class _MqttBrokersPageState extends ConsumerState<MqttBrokersPage> {
 
   @override
   void dispose() {
-    _changes?.cancel();
+    unawaited(_changes?.cancel());
     super.dispose();
   }
 
@@ -310,12 +310,12 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
   @override
   void initState() {
     super.initState();
-    _start();
+    unawaited(_start());
   }
 
   @override
   void dispose() {
-    _messages?.cancel();
+    unawaited(_messages?.cancel());
     _again?.cancel();
     _search.dispose();
     unawaited(_client.call(MqttCalls.browseStop, {'broker': _id}));
@@ -332,7 +332,7 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
         .listen(
           (_) => _again ??= Timer(const Duration(milliseconds: 700), () {
             _again = null;
-            _read();
+            unawaited(_read());
           }),
         );
     final r = await _client.call(MqttCalls.browseStart, {'broker': _id});
@@ -493,13 +493,13 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
         primaryKey: const ValueKey('mqtt-topic-send'),
         onPrimary: () {
           Navigator.of(sheet).pop();
-          _publish(t.topic);
+          unawaited(_publish(t.topic));
         },
         secondaryLabel: t.retained ? 'Clear the kept message' : null,
         onSecondary: t.retained
             ? () {
                 Navigator.of(sheet).pop();
-                _clear(t);
+                unawaited(_clear(t));
               }
             : null,
         children: (context) => [
@@ -512,8 +512,8 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
           OmniButton.ghost(
             key: const ValueKey('mqtt-topic-copy'),
             label: 'Copy the message',
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: t.payload));
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: t.payload));
               showMessage('Copied');
             },
           ),
@@ -543,7 +543,7 @@ class _MqttBrowserPageState extends ConsumerState<MqttBrowserPage> {
         if (l.below > 0) {
           setState(() => _path.add(l.name));
         } else if (t != null) {
-          _open(t);
+          unawaited(_open(t));
         }
       },
       onLongPress: t == null ? null : () => _open(t),

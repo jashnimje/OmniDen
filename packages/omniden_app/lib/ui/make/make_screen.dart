@@ -212,7 +212,7 @@ class MakeScreen extends ConsumerWidget {
                 icon: OmniIcons.terminal,
                 title: 'Serial terminal',
                 subtitle: route == FlashRoute.none
-                    ? 'Not on an iPhone: it has no serial port for apps'
+                    ? 'Not on iOS: it has no serial port for apps'
                     : 'See what a board on USB or Bluetooth prints',
                 chevron: route != FlashRoute.none,
                 onTap: route == FlashRoute.none
@@ -333,7 +333,7 @@ class MakeScreen extends ConsumerWidget {
                 icon: NetIcons.channels,
                 title: 'Wi-Fi channels',
                 subtitle: system == NetSystem.ios
-                    ? 'Not on an iPhone: iOS does not allow it'
+                    ? 'Not on iOS: it does not allow it'
                     : 'The quietest channel for your Wi-Fi',
                 chevron: true,
                 divider: false,

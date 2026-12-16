@@ -80,7 +80,7 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
       onHide: () => _inFront = false,
       onShow: () {
         _inFront = true;
-        _loop();
+        unawaited(_loop());
       },
     );
     unawaited(_status());
@@ -90,7 +90,7 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
   @override
   void didUpdateWidget(TvScreenTab old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active) _loop();
+    if (widget.active && !old.active) unawaited(_loop());
   }
 
   @override
@@ -140,7 +140,7 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
 
   void _setLive(bool on) {
     setState(() => _live = on);
-    if (on) _loop();
+    if (on) unawaited(_loop());
   }
 
   Offset? _fraction(Offset local, Size box) =>
@@ -352,11 +352,13 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
                               if (from == null || at == null) return;
                               final to =
                                   from + d.velocity.pixelsPerSecond * 0.15;
-                              _swipe(
-                                from,
-                                to,
-                                box.biggest,
-                                DateTime.now().difference(at),
+                              unawaited(
+                                _swipe(
+                                  from,
+                                  to,
+                                  box.biggest,
+                                  DateTime.now().difference(at),
+                                ),
                               );
                             },
                             child: TvFrame(frame),

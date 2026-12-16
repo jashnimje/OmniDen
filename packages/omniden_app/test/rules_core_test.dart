@@ -213,6 +213,29 @@ void main() {
     });
   });
 
+  testWidgets('Pretend waits for a THEN, as Test run does', (tester) async {
+    await pumpPushed(
+      tester,
+      automationsEngine(),
+      RuleEditorPage(initial: {..._held, 'then': const <Object?>[]}),
+    );
+    final pretend = find.byKey(const ValueKey('try-as-if-0'));
+    expect(tester.widget<TextButton>(pretend).onPressed, isNull);
+  });
+
+  testWidgets('Pretend on a rule not named yet tries it under the name Test '
+      'run gives it', (tester) async {
+    final engine = automationsEngine();
+    await pumpPushed(
+      tester,
+      engine,
+      RuleEditorPage(initial: {..._held}..remove('name')),
+    );
+    await tapKey(tester, 'try-as-if-0');
+    final call = engine.callsOf('automation.dry_run').single.$2;
+    expect((call['spec'] as Map)['name'], 'New automation');
+  });
+
   group('the automation page', () {
     late FakeEngine engine;
 

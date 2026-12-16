@@ -26,6 +26,8 @@ class TabPage extends StatelessWidget {
     this.banners = const [],
     this.controller,
     this.width,
+    this.leading,
+    this.titleKey,
   }) : body = null;
 
   /// A tab whose body is not a plain list (Home's grid). [body] gets the
@@ -48,6 +50,8 @@ class TabPage extends StatelessWidget {
     this.banners = const [],
     this.controller,
     this.width,
+    this.leading,
+    this.titleKey,
   }) : children = null;
 
   final String title;
@@ -58,8 +62,15 @@ class TabPage extends StatelessWidget {
   final Widget? house;
   final Widget? filters;
 
-  /// The body opens with its own big title (Home's hero).
+  /// The body opens with its own big title.
   final bool heroTitle;
+
+  /// At the start of the actions' row, with the title under it: Home's
+  /// house switcher over its greeting.
+  final Widget? leading;
+
+  /// The title's key, for tests.
+  final Key? titleKey;
 
   /// The shell draws a floating button on this tab, so the last row
   /// clears it. False for Settings.
@@ -93,6 +104,8 @@ class TabPage extends StatelessWidget {
     subtitle: subtitle,
     actions: actions,
     heroTitle: heroTitle,
+    leading: leading,
+    titleKey: titleKey,
     house: house,
     filters: filters,
     padded: false,

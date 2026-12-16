@@ -72,11 +72,11 @@ class RoomLightsNotifier extends AsyncNotifier<List<RoomLights>> {
         .listen(
           (_) => _reload ??= Timer(settle, () {
             _reload = null;
-            refresh();
+            unawaited(refresh());
           }),
         );
     ref.onDispose(() {
-      sub.cancel();
+      unawaited(sub.cancel());
       _reload?.cancel();
     });
     return _load([for (final r in rooms) r.id]);

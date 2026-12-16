@@ -159,7 +159,7 @@ void main() {
         '192.168.1.1',
         'router.lan',
         mac: 'A0:B1:C2:D3:E4:F5',
-        maker: 'TP-Link',
+        maker: 'Netgate Systems',
         ports: [53, 80],
       ),
       {..._d('192.168.1.20', null), 'self': true, 'selfName': 'This computer'},
@@ -167,7 +167,7 @@ void main() {
         '192.168.1.31',
         'Living-Room-TV',
         mac: 'F4:F5:D8:00:00:31',
-        maker: 'Google',
+        maker: 'Castwell Media',
         ports: [8009],
       ),
       _d(
@@ -178,7 +178,7 @@ void main() {
         ports: [22, 80, 445],
         thing: {'id': 'nas', 'name': 'The NAS'},
       ),
-      _d('192.168.1.77', 'Asha-iPhone', mac: 'DA:A1:19:00:00:77', isNew: true),
+      _d('192.168.1.77', 'Asha-Phone', mac: 'DA:A1:19:00:00:77', isNew: true),
     ];
     engine.answers['net.devices'] = {'ok': true, 'devices': devices};
     engine.answers['net.scan'] = {

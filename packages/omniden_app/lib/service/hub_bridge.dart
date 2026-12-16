@@ -53,9 +53,11 @@ class HubBridge {
 
   void _serve(Socket socket) {
     _sockets.add(socket);
-    socket.done
-        .catchError((Object _) {})
-        .whenComplete(() => _sockets.remove(socket));
+    unawaited(
+      socket.done
+          .catchError((Object _) {})
+          .whenComplete(() => _sockets.remove(socket)),
+    );
     final subscriptions = <StreamSubscription<Object?>>[];
     void send(Map<String, Object?> message) {
       try {

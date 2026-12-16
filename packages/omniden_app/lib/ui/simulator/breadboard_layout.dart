@@ -421,7 +421,17 @@ class BreadboardLayout {
   }
 
   void _wire() {
-    var lane = 0;
+    var facing = 0, over = 0;
+    final approaches = <int>{};
+    // Wires over the board's top run above every end, so they cross no
+    // other wire's run into its hole.
+    var top = boardRect.top;
+    for (final w in doc.wires) {
+      for (final e in w.ends) {
+        if (e is! BoardEnd) top = min(top, endAt(e)?.dy ?? top);
+      }
+    }
+    _ceiling = top - 2 * _half;
     for (final w in doc.wires) {
       // A board end is placed after the other end, so it can take the
       // nearest of the board's pins of that name.
@@ -442,59 +452,111 @@ class BreadboardLayout {
       }
       List<Offset> points;
       var jumper = false;
+      // A wire comes into its hole along the line between the holes just
+      // above, or just below when another wire already runs there, so
+      // neither runs over the other's end.
+      double approachFor(Offset to) {
+        int line(double dy) => ((to.dy + dy) / _half).round();
+        final dy = approaches.contains(line(-_half)) ? _half : -_half;
+        approaches.add(line(dy));
+        return dy;
+      }
+
       if (w.bends.isNotEmpty) {
         points = [a, for (final g in w.bends) px(g), b];
       } else if (pads[w.from] case final pad?) {
-        points = _route(pad, b, lane++);
+        points = _route(pad, b, approachFor(b), facing: facing, over: over);
+        _isFacing(pad, b) ? facing++ : over++;
       } else if (pads[w.to] case final pad?) {
-        points = _route(pad, a, lane++).reversed.toList();
+        points = _route(
+          pad,
+          a,
+          approachFor(a),
+          facing: facing,
+          over: over,
+        ).reversed.toList();
+        _isFacing(pad, a) ? facing++ : over++;
       } else if (w.from is HoleEnd && w.to is HoleEnd) {
-        points = [a, b];
+        points = a.dx == b.dx || a.dy == b.dy
+            ? [a, b]
+            : [a, Offset(b.dx, a.dy), b];
         jumper = true;
       } else {
-        points = _curve(a, b);
+        points = _elbow(a, b);
       }
       wires.add(WireRun(points, net, color: w.color, jumper: jumper, id: w.id));
     }
   }
 
-  /// A wire from a header pin. Pins on the header away from the far end
-  /// go up over the board first, so they do not cross it.
-  List<Offset> _route(BoardPad from, Offset to, int lane) {
-    final towardsRight = to.dx > boardRect.center.dx;
-    final facing = (from.side == maps.HeaderSide.right) == towardsRight;
-    if (facing) return _curve(from.at, to, out: towardsRight ? 1 : -1);
+  /// Half the distance between two holes: wires run on these lines, between
+  /// the holes, as the workbench's bends sit on the grid.
+  static const _half = pitch / 2;
+
+  /// The line wires over the top of the board run on, above every end.
+  double _ceiling = 0;
+
+  /// Whether a wire from [from] to [to] leaves from the side of the board
+  /// that faces [to].
+  bool _isFacing(BoardPad from, Offset to) =>
+      (from.side == maps.HeaderSide.right) == (to.dx > boardRect.center.dx);
+
+  /// The upright lines a header wire can run down, beside the board on the
+  /// side of [to], nearest the board first.
+  List<double> _lanes(Offset to) {
+    final right = to.dx > boardRect.center.dx;
+    final start = right ? boardRect.right + _half : boardRect.left - _half;
+    final bb = breadboard;
+    final far = switch ((right, bb)) {
+      (true, final b?) when b.left > start => min(b.left, to.dx) - _half,
+      (false, final b?) when b.right < start => max(b.right, to.dx) + _half,
+      _ => right ? to.dx - _half : to.dx + _half,
+    };
+    final count = max(1, ((far - start).abs() / _half).floor() + 1);
+    return [for (var i = 0; i < count; i++) start + (right ? i : -i) * _half];
+  }
+
+  /// A wire from a header pin, in straight runs with square bends: out of
+  /// the board's side, down a line beside it, and across to [to] on the
+  /// line [approach] off its own, then into it. A pin on the side away
+  /// from [to] goes up over the board first, so the wire never crosses it.
+  /// Wires from the near side take the lines nearest the board and wires
+  /// over the top the far ones, so no two run on one line.
+  List<Offset> _route(
+    BoardPad from,
+    Offset to,
+    double approach, {
+    required int facing,
+    required int over,
+  }) {
+    final lanes = _lanes(to);
+    final along = to.dy + approach;
+    List<Offset> into(double x) => [Offset(x, along), Offset(to.dx, along), to];
+    if (_isFacing(from, to)) {
+      final x = lanes[facing % lanes.length];
+      return [from.at, Offset(x, from.at.dy), ...into(x)];
+    }
+    final x = lanes[lanes.length - 1 - over % lanes.length];
     final outX = from.side == maps.HeaderSide.left
-        ? boardRect.left - 10 - lane % 4 * 4
-        : boardRect.right + 10 + lane % 4 * 4;
-    final overY = boardRect.top - 8 - lane % 5 * 5;
-    final edgeX = towardsRight
-        ? boardRect.right + 18 + lane % 4 * 4
-        : boardRect.left - 18 - lane % 4 * 4;
+        ? boardRect.left - _half - over * _half
+        : boardRect.right + _half + over * _half;
+    final overY = _ceiling - over * _half;
     return [
       from.at,
       Offset(outX, from.at.dy),
       Offset(outX, overY),
-      ..._curve(Offset(edgeX, overY), to),
+      Offset(x, overY),
+      ...into(x),
     ];
   }
 
-  /// A gentle curve from [a] to [b], as a jumper wire hangs.
-  static List<Offset> _curve(Offset a, Offset b, {double out = 0}) {
-    final d = b - a;
-    final c1 =
-        a +
-        Offset(out == 0 ? d.dx / 3 : out * max(24, d.dx.abs() / 3), d.dy / 6);
-    final c2 = b - Offset(d.dx / 3, d.dy / 6);
-    return [for (var i = 0; i <= 12; i++) _bezier(a, c1, c2, b, i / 12)];
-  }
-
-  static Offset _bezier(Offset a, Offset b, Offset c, Offset d, double t) {
-    final u = 1 - t;
-    return a * (u * u * u) +
-        b * (3 * u * u * t) +
-        c * (3 * u * t * t) +
-        d * (t * t * t);
+  /// [a] to [b] in straight runs: across to a line between the two, down
+  /// it, and across again.
+  List<Offset> _elbow(Offset a, Offset b) {
+    if (a.dx == b.dx || a.dy == b.dy) return [a, b];
+    final mid = (a.dx + b.dx) / 2;
+    // On a line between holes.
+    final x = origin.dx + ((mid - origin.dx) / pitch).floor() * pitch + _half;
+    return [a, Offset(x, a.dy), Offset(x, b.dy), b];
   }
 
   /// The part whose body is under [at], if any.

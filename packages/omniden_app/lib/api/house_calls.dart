@@ -46,6 +46,7 @@ class HouseModes {
     required this.mode,
     required this.modes,
     this.followPresence = false,
+    this.manualLasts,
   });
 
   /// Null when the engine gave no mode (an older engine).
@@ -59,12 +60,17 @@ class HouseModes {
           if (m is Map) HouseMode.fromJson(Map<String, Object?>.from(m)),
       ],
       followPresence: j['followPresence'] == true,
+      manualLasts: j['manualLasts'] as String?,
     );
   }
 
   final String mode;
   final List<HouseMode> modes;
   final bool followPresence;
+
+  /// How long a mode picked by hand lasts, while the mode follows who is
+  /// home ("Until someone leaves or comes home"). Null otherwise.
+  final String? manualLasts;
 
   String get name => nameOf(mode);
 

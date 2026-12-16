@@ -50,9 +50,9 @@ class _MusicSyncPageState extends ConsumerState<MusicSyncPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _stopped?.cancel();
+    unawaited(_stopped?.cancel());
     if (_listening) {
-      _mic?.cancel();
+      unawaited(_mic?.cancel());
       _mic = null;
       unawaited(_client.call(LightCalls.musicStop));
     }
@@ -66,7 +66,7 @@ class _MusicSyncPageState extends ConsumerState<MusicSyncPage>
   }
 
   void _closeMic() {
-    _mic?.cancel();
+    unawaited(_mic?.cancel());
     if (!mounted) return;
     setState(() {
       _mic = null;

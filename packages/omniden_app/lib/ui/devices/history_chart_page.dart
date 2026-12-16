@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -156,7 +158,7 @@ class _HistoryChartPageState extends ConsumerState<HistoryChartPage> {
   @override
   void initState() {
     super.initState();
-    _read();
+    unawaited(_read());
   }
 
   Future<void> _read() async {
@@ -221,7 +223,7 @@ class _HistoryChartPageState extends ConsumerState<HistoryChartPage> {
         onChanged: (r) {
           if (r == _range) return;
           _range = r;
-          _read();
+          unawaited(_read());
         },
       ),
       children: (context) => [

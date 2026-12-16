@@ -265,6 +265,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           hint: 'Find a device',
         ),
     ];
+    // A device removed from its own pane leaves the pane, as a pushed
+    // page pops.
+    final selected = listed != null && listed.every((d) => d.id != _selected)
+        ? null
+        : _selected;
     Widget list(EdgeInsets padding) => _DeviceList(
       header: inlineFilters ? filters : const [],
       devices: [
@@ -276,7 +281,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       rooms: rooms,
       drivers: drivers,
       padding: padding,
-      selected: twoPanes ? _selected : null,
+      selected: twoPanes ? selected : null,
       onOpen: twoPanes ? (id) => setState(() => _selected = id) : null,
     );
     // One search: the field over the list. Search and commands is on
@@ -318,11 +323,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           ? list(padding)
           : OmniTwoPanes(
               list: list(padding.copyWith(left: 0, right: 0)),
-              detailKey: ValueKey('devices-detail-$_selected'),
-              detailName: _selected == null
+              detailKey: ValueKey('devices-detail-$selected'),
+              detailName: selected == null
                   ? null
-                  : DeviceLink(_selected!).location,
-              detail: _selected == null ? null : DeviceRoute(id: _selected!),
+                  : DeviceLink(selected).location,
+              detail: selected == null ? null : DeviceRoute(id: selected),
               placeholder: const OmniEmptyState(
                 icon: OmniIcons.devices,
                 title: 'Choose a device',

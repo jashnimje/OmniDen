@@ -150,18 +150,27 @@ class _LessonCodeSectionState extends ConsumerState<LessonCodeSection> {
         OmniCard(
           key: const ValueKey('lesson-sketch'),
           title: edited ? 'Your edited sketch' : 'The whole sketch',
-          trailing: keyLines.isEmpty
-              ? null
-              : Text(
+          // The note sits under the title, not beside it, so large text
+          // never squeezes the title into a word a line.
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (keyLines.isNotEmpty) ...[
+                Text(
                   'Explained lines marked',
+                  key: const ValueKey('lesson-sketch-note'),
                   style: OmniText.captionOf(context),
                 ),
-          child: SketchCodeView(
-            source: _code,
-            highlight: keyLines,
-            errorLine: problem != null && problem.line > 0
-                ? problem.line
-                : null,
+                const SizedBox(height: OmniGap.inline),
+              ],
+              SketchCodeView(
+                source: _code,
+                highlight: keyLines,
+                errorLine: problem != null && problem.line > 0
+                    ? problem.line
+                    : null,
+              ),
+            ],
           ),
         ),
         if (problem case final p?)

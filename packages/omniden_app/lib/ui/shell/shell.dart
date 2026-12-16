@@ -355,24 +355,34 @@ class _OmniShellState extends ConsumerState<OmniShell> {
     final scaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: maxScale);
     final label = scaler.scale(OmniText.navLabel.fontSize!) * 1.4;
+    final palette = OmniPalette.of(context);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxScale,
-      child: NavigationBar(
-        key: const ValueKey('shell-tabs'),
-        height: math.max(_barHeight, OmniTarget.min + label),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        selectedIndex: tab.index,
-        animationDuration: OmniMotion.of(context, OmniMotion.slow),
-        onDestinationSelected: _select,
-        destinations: [
-          for (final t in ShellTab.values)
-            NavigationDestination(
-              key: ValueKey('tab-${t.name}'),
-              icon: Icon(shellTabs[t]!.icon),
-              selectedIcon: Icon(shellTabs[t]!.icon, fill: 1),
-              label: shellTabs[t]!.label,
-            ),
-        ],
+      // In light the bar is white like the cards, so a hairline sets it off
+      // from the page above it.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: palette.isDark
+              ? null
+              : Border(top: BorderSide(color: palette.line)),
+        ),
+        child: NavigationBar(
+          key: const ValueKey('shell-tabs'),
+          height: math.max(_barHeight, OmniTarget.min + label),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          selectedIndex: tab.index,
+          animationDuration: OmniMotion.of(context, OmniMotion.slow),
+          onDestinationSelected: _select,
+          destinations: [
+            for (final t in ShellTab.values)
+              NavigationDestination(
+                key: ValueKey('tab-${t.name}'),
+                icon: Icon(shellTabs[t]!.icon),
+                selectedIcon: Icon(shellTabs[t]!.icon, fill: 1),
+                label: shellTabs[t]!.label,
+              ),
+          ],
+        ),
       ),
     );
   }

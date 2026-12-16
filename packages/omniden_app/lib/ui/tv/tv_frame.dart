@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -38,7 +40,7 @@ class _TvFrameState extends State<TvFrame> {
 
   @override
   void dispose() {
-    _shown?.evict();
+    unawaited(_shown?.evict());
     super.dispose();
   }
 
@@ -51,7 +53,7 @@ class _TvFrameState extends State<TvFrame> {
     }
     // The old frame stays on screen until the new one has decoded (gapless
     // playback holds its own handle), but no longer sits in the cache.
-    shown?.evict();
+    unawaited(shown?.evict());
     _bytes = widget.bytes;
     _width = width;
     return _shown = ResizeImage(

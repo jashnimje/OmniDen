@@ -128,7 +128,6 @@ Future<RuleStep?> fadeStepForm(
           max: 6500,
           step: 100,
           fill: LightWhite.kelvin,
-          labelOnFill: LightWhite.onWarm,
           format: (v) => '${v.round()} K',
           onChangeEnd: (v) => setState(() => kelvin = v),
         ),

@@ -34,7 +34,7 @@ class _BleScannerPageState extends ConsumerState<BleScannerPage> {
   @override
   void initState() {
     super.initState();
-    _start();
+    unawaited(_start());
   }
 
   Future<void> _start() async {
@@ -88,7 +88,7 @@ class _BleScannerPageState extends ConsumerState<BleScannerPage> {
 
   @override
   void dispose() {
-    _scan?.cancel();
+    unawaited(_scan?.cancel());
     _tick?.cancel();
     _query.dispose();
     super.dispose();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -57,12 +59,12 @@ class OmniRemoteKey extends StatelessWidget {
         : foreground ?? (selected ? palette.onAccentSoft : palette.text);
     final radius = BorderRadius.circular(OmniRadii.button);
     void tap() {
-      HapticFeedback.selectionClick();
+      unawaited(HapticFeedback.selectionClick());
       onTap?.call();
     }
 
     void hold() {
-      HapticFeedback.mediumImpact();
+      unawaited(HapticFeedback.mediumImpact());
       onLongPress?.call();
     }
 
@@ -179,9 +181,9 @@ class OmniDPad extends StatelessWidget {
       final label = ok ? okLabel : k.label;
       void press({bool long = false}) {
         if (long) {
-          HapticFeedback.mediumImpact();
+          unawaited(HapticFeedback.mediumImpact());
         } else {
-          HapticFeedback.selectionClick();
+          unawaited(HapticFeedback.selectionClick());
         }
         onPress(k, long: long);
       }

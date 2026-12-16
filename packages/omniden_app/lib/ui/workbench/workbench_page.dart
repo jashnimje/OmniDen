@@ -103,6 +103,13 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
     super.dispose();
   }
 
+  /// Opens [p] beside the bench. Leaving the tools turns the meter off, so
+  /// no net stays lit with no meter in view.
+  void _setPanel(BenchPanel p) {
+    setState(() => _panel = p);
+    if (p != BenchPanel.tools) _c.sim?.setProbe(null);
+  }
+
   void _announce(String text) => SemanticsService.sendAnnouncement(
     View.of(context),
     text,
@@ -191,16 +198,14 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
       case 'duplicate':
         await _c.duplicateSelection();
       case 'copy':
-        await _c.copySelection();
-        _announce('Copied.');
+        if (await _c.copySelection() && mounted) _announce('Copied.');
       case 'paste':
         await _c.paste();
       case 'props':
         final p = part ?? _c.selectedPart?.id;
         if (p != null && mounted) await showPartProps(context, _c, p);
       case 'delete':
-        await _c.deleteSelection();
-        _announce('Deleted.');
+        if (await _c.deleteSelection() && mounted) _announce('Deleted.');
     }
   }
 
@@ -278,7 +283,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
             _c.cancelWire();
             _announce('Wire cancelled.');
           } else {
-            setState(() => _panel = BenchPanel.none);
+            _setPanel(BenchPanel.none);
           }
         },
         child: Focus(
@@ -463,7 +468,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
           BenchPanel.none => null,
           BenchPanel.parts => PartLibrary(
             onPick: (k) => unawaited(_place(k)),
-            onClose: () => setState(() => _panel = BenchPanel.none),
+            onClose: () => _setPanel(BenchPanel.none),
           ),
           BenchPanel.tools => _tools(context),
         };
@@ -587,8 +592,11 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
       // the bar says how.
       leading = _panel == BenchPanel.parts
           ? Text(
-              'Tap a part to put it on the bench, or hold it and drag it there.',
+              // Short, so at large text it stays out of the parts' way.
+              'Tap a part to place it, or drag it.',
               key: const ValueKey('workbench-add-hint'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: OmniText.captionOf(context),
             )
           : Align(
@@ -598,7 +606,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 label: 'Add a part',
                 icon: Symbols.add_circle_rounded,
                 expand: false,
-                onPressed: () => setState(() => _panel = BenchPanel.parts),
+                onPressed: () => _setPanel(BenchPanel.parts),
               ),
             );
       actions = [
@@ -671,7 +679,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
           split.message,
           key: const ValueKey('workbench-wiring-warning'),
           actionLabel: 'Show',
-          onAction: () => setState(() => _panel = BenchPanel.tools),
+          onAction: () => _setPanel(BenchPanel.tools),
           onClose: () => setState(() => _hidNote = split.message),
         ),
       );
@@ -698,7 +706,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
             ? first.message
             : '${first.message} And $more more ${more == 1 ? 'problem' : 'problems'}.',
         actionLabel: 'Show',
-        onAction: () => setState(() => _panel = BenchPanel.tools),
+        onAction: () => _setPanel(BenchPanel.tools),
         onClose: () => setState(() {
           _hidSim = sim;
           _hidCount = sim.problems.length;
@@ -713,10 +721,8 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
     icon: Symbols.add_circle_rounded,
     label: 'Add a part',
     selected: _panel == BenchPanel.parts,
-    onPressed: () => setState(
-      () => _panel = _panel == BenchPanel.parts
-          ? BenchPanel.none
-          : BenchPanel.parts,
+    onPressed: () => _setPanel(
+      _panel == BenchPanel.parts ? BenchPanel.none : BenchPanel.parts,
     ),
   );
 
@@ -740,10 +746,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         icon: icon,
         label: label,
         selected: _panel == p,
-        onPressed: () => setState(() {
-          _panel = _panel == p ? BenchPanel.none : p;
-          if (_panel != BenchPanel.tools) _c.sim?.setProbe(null);
-        }),
+        onPressed: () => _setPanel(_panel == p ? BenchPanel.none : p),
       );
 
   Widget _tools(BuildContext context) {
@@ -785,7 +788,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
             ),
           ),
           const SizedBox(height: OmniGap.item),
-          OmniSegmented<_Tool>(
+          SimToolPicker<_Tool>(
             segments: const [
               OmniSegment(
                 _Tool.serial,
@@ -882,16 +885,21 @@ class _MeterPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = controller.doc?.parts ?? const <BenchPart>[];
-    return OmniChipRow.wraps(
-      children: [
-        for (final p in parts)
-          OmniFilterChip(
-            key: ValueKey('workbench-meter-${p.id}'),
-            label: partName(p.id, kind: p.kind, label: p.label),
-            selected: sim.probe == PartProbe(p.id),
-            onTap: () => sim.setProbe(PartProbe(p.id)),
-          ),
-      ],
+    // Nothing above this rebuilds for the run, so the chips listen to the
+    // drawing's signal, which a new probe pings, and not to every frame.
+    return ListenableBuilder(
+      listenable: sim.drawing,
+      builder: (context, _) => OmniChipRow.wraps(
+        children: [
+          for (final p in parts)
+            OmniFilterChip(
+              key: ValueKey('workbench-meter-${p.id}'),
+              label: partName(p.id, kind: p.kind, label: p.label),
+              selected: sim.probe == PartProbe(p.id),
+              onTap: () => sim.setProbe(PartProbe(p.id)),
+            ),
+        ],
+      ),
     );
   }
 }

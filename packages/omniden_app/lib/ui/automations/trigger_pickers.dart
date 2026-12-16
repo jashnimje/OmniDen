@@ -30,6 +30,7 @@ Future<RuleTrigger?> pickTrigger(
     Future<RuleTrigger?> Function(BuildContext c)? form, {
     String? subtitle,
     String keywords = '',
+    String? unavailable,
   }) => LibraryChoice(
     key: key,
     title: title,
@@ -37,12 +38,14 @@ Future<RuleTrigger?> pickTrigger(
     icon: icon,
     category: category,
     keywords: keywords,
+    unavailable: unavailable,
     onTap: form == null ? null : _then(form),
   );
   const me = 'Me', onPhone = 'This phone', inThings = 'Things';
   const time = 'Time', messages = 'Messages';
   final picked = await showLibrary<Object>(
     context,
+    examples: triggerExamples,
     title: thingsOnly ? 'Wait until…' : 'When…',
     hint: 'Search devices, places, tags',
     // Time first: the most common WHEN.
@@ -55,38 +58,42 @@ Future<RuleTrigger?> pickTrigger(
       if (!thingsOnly) messages,
     ],
     choices: [
-      if (words.people.isNotEmpty)
-        choice(
-          me,
-          'pick-home',
-          words.me != null
-              ? 'I get home or leave'
-              : 'Someone gets home or leaves',
-          OmniIcons.home,
-          (c) => presenceTriggerForm(c, words),
-          subtitle: 'Wi-Fi, Bluetooth or a hub that sees my phone',
-        ),
-      if (words.people.isNotEmpty)
-        choice(
-          me,
-          'pick-people',
-          'The first person gets home or the last leaves',
-          OmniIcons.home,
-          peopleTriggerForm,
-          subtitle: 'everyone in the home, each by their own phone',
-          keywords: 'everyone family household away',
-        ),
-      if (features.nfc)
-        choice(
-          me,
-          'pick-tag',
-          'An NFC tag is scanned',
-          OmniIcons.tag,
-          words.tags.isEmpty ? null : (c) => tagTriggerForm(c, words),
-          subtitle: words.tags.isEmpty
-              ? 'No tags yet. Add one with Add, then come back'
-              : andList([for (final t in words.tags) t.name]),
-        ),
+      // Every kind is listed. One this home cannot use yet says why when
+      // tapped (Decision 10).
+      choice(
+        me,
+        'pick-home',
+        words.me != null
+            ? 'I get home or leave'
+            : 'Someone gets home or leaves',
+        OmniIcons.home,
+        (c) => presenceTriggerForm(c, words),
+        subtitle: 'Wi-Fi, Bluetooth or a hub that sees my phone',
+        unavailable: words.people.isEmpty ? noPeopleYet : null,
+      ),
+      choice(
+        me,
+        'pick-people',
+        'The first person gets home or the last leaves',
+        OmniIcons.home,
+        peopleTriggerForm,
+        subtitle: 'everyone in the home, each by their own phone',
+        keywords: 'everyone family household away',
+        unavailable: words.people.isEmpty ? noPeopleYet : null,
+      ),
+      choice(
+        me,
+        'pick-tag',
+        'An NFC tag is scanned',
+        OmniIcons.tag,
+        words.tags.isEmpty ? null : (c) => tagTriggerForm(c, words),
+        subtitle: words.tags.isEmpty
+            ? 'No tags yet. Add one with Add, then come back'
+            : andList([for (final t in words.tags) t.name]),
+        unavailable: features.nfc
+            ? null
+            : 'This phone has no NFC reader, so it cannot scan tags.',
+      ),
       if (onThisPhone) ...[
         choice(
           onPhone,
@@ -156,6 +163,16 @@ Future<RuleTrigger?> pickTrigger(
         subtitle: 'a named timer, like Pasta',
         keywords: 'timer countdown',
       ),
+      if (!things.any((t) => !t.isPhone))
+        choice(
+          inThings,
+          'pick-device-changes',
+          'A device changes',
+          OmniIcons.devices,
+          null,
+          subtitle: 'turns on or off, opens, or passes a reading',
+          unavailable: noDevicesYet,
+        ),
       for (final t in things)
         choice(
           t.isPhone ? onPhone : inThings,
@@ -300,7 +317,9 @@ Future<OnTrigger?> phoneAppTriggerForm(
             chevron: true,
             onTap: () async {
               final picked = await pickPhoneApp(context, apps);
-              if (picked != null) setState(() => app.text = picked);
+              if (picked != null && context.mounted) {
+                setState(() => app.text = picked);
+              }
             },
           );
         },
@@ -308,7 +327,7 @@ Future<OnTrigger?> phoneAppTriggerForm(
       LabelledField(
         key: const ValueKey('phone-app'),
         label: 'Or type its package name (empty for any app)',
-        hint: 'com.netflix.mediaclient',
+        hint: 'com.example.app',
         controller: app,
         onChanged: (_) => setState(() {}),
       ),
@@ -816,6 +835,7 @@ Future<SunTrigger?> sunTriggerForm(
           icon: OmniIcons.place,
           onPressed: () async {
             final here = await const Permissions().lastLocation();
+            if (!context.mounted) return;
             if (here == null) {
               setState(
                 () => locating =
@@ -828,12 +848,13 @@ Future<SunTrigger?> sunTriggerForm(
               'latitude': here.latitude,
               'longitude': here.longitude,
             });
+            if (!context.mounted) return;
             if (r['ok'] != true) {
               setState(() => locating = errorMessage(r));
               return;
             }
             final now = await _sunToday(engine, hour12: hour12);
-            setState(() => today = now);
+            if (context.mounted) setState(() => today = now);
           },
         ),
         OmniButton.ghost(
@@ -844,7 +865,7 @@ Future<SunTrigger?> sunTriggerForm(
               MaterialPageRoute<void>(builder: (_) => const HomeLocationPage()),
             );
             final now = await _sunToday(engine, hour12: hour12);
-            setState(() => today = now);
+            if (context.mounted) setState(() => today = now);
           },
         ),
         const SizedBox(height: OmniSpace.md),

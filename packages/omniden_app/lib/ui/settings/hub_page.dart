@@ -302,14 +302,16 @@ class _HubStatus extends ConsumerWidget {
       '${t.year}-${_two(t.month)}-${_two(t.day)} '
       '${_two(t.hour)}:${_two(t.minute)}';
 
-  static String? _clientLine(Json c) {
+  static String _clientLine(Json c) {
     final parts = [
       if (c['person'] case final String person) person,
       if (c['connectedAt'] ?? c['since'] case final String since)
         if (DateTime.tryParse(since) case final at?)
           'since ${_time(at.toLocal())}',
     ];
-    return parts.isEmpty ? null : parts.join(' · ');
+    // What a phone on the hub may do, in plain words: the same as this one.
+    const role = 'Can do everything in the app, as this phone can';
+    return parts.isEmpty ? role : '${parts.join(' · ')}. $role';
   }
 
   Future<void> _switchBack(

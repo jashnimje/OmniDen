@@ -99,12 +99,21 @@ class OmniCard extends StatelessWidget {
   }
 }
 
+/// What a hero says about its thing: [accent] that it is on (or set up,
+/// or home), [plain] that it is off or idle, [problem] that something is
+/// wrong.
 enum HeroTone { accent, plain, problem }
 
-/// The state card at the top of a device, sensor, tag or place page: a
-/// [title] in 28 ("On · 60%") and a [subtitle] line, an optional [trailing] (the power
-/// button) and [child] below (a chart). [centered] stacks a big [icon] over
-/// centred text (a tag, a pairing step).
+/// The state card at the top of a device, sensor, tag or place page: the
+/// state in 32 ("On · 90%"), the loudest text on the page, a [subtitle]
+/// line, an optional [trailing] (the power button) on the right, and
+/// [child] below (a chart). [centered] stacks a big [icon] over centred
+/// text (a tag, a pairing step).
+///
+/// One flat fill. On ([HeroTone.accent]) it is the lit container in the
+/// thing's own colour ([tint], a light's, or the accent), the same as its
+/// tile on Home, with the subtitle in the body text colour. Off, idle or
+/// with a problem it is the card.
 class OmniHeroCard extends StatelessWidget {
   const OmniHeroCard({
     super.key,
@@ -116,19 +125,13 @@ class OmniHeroCard extends StatelessWidget {
     this.icon,
     this.centered = false,
     this.tone = HeroTone.accent,
+    this.tint,
     this.margin,
-    this.trailingBelow = false,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
-
-  /// [trailing] (a power button) at the hero's lower edge, beside the
-  /// subtitle, rather than beside the title, so on a tall phone it sits in
-  /// the middle band with the slider under it (docs/design/ui-system-design.md,
-  /// Where actions sit on a tall phone).
-  final bool trailingBelow;
   final Widget? child;
 
   /// A second caption under [child] ("Last 24 h · low 21.0 · high 29.5").
@@ -137,17 +140,34 @@ class OmniHeroCard extends StatelessWidget {
   final bool centered;
   final HeroTone tone;
 
+  /// The thing's own colour while on (a light's colour). Null uses the
+  /// accent.
+  final Color? tint;
+
   /// Space around the hero. Null leaves it to the layout when a template
   /// or an [OmniSection] places the hero, and 12 below it otherwise, until
   /// the screen that places it by hand moves onto one.
   final EdgeInsetsGeometry? margin;
 
+  /// Inside a hero with a power button: 20 at the sides and 28 above and
+  /// below the 72 dp button.
+  static const _powerInset = EdgeInsets.symmetric(
+    horizontal: OmniSpace.lg + OmniSpace.xs,
+    vertical: OmniSpace.xl + OmniSpace.xs,
+  );
+
+  /// Inside every other hero.
+  static const _inset = EdgeInsets.symmetric(
+    horizontal: OmniSpace.lg + OmniSpace.xs,
+    vertical: OmniSpace.lg + OmniSpace.xs,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final accent = tone == HeroTone.accent;
     final palette = OmniPalette.of(context);
+    final fill = tone == HeroTone.accent ? palette.lit(tint) : palette.card;
     final captionColor = switch (tone) {
-      HeroTone.accent => palette.onAccentSoft,
+      HeroTone.accent => palette.text,
       HeroTone.plain => palette.muted,
       HeroTone.problem => palette.bad,
     };
@@ -169,7 +189,7 @@ class OmniHeroCard extends StatelessWidget {
           textAlign: centered ? TextAlign.center : null,
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: OmniGap.text),
+          const SizedBox(height: OmniGap.inline),
           Text(
             subtitle!,
             style: caption,
@@ -178,27 +198,14 @@ class OmniHeroCard extends StatelessWidget {
         ],
       ],
     );
-    return Container(
+    return AnimatedContainer(
+      duration: OmniMotion.of(context),
       width: double.infinity,
       margin: omniMarginOf(context, this, margin),
-      padding: OmniInset.card,
+      padding: trailing == null ? _inset : _powerInset,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(OmniRadii.hero),
-        color: accent ? null : palette.card,
-        gradient: accent
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [palette.heroTop, palette.heroBottom],
-              )
-            : null,
-        border: Border.all(
-          color: switch (tone) {
-            HeroTone.accent => palette.accentLine,
-            HeroTone.plain => OmniDepth.edgeOn(palette.card),
-            HeroTone.problem => palette.badLine,
-          },
-        ),
+        color: fill,
       ),
       child: Column(
         crossAxisAlignment: align,
@@ -206,22 +213,7 @@ class OmniHeroCard extends StatelessWidget {
         children: [
           if (trailing == null)
             text
-          else if (trailingBelow) ...[
-            Text(title, style: OmniText.reading.copyWith(color: palette.text)),
-            const SizedBox(height: OmniGap.inline),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: subtitle == null
-                      ? const SizedBox.shrink()
-                      : Text(subtitle!, style: caption),
-                ),
-                const SizedBox(width: OmniGap.item),
-                trailing!,
-              ],
-            ),
-          ] else
+          else
             Row(
               children: [
                 Expanded(child: text),

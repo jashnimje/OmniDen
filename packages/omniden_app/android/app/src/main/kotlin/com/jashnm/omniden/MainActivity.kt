@@ -120,6 +120,11 @@ class MainActivity : FlutterActivity() {
                 "usageAccess" -> openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), result)
                 "locationSwitch" -> openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), result)
                 "exactAlarms" -> openSettings(exactAlarmsIntent(), result)
+                "notificationSettings" -> openSettings(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                    result,
+                )
                 "notificationAccess" -> openSettings(notificationAccessIntent(), result)
                 "pickTiles" -> openSettings(Intent(this, TilePickerActivity::class.java), result)
                 "pickShortcuts" -> openSettings(Intent(this, ShortcutsPickerActivity::class.java), result)
@@ -147,6 +152,8 @@ class MainActivity : FlutterActivity() {
                         // back and time triggers keep the CPU awake.
                         "exactAlarms" to ServiceStarter.exactAlarmsAllowed(this),
                         "serviceRunning" to ServiceStarter.isRunning(this),
+                        // Off, no alert or announcement reaches the person.
+                        "notifications" to NotificationManagerCompat.from(this).areNotificationsEnabled(),
                     ),
                 )
                 "appSettings" -> {

@@ -13,6 +13,7 @@ export 'confirm.dart';
 export 'disclosure.dart';
 export 'fields.dart';
 export 'headers.dart';
+export 'hold_while_hidden.dart';
 export 'icons.dart';
 export 'layout.dart';
 export 'list_row.dart';

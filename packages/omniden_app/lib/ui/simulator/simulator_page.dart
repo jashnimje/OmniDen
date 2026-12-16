@@ -45,7 +45,10 @@ class _SimulatorPageState extends State<SimulatorPage> {
 
   @override
   void dispose() {
-    _c.setProbe(null);
+    // The block under this page still listens to the controller, and the
+    // tree is locked while this page goes, so the probe clears after.
+    final c = _c;
+    scheduleMicrotask(() => c.setProbe(null));
     super.dispose();
   }
 
@@ -237,7 +240,7 @@ class _SimulatorPageState extends State<SimulatorPage> {
 
   /// The serial monitor, plotter, logic view and meter, one at a time.
   List<Widget> _tools(BuildContext context) => [
-    OmniSegmented<SimTool>(
+    SimToolPicker<SimTool>(
       segments: const [
         OmniSegment(SimTool.serial, 'Serial', key: ValueKey('sim-tool-serial')),
         OmniSegment(
@@ -297,6 +300,9 @@ class _SimSerialPanelState extends State<SimSerialPanel> {
     widget.controller.writeSerial('$text\n');
     widget.controller.terminal.sent('$text\n'.codeUnits, DateTime.now());
     _input.clear();
+    // The lines follow the drawing, which moves only when the program
+    // answers, so the sent line shows now.
+    setState(() {});
   }
 
   @override

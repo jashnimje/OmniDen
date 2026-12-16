@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ui/automations/automations_state.dart';
 import '../ui/home/home_data.dart';
+import '../ui/home/home_extras.dart' show draftsProvider;
 import '../ui/settings/places_page.dart' show zonesProvider;
 import 'providers.dart';
 
@@ -13,7 +14,8 @@ Future<void> reloadHome(WidgetRef ref) async {
   ref
     ..invalidate(roomsProvider)
     ..invalidate(scenesProvider)
-    ..invalidate(zonesProvider);
+    ..invalidate(zonesProvider)
+    ..invalidate(draftsProvider);
   await Future.wait([
     ref.read(devicesProvider.notifier).refresh(),
     ref.read(automationsProvider.notifier).refresh(),

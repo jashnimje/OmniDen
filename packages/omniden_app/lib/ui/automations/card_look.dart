@@ -17,31 +17,3 @@ Color automationCardColor(String? hex) => switch (hex?.toUpperCase()) {
   '#94A3B8' => OmniCardColors.slate,
   _ => OmniCardColors.teal,
 };
-
-/// An automation's icon on its card colour: a white icon in a round,
-/// lighter well.
-class CardIcon extends StatelessWidget {
-  const CardIcon({super.key, required this.icon, this.size = 40});
-
-  final IconData icon;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: OmniCardColors.onCard.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(OmniRadii.iconBox),
-      ),
-      child: Icon(
-        icon,
-        size: size * 0.6,
-        fill: 1,
-        color: OmniCardColors.onCard,
-      ),
-    ),
-  );
-}

@@ -137,9 +137,9 @@ class _HomeState extends ConsumerState<Home> {
 
   @override
   void dispose() {
-    _found?.cancel();
-    _unknownTags?.cancel();
-    _announced?.cancel();
+    unawaited(_found?.cancel());
+    unawaited(_unknownTags?.cancel());
+    unawaited(_announced?.cancel());
     _lifecycle.dispose();
     unawaited(_nfc.close());
     super.dispose();

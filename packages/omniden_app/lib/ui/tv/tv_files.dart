@@ -636,9 +636,9 @@ class _TvFilesTabState extends ConsumerState<TvFilesTab> {
               if (_selected.isNotEmpty) {
                 _toggle(e);
               } else if (opensAsFolder) {
-                _open(joinPath(_path, e.name));
+                unawaited(_open(joinPath(_path, e.name)));
               } else {
-                _fileSheet(e);
+                unawaited(_fileSheet(e));
               }
             },
       onLongPress: _busy ? null : () => _toggle(e),

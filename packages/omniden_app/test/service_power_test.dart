@@ -271,7 +271,7 @@ void main() {
     late List<(String, int, String, String?)> posted;
     late AutomationNotifier notifier;
 
-    setUp(() {
+    setUp(() async {
       engine = ServiceFakeEngine();
       posted = [];
       notifier = AutomationNotifier(
@@ -284,7 +284,8 @@ void main() {
           link,
         }) async => posted.add((channel, id, title, body)),
         now: () => DateTime(2026, 11, 13, 9),
-      )..start();
+      );
+      await notifier.start();
     });
 
     tearDown(() => notifier.stop());
@@ -334,7 +335,8 @@ void main() {
           link,
         }) async {},
         postAsk: (a) async => asked.add(a),
-      )..start();
+      );
+      unawaited(n.start());
       engine.eventsOut.add({
         'event': 'ask.request',
         'askId': 'a1',

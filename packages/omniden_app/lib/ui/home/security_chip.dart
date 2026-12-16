@@ -98,6 +98,7 @@ class _SecurityChipState extends ConsumerState<SecurityChip> {
           icon: OmniIcons.permissions,
           dot: words.dot,
           selected: !s.disarmed && words.dot == null,
+          status: true,
           onTap: _busy ? null : () => _toggle(s),
         ),
       ),

@@ -46,7 +46,7 @@ void main() {
   setUp(() => engine = automationsEngine());
 
   group('Automations list', () {
-    testWidgets('cards sit two to a row, the switch is All, Rules and '
+    testWidgets('rows stack in one group, the switch is All, Rules and '
         'Scenes, and Ideas and Recently removed start collapsed at the end', (
       tester,
     ) async {
@@ -57,17 +57,16 @@ void main() {
       final b = tester.getRect(
         find.byKey(const ValueKey('automation-bulb_away')),
       );
-      expect(a.top, b.top, reason: 'side by side');
-      expect(b.left, greaterThan(a.right));
+      // Rows, one under the other, the whole width of their group.
+      expect(b.top, greaterThanOrEqualTo(a.bottom));
+      expect(b.left, a.left);
+      expect(b.width, a.width);
       expect(find.byKey(const ValueKey('automation-filters')), findsOneWidget);
-      // Collapsed: the header and its summary show, the content does not.
+      // Rows that open pages: the title and its summary show, the page's
+      // content does not.
       expect(find.text('Ideas for you'), findsOneWidget);
       expect(find.text('Recently removed'), findsOneWidget);
       expect(find.byKey(const ValueKey('ideas-templates')), findsNothing);
-      expect(
-        find.byKey(const ValueKey('automations-removed-open')),
-        findsNothing,
-      );
       expect(find.byKey(const ValueKey('type-it')), findsNothing);
       // They come after every card.
       expect(
@@ -81,8 +80,9 @@ void main() {
 
       await tapKey(tester, 'automations-ideas');
       expect(find.byKey(const ValueKey('ideas-templates')), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tapKey(tester, 'automations-removed');
-      await tapKey(tester, 'automations-removed-open');
       expect(find.byType(RemovedPage), findsOneWidget);
     });
 

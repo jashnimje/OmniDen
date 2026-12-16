@@ -102,10 +102,15 @@ class _ExerciseCardState extends ConsumerState<ExerciseCard> {
   /// lesson's sketch again.
   Future<void> _keep(String code) async {
     final mine = code == _l.sketch ? null : code;
+    // The running simulator runs the old code, so it stops until Run
+    // starts the new code.
+    final old = _run;
     setState(() {
       _code = mine;
       _result = null;
+      _run = null;
     });
+    old?.dispose();
     await callEngine(
       ref,
       LearnCalls.sketch,

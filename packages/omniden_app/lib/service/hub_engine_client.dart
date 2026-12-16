@@ -6,6 +6,7 @@ import 'package:omniden_engine/omniden_engine.dart';
 import '../api/engine_client.dart';
 import '../api/engine_client_hub.dart';
 import 'hub_connection.dart';
+import 'hub_flash.dart';
 import 'hub_settings.dart';
 
 /// The engine client of a phone in hub mode: every command goes to the Mac
@@ -105,6 +106,11 @@ class HubEngineClient implements EngineClient {
       case HubLink.reconnect:
         if (!_view.connected) unawaited(_open(now: true));
         return {'ok': true};
+      case 'board.flash':
+        // The firmware file is on this device, so its bytes go instead.
+        final flash = await flashForHub(args);
+        if (flash.error case final error?) return error;
+        return call(flash.command, flash.args!);
     }
     if (_presenceKey(command, args) case final key?) {
       _presence[key] = (command, args);

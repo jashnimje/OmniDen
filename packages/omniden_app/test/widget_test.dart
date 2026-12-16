@@ -90,7 +90,8 @@ void main() {
       },
     });
     await tester.pumpAndSettle();
-    expect(find.text('70%'), findsOneWidget);
+    // The tile says its state in a short phrase.
+    expect(find.text('On · 70%'), findsOneWidget);
     await openDevicePage(tester, 'desk_lamp');
     expect(find.text('On · 70%'), findsOneWidget);
   });

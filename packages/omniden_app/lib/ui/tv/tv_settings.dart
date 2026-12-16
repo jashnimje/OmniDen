@@ -361,7 +361,9 @@ class _SettingCardState extends State<SettingCard> {
                         // A tap can report its end twice; only a new value
                         // is written.
                         if (v == current) return;
-                        _put(s.type == 'int' ? v.round() : _round(v));
+                        unawaited(
+                          _put(s.type == 'int' ? v.round() : _round(v)),
+                        );
                       },
               ),
               ?_description,
@@ -390,7 +392,7 @@ class _SettingCardState extends State<SettingCard> {
             onChanged: _busy
                 ? null
                 : (v) {
-                    if (v != null && v != value) _put(v);
+                    if (v != null && v != value) unawaited(_put(v));
                   },
           ),
           child: _description,
@@ -434,9 +436,11 @@ class _SettingCardState extends State<SettingCard> {
                                   showMessage('${s.label} must be a number');
                                   return;
                                 }
-                                _put(s.type == 'int' ? n.round() : n);
+                                unawaited(
+                                  _put(s.type == 'int' ? n.round() : n),
+                                );
                               } else {
-                                _put(text);
+                                unawaited(_put(text));
                               }
                             },
                     ),

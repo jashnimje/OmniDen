@@ -425,7 +425,6 @@ class _PartAutomationState extends ConsumerState<PartAutomationPage> {
           step: 100,
           format: (v) => '${v.round()} K',
           fill: LightWhite.kelvin,
-          labelOnFill: LightWhite.onWarm,
           onChanged: (v) => setState(() => _warmth = v),
           onChangeEnd: (v) => setState(() => _warmth = v),
         ),

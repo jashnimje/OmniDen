@@ -364,6 +364,10 @@ String measureSpeed(
     clock.stop();
     final factor = core.sim.timeNs / (clock.elapsedMicroseconds * nsPerUs);
     unawaited(core.dispose());
+    // A sketch that stopped at once never ran, so there is no speed.
+    if (!factor.isFinite || core.sim.timeNs == 0) {
+      return 'The code stopped before it ran, so there is no speed to give.';
+    }
     return '${factor.toStringAsFixed(1)} x real time on the interpreter';
   }
   final sim = Simulation.load(source.circuit, hex: source.hex);

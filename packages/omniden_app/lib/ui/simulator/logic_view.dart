@@ -40,7 +40,9 @@ class _LogicViewState extends State<LogicView> {
         ..add(gpio)
         ..sort();
     }
-    _c.watchPins(now);
+    // The chips read the watched pins at build, and nothing above this
+    // view rebuilds for the controller.
+    setState(() => _c.watchPins(now));
   }
 
   @override

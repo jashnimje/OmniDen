@@ -13,6 +13,7 @@ import '../../state/providers.dart';
 import '../../state/removal.dart';
 import '../design/automation_look.dart';
 import '../design/design.dart';
+import '../home/home_extras.dart' show draftsProvider, homeViewProvider;
 import 'automation_insights.dart';
 import 'automations_state.dart';
 import 'card_look.dart';
@@ -28,12 +29,16 @@ import 'test_run.dart';
 
 /// Opens the rule editor: a new rule, one started from [spec] (a filled
 /// template), or the stored rule [id].
-Future<void> openRuleEditor(BuildContext context, {String? id, Json? spec}) =>
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => RuleEditorPage(id: id, initial: spec),
-      ),
-    );
+Future<void> openRuleEditor(
+  BuildContext context, {
+  String? id,
+  Json? spec,
+  String? draftId,
+}) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    builder: (_) => RuleEditorPage(id: id, initial: spec, draftId: draftId),
+  ),
+);
 
 /// The spec a duplicate starts from: the same rule named "Evening copy",
 /// without the original's id, so saving it makes a new rule from its own
@@ -59,6 +64,7 @@ class RuleEditorPage extends ConsumerStatefulWidget {
     this.name,
     this.startOff = false,
     this.untrusted = false,
+    this.draftId,
   });
 
   /// The rule to reopen, or null for a new one.
@@ -77,11 +83,15 @@ class RuleEditorPage extends ConsumerStatefulWidget {
   /// that runs commands waits for approval.
   final bool untrusted;
 
+  /// The draft this editor opened, removed once it is saved for real, and
+  /// saved over when it is kept as a draft again.
+  final String? draftId;
+
   @override
   ConsumerState<RuleEditorPage> createState() => _RuleEditorPageState();
 }
 
-enum _Menu { rename, duplicate, share, template, history, remove }
+enum _Menu { rename, duplicate, share, template, history, remove, deleteDraft }
 
 class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
   RuleDraft? _draft;
@@ -93,19 +103,26 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
   /// saving it here keeps it waiting instead of approving it on the way.
   var _approved = true;
 
+  /// A draft whose saved rule was removed since: it edits and saves as a
+  /// new rule.
+  var _orphaned = false;
+
+  /// The saved rule this page edits, or null for a new one.
+  String? get _id => _orphaned ? null : widget.id;
+
   @override
   void initState() {
     super.initState();
-    if (widget.id == null) {
+    if (_id == null) {
       _draft = RuleDraft(
         RuleSpec.fromJson(widget.initial ?? const {}),
         words: RuleWords(const []),
       );
       // A prefilled rule (from a device, a tag, an idea) starts clean: back
       // asks to discard it only once the user has changed something.
-      _loadLabels();
+      unawaited(_loadLabels());
     } else {
-      _load();
+      unawaited(_load());
     }
   }
 
@@ -121,7 +138,33 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
 
   Future<void> _load() async {
     setState(() => _loadFailure = null);
-    final reply = await ref.read(engineApiProvider).automation(widget.id!);
+    // A draft's saved rule may be gone: asked quietly, so the engine's
+    // "no automation" does not show as an error first.
+    final gone =
+        widget.draftId != null &&
+        widget.initial != null &&
+        ((await ref.read(engineClientProvider).call(EngineCalls.automationGet, {
+                  'id': _id,
+                }))['error']
+                as Map?)?['type'] ==
+            'not_found';
+    if (!mounted) return;
+    if (gone) {
+      setState(() {
+        _orphaned = true;
+        _draft = RuleDraft(
+          RuleSpec.fromJson(widget.initial!),
+          words: RuleWords(const []),
+        );
+      });
+      showMessage(
+        'The automation this draft changed was removed, so it saves as a '
+        'new one',
+      );
+      unawaited(_loadLabels());
+      return;
+    }
+    final reply = await ref.read(engineApiProvider).automation(_id!);
     if (!mounted) return;
     final automation = reply.value;
     if (automation == null) {
@@ -133,17 +176,21 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       setState(() => _notARule = form);
       return;
     }
+    // A draft of a saved rule reopens with the draft's edits, not the
+    // saved rule, so saving it keeps what was left as a draft.
+    final kept = widget.draftId != null ? widget.initial : null;
     setState(() {
       _approved = automation['approved'] != false;
       _draft = RuleDraft(
         RuleSpec.fromJson(
-          Map<String, Object?>.from(automation['spec'] as Map? ?? const {}),
+          kept ??
+              Map<String, Object?>.from(automation['spec'] as Map? ?? const {}),
         ),
         words: RuleWords(const []),
-        id: widget.id,
+        id: _id,
       );
     });
-    _loadLabels();
+    unawaited(_loadLabels());
   }
 
   /// Asks the engine for the labels of the tokens the rule's fields use,
@@ -193,9 +240,16 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
   Future<void> _test() async {
     final draft = _draft!;
     setState(() => _busy = true);
-    final reply = await ref
-        .read(engineApiProvider)
-        .dryRun(rule: draft.spec.toJson(), id: widget.id);
+    // A rule with no When yet is tried as if it were run by hand.
+    final rule = draft.spec.toJson();
+    final when = rule['when'];
+    if (when is! List || when.isEmpty) {
+      rule['when'] = ['manual'];
+    }
+    // The engine checks a rule's name, and one not named yet is still
+    // worth a try before it is saved.
+    if ('${rule['name'] ?? ''}'.trim().isEmpty) rule['name'] = 'New automation';
+    final reply = await ref.read(engineApiProvider).dryRun(rule: rule, id: _id);
     if (!mounted) return;
     setState(() => _busy = false);
     if (reply.failure case final f?) {
@@ -206,9 +260,9 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       MaterialPageRoute(
         builder: (_) => TestRunPage(
           name: _name.isEmpty ? 'New automation' : _name,
-          id: widget.id,
+          id: _id,
           dryRun: reply.value!.firstOrNull,
-          rule: draft.spec.toJson(),
+          rule: rule,
           unsaved: _draft?.dirty ?? false,
           kind: TestRunKind.test,
         ),
@@ -222,15 +276,15 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       await _rename();
       if (_name.isEmpty || !mounted) return;
     }
-    final replace = widget.id != null ? true : await _replaceOk(_name);
+    final replace = _id != null ? true : await _replaceOk(_name);
     if (replace == null || !mounted) return;
     setState(() => _busy = true);
     final reply = await ref
         .read(engineApiProvider)
         .saveRule(
           draft.spec.toJson(),
-          id: widget.id,
-          trusted: !widget.untrusted && (widget.id == null || _approved),
+          id: _id,
+          trusted: !widget.untrusted && (_id == null || _approved),
           replace: replace,
         );
     if (!mounted) return;
@@ -240,20 +294,30 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       return;
     }
     draft.dirty = false;
+    if (widget.draftId case final id?) {
+      await ref.read(homeViewProvider).removeDraft(id);
+      ref.invalidate(draftsProvider);
+    }
     await ref.read(automationsProvider.notifier).refresh();
     if (!mounted) return;
     final saved = reply.value!;
+    // Saved, but kept off until what it needs is set up (gap 24).
+    if (saved['needs'] case [final Map need, ...]) {
+      showMessage('Saved $_name. It stays off: ${need['words']}');
+      Navigator.of(context).pop();
+      return;
+    }
     final navigator = Navigator.of(context);
     if (saved['approved'] == false) {
       showMessage('Saved $_name. It runs once you approve it');
       await navigator.pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => ReviewPage(id: '${saved['id'] ?? widget.id}'),
+          builder: (_) => ReviewPage(id: '${saved['id'] ?? _id}'),
         ),
       );
       return;
     }
-    if (widget.startOff && widget.id == null && saved['id'] is String) {
+    if (widget.startOff && _id == null && saved['id'] is String) {
       await ref
           .read(engineApiProvider)
           .enableAutomation(saved['id'] as String, false);
@@ -263,6 +327,60 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       showMessage('Saved $_name');
     }
     navigator.pop();
+  }
+
+  /// Keeps what is here as a draft that never runs (Decision 12).
+  Future<bool> _saveDraft() async {
+    final reply = await ref
+        .read(homeViewProvider)
+        .saveDraft(
+          {..._draft!.spec.toJson(), 'name': ?(_name.isEmpty ? null : _name)},
+          id: widget.draftId ?? _draftOfThisRule(),
+          editing: _id,
+        );
+    if (reply['ok'] != true) {
+      showMessage(errorMessage(reply));
+      return false;
+    }
+    ref.invalidate(draftsProvider);
+    showMessage('Kept as a draft. It does not run');
+    return true;
+  }
+
+  /// The draft already kept of the saved rule this page edits, so a second
+  /// Save as draft replaces it rather than keeping two.
+  String? _draftOfThisRule() {
+    final id = _id;
+    if (id == null) return null;
+    final drafts = ref.read(draftsProvider).value ?? const <Json>[];
+    final kept = drafts.where((d) => d['editing'] == id).firstOrNull;
+    return kept == null ? null : '${kept['id']}';
+  }
+
+  /// Deletes the draft this page opened, with Undo, and leaves.
+  Future<void> _deleteDraft() async {
+    final id = widget.draftId!;
+    final calls = ref.read(homeViewProvider);
+    final spec = widget.initial ?? _draft!.spec.toJson();
+    final editing = widget.id;
+    final reply = await calls.removeDraft(id);
+    if (!mounted) return;
+    if (reply['ok'] != true) {
+      showMessage(errorMessage(reply));
+      return;
+    }
+    ref.invalidate(draftsProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    _draft!.dirty = false;
+    Navigator.of(context).pop();
+    showMessage(
+      'Deleted the draft',
+      action: 'Undo',
+      onAction: () async {
+        await calls.saveDraft(spec, id: id, editing: editing);
+        container.invalidate(draftsProvider);
+      },
+    );
   }
 
   /// A new rule takes the id its name gives, so a name another automation
@@ -303,7 +421,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
   /// puts it back as it was, on or off, with its versions.
   Future<void> _remove() async {
     final automations = ref.read(automationsProvider.notifier);
-    final id = widget.id!;
+    final id = _id!;
     final removed = await removeWithUndo(
       ref,
       command: EngineCalls.automationRemove,
@@ -409,18 +527,20 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
             ? navigator.push<void>(copy)
             : navigator.pushReplacement<void, void>(copy));
       case _Menu.share:
-        await shareAutomation(context, ref, widget.id!, _name);
+        await shareAutomation(context, ref, _id!, _name);
       case _Menu.template:
-        await saveAsTemplate(context, ref, widget.id!, _name);
+        await saveAsTemplate(context, ref, _id!, _name);
       case _Menu.history:
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) =>
-                TestRunPage(name: _name, id: widget.id, kind: TestRunKind.runs),
+                TestRunPage(name: _name, id: _id, kind: TestRunKind.runs),
           ),
         );
       case _Menu.remove:
         await _remove();
+      case _Menu.deleteDraft:
+        await _deleteDraft();
     }
   }
 
@@ -440,7 +560,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
         )
         ..automations = [
           for (final a in automations)
-            if (a.id != widget.id) a,
+            if (a.id != _id) a,
         ]
         ..wordsFrom = ref.read(engineClientProvider);
       unawaited(draft.fetchWords());
@@ -471,16 +591,19 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
         final missing = _missing(spec);
         final loose = draft.looseIssues;
         final ready = !_busy && missing == null;
+        // Test run as soon as Then has a step, before the rule has a When.
+        final testable = !_busy && spec.then.isNotEmpty;
         return EditorPage(
           title: _name.isEmpty ? 'New automation' : _name,
           dirty: draft.dirty,
-          discardWhat: widget.id == null
+          discardWhat: _id == null
               ? 'this new automation'
               : _name.isEmpty
               ? 'this automation'
               : _name,
-          discardNew: widget.id == null,
+          discardNew: _id == null,
           onDiscard: () => draft.dirty = false,
+          onSaveDraft: _saveDraft,
           actions: [
             PopupMenuButton<_Menu>(
               key: const ValueKey('rule-menu'),
@@ -489,7 +612,13 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
               onSelected: _onMenu,
               itemBuilder: (_) => [
                 const PopupMenuItem(value: _Menu.rename, child: Text('Rename')),
-                if (widget.id != null) ...[
+                if (widget.draftId != null)
+                  const PopupMenuItem(
+                    key: ValueKey('rule-delete-draft'),
+                    value: _Menu.deleteDraft,
+                    child: Text('Delete this draft'),
+                  ),
+                if (_id != null) ...[
                   const PopupMenuItem(
                     key: ValueKey('rule-duplicate'),
                     value: _Menu.duplicate,
@@ -550,7 +679,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
                 key: const ValueKey('rule-needs-approval'),
                 actionLabel: 'Review',
                 onAction: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(builder: (_) => ReviewPage(id: widget.id!)),
+                  MaterialPageRoute(builder: (_) => ReviewPage(id: _id!)),
                 ),
               ),
             if (draft.failure != null)
@@ -566,14 +695,14 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
           ],
           secondaryLabel: 'Test run',
           secondaryKey: const ValueKey('rule-test'),
-          onSecondary: ready ? _test : null,
+          onSecondary: testable ? _test : null,
           primaryKey: const ValueKey('rule-save'),
           onPrimary: ready ? _save : null,
           missing: missing,
           canvas: view == RuleView.diagram
               ? (context) => KeyedSubtree(
                   key: const ValueKey('rule-diagram'),
-                  child: DiagramEditor(draft: draft, id: widget.id),
+                  child: DiagramEditor(draft: draft, id: _id),
                 )
               : null,
           children: view == RuleView.diagram
@@ -598,7 +727,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
                         // it.
                         if (spec.onlyIf.isNotEmpty ||
                             draft.errorAt('onlyIf') != null) ...[
-                          const OmniRuleJoint(),
+                          const OmniRuleJoint(kind: SentenceKind.onlyIf),
                           ConditionBlock(
                             draft: draft,
                             conditions: spec.onlyIf,
@@ -607,7 +736,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
                             margin: EdgeInsets.zero,
                           ),
                         ],
-                        const OmniRuleJoint(),
+                        const OmniRuleJoint(kind: SentenceKind.then),
                         StepBlock(
                           draft: draft,
                           steps: spec.then,
@@ -638,7 +767,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
                   ),
                   // A saved rule: its last run, clashes, why it did not
                   // run, and its versions.
-                  if (widget.id != null)
+                  if (_id != null)
                     OmniDisclosure(
                       key: const ValueKey('rule-activity'),
                       icon: OmniIcons.time,
@@ -646,8 +775,8 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
                       summary: 'Last runs and why one was skipped',
                       storageId: 'rule-activity',
                       children: [
-                        LastRunSection(id: widget.id!),
-                        AutomationInsights(id: widget.id!, onRestored: _load),
+                        LastRunSection(id: _id!),
+                        AutomationInsights(id: _id!, onRestored: _load),
                       ],
                     ),
                 ],
@@ -749,7 +878,7 @@ class _AddAStep extends StatelessWidget {
         color: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(OmniRadii.step),
-          side: BorderSide(color: palette.line, width: 1.5),
+          side: BorderSide(color: palette.outline, width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

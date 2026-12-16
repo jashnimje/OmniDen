@@ -45,7 +45,7 @@ class _NowPlayingCardState extends ConsumerState<NowPlayingCard> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
     _poll = Timer.periodic(widget.pollEvery, (_) => _load());
   }
 
@@ -54,7 +54,7 @@ class _NowPlayingCardState extends ConsumerState<NowPlayingCard> {
     super.didUpdateWidget(old);
     if (old.id != widget.id || old.player != widget.player) {
       _state = null;
-      _load();
+      unawaited(_load());
     }
   }
 

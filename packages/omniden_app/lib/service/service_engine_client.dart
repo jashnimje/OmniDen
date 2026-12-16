@@ -153,7 +153,7 @@ class ServiceEngineClient implements EngineClient {
     }
     _pending.clear();
     _events.add({'event': serviceStoppedEvent, 'reason': reason});
-    close();
+    unawaited(close());
   }
 
   /// Stops listening. Calls after this answer `unavailable`.

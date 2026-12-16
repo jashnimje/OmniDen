@@ -311,6 +311,19 @@ class SketchCodeView extends StatelessWidget {
       lines = lines.take(n).toList();
     }
     final digits = '${lines.length + firstLine - 1}'.length;
+    // The widest number as drawn, at the reader's text size, so a large
+    // text setting never wraps a line number onto two rows.
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '8' * digits,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final gutter = painter.width.ceilToDouble() + 2;
+    painter.dispose();
     var open = false;
     final rows = <Widget>[];
     for (final (i, line) in lines.indexed) {
@@ -356,7 +369,7 @@ class SketchCodeView extends StatelessWidget {
             children: [
               if (numbered) ...[
                 SizedBox(
-                  width: digits * 9.0 + 8,
+                  width: gutter,
                   child: Text(
                     '$n',
                     textAlign: TextAlign.right,

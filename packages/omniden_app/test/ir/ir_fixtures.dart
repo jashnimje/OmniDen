@@ -4,7 +4,8 @@ import '../fake_engine.dart';
 /// (`packages/omniden_engine/lib/src/ir/ir_commands.dart`).
 Map<String, Object?> irStatus({bool? hasEmitter = true, bool board = false}) {
   final senders = [
-    if (hasEmitter == true) {'id': 'phone', 'name': 'Pixel', 'kind': 'phone'},
+    if (hasEmitter == true)
+      {'id': 'phone', 'name': 'Den Phone', 'kind': 'phone'},
     if (board) {'id': 'den_board', 'name': 'Den board', 'kind': 'board'},
   ];
   return {

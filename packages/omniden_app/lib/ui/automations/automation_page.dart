@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,7 +39,7 @@ class _AutomationPageState extends ConsumerState<AutomationPage> {
     if (widget.summary case final s?) {
       _kind = (source: s.source, approved: !s.needsApproval, name: s.name);
     } else {
-      _load();
+      unawaited(_load());
     }
   }
 

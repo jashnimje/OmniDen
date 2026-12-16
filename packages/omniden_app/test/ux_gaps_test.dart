@@ -323,8 +323,8 @@ void main() {
   });
 
   group('11. the light\'s power button', () {
-    testWidgets('sits at the hero\'s lower edge, over the brightness '
-        'slider', (tester) async {
+    testWidgets('sits on the hero\'s right beside the state, with the '
+        'brightness slider under the hero', (tester) async {
       final engine = FakeEngine()
         ..devices = [
           {
@@ -340,14 +340,19 @@ void main() {
           .first;
       final power = find.byKey(const ValueKey('device-power-desk_lamp'));
       final slider = find.byKey(const ValueKey('slider-desk_lamp.brightness'));
+      // Beside the state, centred in the hero, on its right.
       expect(
-        tester.getTopLeft(power).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
-        reason: 'below the state, not beside it at the top',
+        tester.getCenter(power).dx,
+        greaterThan(tester.getTopRight(title).dx),
+        reason: 'beside the state',
       );
       expect(
-        tester.getBottomLeft(hero).dy - tester.getBottomLeft(power).dy,
-        lessThanOrEqualTo(OmniSpace.lg + 2),
+        (tester.getCenter(power).dy - tester.getCenter(hero).dy).abs(),
+        lessThanOrEqualTo(1),
+      );
+      expect(
+        tester.getTopLeft(slider).dy,
+        greaterThan(tester.getBottomLeft(hero).dy),
       );
       expect(
         tester.getTopLeft(slider).dy,

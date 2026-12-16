@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../service/arduino_cli.dart';
 import '../../service/ble.dart';
 import '../../service/sample_images.dart';
+import '../../state/device_features.dart';
 import '../../tools/samples/sample_index.dart';
 import '../../tools/terminal/terminal_text.dart';
 
@@ -40,15 +41,19 @@ enum FlashRoute {
   /// A computer: arduino-cli when it is installed, the image otherwise.
   computer,
 
-  /// iOS: no USB serial at all.
+  /// iOS on its own: no USB serial at all.
   none,
 }
 
+/// An iOS phone in hub mode flashes the boards plugged into the hub, the way
+/// a phone flashes its own: the release's image, its bytes sent to the hub.
 final flashRouteProvider = Provider<FlashRoute>(
   (ref) => Platform.isAndroid
       ? FlashRoute.phone
       : Platform.isIOS
-      ? FlashRoute.none
+      ? (ref.watch(deviceFeaturesProvider).usbBoards
+            ? FlashRoute.phone
+            : FlashRoute.none)
       : FlashRoute.computer,
 );
 

@@ -74,20 +74,22 @@ void main() {
       }
     });
 
-    testWidgets('a sensor shows its reading big, a TV the app on screen', (
-      tester,
-    ) async {
-      await pump(tester, engine);
-      final sensor = tester.widget<OmniTile>(
-        find.byKey(const ValueKey('tile-room_temp')),
-      );
-      expect(sensor.reading, '24.5 °C');
-      final tv = tester.widget<OmniTile>(
-        find.byKey(const ValueKey('tile-lounge_tv')),
-      );
-      // The TV keeps its name as the title: the app goes on the line under.
-      expect((tv.reading, tv.state), (null, 'Netflix · Playing · vol 35'));
-    });
+    testWidgets(
+      'a sensor shows its reading big, a TV that it is on and how loud',
+      (tester) async {
+        await pump(tester, engine);
+        final sensor = tester.widget<OmniTile>(
+          find.byKey(const ValueKey('tile-room_temp')),
+        );
+        expect(sensor.reading, '24.5 °C');
+        final tv = tester.widget<OmniTile>(
+          find.byKey(const ValueKey('tile-lounge_tv')),
+        );
+        // The TV keeps its name as the title, and the line says it is on and
+        // how loud, as the mock-up has it. The app is on its page.
+        expect((tv.reading, tv.state), (null, 'Playing · vol 35'));
+      },
+    );
   });
 
   group('text at 200%', () {

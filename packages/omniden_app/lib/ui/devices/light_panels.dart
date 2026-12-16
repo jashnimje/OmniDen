@@ -78,7 +78,6 @@ class _SceneGridState extends State<SceneGrid> {
       for (final c in widget.choices)
         if (groups.length < 2 || c['group'] == group) c,
     ];
-    final columns = OmniWidth.of(context).tileColumns + 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,25 +90,50 @@ class _SceneGridState extends State<SceneGrid> {
             selected: group,
             onChanged: (g) => setState(() => _group = g),
           ),
-        for (var i = 0; i < shown.length; i += columns)
-          Padding(
-            padding: const EdgeInsets.only(bottom: OmniSpace.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var j = 0; j < columns; j++) ...[
-                  if (j > 0) const SizedBox(width: OmniSpace.md),
-                  Expanded(
-                    child: i + j < shown.length
-                        ? _tile(shown[i + j])
-                        : const SizedBox(),
-                  ),
-                ],
-              ],
+        Padding(
+          padding: const EdgeInsets.only(bottom: OmniSpace.md),
+          child: LayoutBuilder(
+            builder: (context, box) => OmniTileGrid(
+              key: const ValueKey('scene-tiles'),
+              columns: columnsFor(context, box.maxWidth, [
+                for (final c in shown) '${c['label'] ?? c['value']}',
+              ]),
+              children: [for (final c in shown) _tile(c)],
             ),
           ),
+        ),
       ],
     );
+  }
+
+  /// As many tiles a row as fit [width] with every word of every name
+  /// on one line, so "Daylight" never breaks into "Daylig" and "ht", at
+  /// most one more than Home's grid holds, and at least one.
+  static int columnsFor(
+    BuildContext context,
+    double width,
+    List<String> names,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    var word = 0.0;
+    for (final name in names) {
+      for (final w in name.split(RegExp(r'\s+'))) {
+        final painter = TextPainter(
+          text: TextSpan(text: w, style: OmniText.bodyStrong),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        if (painter.width > word) word = painter.width;
+        painter.dispose();
+      }
+    }
+    // The tile's own start and end padding, its 48 dp icon target and the
+    // gap after it, then the longest word.
+    final tile = OmniSpace.sm + OmniTarget.min + OmniSpace.sm + OmniSpace.md;
+    final gap = OmniGap.grid(context);
+    final fit = ((width + gap) / (tile + word.ceil() + gap)).floor();
+    return fit.clamp(1, OmniWidth.of(context).tileColumns + 1);
   }
 
   Widget _tile(Json c) {
@@ -121,7 +145,6 @@ class _SceneGridState extends State<SceneGrid> {
       name: '${c['label'] ?? value}',
       on: on,
       offline: widget.onPick == null,
-      chevron: false,
       tapHint: on ? null : 'Sets this scene',
       onTap: widget.onPick == null ? null : () => widget.onPick!(value),
     );
@@ -340,12 +363,11 @@ class _LightModePanelState extends ConsumerState<LightModePanel> {
         max: range.max,
         step: 1,
         format: (v) => value is! num
-            ? '-'
+            ? noWarmthWords(d)
             : mired
             ? formatValue(kelvinOf(v, 'mired') ?? v, 'K')
             : formatValue(v.round(), range.unit),
         fill: mired ? _cool : _warmth,
-        labelOnFill: LightWhite.onWarm,
         onChangeEnd: d.online
             ? (v) => _send(d, cap, {'value': v.round()})
             : null,
@@ -381,7 +403,6 @@ class _LightModePanelState extends ConsumerState<LightModePanel> {
         step: 1,
         format: (v) => formatValue((v / 255 * 100).round(), '%'),
         fill: key == 'w' ? _warmth : _cool,
-        labelOnFill: LightWhite.onWarm,
         onChangeEnd: d.online
             ? (v) => _send(d, cap, {
                 ...rgb(),

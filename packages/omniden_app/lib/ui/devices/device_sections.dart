@@ -14,6 +14,7 @@ import '../automations/automations.dart';
 import '../boards/pin_sheet.dart';
 import '../design/automation_look.dart' show AutomationBadge;
 import '../design/design.dart';
+import 'stand_in.dart';
 import '../lights/moving_scenes_page.dart' show MovingScenesPage;
 import '../lights/music_sync_page.dart' show MusicSyncPage;
 import 'host_key_sheet.dart';
@@ -156,18 +157,17 @@ Future<void> removeDevice(
 ) async {
   final navigator = Navigator.of(context);
   final api = ref.read(engineApiProvider);
-  final ok = await confirm(
-    context,
-    title: 'Remove ${d.name}?',
-    body:
-        'Automations and links that use it stop working until it is added '
-        'again. Its history is deleted.',
-    action: 'Remove',
-    destructive: true,
-  );
-  if (!ok) return;
+  // Its automations can move to another device first (gap 5).
+  final choice = await askRemoveDevice(context, d);
+  if (choice == RemoveChoice.cancel || !context.mounted) return;
+  if (choice == RemoveChoice.standIn && !await pickStandIn(context, ref, d)) {
+    return;
+  }
   final removed = await api.removeDevice(d.id);
   if (!removed.ok) return;
+  // Its history went with it, so a device added again under the same id
+  // starts with none.
+  ref.invalidate(deviceHistoryProvider(d.id));
   await _reloadDevices(ref);
   if (navigator.mounted && navigator.canPop()) navigator.pop();
 }
@@ -771,11 +771,21 @@ class DeviceSection extends ConsumerWidget {
         OmniListRow(
           key: ValueKey('device-details-${d.id}'),
           icon: OmniIcons.edit,
-          title: 'Name and address',
-          subtitle: address.isEmpty ? d.name : address,
+          title: address.isEmpty ? 'Name' : 'Name and address',
+          subtitle: d.name,
           chevron: true,
           onTap: () => _details(context, ref, d),
         ),
+        // The address is a detail, read rarely, so it is labelled rather
+        // than standing alone as the row's words.
+        if (address.isNotEmpty)
+          OmniListRow(
+            key: ValueKey('device-address-${d.id}'),
+            icon: OmniIcons.network,
+            title: 'Address',
+            // Under the label, so a long address wraps at large text.
+            subtitle: address,
+          ),
         if (d.reportsAnswering) DeviceAlertRow(device: d),
         if (usesSsh(d))
           OmniListRow(
@@ -858,8 +868,7 @@ class DeviceSection extends ConsumerWidget {
               OmniListRow(
                 icon: OmniIcons.network,
                 title: 'Address',
-                value: d.host,
-                valueColor: OmniPalette.of(context).muted,
+                subtitle: d.host,
               ),
             OmniListRow(
               key: const ValueKey('device-settings'),
@@ -931,7 +940,21 @@ Future<String?> askRoomName(BuildContext context, {String initial = ''}) =>
       title: initial.isEmpty ? 'New room' : 'Rename room',
       label: 'Name',
       initial: initial,
+      // A new room is one tap: the usual names, still changeable.
+      suggestions: initial.isEmpty ? roomPresets : const [],
     );
+
+/// The usual room names, offered as chips when a room is added.
+const roomPresets = [
+  'Living room',
+  'Kitchen',
+  'Bedroom',
+  'Bathroom',
+  'Hall',
+  'Office',
+  'Garage',
+  'Garden',
+];
 
 /// Looks for [device]'s driver on the network and points [device] at the
 /// find the user picks: same id, name, room and settings, so automations
@@ -953,7 +976,7 @@ class _FindAgainSheetState extends ConsumerState<_FindAgainSheet> {
   @override
   void initState() {
     super.initState();
-    _look();
+    unawaited(_look());
   }
 
   Future<void> _look() async {
@@ -974,9 +997,14 @@ class _FindAgainSheetState extends ConsumerState<_FindAgainSheet> {
         _found = const [];
         return;
       }
+      // A find that is another device already in the home is that
+      // device, not this one moved: picking it would point both at one
+      // address.
       _found = [
         for (final f in (r['found'] as List? ?? const []))
-          if (f is Map) Map<String, Object?>.from(f),
+          if (f is Map &&
+              (f['knownAs'] == null || f['knownAs'] == widget.device.id))
+            Map<String, Object?>.from(f),
       ];
     });
   }

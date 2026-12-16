@@ -10,6 +10,7 @@ import 'package:omniden_sim/omniden_sim.dart' show boardById;
 import '../../tools/samples/sample_index.dart';
 import '../design/design.dart';
 import '../tools/tool_providers.dart';
+import '../learn/learn_data.dart' show learnSimHostProvider;
 import 'sim_host.dart';
 import 'simulator_block.dart';
 import '../workbench/workbench_list_page.dart' show OpenOnWorkbench;
@@ -178,7 +179,7 @@ class _SampleSimulatorState extends ConsumerState<SampleSimulator> {
             SimulatorBlock(
               key: ValueKey('sample-sim-${widget.sample.id}-${widget.board}'),
               source: source,
-              host: widget.host,
+              host: widget.host ?? ref.read(learnSimHostProvider),
               autoRun: true,
               openFullScreen: widget.fullScreen && _for == widget.board,
               title: widget.sample.title,

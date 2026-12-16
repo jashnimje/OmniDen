@@ -17,8 +17,11 @@ abstract final class OmniIcons {
   static const redo = Symbols.redo_rounded;
   static const search = Symbols.search_rounded;
   static const notifications = Symbols.notifications_rounded;
-  static const back = Symbols.arrow_back_ios_new_rounded;
+  static const back = Symbols.arrow_back_rounded;
   static const chevron = Symbols.chevron_right_rounded;
+
+  /// Beside "Not answering" on a tile.
+  static const notAnswering = Symbols.link_off_rounded;
   static const close = Symbols.close_rounded;
   static const more = Symbols.more_horiz_rounded;
   static const drag = Symbols.drag_indicator_rounded;
@@ -33,6 +36,9 @@ abstract final class OmniIcons {
 
   static const info = Symbols.info_rounded;
   static const warning = Symbols.warning_rounded;
+
+  /// Before what an automation needs to run.
+  static const needs = Symbols.help_rounded;
   static const error = Symbols.error_rounded;
 
   static const power = Symbols.power_settings_new_rounded;

@@ -131,9 +131,7 @@ void main() {
       expect(find.text('Got home'), findsOneWidget);
     });
 
-    testWidgets('Home\'s Activity opens it with See everything', (
-      tester,
-    ) async {
+    testWidgets('Home\'s Activity opens it with See all', (tester) async {
       await pumpApp(tester, engine);
       await tester.tap(find.byKey(const ValueKey('home-activity')));
       await tester.pumpAndSettle();

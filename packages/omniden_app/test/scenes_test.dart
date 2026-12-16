@@ -52,7 +52,9 @@ void main() {
     expect(find.text('Arrive home'), findsNothing);
     await tapKey(tester, 'scene-run-movie');
     expect(engine.callsOf('scene.run').single.$2, {'id': 'movie'});
-    expect(find.text('Ran Movie'), findsOneWidget);
+    // Ran, with Undo to put the devices back (Decision 9).
+    expect(find.text('Movie ran'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
   });
 
   testWidgets('with no scenes it says what one is', (tester) async {

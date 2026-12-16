@@ -256,7 +256,7 @@ Future<OnTrigger?> mediaTriggerForm(
       LabelledField(
         key: const ValueKey('phone-media-app'),
         label: 'App package name (empty for any app)',
-        hint: 'com.spotify.music',
+        hint: 'com.example.music',
         controller: app,
         onChanged: (_) => setState(() {}),
       ),

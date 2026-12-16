@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -48,10 +50,12 @@ void main() {
     await openTab(tester, 'Make');
     await push(tester, tool());
     final toolContext = tester.element(find.byKey(const ValueKey('a-tool')));
-    showOmniSheet<void>(
-      toolContext,
-      builder: (_) =>
-          const SheetTemplate(title: 'Over the tool', children: _none),
+    unawaited(
+      showOmniSheet<void>(
+        toolContext,
+        builder: (_) =>
+            const SheetTemplate(title: 'Over the tool', children: _none),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Over the tool'), findsOneWidget);
@@ -87,7 +91,7 @@ void main() {
           ? tester.element(find.text('Rooms').last)
           : tester.element(rooms);
       // Not awaited: the tool stays open until the test goes back.
-      ToolPage.open<void>(from, (_) => tool());
+      unawaited(ToolPage.open<void>(from, (_) => tool()));
       await tester.pumpAndSettle();
       final shown = find.byKey(const ValueKey('a-tool'));
       expect(shown, findsOneWidget);

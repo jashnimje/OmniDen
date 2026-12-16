@@ -5,6 +5,8 @@ import '../../api/house_calls.dart';
 import '../../state/house_providers.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
+import '../../service/permissions.dart';
+import '../home/home_notices.dart' show phoneSwitchStatusProvider;
 import '../home/mode_picker.dart' show modeIcon;
 
 /// The Settings row that opens [AlertsPage].
@@ -21,7 +23,7 @@ class AlertsSettingsRow extends StatelessWidget {
   Widget build(BuildContext context) => OmniListRow(
     key: const ValueKey('settings-alerts'),
     icon: OmniIcons.notifications,
-    title: 'Alerts and mode',
+    title: 'Alerts and modes',
     subtitle: mode == null
         ? 'Not answering and low battery alerts, house modes'
         : 'Mode is $mode. Alerts when a device stops answering',
@@ -43,8 +45,31 @@ const runningNoticeHint =
 
 /// The built-in alerts, on or off, and the house modes: your own modes
 /// and whether the mode follows who is home.
-class AlertsPage extends ConsumerWidget {
+class AlertsPage extends ConsumerStatefulWidget {
   const AlertsPage({super.key});
+
+  @override
+  ConsumerState<AlertsPage> createState() => _AlertsPageState();
+}
+
+class _AlertsPageState extends ConsumerState<AlertsPage> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Turn on opens the phone's own setting, so whether notifications are
+    // blocked is known only once the person comes back.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.invalidate(phoneSwitchStatusProvider),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   Future<void> _call(
     WidgetRef ref,
@@ -57,11 +82,27 @@ class AlertsPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final alerts = ref.watch(houseAlertsProvider).value;
     final modes = ref.watch(houseModeProvider).value;
+    final blocked =
+        ref.watch(phoneSwitchStatusProvider).value?['notifications'] == false;
     return FormPage.instant(
       title: 'Alerts and modes',
+      // The phone's own switch beats every alert here, so say it first.
+      banners: [
+        if (blocked)
+          OmniBanner.warning(
+            'This phone blocks notifications from Omni Den, so no alert '
+            'reaches you.',
+            key: const ValueKey('alerts-blocked'),
+            actionLabel: 'Turn on',
+            onAction: () async {
+              await const Permissions().call('notificationSettings');
+              ref.invalidate(phoneSwitchStatusProvider);
+            },
+          ),
+      ],
       children: (context) => [
         OmniSection(
           title: 'Alerts',

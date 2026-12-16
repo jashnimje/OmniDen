@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -402,6 +403,45 @@ void main() {
         expect(s.c.read(appUpdateProvider), isA<UpdateAvailable>());
       },
     );
+
+    test('a check still waiting when the app closes ends quietly', () async {
+      // The daily check runs at start, so the app can close (or a test
+      // end) while GitHub has not answered yet.
+      for (final answer in <Object?>[
+        _release(),
+        const UpdateFailure('No internet connection'),
+      ]) {
+        final reply = Completer<Map<String, Object?>?>();
+        final asked = Completer<void>();
+        final c = ProviderContainer(
+          overrides: [
+            updateEnvProvider.overrideWithValue(
+              UpdateEnv(
+                selfInstall: true,
+                fetch: () {
+                  asked.complete();
+                  return reply.future;
+                },
+                installer: _Installer(),
+                prefs: MemoryUpdatePrefsStore(),
+                cacheDir: () async => tmp,
+              ),
+            ),
+          ],
+        );
+        final checking = c.read(appUpdateProvider.notifier).maybeAutoCheck();
+        // GitHub has been asked and has not answered yet.
+        await asked.future;
+        c.dispose();
+        if (answer is UpdateFailure) {
+          reply.completeError(answer);
+        } else {
+          reply.complete(answer as Map<String, Object?>?);
+        }
+        // A state written after the scope went away would throw here.
+        await expectLater(checking, completes, reason: 'answered $answer');
+      }
+    });
 
     test(
       'the daily check waits a day and stays off when switched off',

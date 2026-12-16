@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,7 +27,7 @@ class _WifiChannelsPageState extends ConsumerState<WifiChannelsPage> {
   @override
   void initState() {
     super.initState();
-    if (ref.read(netSystemProvider) != NetSystem.ios) _look();
+    if (ref.read(netSystemProvider) != NetSystem.ios) unawaited(_look());
   }
 
   Future<void> _look() async {
@@ -109,9 +111,7 @@ class _WifiChannelsPageState extends ConsumerState<WifiChannelsPage> {
       empty: OmniEmptyState(
         key: const ValueKey('wifi-not-here'),
         icon: NetIcons.channels,
-        title: system == NetSystem.ios
-            ? 'Not on an iPhone'
-            : 'No networks to show',
+        title: system == NetSystem.ios ? 'Not on iOS' : 'No networks to show',
         message: notHere,
         action: system == NetSystem.ios
             ? null

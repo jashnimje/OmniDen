@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../action_bar.dart';
 import '../banner.dart';
 import '../buttons.dart';
+import '../chips.dart';
 import '../fields.dart';
 import '../icons.dart';
 import '../sheet.dart';
+import '../tokens.dart';
 import 'load_state.dart';
 
 /// T6, every bottom sheet: the handle, [title], [subtitle] and
@@ -126,6 +128,7 @@ Future<String?> showPromptSheet(
   int? maxLength,
   bool allowEmpty = false,
   String? Function(String text)? validate,
+  List<String> suggestions = const [],
 }) => showOmniSheet<String>(
   context,
   builder: (_) => PromptSheet(
@@ -139,6 +142,7 @@ Future<String?> showPromptSheet(
     maxLength: maxLength,
     allowEmpty: allowEmpty,
     validate: validate,
+    suggestions: suggestions,
   ),
 );
 
@@ -157,7 +161,12 @@ class PromptSheet extends StatefulWidget {
     this.maxLength,
     this.allowEmpty = false,
     this.validate,
+    this.suggestions = const [],
   });
+
+  /// The usual answers as chips over the field: a tap fills it, and the
+  /// field can still be changed (a room's preset names).
+  final List<String> suggestions;
 
   final String title;
   final String label;
@@ -203,6 +212,21 @@ class _PromptSheetState extends State<PromptSheet> {
     primaryKey: const ValueKey('prompt-save'),
     onPrimary: _canSave ? _save : null,
     children: (context) => [
+      if (widget.suggestions.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: OmniGap.field),
+          child: OmniChipRow.wraps(
+            children: [
+              for (final s in widget.suggestions)
+                OmniFilterChip(
+                  key: ValueKey('prompt-suggestion-$s'),
+                  label: s,
+                  selected: _value == s,
+                  onTap: () => _text.text = s,
+                ),
+            ],
+          ),
+        ),
       OmniTextField(
         label: widget.label,
         fieldKey: const ValueKey('prompt-field'),

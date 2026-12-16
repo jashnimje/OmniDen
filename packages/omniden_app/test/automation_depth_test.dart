@@ -139,7 +139,12 @@ void main() {
       await _open(tester, engine);
       await tapAdd(tester, 'Add condition');
       await tapKey(tester, 'pick-not');
-      await tapKey(tester, 'pick-between');
+      // Not opens a second library over the first: pick in the one on top.
+      final between = find.byKey(const ValueKey('pick-between')).last;
+      await tester.ensureVisible(between);
+      await tester.pump();
+      await tester.tap(between);
+      await tester.pumpAndSettle();
       await tapKey(tester, 'form-done');
       await _save(tester);
       expect(savedSpec(engine)['onlyIf'], [

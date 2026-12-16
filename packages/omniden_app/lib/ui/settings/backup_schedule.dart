@@ -215,7 +215,7 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
             ],
             selected: every,
             onChanged: (v) {
-              if (v != every) _set({'every': v});
+              if (v != every) unawaited(_set({'every': v}));
             },
           ),
           OmniLabelledSlider(
@@ -229,7 +229,7 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
             onChanged: (v) => setState(() => _keep = v),
             onChangeEnd: (v) {
               setState(() => _keep = null);
-              _set({'keep': v.round()});
+              unawaited(_set({'keep': v.round()}));
             },
           ),
           const OmniSectionHeader('Where they go'),

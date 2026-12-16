@@ -209,8 +209,8 @@ void main() {
       await send({
         'kind': 'media',
         'playing': true,
-        'package': 'com.spotify.music',
-        'label': 'Spotify',
+        'package': 'com.tunely.app',
+        'label': 'Tunely',
         'title': 'A song',
       });
       await send({'kind': 'media', 'playing': true});
@@ -231,8 +231,8 @@ void main() {
       expect(engine.argsOf('phone.media'), [
         {
           'playing': true,
-          'package': 'com.spotify.music',
-          'label': 'Spotify',
+          'package': 'com.tunely.app',
+          'label': 'Tunely',
           'title': 'A song',
         },
       ]);
@@ -262,9 +262,9 @@ void main() {
       expect(phoneMoreTriggerText(on('call_ringing')), 'A call rings');
       expect(
         phoneMoreTriggerText(
-          on('media_started', {'package': 'com.spotify.music'}),
+          on('media_started', {'package': 'com.tunely.app'}),
         ),
-        'Spotify starts playing',
+        'Tunely starts playing',
       );
       expect(
         phoneMoreTriggerText(on('calendar_ended', {'words': 'gym'})),
@@ -309,7 +309,7 @@ void main() {
             },
             choices: {
               'package': () async => [
-                (value: 'com.netflix.mediaclient', label: 'Netflix'),
+                (value: 'com.streambox.mobile', label: 'Streambox'),
               ],
             },
             onSubmit: (values) async {
@@ -324,11 +324,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('param-package-pick')));
       await tester.pumpAndSettle();
       expect(find.text('Choose an app'), findsOneWidget);
-      await tester.tap(find.text('Netflix'));
+      await tester.tap(find.text('Streambox'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('params-run-Open an app')));
       await tester.pumpAndSettle();
-      expect(sent, {'package': 'com.netflix.mediaclient'});
+      expect(sent, {'package': 'com.streambox.mobile'});
     });
 
     test('param fields read as words', () {

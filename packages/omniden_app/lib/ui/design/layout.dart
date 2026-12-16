@@ -138,12 +138,34 @@ class OmniFlow extends StatelessWidget {
 
   final List<Widget> children;
 
+  /// [blocks] with every run of disclosures gathered into one
+  /// [OmniListGroup], so secondary blocks read as one set of rows.
+  static List<Widget> _grouped(List<Widget> blocks) {
+    final out = <Widget>[];
+    var run = <Widget>[];
+    void close() {
+      if (run.isNotEmpty) out.add(OmniListGroup(children: run));
+      run = [];
+    }
+
+    for (final w in blocks) {
+      if (w is OmniDisclosure) {
+        run.add(w);
+      } else {
+        close();
+        out.add(w);
+      }
+    }
+    close();
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final slack = OmniSectionHeader.topSlack(context);
     return _FlowColumn(
       children: [
-        for (final w in children)
+        for (final w in _grouped(children))
           _FlowSlot(
             kind: _kindOf(w),
             slack: switch (w) {

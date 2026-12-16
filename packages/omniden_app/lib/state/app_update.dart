@@ -183,6 +183,13 @@ class AppUpdateNotifier extends Notifier<UpdateStatus> {
 
   UpdateEnv get _env => ref.read(updateEnvProvider);
 
+  /// Sets the state while the notifier is still there. A check or an
+  /// update can outlive it: the daily check runs at start, and the app can
+  /// close before GitHub answers.
+  set _status(UpdateStatus next) {
+    if (ref.mounted) state = next;
+  }
+
   /// The running app's version and build.
   Future<InstalledApp> installedApp() async {
     var build = omnidenBuild;
@@ -207,28 +214,30 @@ class AppUpdateNotifier extends Notifier<UpdateStatus> {
       return;
     }
     final before = state;
+    final env = _env;
     if (!quiet) state = const UpdateChecking();
     try {
-      final json = await _env.fetch();
-      final prefs = await _env.prefs.read();
-      await _env.prefs.write(
-        UpdatePrefs(auto: prefs.auto, lastCheck: _env.now()),
+      final json = await env.fetch();
+      final prefs = await env.prefs.read();
+      await env.prefs.write(
+        UpdatePrefs(auto: prefs.auto, lastCheck: env.now()),
       );
+      if (!ref.mounted) return;
       final app = await installedApp();
       if (json == null) {
-        if (!quiet) state = UpdateUpToDate(app, noRelease: true);
+        if (!quiet) _status = UpdateUpToDate(app, noRelease: true);
         return;
       }
       final release = ReleaseInfo.fromGitHub(json);
       if (release.isNewerThan(app)) {
-        state = UpdateAvailable(release);
+        _status = UpdateAvailable(release);
       } else if (!quiet) {
-        state = UpdateUpToDate(app);
+        _status = UpdateUpToDate(app);
       }
     } on UpdateFailure catch (e) {
-      state = quiet ? before : UpdateFailed(e.message);
+      _status = quiet ? before : UpdateFailed(e.message);
     } on Object {
-      state = quiet
+      _status = quiet
           ? before
           : const UpdateFailed('The check failed. Try again later');
     }
@@ -236,11 +245,12 @@ class AppUpdateNotifier extends Notifier<UpdateStatus> {
 
   /// The daily check, when the switch is on and a day has passed.
   Future<void> maybeAutoCheck() async {
-    if (!_env.selfInstall) return;
-    final prefs = await _env.prefs.read();
-    if (!prefs.auto) return;
+    final env = _env;
+    if (!env.selfInstall) return;
+    final prefs = await env.prefs.read();
+    if (!prefs.auto || !ref.mounted) return;
     final last = prefs.lastCheck;
-    if (last != null && _env.now().difference(last) < autoCheckEvery) return;
+    if (last != null && env.now().difference(last) < autoCheckEvery) return;
     await check(quiet: true);
   }
 
@@ -249,11 +259,12 @@ class AppUpdateNotifier extends Notifier<UpdateStatus> {
     final release = state.release;
     if (release == null || !_env.selfInstall) return;
     if (state is UpdateDownloading || state is UpdateInstalling) return;
-    final installer = _env.installer;
+    final env = _env;
+    final installer = env.installer;
     try {
       final abis = (await installer.installed()).abis;
       if (abis.isNotEmpty && !abis.contains('arm64-v8a')) {
-        state = UpdateFailed(
+        _status = UpdateFailed(
           'This phone needs the ${abis.first} build, which is in the '
           'android-extras download on the release page',
           release,
@@ -261,26 +272,26 @@ class AppUpdateNotifier extends Notifier<UpdateStatus> {
         return;
       }
       if (!await installer.canInstall()) {
-        state = UpdateNeedsPermission(release);
+        _status = UpdateNeedsPermission(release);
         return;
       }
-      state = UpdateDownloading(release);
-      final dir = Directory('${(await _env.cacheDir()).path}/updates');
+      _status = UpdateDownloading(release);
+      final dir = Directory('${(await env.cacheDir()).path}/updates');
       final apk = await downloadVerifiedApk(
         release,
         File('${dir.path}/omniden-update.apk'),
-        open: _env.open,
-        onProgress: (p) => state = UpdateDownloading(release, p.clamp(0, 1)),
+        open: env.open,
+        onProgress: (p) => _status = UpdateDownloading(release, p.clamp(0, 1)),
       );
-      state = UpdateInstalling(release);
+      _status = UpdateInstalling(release);
       final result = await installer.install(apk);
-      state = result == InstallResult.started
+      _status = result == InstallResult.started
           ? UpdateInstalling(release)
           : UpdateFailed(installWords(result), release);
     } on UpdateFailure catch (e) {
-      state = UpdateFailed(e.message, release);
+      _status = UpdateFailed(e.message, release);
     } on Object {
-      state = UpdateFailed('The update failed. Try again later', release);
+      _status = UpdateFailed('The update failed. Try again later', release);
     }
   }
 
@@ -292,7 +303,7 @@ class AppUpdateNotifier extends Notifier<UpdateStatus> {
     final status = state;
     if (status is! UpdateNeedsPermission) return;
     if (await _env.installer.canInstall()) {
-      state = UpdateAvailable(status.release);
+      _status = UpdateAvailable(status.release);
     }
   }
 }

@@ -241,7 +241,7 @@ final _entries = <_Entry>[
   ),
   _Entry(
     'OmniListRow',
-    'bodyLarge, bodyMedium, OmniIconSize.box, outlineVariant divider, '
+    'bodyLarge, bodyMedium, OmniIconSize.standard, outlineVariant divider, '
         'accentSoft selected',
     (_) => [
       OmniListGroup.collection(
@@ -325,7 +325,7 @@ final _entries = <_Entry>[
   ),
   _Entry(
     'OmniHeroCard',
-    'reading, bodyMedium, OmniRadii.hero, OmniTarget.power',
+    'reading, bodyMedium, OmniPalette.lit, OmniRadii.hero, OmniTarget.power',
     (_) => [
       OmniHeroCard(
         title: 'On · 60%',
@@ -367,7 +367,7 @@ final _entries = <_Entry>[
   ),
   _Entry(
     'OmniTile',
-    'heading, bodyMedium, OmniGap.grid',
+    'bodyStrong, bodyMedium, OmniPalette.lit, OmniRadii.tile, OmniGap.grid',
     (_) => [
       Row(
         children: [
@@ -375,9 +375,8 @@ final _entries = <_Entry>[
             child: OmniTile(
               icon: OmniIcons.light,
               name: 'Desk lamp',
-              reading: '80%',
+              state: 'On · 80%',
               on: true,
-              level: 0.8,
               onTap: () {},
             ),
           ),
@@ -396,8 +395,32 @@ final _entries = <_Entry>[
     ],
   ),
   _Entry(
+    'OmniAutomationRow',
+    'bodyStrong, bodyMedium, OmniIconSize.box, OmniTarget.min, warn',
+    (_) => [
+      OmniListGroup(
+        children: [
+          OmniAutomationRow(
+            icon: OmniIcons.automations,
+            color: OmniCardColors.teal,
+            name: 'At 7 pm turn on the desk lamp',
+            summary: const Text('At 7:00 PM'),
+            trailing: Switch(value: true, onChanged: (_) {}),
+          ),
+          OmniAutomationRow(
+            icon: OmniIcons.sun,
+            color: OmniCardColors.orange,
+            name: 'Hall light on at sunset',
+            problem: "Off. Needs the home's location",
+            trailing: Switch(value: false, onChanged: (_) {}),
+          ),
+        ],
+      ),
+    ],
+  ),
+  _Entry(
     'OmniDisclosure',
-    'bodyStrong, bodyMedium, OmniIconSize.box, OmniMotion.expand',
+    'bodyStrong, bodyMedium, OmniIconSize.standard, OmniMotion.expand',
     (_) => [
       const OmniDisclosure(
         icon: OmniIcons.history,
@@ -581,7 +604,7 @@ final _entries = <_Entry>[
   ),
   _Entry(
     'OmniLabelledSlider, OmniProgressBar and OmniStepBar',
-    'OmniTarget.primary, bodyLarge, accent',
+    'OmniTarget.min, label, bodyMedium, sliderFill',
     (_) => [
       OmniLabelledSlider(
         label: 'Brightness',

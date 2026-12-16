@@ -4,19 +4,22 @@ import 'icons.dart';
 import 'skeleton.dart';
 import 'tokens.dart';
 
-/// A device tile on Home, showing the device's real state: its icon, its
-/// name (up to two lines, 16), a big [reading] (a temperature, the app on
-/// a TV) and one line of [state] (14). It sits on the container tone with
-/// a 24 corner and no shadow.
+/// A tile on Home: one thing, laid out across in a 72 dp band. The icon
+/// circle sits on the left, then the [name] and a short [state] ("On ·
+/// 90%"). A [reading] (a sensor's temperature, a phone's battery) leads
+/// the state line. The detail ("Warm white 2700 K") belongs on the
+/// thing's page.
 ///
-/// A tile that is [on] takes a muted version of [tint] (a light's own
-/// colour, or the accent), and [level] fills it from the left like a
-/// gauge. An [offline] tile is dimmed and its text stays AA readable.
+/// Colour marks only the state. A tile that is [on] takes the thing's own
+/// colour ([tint], a light's colour, or the accent) mixed into the card
+/// ([OmniPalette.lit]), and its circle is that colour solid. Off, it is
+/// the card with a quiet circle. Not answering ([offline]) looks like off,
+/// with a link-off glyph before the words, and is never red: a lamp on a
+/// wall switch is often off by design.
 ///
-/// Tapping the tile opens the device ([onTap]; the chevron says so).
-/// Tapping the icon switches it ([onIconTap]): the icon wears a ring to
-/// show it is a button of its own. [pending] shimmers the icon while a
-/// switch waits for the device.
+/// Tapping the tile opens the thing ([onTap]). Tapping the circle switches
+/// it ([onIconTap]) with a 48 dp target of its own. [pending] shimmers the
+/// circle while a switch waits for the device.
 class OmniTile extends StatefulWidget {
   const OmniTile({
     super.key,
@@ -27,17 +30,23 @@ class OmniTile extends StatefulWidget {
     this.on = false,
     this.offline = false,
     this.pending = false,
-    this.level,
     this.tint,
-    this.wash,
     this.onTap,
     this.onIconTap,
     this.iconLabel,
     this.iconKey,
     this.onLongPress,
     this.tapHint,
-    this.chevron = true,
+    this.trailing,
+    this.stateKey,
+    this.stateColor,
+    this.semanticLabel,
+    this.longPressHint = 'Open controls',
+    this.nameLines = 2,
   });
+
+  /// How many lines the name takes before it is cut.
+  final int nameLines;
 
   final IconData icon;
   final String name;
@@ -47,22 +56,15 @@ class OmniTile extends StatefulWidget {
   final bool offline;
   final bool pending;
 
-  /// 0 to 1, filled from the left.
-  final double? level;
-
-  /// The device's own colour while on (a light's colour). Null uses the
+  /// The thing's own colour while on (a light's colour). Null uses the
   /// accent.
   final Color? tint;
-
-  /// The tile's own colour (a room's), washed in from its top corner
-  /// while it is not lit ([OmniDepth.wash]).
-  final Color? wash;
   final VoidCallback? onTap;
 
-  /// Switches the device. Null leaves the icon as decoration.
+  /// Switches the thing. Null leaves the circle as decoration.
   final VoidCallback? onIconTap;
 
-  /// What the icon does, for screen readers ("Turn Desk lamp off").
+  /// What the circle does, for screen readers ("Turn Desk lamp off").
   final String? iconLabel;
   final Key? iconKey;
   final VoidCallback? onLongPress;
@@ -70,11 +72,29 @@ class OmniTile extends StatefulWidget {
   /// What a tap does, for screen readers ("Opens it").
   final String? tapHint;
 
-  /// Whether a tile with [onTap] shows the chevron that says a tap opens
-  /// something. Off for a tile a tap picks (a light's scene).
-  final bool chevron;
+  /// A small mark at the end of the band (a scene's running spinner).
+  final Widget? trailing;
 
-  static const minHeight = 120.0;
+  /// The state line's key, for tests.
+  final Key? stateKey;
+
+  /// The state line's colour where it says something went wrong (a scene
+  /// that failed). Null keeps the state colour.
+  final Color? stateColor;
+
+  /// Read out instead of the name, reading and state.
+  final String? semanticLabel;
+
+  /// What a long press does, for screen readers.
+  final String? longPressHint;
+
+  static const minHeight = 72.0;
+
+  /// The state line a tile shows: the [reading] first, then the [state].
+  static String? lineOf(String? reading, String? state) {
+    final parts = [?reading, if (state != null && state.isNotEmpty) state];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   @override
   State<OmniTile> createState() => _OmniTileState();
@@ -88,32 +108,59 @@ class _OmniTileState extends State<OmniTile> {
     final w = widget;
     final palette = OmniPalette.of(context);
     final lit = w.on && !w.offline;
-    final tint = w.tint ?? palette.accent;
-    final base = lit
-        ? mutedTint(tint, palette.card, amount: 0.2, text: palette.text)
-        : palette.card;
-    final fill = lit
-        ? mutedTint(tint, palette.card, amount: 0.38, text: palette.text)
-        : base;
-    final washed = !lit && w.wash != null;
-    final border = lit ? Color.lerp(palette.card, tint, 0.55)! : null;
+    final fill = lit ? palette.lit(w.tint) : palette.card;
     final radius = BorderRadius.circular(OmniRadii.tile);
     final spring = OmniMotion.springFast;
     final reduced = OmniMotion.reduced(context);
-    final level = lit ? w.level?.clamp(0.0, 1.0) : null;
-    final caption = OmniDepth.captionOn(
-      washed ? OmniDepth.washTopOf(w.wash!, palette.card) : base,
-      palette: palette,
+    // On a lit tile muted falls below AA in dark, so the state keeps the
+    // body text colour there.
+    final stateColor = w.stateColor ?? (lit ? palette.text : palette.muted);
+    final line = OmniTile.lineOf(w.reading, w.state);
+    final words = ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            w.name,
+            maxLines: w.nameLines,
+            overflow: TextOverflow.ellipsis,
+            style: OmniText.bodyStrong.copyWith(color: palette.text),
+          ),
+          if (line != null)
+            Row(
+              children: [
+                if (w.offline) ...[
+                  Icon(
+                    OmniIcons.notAnswering,
+                    size: OmniIconSize.inline,
+                    color: stateColor,
+                  ),
+                  const SizedBox(width: OmniGap.text),
+                ],
+                Flexible(
+                  child: Text(
+                    line,
+                    key: w.stateKey,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: OmniText.bodyMedium.tabular.copyWith(
+                      color: stateColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
-    final textColor = w.offline ? caption : palette.text;
-    final stateColor = lit ? palette.text : caption;
     return Semantics(
       container: true,
       explicitChildNodes: true,
       button: w.onTap != null,
-      label: [w.name, ?w.reading, ?w.state].join(', '),
+      label: w.semanticLabel ?? [w.name, ?w.reading, ?w.state].join(', '),
       hint: w.tapHint,
-      onLongPressHint: w.onLongPress == null ? null : 'Open controls',
+      onLongPressHint: w.onLongPress == null ? null : w.longPressHint,
       onTap: w.onTap,
       onLongPress: w.onLongPress,
       child: AnimatedScale(
@@ -125,124 +172,49 @@ class _OmniTileState extends State<OmniTile> {
           curve: OmniMotion.curve,
           constraints: const BoxConstraints(minHeight: OmniTile.minHeight),
           clipBehavior: Clip.antiAlias,
-          decoration: OmniDepth.surface(
-            color: base,
-            gradient: washed ? OmniDepth.wash(w.wash!, palette.card) : null,
-            radius: radius,
-            border: border,
-          ),
-          child: Stack(
-            children: [
-              if (level != null)
-                Positioned.fill(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AnimatedFractionallySizedBox(
-                      duration: OmniMotion.of(context, OmniMotion.slow),
-                      curve: OmniMotion.emphasizedIn,
-                      widthFactor: level,
-                      heightFactor: 1,
-                      child: ColoredBox(color: fill),
-                    ),
-                  ),
+          decoration: BoxDecoration(color: fill, borderRadius: radius),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              // The tile's Semantics above carries the tap and label.
+              excludeFromSemantics: true,
+              borderRadius: radius,
+              onTap: w.onTap,
+              onLongPress: w.onLongPress,
+              onHighlightChanged: (v) => setState(() => _pressed = v),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: OmniTile.minHeight,
                 ),
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  // The tile's Semantics above carries the tap and label.
-                  excludeFromSemantics: true,
-                  borderRadius: radius,
-                  onTap: w.onTap,
-                  onLongPress: w.onLongPress,
-                  onHighlightChanged: (v) => setState(() => _pressed = v),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      OmniSpace.sm,
-                      OmniSpace.sm,
-                      OmniSpace.md,
-                      OmniSpace.lg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _TileIcon(
-                              key: w.iconKey,
-                              icon: w.icon,
-                              lit: lit,
-                              tint: tint,
-                              offline: w.offline,
-                              pending: w.pending,
-                              label: w.iconLabel,
-                              onTap: w.onIconTap,
-                            ),
-                            const Spacer(),
-                            if (w.onTap != null && w.chevron)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: OmniSpace.md,
-                                ),
-                                child: ExcludeSemantics(
-                                  child: Icon(
-                                    OmniIcons.chevron,
-                                    size: 24,
-                                    color: palette.muted,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: OmniSpace.sm,
-                          ),
-                          child: ExcludeSemantics(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (w.reading != null)
-                                  Text(
-                                    w.reading!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: OmniText.reading.copyWith(
-                                      color: textColor,
-                                    ),
-                                  ),
-                                Text(
-                                  w.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: OmniText.titleMedium.copyWith(
-                                    color: textColor,
-                                  ),
-                                ),
-                                if (w.state != null && w.state!.isNotEmpty)
-                                  Text(
-                                    w.state!,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: OmniText.caption.copyWith(
-                                      color: stateColor,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    OmniSpace.sm,
+                    OmniSpace.sm,
+                    OmniSpace.md,
+                    OmniSpace.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      _TileIcon(
+                        key: w.iconKey,
+                        icon: w.icon,
+                        lit: lit,
+                        tint: w.tint,
+                        pending: w.pending,
+                        label: w.iconLabel,
+                        onTap: w.onIconTap,
+                      ),
+                      const SizedBox(width: OmniSpace.sm),
+                      Expanded(child: words),
+                      if (w.trailing != null) ...[
+                        const SizedBox(width: OmniGap.inline),
+                        w.trailing!,
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -250,15 +222,15 @@ class _OmniTileState extends State<OmniTile> {
   }
 }
 
-/// The tile's icon: a 48 dp button holding a 40 dp box. Lit, it takes
-/// the device's real colour; as a switch it wears a ring.
+/// The tile's icon: a 48 dp target holding a 40 dp circle. Lit, the circle
+/// is the thing's colour solid with its ink. Off or not answering, it is
+/// the raised tone with the glyph in muted.
 class _TileIcon extends StatelessWidget {
   const _TileIcon({
     super.key,
     required this.icon,
     required this.lit,
     required this.tint,
-    required this.offline,
     required this.pending,
     required this.label,
     required this.onTap,
@@ -266,8 +238,7 @@ class _TileIcon extends StatelessWidget {
 
   final IconData icon;
   final bool lit;
-  final Color tint;
-  final bool offline;
+  final Color? tint;
   final bool pending;
   final String? label;
   final VoidCallback? onTap;
@@ -275,36 +246,32 @@ class _TileIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = OmniPalette.of(context);
-    final background = lit ? tint : palette.raised;
+    final colour = tint ?? palette.accent;
     final box = AnimatedContainer(
       duration: OmniMotion.of(context),
-      width: 40,
-      height: 40,
+      width: OmniIconSize.box,
+      height: OmniIconSize.box,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: background,
+        color: lit ? colour : palette.raised,
         shape: BoxShape.circle,
-        border: onTap == null
-            ? null
-            : Border.all(
-                color: lit ? inkOn(tint).withValues(alpha: 0.35) : palette.line,
-                width: 1.5,
-              ),
       ),
       child: Icon(
         icon,
-        size: 22,
+        size: OmniIconSize.boxGlyph,
         fill: lit ? 1 : 0,
-        color: lit ? inkOn(tint) : palette.text,
+        color: lit
+            ? omniInkOn(colour, palette, own: tint != null)
+            : palette.muted,
       ),
     );
     final shown = Opacity(
-      opacity: offline ? 0.55 : (pending ? 0.75 : 1),
+      opacity: pending ? 0.75 : 1,
       child: OmniShimmer(enabled: pending, child: box),
     );
     final target = SizedBox(
-      width: OmniSpace.target,
-      height: OmniSpace.target,
+      width: OmniTarget.min,
+      height: OmniTarget.min,
       child: Center(child: shown),
     );
     if (onTap == null) return ExcludeSemantics(child: target);
@@ -329,6 +296,18 @@ class _TileIcon extends StatelessWidget {
   }
 }
 
+/// The ink on a thing's solid colour: [OmniPalette.onAccent] on the
+/// accent, and on a colour of its own ([own], a light's) the darker of
+/// the light's ink and white, whichever reads better.
+Color omniInkOn(Color colour, OmniPalette palette, {bool own = true}) {
+  if (!own) return palette.onAccent;
+  const light = OmniCardColors.onCard;
+  return contrastRatio(LightWhite.onWarm, colour) >=
+          contrastRatio(light, colour)
+      ? LightWhite.onWarm
+      : light;
+}
+
 /// Tiles in rows of [columns], [OmniGap.grid] apart across and down, and
 /// every tile in a row as tall as the tallest one, so a row reads as one
 /// band. A short last row keeps its tiles the width of the others. Home's
@@ -338,6 +317,7 @@ class OmniTileGrid extends StatelessWidget {
     super.key,
     required this.children,
     required this.columns,
+    this.wide = const {},
   });
 
   final List<Widget> children;
@@ -345,27 +325,55 @@ class OmniTileGrid extends StatelessWidget {
   /// Tiles a row holds, usually [OmniWidth.tileColumns].
   final int columns;
 
+  /// The children, by index, that take two columns: a TV, a reading or
+  /// energy shown wide. In one column every tile is already full width.
+  final Set<int> wide;
+
+  /// The children in rows, each child with the columns it takes.
+  List<List<(int, int)>> _rows(int across) {
+    final rows = <List<(int, int)>>[];
+    var row = <(int, int)>[];
+    var used = 0;
+    for (var i = 0; i < children.length; i++) {
+      final span = wide.contains(i) ? (across < 2 ? 1 : 2) : 1;
+      if (used + span > across) {
+        rows.add(row);
+        row = [];
+        used = 0;
+      }
+      row.add((i, span));
+      used += span;
+    }
+    if (row.isNotEmpty) rows.add(row);
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final gap = OmniGap.grid(context);
     final across = columns < 1 ? 1 : columns;
+    final rows = _rows(across);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < children.length; i += across) ...[
-          if (i > 0) SizedBox(height: gap),
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) SizedBox(height: gap),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var c = 0; c < across; c++) ...[
+                for (var c = 0; c < rows[r].length; c++) ...[
                   if (c > 0) SizedBox(width: gap),
-                  Expanded(
-                    child: i + c < children.length
-                        ? children[i + c]
-                        : const SizedBox.shrink(),
-                  ),
+                  Expanded(flex: rows[r][c].$2, child: children[rows[r][c].$1]),
+                ],
+                for (
+                  var left = across - rows[r].fold<int>(0, (n, e) => n + e.$2);
+                  left > 0;
+                  left--
+                ) ...[
+                  SizedBox(width: gap),
+                  const Expanded(child: SizedBox.shrink()),
                 ],
               ],
             ),
@@ -376,8 +384,9 @@ class OmniTileGrid extends StatelessWidget {
   }
 }
 
-/// The rounded square an icon sits in on list rows. [on] fills it with
-/// the accent; [background] and [foreground] override (a TV app's brand
+/// The circle a coloured icon sits in on a row (an automation's, a scene's,
+/// a TV app's badge), or the quiet raised one. [on] fills it with the
+/// accent; [background] and [foreground] override (a TV app's brand
 /// badge).
 class OmniIconBox extends StatelessWidget {
   const OmniIconBox({
@@ -404,20 +413,18 @@ class OmniIconBox extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background ?? (on ? palette.accent : palette.raised),
-        borderRadius: BorderRadius.circular(
-          size <= 32 ? OmniShape.sm : OmniRadii.iconBox,
-        ),
+        shape: BoxShape.circle,
       ),
       child: Icon(
         icon,
-        size: size * 0.56,
+        size: size * 0.6,
         color: foreground ?? (on ? palette.onAccent : palette.text),
       ),
     );
   }
 }
 
-/// A tile's shape while its device loads.
+/// A tile's shape while its thing loads: the circle and two lines, across.
 class OmniTileSkeleton extends StatelessWidget {
   const OmniTileSkeleton({super.key});
 
@@ -429,20 +436,30 @@ class OmniTileSkeleton extends StatelessWidget {
       child: OmniShimmer(
         child: Container(
           constraints: const BoxConstraints(minHeight: OmniTile.minHeight),
-          padding: const EdgeInsets.all(OmniSpace.md),
+          padding: const EdgeInsets.symmetric(horizontal: OmniSpace.md),
           decoration: BoxDecoration(
             color: palette.card,
             borderRadius: BorderRadius.circular(OmniRadii.tile),
-            border: Border.all(color: palette.line),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: const Row(
             children: [
-              OmniBone(width: 40, height: 40, radius: OmniShape.full),
-              SizedBox(height: OmniSpace.md),
-              OmniBone(width: 90, height: 16),
-              SizedBox(height: OmniSpace.sm),
-              OmniBone(width: 56, height: 14),
+              OmniBone(
+                width: OmniIconSize.box,
+                height: OmniIconSize.box,
+                radius: OmniShape.full,
+              ),
+              SizedBox(width: OmniSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OmniBone(width: 90, height: 16),
+                    SizedBox(height: OmniSpace.sm),
+                    OmniBone(width: 56, height: 14),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

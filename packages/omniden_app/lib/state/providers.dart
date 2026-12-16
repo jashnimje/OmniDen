@@ -287,7 +287,7 @@ class DevicesNotifier extends AsyncNotifier<List<Json>>
     _early = [];
     final sub = client.events.listen(_onEvent);
     ref.onDispose(() {
-      sub.cancel();
+      unawaited(sub.cancel());
       _reload?.cancel();
       _reload = null;
     });
@@ -385,8 +385,13 @@ class DevicesNotifier extends AsyncNotifier<List<Json>>
     ];
   }
 
-  Future<void> refresh() =>
-      reloadWith(() => _load(ref.read(engineClientProvider)));
+  /// A caller that kept this notifier across an await may hold one the
+  /// provider has since rebuilt past. That one has nothing to reload: the
+  /// new one read the list when it was built.
+  Future<void> refresh() async {
+    if (!ref.mounted) return;
+    await reloadWith(() => _load(ref.read(engineClientProvider)));
+  }
 }
 
 final devicesProvider = AsyncNotifierProvider<DevicesNotifier, List<Json>>(
@@ -418,7 +423,7 @@ class DeviceChanges extends Notifier<int> {
           }),
         );
     ref.onDispose(() {
-      sub.cancel();
+      unawaited(sub.cancel());
       _bump?.cancel();
       _bump = null;
     });
@@ -468,11 +473,11 @@ class FlowsNotifier extends AsyncNotifier<List<Json>> with _KeepsListOnFailure {
         .listen(
           (_) => _reload ??= Timer(settle, () {
             _reload = null;
-            refresh();
+            unawaited(refresh());
           }),
         );
     ref.onDispose(() {
-      sub.cancel();
+      unawaited(sub.cancel());
       _reload?.cancel();
     });
     return _load(client);
@@ -517,7 +522,7 @@ class PacketsNotifier extends Notifier<List<Json>> {
           state = next.length > cap ? next.sublist(0, cap) : next;
         });
     ref.onDispose(() {
-      sub.cancel();
+      unawaited(sub.cancel());
       unawaited(client.call(packetsCommand, {'on': false}));
     });
     return const [];

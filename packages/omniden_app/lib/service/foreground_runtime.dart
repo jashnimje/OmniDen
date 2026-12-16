@@ -148,19 +148,23 @@ class ForegroundServiceControl implements ServiceControl, RefreshableService {
 
   @override
   Future<void> start() async {
+    // No notification ask here: the service starts with the app, before
+    // first run says why, and each permission is asked when what needs it
+    // is first used (first run's background choice, Phone setup, Alerts).
+    // Without it Android hides the notification and the service still runs.
     _init();
-    await _askToNotify();
-    _check(
-      await FlutterForegroundTask.startService(
-        serviceId: _serviceId,
-        serviceTypes: const [ForegroundServiceTypes.connectedDevice],
-        notificationTitle: serviceTitle,
-        notificationText: serviceText,
-        notificationIcon: serviceIcon,
-        notificationButtons: serviceButtons,
-        callback: startOmniService,
-      ),
+    final result = await FlutterForegroundTask.startService(
+      serviceId: _serviceId,
+      serviceTypes: const [ForegroundServiceTypes.connectedDevice],
+      notificationTitle: serviceTitle,
+      notificationText: serviceText,
+      notificationIcon: serviceIcon,
+      notificationButtons: serviceButtons,
+      callback: startOmniService,
     );
+    if (result case ServiceRequestFailure(:final error)) {
+      await _attachOrThrow(error);
+    }
   }
 
   /// No callback, so the running task is not restarted: only the
@@ -176,10 +180,16 @@ class ForegroundServiceControl implements ServiceControl, RefreshableService {
     if (result case ServiceRequestFailure(:final error)) throw error;
   }
 
+  /// A service that stopped since the running check is started fresh, so
+  /// Try again works whether or not it is still there.
   @override
   Future<void> restart() async {
     _init();
-    _check(await FlutterForegroundTask.restartService());
+    final result = await FlutterForegroundTask.restartService();
+    if (result case ServiceRequestFailure(:final error)) {
+      if (!await isRunning) return start();
+      throw StateError('The background service did not start: $error');
+    }
   }
 
   /// connectedDevice, not dataSync: Android 15 limits dataSync services to
@@ -201,31 +211,16 @@ class ForegroundServiceControl implements ServiceControl, RefreshableService {
     ),
   );
 
-  /// Android 13 and later hide the notification without the permission.
-  /// The service runs either way, so a refusal is not an error.
-  static Future<void> _askToNotify() async {
-    try {
-      final permission =
-          await FlutterForegroundTask.checkNotificationPermission();
-      if (permission == NotificationPermission.denied) {
-        await FlutterForegroundTask.requestNotificationPermission();
-      }
-    } on PlatformException {
-      return;
-    }
-  }
-
-  static void _check(ServiceRequestResult result) {
-    // The service from before a reinstall can come back between the
-    // running check and this start. It is the service wanted, so connect.
-    if (result case ServiceRequestFailure(
-      error: ServiceAlreadyStartedException(),
-    )) {
-      return;
-    }
-    if (result case ServiceRequestFailure(:final error)) {
-      throw StateError('The background service did not start: $error');
-    }
+  /// Android starts the service itself after an update, a reboot or a
+  /// kill, and that start can land between the app's running check and its
+  /// own start, which then fails as already started. That service is the
+  /// one wanted, so a start that failed while the service runs attaches to
+  /// it. The failure is read from the service, not from the error: the
+  /// plugin's Android side names it by its class, which a release build
+  /// shrinks to a letter or two.
+  Future<void> _attachOrThrow(Object error) async {
+    if (await isRunning) return;
+    throw StateError('The background service did not start: $error');
   }
 }
 

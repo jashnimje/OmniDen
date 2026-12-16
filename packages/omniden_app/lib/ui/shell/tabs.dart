@@ -201,6 +201,8 @@ Future<void> shellActionFor(
   WidgetRef ref,
 ) => switch (link) {
   AddLink() => openAddThing(context),
+  NewAutomationLink() => openNewAutomation(context),
+  NewSceneLink() => openSceneEditor(context),
   WizImportLink() => openWizImport(context),
   PlugInBoardLink() => plugInBoard(context, ref),
   FirmwareLink() => showFirmwareSheet(context),

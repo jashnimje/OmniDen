@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -71,7 +73,7 @@ class HubLastKnown {
     _next = Map.of(lastKnown);
     if (_writing) return;
     _writing = true;
-    () async {
+    unawaited(() async {
       try {
         for (var next = _next; next != null; next = _next) {
           _next = null;
@@ -83,6 +85,6 @@ class HubLastKnown {
       } finally {
         _writing = false;
       }
-    }();
+    }());
   }
 }

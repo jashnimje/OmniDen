@@ -46,12 +46,12 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
         ),
       );
     });
-    _load();
+    unawaited(_load());
   }
 
   @override
   void dispose() {
-    _events?.cancel();
+    unawaited(_events?.cancel());
     _query.dispose();
     super.dispose();
   }
@@ -113,6 +113,7 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
     );
     if (!yes) return;
     await callEngine(ref, NetworkCalls.forget, {'all': true});
+    if (!mounted) return;
     setState(() => _found = null);
     await _load();
   }

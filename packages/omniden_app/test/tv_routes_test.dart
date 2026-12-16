@@ -47,15 +47,15 @@ FakeEngine remoteEngine({Map<String, Object?>? device}) {
       'id': tvId,
       'kind': 'androidTv',
       'power': 'on',
-      'app': 'com.google.android.youtube.tv',
+      'app': 'com.vidly.tv',
       'volume': 40,
       'muted': false,
     },
     'remote.apps': {
       'ok': true,
       'apps': [
-        {'id': 'com.netflix.ninja', 'name': 'com.netflix.ninja'},
-        {'id': 'com.google.android.youtube.tv', 'name': 'YouTube'},
+        {'id': 'com.streambox.tv', 'name': 'com.streambox.tv'},
+        {'id': 'com.vidly.tv', 'name': 'Vidly'},
       ],
     },
   });
@@ -97,7 +97,7 @@ void main() {
       expect(engine.callsOf('tv.apps'), isEmpty);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('tv-app'))).data,
-        'YouTube',
+        'Vidly',
       );
       expect(find.textContaining('vol'), findsNothing);
       // Apps and Screen need ADB, so there is no switch of one tab.
@@ -193,12 +193,12 @@ void main() {
         'remote.launch', (tester) async {
       await pumpRoute(tester, engine);
       expect(argsOf(engine, 'remote.apps').single, {'id': tvId});
-      await tapKey(tester, 'tv-launch-com.netflix.ninja');
+      await tapKey(tester, 'tv-launch-com.streambox.tv');
       expect(argsOf(engine, 'remote.launch').single, {
         'id': tvId,
-        'app': 'com.netflix.ninja',
+        'app': 'com.streambox.tv',
       });
-      expect(find.text('Netflix'), findsWidgets);
+      expect(find.text('Streambox'), findsWidgets);
       expect(engine.callsOf('tv.app'), isEmpty);
     });
 
@@ -487,7 +487,7 @@ void main() {
       engine.answers['remote.apps'] = {
         'ok': true,
         'apps': [
-          {'id': 'com.netflix.ninja', 'name': 'Netflix'},
+          {'id': 'com.streambox.tv', 'name': 'Streambox'},
         ],
       };
     });
@@ -506,7 +506,7 @@ void main() {
       await openSectionKey(tester, 'tv-more-buttons');
       await tapKey(tester, 'key-89');
       await tapKey(tester, 'tv-header-power');
-      await tapKey(tester, 'tv-launch-com.netflix.ninja');
+      await tapKey(tester, 'tv-launch-com.streambox.tv');
       final box = find.byKey(const ValueKey('tv-text'));
       await tester.ensureVisible(box);
       await tester.enterText(box, 'hello');
@@ -518,7 +518,7 @@ void main() {
       expect(argsOf(engine, 'remote.power').single, {'id': tvId, 'on': false});
       expect(argsOf(engine, 'remote.launch').single, {
         'id': tvId,
-        'app': 'com.netflix.ninja',
+        'app': 'com.streambox.tv',
       });
       expect(argsOf(engine, 'remote.text').single, {
         'id': tvId,

@@ -379,6 +379,11 @@ void main() {
       expect(find.text('jade@den.local'), findsOneWidget);
       expect(find.text('0.4.0'), findsOneWidget);
       expect(find.text('sam-phone'), findsOneWidget);
+      // What each phone may do, in plain words.
+      expect(
+        find.text('sam. Can do everything in the app, as this phone can'),
+        findsOneWidget,
+      );
       expect(find.text('Asks for jade show here'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('hub-reconnect')));
       await tester.pumpAndSettle();

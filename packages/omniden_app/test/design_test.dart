@@ -41,7 +41,6 @@ void main() {
             name: 'Desk lamp',
             state: '80% · warm',
             on: true,
-            level: 0.8,
             tint: const Color(0xFFFFD93D),
             tapHint: 'Opens it',
             iconKey: const ValueKey('icon'),
@@ -53,7 +52,8 @@ void main() {
         ),
       );
       expect(find.text('Desk lamp'), findsOneWidget);
-      expect(find.byType(FractionallySizedBox), findsOneWidget);
+      // No level fill: colour marks only that it is on.
+      expect(find.byType(FractionallySizedBox), findsNothing);
       expect(
         tester.getSemantics(find.byType(OmniTile)),
         matchesSemantics(
@@ -106,9 +106,8 @@ void main() {
       expect(find.byType(ShaderMask), findsNothing);
     });
 
-    testWidgets('an offline tile keeps its name readable in muted grey', (
-      tester,
-    ) async {
+    testWidgets('an offline tile keeps its name in the body colour and says '
+        'why in muted', (tester) async {
       await pumpDesign(
         tester,
         const SizedBox(
@@ -122,7 +121,9 @@ void main() {
         ),
       );
       final name = tester.widget<Text>(find.text('Hall bulb'));
-      expect(name.style?.color, OmniColors.muted);
+      expect(name.style?.color, OmniPalette.teal.text);
+      final state = tester.widget<Text>(find.text('Offline'));
+      expect(state.style?.color, OmniPalette.teal.muted);
       await expectLater(tester, meetsGuideline(textContrastGuideline));
     });
   });
@@ -138,11 +139,11 @@ void main() {
           OmniListRow(
             icon: OmniIcons.tv,
             title: 'Living room TV',
-            subtitle: 'Android TV · Netflix · vol 35',
+            subtitle: 'Android TV · Streambox · vol 35',
             dot: StatusKind.online,
             onTap: () => taps++,
           ),
-          const OmniListRow(title: 'Netflix', value: 'running'),
+          const OmniListRow(title: 'Streambox', value: 'running'),
           const OmniListRow(title: 'Room', subtitle: 'Hall', chevron: true),
         ],
       ),
@@ -409,7 +410,7 @@ void main() {
             ),
             const OmniStepRow(
               icon: OmniIcons.branch,
-              text: 'If TV is on Netflix',
+              text: 'If TV is on Streambox',
               style: StepRowStyle.flow,
               trailingText: '2',
             ),

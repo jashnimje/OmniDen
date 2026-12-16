@@ -14,8 +14,7 @@ fun/confetti.dart: 2
 fun/week_bars.dart: 3
 home/energy_card.dart: 2
 home/first_run.dart: 1
-home/house_switcher.dart: 2
-learn/code_view.dart: 5
+learn/code_view.dart: 4
 learn/lesson_code.dart: 1
 learn/lesson_text.dart: 4
 lights/light_parts.dart: 1

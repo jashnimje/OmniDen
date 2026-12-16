@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/api/engine_calls.dart';
 import 'package:omniden_app/ui/automations/automations.dart';
-import 'package:omniden_app/ui/automations/card_look.dart';
 import 'package:omniden_app/ui/automations/new_automation.dart'
     show TemplateGallery;
 import 'package:omniden_app/ui/design/automation_look.dart';
@@ -138,13 +137,15 @@ void main() {
         ],
       );
       await fx.pumpPage(tester, engine, const AutomationsScreen());
-      Color cardColor(String key) =>
-          tester.widget<Material>(find.byKey(ValueKey(key))).color!;
+      // The colour lives only in the row's icon circle.
+      Color cardColor(String id) => tester
+          .widget<OmniIconBox>(find.byKey(ValueKey('badge-$id')))
+          .background!;
       // The stored purple wears the bold violet, which white reads on.
-      expect(cardColor('automation-lights_out'), OmniCardColors.violet);
+      expect(cardColor('lights_out'), OmniCardColors.violet);
       expect(
         tester
-            .widget<CardIcon>(find.byKey(const ValueKey('badge-lights_out')))
+            .widget<OmniIconBox>(find.byKey(const ValueKey('badge-lights_out')))
             .icon,
         AutomationLook.icons['moon'],
       );
@@ -155,7 +156,7 @@ void main() {
       expect(find.byKey(const ValueKey('asks-first-plain')), findsNothing);
       expect(find.byKey(const ValueKey('tells-you-plain')), findsNothing);
       // One with no colour wears teal, the colour its look is named.
-      expect(cardColor('automation-plain'), OmniCardColors.teal);
+      expect(cardColor('plain'), OmniCardColors.teal);
     });
 
     testWidgets('a scene row wears its colour', (tester) async {
@@ -174,12 +175,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<Material>(find.byKey(const ValueKey('scene-movie')))
-            .color,
+            .widget<OmniIconBox>(find.byKey(const ValueKey('badge-movie')))
+            .background,
         OmniCardColors.pink,
       );
       expect(
-        tester.widget<CardIcon>(find.byKey(const ValueKey('badge-movie'))).icon,
+        tester
+            .widget<OmniIconBox>(find.byKey(const ValueKey('badge-movie')))
+            .icon,
         sceneIconFor('movie'),
       );
     });

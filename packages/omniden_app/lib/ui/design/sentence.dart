@@ -102,9 +102,10 @@ class AutomationSentence extends StatelessWidget {
   );
 }
 
-/// One stacked block of the rule editor: a rounded card in its [kind]'s
-/// soft colour, the [heading] ("WHEN") with an optional [caption] ("any of
-/// these") beside the kind's icon, then the rows, whose words read in the
+/// One stacked block of the rule editor: a plain card (in its [kind]'s
+/// soft colour only while [editing]), the [heading] ("WHEN") with an
+/// optional [caption] ("any of these") in a label chip of the kind's
+/// colour beside its icon, then the rows, whose words read in the
 /// body text colour. [addLabel] adds a "+ Add trigger" link under the
 /// rows. Without one, an empty block ([isEmpty]) offers [emptyLabel]
 /// ("Choose what starts it") as one big target that calls [onAdd].
@@ -120,7 +121,11 @@ class OmniRuleBlock extends StatelessWidget {
     this.isEmpty = false,
     this.emptyLabel,
     this.margin = const EdgeInsets.only(bottom: OmniSpace.sm),
+    this.editing = false,
   });
+
+  /// The step being edited: only it takes its kind's soft container.
+  final bool editing;
 
   /// The space around the block. A chain of blocks joined by
   /// [OmniRuleJoint]s takes none, so the joint is the whole gap.
@@ -153,10 +158,11 @@ class OmniRuleBlock extends StatelessWidget {
         OmniSpace.sm,
         OmniSpace.sm,
       ),
+      // Neutral: the step colour marks only the label, its icon and the
+      // joint, so the colour still tells When, Only if and Then apart.
       decoration: BoxDecoration(
-        color: SentenceColors.softOf(palette, kind),
+        color: editing ? SentenceColors.softOf(palette, kind) : palette.card,
         borderRadius: BorderRadius.circular(OmniRadii.step),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,23 +171,40 @@ class OmniRuleBlock extends StatelessWidget {
             header: true,
             child: Padding(
               padding: const EdgeInsets.only(bottom: OmniSpace.sm),
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      SentenceColors.iconOf(kind),
-                      size: headingIcon,
-                      color: color,
-                    ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  key: const ValueKey('rule-block-label'),
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    OmniSpace.sm,
+                    OmniSpace.xs,
+                    OmniSpace.md,
+                    OmniSpace.xs,
                   ),
-                  const SizedBox(width: OmniSpace.sm),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: OmniText.blockHeading.copyWith(color: color),
-                    ),
+                  decoration: BoxDecoration(
+                    color: SentenceColors.softOf(palette, kind),
+                    borderRadius: BorderRadius.circular(OmniRadii.chip),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          SentenceColors.iconOf(kind),
+                          size: headingIcon,
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(width: OmniSpace.sm),
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: OmniText.blockHeading.copyWith(color: color),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -248,22 +271,32 @@ class OmniRuleBlock extends StatelessWidget {
 /// [OmniGap.item] between them, centred under the blocks' heading icons so
 /// WHEN, ONLY IF and THEN read as one sequence.
 class OmniRuleJoint extends StatelessWidget {
-  const OmniRuleJoint({super.key});
+  const OmniRuleJoint({super.key, this.kind});
 
   static const _width = 2.0;
+
+  /// The block it leads into, whose step colour the line takes. Null
+  /// draws it in the outline colour.
+  final SentenceKind? kind;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Padding(
       padding: const EdgeInsetsDirectional.only(
-        start: OmniSpace.lg + (OmniRuleBlock.headingIcon - _width) / 2,
+        start:
+            OmniSpace.lg +
+            OmniSpace.sm +
+            (OmniRuleBlock.headingIcon - _width) / 2,
       ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: Container(
+          key: const ValueKey('rule-joint-line'),
           width: _width,
           height: OmniGap.item,
-          color: OmniPalette.of(context).outline,
+          color: kind == null
+              ? OmniPalette.of(context).outline
+              : SentenceColors.of(OmniPalette.of(context), kind!),
         ),
       ),
     ),

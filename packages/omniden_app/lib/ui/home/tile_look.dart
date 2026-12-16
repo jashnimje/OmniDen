@@ -23,13 +23,9 @@ Color? tileTint(DeviceView d) {
     final b = (s['b'] as num).toInt().clamp(0, 255);
     if (r + g + b > 0) return LightWhite.reported(r, g, b);
   }
-  final temp = d.capabilityOf('color_temp');
-  if (temp != null) {
-    final v = s[temp['stateKey']];
-    final k = v is num ? kelvinOf(v, rangeOf(temp).unit) : null;
-    if (k != null) return whiteOf(k);
-  }
-  if (d.capabilityOf('level') != null) return LightWhite.warm;
+  final k = kelvinNow(d);
+  if (k != null) return whiteOf(k);
+  if (brightnessOf(d) != null) return LightWhite.warm;
   return null;
 }
 
@@ -82,9 +78,9 @@ String? tileReading(DeviceView d) {
   }
 }
 
-/// The line under a tile's name. With a [tileReading] shown big, it
-/// carries what is left: a TV's "Playing · vol 35", nothing for a
-/// sensor.
+/// The short state under a tile's name ("On · 90%"). With a
+/// [tileReading] leading the line, it carries what is left: a TV's
+/// "Playing · vol 35", nothing for a sensor.
 String? tileState(DeviceView d) {
   if (tvNeedsPairing(d)) return notPaired;
   if (d.online && kindOf(d) == DeviceKind.phone) {
@@ -94,19 +90,39 @@ String? tileState(DeviceView d) {
             ?_screenWords(d),
             if (d.state['charging'] == true) 'charging',
           ].join(' · ');
-    return line.isEmpty ? stateLine(d) : line;
+    if (line.isNotEmpty) return line;
+    // The battery already leads the line as the reading, so only the
+    // Wi-Fi follows it, never the battery a second time.
+    if (tileReading(d) != null) {
+      final ssid = d.state['wifi_ssid'];
+      return ssid is String && ssid.isNotEmpty ? ssid : null;
+    }
+    return stateLine(d);
   }
-  // A TV keeps its own name as the tile's title: what it shows goes on
-  // this line, never in place of the name.
+  // A TV on a tile says it is on and how loud, "On · vol 5", like a
+  // light's "On · 90%". The app it shows is on its page.
   if (d.online && kindOf(d) == DeviceKind.tv) {
     final s = TvState.ofDevice(d.json);
-    if (!s.isOn || s.app == null) return stateLine(d);
+    if (!s.isOn || d.state['reachable'] == false) return stateLine(d);
     return [
-      appName(s.app!),
-      if (s.playing == 'playing') 'Playing',
-      if (s.playing == 'paused') 'Paused',
+      switch (s.playing) {
+        'playing' => 'Playing',
+        'paused' => 'Paused',
+        _ => 'On',
+      },
       if (s.volume != null) 'vol ${s.volume}',
     ].join(' · ');
+  }
+  // A light that is on says so in a short phrase with its level, "On ·
+  // 90%". Its white or colour is on its page, and its own colour on the
+  // tile already shows it.
+  if (d.online &&
+      kindOf(d) == DeviceKind.simple &&
+      d.hasPower &&
+      powerOf(d) == true) {
+    final level = brightnessOf(d);
+    final v = level == null ? null : d.state[level['stateKey']];
+    return ['On', if (v is num) levelText(level!, v)].join(' · ');
   }
   final reading = tileReading(d);
   if (reading == null) return stateLine(d);

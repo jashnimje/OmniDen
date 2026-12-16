@@ -87,17 +87,23 @@ void main() {
           .data,
       'Last run failed: TV asleep',
     );
+    // Off is said at the start of the row's line. On needs no word: the
+    // switch beside it says so.
     expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('enable-label-door_mute')))
-          .data,
-      'Off',
+      tester.widget<Text>(find.byKey(const ValueKey('when-door_mute'))).data,
+      startsWith('Off · '),
+    );
+    expect(
+      find.byKey(const ValueKey('enable-label-arrive_home')),
+      findsNothing,
     );
     expect(
       tester
-          .widget<Text>(find.byKey(const ValueKey('enable-label-arrive_home')))
-          .data,
-      'On',
+          .widget<Switch>(
+            find.byKey(const ValueKey('enable-switch-arrive_home')),
+          )
+          .value,
+      isTrue,
     );
   });
 
@@ -166,7 +172,7 @@ void main() {
     await tapKey(tester, 'automations-search');
     await tester.enterText(
       find.byKey(const ValueKey('automations-query')),
-      'netflix',
+      'streambox',
     );
     await tester.pumpAndSettle();
     expect(find.byType(AutomationCard), findsOneWidget);

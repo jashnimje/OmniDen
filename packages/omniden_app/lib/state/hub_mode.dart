@@ -107,6 +107,13 @@ class HubSetupTools {
   final Future<void> Function(Json backup) keepHubHome;
 }
 
+/// Closes the home and opens it again in the mode just saved: the Android
+/// service restarts, and on iOS and the desktop the in-app runtime does.
+/// `main` puts in the in-app one off Android.
+final homeRestartProvider = Provider<Future<void> Function()>(
+  (ref) => const ForegroundServiceControl().restart,
+);
+
 final hubSetupToolsProvider = Provider<HubSetupTools>(
   (ref) => HubSetupTools(
     probeHostKey: (host, port) => probeSshHostKey(host, port),
@@ -122,7 +129,7 @@ final hubSetupToolsProvider = Provider<HubSetupTools>(
         await connection.close();
       }
     },
-    restartService: const ForegroundServiceControl().restart,
+    restartService: ref.watch(homeRestartProvider),
     keepHubHome: (backup) async {
       final support = await getApplicationSupportDirectory();
       await saveHubHandback(Directory('${support.path}/omniden'), backup);

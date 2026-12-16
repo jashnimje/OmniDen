@@ -217,8 +217,8 @@ class _TvMirrorPageState extends State<TvMirrorPage> {
   @override
   void dispose() {
     _lifecycle.dispose();
-    _engineEvents?.cancel();
-    _decoderEvents?.cancel();
+    unawaited(_engineEvents?.cancel());
+    unawaited(_decoderEvents?.cancel());
     unawaited(_end());
     super.dispose();
   }

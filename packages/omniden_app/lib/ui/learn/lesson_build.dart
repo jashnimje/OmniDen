@@ -92,7 +92,7 @@ class _LessonBuildSheetState extends ConsumerState<LessonBuildSheet> {
 
   @override
   void dispose() {
-    _events?.cancel();
+    unawaited(_events?.cancel());
     _reading.dispose();
     super.dispose();
   }
@@ -189,7 +189,10 @@ class _LessonBuildSheetState extends ConsumerState<LessonBuildSheet> {
     final prompt = _l.check['prompt'] as String?;
     final boardKind = _l.board == 'nano' ? 'Nano' : 'Uno';
     final noBoard = ports != null && ports.isEmpty;
-    final asksSeen = _kind == 'pin' || _kind == 'manual';
+    final passed = _result?.passed == true;
+    // A pin or manual check asks what the learner saw, until it passes:
+    // then, as for every check, the next step is putting Omni Den back.
+    final asksSeen = (_kind == 'pin' || _kind == 'manual') && !passed;
     return SheetTemplate(
       title: written ? 'Check it on the board' : 'Put the lesson on the board',
       subtitle: written
@@ -202,16 +205,14 @@ class _LessonBuildSheetState extends ConsumerState<LessonBuildSheet> {
         _Step.writing => 'Working…',
         _Step.checking => 'Checking…',
         _ when asksSeen => 'I saw it',
-        _ when written && _result?.passed == true => 'Put Omni Den back',
+        _ when written && passed => 'Put Omni Den back',
         _ => 'Check on the board',
       },
       primaryKey: ValueKey(written ? 'lesson-board-check' : 'lesson-flash-go'),
       onPrimary: switch (_step) {
         _Step.writing || _Step.checking => null,
         _Step.choosing || _Step.failed => _port == null ? null : _install,
-        _ when _result?.passed == true && !asksSeen => () => Navigator.of(
-          context,
-        ).pop(true),
+        _ when passed => () => Navigator.of(context).pop(true),
         _ when asksSeen => () => _check(seen: true),
         _ => _check,
       },

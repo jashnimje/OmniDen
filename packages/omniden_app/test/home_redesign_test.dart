@@ -9,7 +9,6 @@ import 'package:omniden_app/ui/design/automation_look.dart';
 import 'package:omniden_app/ui/design/design.dart';
 import 'package:omniden_app/ui/devices/weather_page.dart' show AddWeatherRow;
 import 'package:omniden_app/ui/home/home_data.dart';
-import 'package:omniden_app/ui/home/home_hero.dart';
 import 'package:omniden_app/ui/home/home_notices.dart';
 import 'package:omniden_app/ui/home/home_presence.dart';
 import 'package:omniden_app/ui/home/tile_look.dart';
@@ -120,30 +119,10 @@ void main() {
       }
       expect(OmniDepth.captionOn(OmniColors.card), OmniColors.muted);
     });
-
-    test('the hero\'s text reads at AA under the glow', () {
-      final glowTop = Color.alphaBlend(
-        OmniColors.accent.withValues(alpha: HomeHero.glow),
-        OmniColors.heroTop,
-      );
-      expect(
-        contrastRatio(OmniColors.text, glowTop),
-        greaterThanOrEqualTo(4.5),
-      );
-      expect(
-        contrastRatio(OmniColors.onAccentSoft, glowTop),
-        greaterThanOrEqualTo(4.5),
-      );
-      final box = Color.alphaBlend(const Color(0x38000000), OmniColors.heroTop);
-      expect(
-        contrastRatio(OmniColors.onAccentSoft, box),
-        greaterThanOrEqualTo(4.5),
-      );
-    });
   });
 
   group('Home', () {
-    testWidgets('the hero holds the greeting, the mode chip sits under it', (
+    testWidgets('the greeting is the title, the mode chip sits under it', (
       tester,
     ) async {
       final engine = household();
@@ -155,12 +134,15 @@ void main() {
         ],
       };
       await pumpHome(tester, engine);
-      expect(find.byKey(const ValueKey('home-hero')), findsOneWidget);
+      // No frame around the greeting: it is the page's own title.
+      expect(find.byKey(const ValueKey('home-hero')), findsNothing);
       expect(find.textContaining(', Jade'), findsOneWidget);
       expect(find.text('Home · Home mode'), findsNothing);
-      final hero = tester.getTopLeft(find.byKey(const ValueKey('home-hero')));
+      final title = tester.getTopLeft(
+        find.byKey(const ValueKey('home-greeting')),
+      );
       final chip = tester.getTopLeft(find.byKey(const ValueKey('mode-chip')));
-      expect(hero.dy, lessThan(chip.dy));
+      expect(title.dy, lessThan(chip.dy));
     });
 
     testWidgets('the mode chip is its own screen reader node', (tester) async {
@@ -302,7 +284,7 @@ void main() {
   group('a phone', () {
     DeviceView phone({bool screen = true}) => DeviceView(const {
       'id': 'p',
-      'name': 'Pixel',
+      'name': 'Den Phone',
       'driver': 'phone',
       'state': {'battery': 74, 'screen_on': true, 'torch': true},
       'capabilities': [
@@ -499,21 +481,17 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final engine = FakeEngine()
+    final engine = household()
       ..answers['home.stats'] = {
         'ok': true,
         'today': {'automationsRun': 2, 'tapsSaved': 5},
         'week': {'days': const <Object?>[]},
         'streak': {'days': 1, 'best': 1},
       };
-    await pumpScreen(
-      tester,
-      engine,
-      const Scaffold(body: HomeHero(title: 'Good morning')),
-    );
+    await pumpHome(tester, engine);
     expect(find.bySemanticsLabel(RegExp('automations ran')), findsNothing);
     expect(
-      tester.getSemantics(find.text('Good morning')),
+      tester.getSemantics(find.byKey(const ValueKey('home-greeting'))),
       isSemantics(isHeader: true),
     );
     handle.dispose();

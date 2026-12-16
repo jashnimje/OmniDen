@@ -34,6 +34,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The on-device smoke test in integration_test/, run on an emulator in CI.
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true

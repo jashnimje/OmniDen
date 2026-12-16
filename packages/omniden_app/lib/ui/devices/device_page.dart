@@ -6,7 +6,9 @@ import '../../api/engine_calls.dart';
 import '../../state/providers.dart';
 import '../add/guided_steps_page.dart' show openSetup;
 import '../design/design.dart';
-import 'capability_control.dart' show CapabilityControl;
+import '../home/tile_look.dart' show tileTint;
+import 'capability_control.dart'
+    show CapabilityControl, foldedKey, remoteKeysOf;
 import 'device_controls.dart';
 import 'device_sections.dart';
 import 'device_text.dart';
@@ -34,6 +36,30 @@ class DevicePage extends ConsumerWidget {
     'level' || 'color_temp' || 'color_rgb' => true,
     _ => sceneChoicesOf(cap).isNotEmpty,
   };
+
+  /// What a remote on the page already covers: an action named for one
+  /// of its keys (Home, Volume up, Mute), and the id beside a reading
+  /// ("Id of the app on screen" beside "App on screen"). An id is not
+  /// for a person, and a second Home button says nothing new.
+  static bool _covered(DeviceView d, Json cap) {
+    final keys = {
+      for (final c in d.capabilities)
+        for (final k in remoteKeysOf(c)) foldedKey(k),
+    };
+    final id = '${cap['id']}';
+    if (keys.isNotEmpty &&
+        (cap['type'] == 'action' || cap['type'] == 'exec') &&
+        keys.contains(foldedKey(id))) {
+      return true;
+    }
+    if (cap['type'] == 'sensor' && id.endsWith('_id')) {
+      final named = id.substring(0, id.length - 3);
+      return d.capabilities.any(
+        (c) => c['type'] == 'sensor' && c['id'] == named,
+      );
+    }
+    return false;
+  }
 
   /// Whether [cap] draws as a list row (a switch, an action, an event or
   /// a reading) rather than a control of its own.
@@ -88,9 +114,9 @@ class DevicePage extends ConsumerWidget {
     final on = powerOf(d);
     if (on == null) return 'Not read yet';
     if (!on) return 'Off';
-    final level = d.capabilityOf('level');
+    final level = brightnessOf(d);
     final v = level == null ? null : d.state[level['stateKey']];
-    return v is num ? 'On · ${formatValue(v, rangeOf(level!).unit)}' : 'On';
+    return v is num ? 'On · ${levelText(level!, v)}' : 'On';
   }
 
   static String? _phoneSubtitle(DeviceView d) {
@@ -110,9 +136,7 @@ class DevicePage extends ConsumerWidget {
     if (modeOf(d)?['label'] case final String mode when powerOf(d) == true) {
       return [mode, ?d.room].join(' · ');
     }
-    final temp = d.capabilityOf('color_temp');
-    final v = temp == null ? null : d.state[temp['stateKey']];
-    final k = v is num ? kelvinOf(v, rangeOf(temp!).unit) : null;
+    final k = kelvinNow(d);
     final parts = [
       if (k != null && powerOf(d) == true)
         switch (warmthWord(k)) {
@@ -160,7 +184,10 @@ class DevicePage extends ConsumerWidget {
     final phone = _isPhone(d);
     final others = [
       for (final c in d.capabilities)
-        if (!_shownAbove(d, c) && !(phone && c['type'] == 'sensor')) c,
+        if (!_shownAbove(d, c) &&
+            !_covered(d, c) &&
+            !(phone && c['type'] == 'sensor'))
+          c,
     ];
     // A phone has many events and actions: its switches (the torch, Do
     // Not Disturb) go first so they are not buried under the events.
@@ -198,9 +225,8 @@ class DevicePage extends ConsumerWidget {
               title: _heroTitle(d),
               subtitle: _heroSubtitle(d),
               tone: lit ? HeroTone.accent : HeroTone.plain,
-              // Power at the hero's lower edge, over the brightness slider,
-              // so the two controls used most sit in the middle band.
-              trailingBelow: true,
+              // A light's own colour, as on its tile.
+              tint: phone ? null : tileTint(d),
               trailing: d.hasPower && !phone
                   ? OmniPowerButton(
                       key: ValueKey('device-power-$id'),

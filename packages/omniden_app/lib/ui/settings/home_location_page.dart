@@ -433,8 +433,8 @@ class _HomeLocationPageState extends ConsumerState<HomeLocationPage> {
             ),
             Text(
               'Sunrise and sunset are worked out on your own devices. If you '
-              'add the weather, this place, rounded, is sent to Open-Meteo '
-              'to read the forecast.',
+              'add the weather, this place, rounded, is sent to the weather '
+              'service to read the forecast.',
               style: OmniText.captionOf(context),
             ),
           ],

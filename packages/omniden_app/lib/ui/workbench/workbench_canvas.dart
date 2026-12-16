@@ -30,6 +30,7 @@ import '../simulator/circuit_view.dart' show describeCircuit;
 import '../design/canvas/sim_colors.dart';
 import '../simulator/part_names.dart';
 import '../simulator/sim_controller.dart';
+import '../simulator/sim_labels.dart';
 import 'workbench_controller.dart';
 
 /// Parts that stand up off the breadboard over the holes beside them.
@@ -347,7 +348,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
 
   void _longPress(Offset global) {
     if (_mode != _Mode.pending) return;
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     switch (_downHit) {
       // A part, a pin or a wire has a menu; anywhere else a box starts.
       case EmptyHit() || BoardHit() || EndHit(end: HoleEnd() || BoardEnd()):
@@ -437,8 +438,15 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     _long?.cancel();
     final mode = _mode;
     if (_pointers.isNotEmpty) {
-      // A finger lifted from a pinch: wait for the last one.
-      if (mode == _Mode.pinch) _mode = _Mode.none;
+      // A finger lifted from a pinch: the two still down carry it on, and
+      // with one left it waits for the last one.
+      if (mode == _Mode.pinch) {
+        if (_pointers.length >= 2) {
+          _startPinch();
+        } else {
+          _mode = _Mode.none;
+        }
+      }
       return;
     }
     _mode = _Mode.none;
@@ -490,7 +498,8 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       for (final p in l.parts)
         if (area.overlaps(p.body) || p.pins.values.any(area.contains)) p.id,
     ]);
-    widget.onAnnounce?.call('${_c.selected.length} parts selected');
+    final n = _c.selected.length;
+    widget.onAnnounce?.call('$n ${n == 1 ? 'part' : 'parts'} selected');
   }
 
   /// A tap: finishes or bends a wire being drawn, selects a part or a
@@ -681,6 +690,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
                                   layout: _l!,
                                   colors: colors,
                                   text: text,
+                                  textScaler: simLabelScaler(context),
                                   scale: scale,
                                   offset: offset,
                                   litNet: switch (sim?.probe) {
@@ -704,6 +714,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
                                     sim: sim,
                                     colors: colors,
                                     text: text,
+                                    textScaler: simLabelScaler(context),
                                     scale: scale,
                                     offset: offset,
                                     hover: _hover,
@@ -801,11 +812,15 @@ class WorkbenchBackPainter extends CustomPainter {
     this.litNet,
     this.litHoles = const {},
     this.netTints,
+    this.textScaler = TextScaler.noScaling,
   });
 
   final BreadboardLayout layout;
   final SimColors colors;
   final TextStyle text;
+
+  /// The labels' text size ([simLabelScaler]).
+  final TextScaler textScaler;
   final double scale;
   final Offset offset;
   final int? litNet;
@@ -824,6 +839,7 @@ class WorkbenchBackPainter extends CustomPainter {
       litNet: litNet,
       litHoles: litHoles,
       netTints: netTints,
+      textScaler: textScaler,
     ).paint(canvas, layout.size);
     canvas.restore();
   }
@@ -837,7 +853,8 @@ class WorkbenchBackPainter extends CustomPainter {
       !setEquals(old.litHoles, litHoles) ||
       !identical(old.netTints, netTints) ||
       old.colors.palette != colors.palette ||
-      old.text != text;
+      old.text != text ||
+      old.textScaler != textScaler;
 }
 
 /// Paints the workbench: the breadboard view, then what editing adds: a
@@ -856,6 +873,7 @@ class WorkbenchPainter extends CustomPainter {
     this.box,
     this.highlight,
     this.back = true,
+    this.textScaler = TextScaler.noScaling,
   });
 
   /// Paints the breadboard and board too; false when
@@ -867,6 +885,9 @@ class WorkbenchPainter extends CustomPainter {
   final SimController sim;
   final SimColors colors;
   final TextStyle text;
+
+  /// The labels' text size ([simLabelScaler]).
+  final TextScaler textScaler;
   final double scale;
   final Offset offset;
 
@@ -894,6 +915,7 @@ class WorkbenchPainter extends CustomPainter {
           NetProbe(:final net) => net,
           _ => null,
         },
+        textScaler: textScaler,
       ).paint(canvas, layout.size);
     }
     BreadboardFrontPainter(
@@ -901,6 +923,7 @@ class WorkbenchPainter extends CustomPainter {
       sim,
       colors,
       text,
+      textScaler: textScaler,
     ).paint(canvas, layout.size);
     _rings(canvas);
     _selection(canvas);
@@ -1099,6 +1122,7 @@ class _Magnifier extends StatelessWidget {
                 sim: sim,
                 colors: colors,
                 text: text,
+                textScaler: simLabelScaler(context),
                 scale: zoom,
                 offset: centre - hit.at * zoom,
                 highlight: hit.at,

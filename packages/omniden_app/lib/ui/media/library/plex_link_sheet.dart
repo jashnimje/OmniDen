@@ -52,7 +52,7 @@ class _PlexLinkSheetState extends ConsumerState<PlexLinkSheet> {
   @override
   void initState() {
     super.initState();
-    _start();
+    unawaited(_start());
   }
 
   @override

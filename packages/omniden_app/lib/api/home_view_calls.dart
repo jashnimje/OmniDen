@@ -70,5 +70,6 @@ class HomeViewCalls {
   Future<Json> replaceDevice(String from, String to, {bool dryRun = false}) =>
       _call(replace, {'from': from, 'to': to, if (dryRun) 'dryRun': true});
   Future<Json> standInOffers(String id) => _call(replaceOffers, {'id': id});
-  Future<Json> found() => _call(thingFound);
+  Future<Json> found({bool scan = false}) =>
+      _call(thingFound, {if (scan) 'scan': true});
 }

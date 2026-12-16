@@ -21,6 +21,7 @@ class OmniFilterChip extends StatelessWidget {
     this.count,
     this.dot,
     this.icon,
+    this.status = false,
   });
 
   final String label;
@@ -30,8 +31,15 @@ class OmniFilterChip extends StatelessWidget {
   final StatusKind? dot;
   final IconData? icon;
 
+  /// A status chip under Home's title ([OmniStatusChip]): 32 dp high, as
+  /// the mock-up draws it, with the same 48 dp hit area.
+  final bool status;
+
   /// The chip's visual height. The hit area stays 48.
   static const _height = 40.0;
+
+  /// A status chip's visual height.
+  static const statusHeight = 32.0;
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +57,13 @@ class OmniFilterChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: OmniMotion.of(context, OmniMotion.state),
-          constraints: const BoxConstraints(minHeight: _height),
+          constraints: BoxConstraints(
+            minHeight: status ? statusHeight : _height,
+          ),
           decoration: BoxDecoration(
-            color: selected ? palette.accentSoft : palette.card,
+            // Unselected, the chip has only its edge, on whatever surface
+            // it sits on.
+            color: selected ? palette.accentSoft : Colors.transparent,
             borderRadius: radius,
             border: Border.all(
               color: selected ? palette.accentSoft : palette.outline,
@@ -63,9 +75,9 @@ class OmniFilterChip extends StatelessWidget {
               borderRadius: radius,
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: OmniSpace.lg,
-                  vertical: OmniSpace.sm,
+                padding: EdgeInsets.symmetric(
+                  horizontal: status ? OmniSpace.md : OmniSpace.lg,
+                  vertical: status ? OmniSpace.xs : OmniSpace.sm,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -110,7 +122,7 @@ class OmniFilterChip extends StatelessWidget {
   }
 }
 
-/// A status chip on Home ("You are home", "Netflix playing", "Hall bulb
+/// A status chip on Home ("You are home", "Streambox playing", "Hall bulb
 /// offline"): a chip that is never selected and opens what it names.
 class OmniStatusChip extends StatelessWidget {
   const OmniStatusChip({
@@ -127,8 +139,13 @@ class OmniStatusChip extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) =>
-      OmniFilterChip(label: label, onTap: onTap, dot: dot, icon: icon);
+  Widget build(BuildContext context) => OmniFilterChip(
+    label: label,
+    onTap: onTap,
+    dot: dot,
+    icon: icon,
+    status: true,
+  );
 }
 
 /// One choice of an [OmniSegmented].
@@ -164,9 +181,9 @@ class OmniSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     margin: omniMarginOf(context, this, null),
-    padding: const EdgeInsets.all(OmniSpace.xs),
+    padding: const EdgeInsets.symmetric(horizontal: OmniSpace.xs),
+    // No fill: the outline edge alone says it is a control.
     decoration: BoxDecoration(
-      color: OmniPalette.of(context).card,
       borderRadius: BorderRadius.circular(OmniRadii.segmented),
       border: Border.all(color: OmniPalette.of(context).outline),
     ),
@@ -181,6 +198,7 @@ class OmniSegmented<T> extends StatelessWidget {
   Widget _segment(BuildContext context, OmniSegment<T> s, bool on) {
     final text = s.count == null ? s.label : '${s.label} ${s.count}';
     final radius = BorderRadius.circular(OmniRadii.segment);
+    final palette = OmniPalette.of(context);
     return Semantics(
       key: s.key,
       button: true,
@@ -189,35 +207,47 @@ class OmniSegmented<T> extends StatelessWidget {
       label: text,
       excludeSemantics: true,
       onTap: () => onChanged(s.value),
-      child: AnimatedContainer(
-        duration: OmniMotion.of(context, OmniMotion.state),
-        constraints: const BoxConstraints(minHeight: OmniTarget.min),
-        decoration: BoxDecoration(
-          color: on ? OmniPalette.of(context).accentSoft : Colors.transparent,
-          borderRadius: radius,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: () => onChanged(s.value),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: OmniSpace.sm,
-                  vertical: OmniSpace.xs,
-                ),
-                // Two lines at large text sizes rather than a cut count.
-                child: Text(
-                  text,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: OmniText.label.tabular.copyWith(
-                    color: on
-                        ? OmniPalette.of(context).onAccentSoft
-                        : OmniPalette.of(context).muted,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+      // The whole 48 dp height takes the tap. The selected pill is drawn
+      // 4 dp in from the track's edge, inside it.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(s.value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: OmniTarget.min),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: OmniSpace.xs),
+            child: AnimatedContainer(
+              duration: OmniMotion.of(context, OmniMotion.state),
+              constraints: const BoxConstraints(
+                minHeight: OmniTarget.min - 2 * OmniSpace.xs,
+              ),
+              decoration: BoxDecoration(
+                color: on ? palette.accentSoft : Colors.transparent,
+                borderRadius: radius,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: () => onChanged(s.value),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: OmniSpace.sm,
+                        vertical: OmniSpace.xs,
+                      ),
+                      // Two lines at large text sizes rather than a cut
+                      // count.
+                      child: Text(
+                        text,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: OmniText.label.tabular.copyWith(
+                          color: on ? palette.onAccentSoft : palette.text,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

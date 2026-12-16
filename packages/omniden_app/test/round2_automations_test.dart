@@ -356,11 +356,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Discard this new automation?'), findsOneWidget);
-      expect(
-        find.text('It has not been saved, so it will be lost.'),
-        findsOneWidget,
-      );
+      // Keep editing, Save as draft or Discard (Decision 12).
+      expect(find.text('Leave this new automation?'), findsOneWidget);
+      for (final key in [
+        'leave-keep-editing',
+        'leave-save-draft',
+        'leave-discard',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
     });
   });
 

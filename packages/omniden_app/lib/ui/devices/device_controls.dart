@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:omniden_engine/omniden_engine.dart' show isWhiteScale;
 
 import '../../api/engine_calls.dart';
 import '../../api/tv_calls.dart';
@@ -104,7 +105,6 @@ class PowerSwitch extends ConsumerWidget {
 
 const _warmth = LightWhite.kelvin;
 const _cool = LightWhite.mired;
-const _onWarmth = LightWhite.onWarm;
 
 /// Sliders for every level and warmth, then the colour swatches. With
 /// [modes] (the device page) the levels, then the light's white, colour
@@ -125,24 +125,32 @@ class LightControls extends ConsumerWidget {
       if (type != 'level' && (type != 'color_temp' || modes)) continue;
       final range = rangeOf(cap);
       final value = d.state[cap['stateKey']];
-      final warmth = type == 'color_temp';
+      // A white on the light's own scale (Hue's mireds, Tuya's 0 to 1000)
+      // is a warmth too, and reads in kelvin.
+      final scale = isWhiteScale(cap);
+      final warmth = type == 'color_temp' || scale;
       children.add(
         Padding(
           padding: const EdgeInsets.only(top: OmniSpace.xs),
           child: OmniLabelledSlider(
             key: ValueKey('slider-${d.id}.${cap['id']}'),
-            label: warmth ? 'Warmth' : '${cap['label']}',
+            label: warmth
+                ? 'Warmth'
+                : isRawBrightness(cap)
+                ? 'Brightness'
+                : '${cap['label']}',
             value: value is num ? value.toDouble() : range.min,
             min: range.min,
             max: range.max,
             step: 1,
             format: (v) => value is! num
-                ? '-'
+                ? (warmth ? noWarmthWords(d) : '-')
+                : scale
+                ? levelText(cap, v.round())
                 : warmth && range.unit == 'mired'
                 ? formatValue(kelvinOf(v, 'mired') ?? v, 'K')
-                : formatValue(v.round(), range.unit),
+                : levelText(cap, v.round()),
             fill: warmth ? (range.unit == 'mired' ? _cool : _warmth) : null,
-            labelOnFill: warmth ? _onWarmth : null,
             onChangeEnd: d.online
                 ? (v) => api.invoke(d.id, '${cap['id']}', {'value': v.round()})
                 : null,

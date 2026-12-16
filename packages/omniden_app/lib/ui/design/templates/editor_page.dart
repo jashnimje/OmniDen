@@ -36,6 +36,7 @@ class EditorPage extends StatelessWidget {
     this.discardWhat = 'this automation',
     this.discardNew = false,
     this.onDiscard,
+    this.onSaveDraft,
     this.state = const OmniLoad.data(),
     this.empty,
   }) : assert(
@@ -66,6 +67,9 @@ class EditorPage extends StatelessWidget {
   /// Whether it was never saved (see [OmniDiscardGuard.isNew]).
   final bool discardNew;
   final VoidCallback? onDiscard;
+
+  /// See [OmniDiscardGuard.onSaveDraft].
+  final Future<bool> Function()? onSaveDraft;
   final OmniLoad state;
 
   /// For [OmniLoadStatus.empty]: "This is not a rule" and the like.
@@ -78,6 +82,7 @@ class EditorPage extends StatelessWidget {
       what: discardWhat,
       isNew: discardNew,
       onDiscard: onDiscard,
+      onSaveDraft: onSaveDraft,
       child: OmniPage(
         width: OmniContentWidth.reading,
         title: title,

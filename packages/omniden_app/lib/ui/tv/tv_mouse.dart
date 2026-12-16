@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
 import '../../api/tv_calls.dart';
+import '../../api/engine_calls.dart' show Json;
 import '../../state/providers.dart' show showMessage;
 import '../design/design.dart';
 import 'tv_controller.dart';
@@ -165,35 +166,15 @@ class _TvMouseState extends State<TvMouse> {
   }
 
   Future<void> _installHelper() async {
-    final ok = await confirm(
-      context,
-      title: 'Install the pointer helper on the TV?',
-      body:
-          'Omni Den puts its own small app on the TV that draws a mouse '
-          'pointer, so you see it move as you drag here. It may draw over '
-          'other apps and keeps running in the background. It never uses '
-          'the network: it has no internet permission and takes moves only '
-          'from Omni Den over the TV\'s debugging link. You can uninstall '
-          'it from the TV\'s apps at any time.',
-      action: 'Install',
-    );
-    if (!ok || !mounted) return;
-    setState(() => _installing = true);
     try {
-      final String path;
-      try {
-        path = await _helperApk();
-      } on Object {
-        showMessage(
-          'This build of Omni Den does not carry the pointer helper.',
-        );
-        return;
-      }
-      final r = await tv.call(
-        TvPointerCalls.install,
-        TvPointerCalls.installArgs(tv.id, path),
+      final r = await installTvHelper(
+        context,
+        tv,
+        started: () {
+          if (mounted) setState(() => _installing = true);
+        },
       );
-      if (!mounted || r['ok'] != true) return;
+      if (!mounted || r == null) return;
       setState(
         () => _helper = TvPointerCalls.isRunning(r)
             ? _Helper.running
@@ -204,15 +185,6 @@ class _TvMouseState extends State<TvMouse> {
     } finally {
       if (mounted) setState(() => _installing = false);
     }
-  }
-
-  /// The bundled APK as a file the engine reads.
-  Future<String> _helperApk() async {
-    final data = await rootBundle.load(TvPointerCalls.asset);
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/${TvPointerCalls.asset.split('/').last}');
-    await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
-    return file.path;
   }
 
   Future<void> _read() async {
@@ -362,7 +334,7 @@ class _TvMouseState extends State<TvMouse> {
       _holdTimer = Timer(const Duration(milliseconds: 600), () {
         if (_touches.length == 1 && _travel < _still && !_scrolling) {
           _held = true;
-          _hold();
+          unawaited(_hold());
         }
       });
     } else {
@@ -389,12 +361,12 @@ class _TvMouseState extends State<TvMouse> {
       if (from != null && before != null) {
         _scrollStart = null;
         // The page follows the fingers, as on a laptop touchpad.
-        _scroll(before - from, pad);
+        unawaited(_scroll(before - from, pad));
       }
     } else if (_touches.isEmpty && !cancelled && !_held) {
       final took = DateTime.now().difference(_downAt ?? DateTime.now());
       if (_travel < _still && took < const Duration(milliseconds: 350)) {
-        _click();
+        unawaited(_click());
       }
     }
     if (_touches.isEmpty) {
@@ -555,4 +527,51 @@ class _TvMouseState extends State<TvMouse> {
       ],
     );
   }
+}
+
+/// Asks, then puts Omni Den's small helper app on [tv]: the mouse pointer
+/// and the keyboard that types any language. Null when the person said no
+/// or it did not install, else the engine's answer. [started] runs once
+/// the person says yes.
+Future<Json?> installTvHelper(
+  BuildContext context,
+  TvController tv, {
+  VoidCallback? started,
+}) async {
+  final ok = await confirm(
+    context,
+    title: 'Install the helper on the TV?',
+    body:
+        'Omni Den puts its own small app on the TV that draws a mouse '
+        'pointer, so you see it move as you drag here, and types any '
+        'language. It may draw over other apps and keeps running in the '
+        'background. It never uses the network: it has no internet '
+        'permission and takes moves only from Omni Den over the TV\'s '
+        'debugging link. You can uninstall it from the TV\'s apps at any '
+        'time.',
+    action: 'Install',
+  );
+  if (!ok) return null;
+  started?.call();
+  final String path;
+  try {
+    path = await _helperApk();
+  } on Object {
+    showMessage('This build of Omni Den does not carry the TV helper.');
+    return null;
+  }
+  final r = await tv.call(
+    TvPointerCalls.install,
+    TvPointerCalls.installArgs(tv.id, path),
+  );
+  return r['ok'] == true ? r : null;
+}
+
+/// The bundled APK as a file the engine reads.
+Future<String> _helperApk() async {
+  final data = await rootBundle.load(TvPointerCalls.asset);
+  final dir = await getTemporaryDirectory();
+  final file = File('${dir.path}/${TvPointerCalls.asset.split('/').last}');
+  await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+  return file.path;
 }

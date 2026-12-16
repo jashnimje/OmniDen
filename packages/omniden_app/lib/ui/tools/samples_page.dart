@@ -196,7 +196,7 @@ class _SamplePageState extends ConsumerState<SamplePage> {
         ),
         missing: canFlash
             ? null
-            : 'An iPhone cannot write to a board. Copy the code to a computer.',
+            : 'iOS cannot write to a board. Copy the code to a computer.',
       ),
       children: (context) => [
         OmniSection(

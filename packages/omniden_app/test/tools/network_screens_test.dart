@@ -100,7 +100,7 @@ void main() {
     expect(find.text('Speed test'), findsWidgets);
   });
 
-  testWidgets('on an iPhone the Wi-Fi row says it cannot', (tester) async {
+  testWidgets('on iOS the Wi-Fi row says it cannot', (tester) async {
     await pumpScreen(
       tester,
       engine,
@@ -108,7 +108,10 @@ void main() {
       overrides: overrides(system: NetSystem.ios),
     );
     await openSectionKey(tester, 'make-network');
-    expect(find.textContaining('iOS does not allow it'), findsOneWidget);
+    expect(
+      find.textContaining('Not on iOS: it does not allow it'),
+      findsOneWidget,
+    );
   });
 
   group('the scanner', () {
@@ -138,7 +141,7 @@ void main() {
             ports: [22, 445],
             thing: {'id': 'nas', 'name': 'The NAS'},
           ),
-          _device('192.168.1.77', name: 'Asha-iPhone', isNew: true),
+          _device('192.168.1.77', name: 'Asha-Phone', isNew: true),
         ],
       };
     });
@@ -157,7 +160,7 @@ void main() {
       expect(engine.calls.where((c) => c.$1 == 'net.scan'), hasLength(1));
       expect(find.text('On the network'), findsOneWidget);
       expect(find.text('This phone'), findsOneWidget);
-      expect(find.text('Asha-iPhone'), findsOneWidget);
+      expect(find.text('Asha-Phone'), findsOneWidget);
       expect(find.text('New'), findsOneWidget);
       expect(find.textContaining('In Omni Den'), findsOneWidget);
       expect(find.byKey(const ValueKey('net-macs-why')), findsOneWidget);
@@ -178,7 +181,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('net-search')), 'rasp');
       await tester.pumpAndSettle();
       expect(find.text('nas'), findsOneWidget);
-      expect(find.text('Asha-iPhone'), findsNothing);
+      expect(find.text('Asha-Phone'), findsNothing);
     });
 
     testWidgets('a device page has its maker, ports, ping and wake', (
@@ -456,7 +459,7 @@ void main() {
         const WifiChannelsPage(),
         overrides: overrides(system: NetSystem.ios),
       );
-      expect(find.text('Not on an iPhone'), findsOneWidget);
+      expect(find.text('Not on iOS'), findsOneWidget);
       expect(find.textContaining('iOS does not let apps'), findsOneWidget);
     });
 

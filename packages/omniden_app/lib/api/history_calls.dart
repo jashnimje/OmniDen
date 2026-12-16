@@ -1,3 +1,5 @@
+import 'package:omniden_engine/omniden_engine.dart' show dayOffsets;
+
 import 'engine_calls.dart' show Json;
 
 /// Every call the logbook, the history charts and the energy cost view
@@ -5,6 +7,7 @@ import 'engine_calls.dart' show Json;
 /// engine's shape changes, the change is made here and nowhere else.
 abstract final class HistoryCalls {
   static const logbookList = 'logbook.list';
+  static const homeActivity = 'home.activity';
   static const historySeries = 'device.history.series';
   static const energyCost = 'energy.cost';
 
@@ -14,16 +17,34 @@ abstract final class HistoryCalls {
   static Json logbookArgs({
     List<String>? kinds,
     String? device,
+    String? room,
+    String? day,
     String? person,
     LogbookCursor? next,
     int limit = 50,
   }) => {
     if (kinds != null && kinds.isNotEmpty) 'kinds': kinds,
     'device': ?device,
+    'room': ?room,
+    'day': ?day,
+    // The day is the phone's: its offsets from UTC at that day's midnight
+    // and the next, since the hub may keep another time zone and a day the
+    // clocks change is 23 or 25 hours long.
+    ...dayOffsets(day),
     'person': ?person,
     if (next != null) ...{'before': next.before, 'skip': next.skip},
     'limit': limit,
   };
+
+  /// Home's Activity for the phone's today: its date and its offsets from
+  /// UTC, since the hub may keep another time zone.
+  static Json activityArgs({required int limit, DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final day =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
+    return {'day': day, ...dayOffsets(day), 'limit': limit};
+  }
 
   static Json seriesArgs(
     String id,
@@ -110,6 +131,43 @@ class LogbookRead {
 
   final List<LogbookEntry> entries;
   final LogbookCursor? next;
+}
+
+/// One line of Home's Activity: a device or an automation, its newest
+/// entry of the day, and how many it had. [text] says both ("Turned off by
+/// you, 4 changes today").
+class ActivityLine {
+  const ActivityLine(this.entry, this.count);
+
+  final LogbookEntry entry;
+  final int count;
+}
+
+/// A `home.activity` reply: the newest lines, every entry of the day
+/// ([changes]), and whether the engine read them all ([complete]).
+class HomeActivityRead {
+  const HomeActivityRead({
+    required this.lines,
+    required this.changes,
+    required this.complete,
+  });
+
+  factory HomeActivityRead.of(Json r) => HomeActivityRead(
+    lines: [
+      for (final e in (r['entries'] as List? ?? const []))
+        if (e is Map)
+          ActivityLine(
+            LogbookEntry.fromJson(Map<String, Object?>.from(e)),
+            (e['count'] as num?)?.toInt() ?? 1,
+          ),
+    ],
+    changes: (r['changes'] as num?)?.toInt() ?? 0,
+    complete: r['complete'] != false,
+  );
+
+  final List<ActivityLine> lines;
+  final int changes;
+  final bool complete;
 }
 
 /// One point of a history chart: a bucket's start, and its lowest, highest,

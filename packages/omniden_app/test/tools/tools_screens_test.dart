@@ -194,14 +194,14 @@ void main() {
     expect(find.textContaining('keep free'), findsWidgets);
   });
 
-  testWidgets('Make says an iPhone has no serial terminal', (tester) async {
+  testWidgets('Make says iOS has no serial terminal', (tester) async {
     await pumpScreen(
       tester,
       engine,
       const MakeScreen(),
       overrides: overrides(route: FlashRoute.none),
     );
-    expect(find.textContaining('Not on an iPhone'), findsOneWidget);
+    expect(find.textContaining('Not on iOS'), findsOneWidget);
   });
 
   group('serial terminal', () {

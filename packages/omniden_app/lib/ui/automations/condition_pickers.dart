@@ -17,30 +17,31 @@ Future<RuleCondition?> pickCondition(BuildContext context, RuleWords words) {
   const variables = 'Variables', groups = 'Groups';
   return showLibrary(
     context,
+    examples: conditionExamples,
     title: 'Only if…',
     hint: 'Search devices, places, times',
     categories: const [me, time, inThings, variables, groups],
     choices: [
-      if (words.people.isNotEmpty)
-        LibraryChoice(
-          key: 'pick-presence',
-          title: words.me != null
-              ? 'I am home or away'
-              : 'Someone is home or away',
-          icon: OmniIcons.home,
-          category: me,
-          onTap: _then((c) => presenceConditionForm(c, words)),
-        ),
-      if (words.people.isNotEmpty)
-        LibraryChoice(
-          key: 'pick-people',
-          title: 'Everyone is away, or anyone is home',
-          subtitle: 'everyone in the home, each by their own phone',
-          icon: OmniIcons.person,
-          category: me,
-          keywords: 'everyone family household',
-          onTap: _then(peopleConditionForm),
-        ),
+      LibraryChoice(
+        key: 'pick-presence',
+        title: words.me != null
+            ? 'I am home or away'
+            : 'Someone is home or away',
+        icon: OmniIcons.home,
+        category: me,
+        onTap: _then((c) => presenceConditionForm(c, words)),
+        unavailable: words.people.isEmpty ? noPeopleYet : null,
+      ),
+      LibraryChoice(
+        key: 'pick-people',
+        title: 'Everyone is away, or anyone is home',
+        subtitle: 'everyone in the home, each by their own phone',
+        icon: OmniIcons.person,
+        category: me,
+        keywords: 'everyone family household',
+        onTap: _then(peopleConditionForm),
+        unavailable: words.people.isEmpty ? noPeopleYet : null,
+      ),
       LibraryChoice(
         key: 'pick-between',
         title: 'Between two times',
@@ -65,6 +66,15 @@ Future<RuleCondition?> pickCondition(BuildContext context, RuleWords words) {
         category: time,
         onTap: _then(daysForm),
       ),
+      if (things.isEmpty)
+        const LibraryChoice(
+          key: 'pick-device-state',
+          title: 'A device is on, off, open or at a reading',
+          icon: OmniIcons.devices,
+          category: inThings,
+          onTap: null,
+          unavailable: noDevicesYet,
+        ),
       for (final t in things)
         LibraryChoice(
           key: 'pick-thing-${t.id}',
@@ -272,7 +282,7 @@ Future<DaysCondition?> daysForm(
   );
 }
 
-/// "Is on", "Temperature is above 28", "App is Netflix".
+/// "Is on", "Temperature is above 28", "App is Streambox".
 Future<CompareCondition?> thingConditionForm(
   BuildContext context,
   Thing thing, [
@@ -349,6 +359,7 @@ Future<CompareCondition?> thingConditionForm(
   ];
   String? selected;
   Object? input;
+  int? holdMs = current?.forMs;
   if (current != null) {
     final key = splitRef(current.ref).$2;
     if (thing.isOnOff(key) && current.value is bool) {
@@ -371,6 +382,12 @@ Future<CompareCondition?> thingConditionForm(
     selected: selected,
     initialInput: input,
     unit: [for (final k in keys) ?thing.unitOf(k.key)].firstOrNull,
+    // "Stays like this for how long": any state check can ask that it has
+    // held for a while (walk gap 29).
+    extra: (picked, setState) => [
+      HoldField(ms: holdMs, onChanged: (v) => setState(() => holdMs = v)),
+    ],
+    finish: (c) => c..forMs = holdMs,
   );
 }
 

@@ -30,6 +30,7 @@ class ModeChip extends ConsumerWidget {
         key: const ValueKey('mode-chip'),
         label: 'Mode: ${modes.name}',
         icon: modeIcon(modes.mode),
+        status: true,
         onTap: () => showModePicker(context, ref),
       ),
     );
@@ -55,6 +56,9 @@ Future<void> showModePicker(BuildContext context, WidgetRef ref) async {
             key: ValueKey('mode-${m.id}'),
             value: m.id,
             title: m.name,
+            // Picked by hand while the mode follows who is home, it lasts
+            // until the next arrival or leaving.
+            subtitle: modes.manualLasts,
             icon: modeIcon(m.id),
           ),
       ]),

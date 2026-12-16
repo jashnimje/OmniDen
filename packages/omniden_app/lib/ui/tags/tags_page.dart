@@ -3,6 +3,7 @@ import 'package:omniden_engine/omniden_engine.dart' show thingIdFor;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
+import '../../nfc/nfc.dart' show OnDemandNfc;
 import '../../state/providers.dart';
 import '../design/design.dart';
 import 'tag_page.dart';
@@ -30,6 +31,13 @@ class TagsPage extends ConsumerWidget {
       key: const ValueKey('tags-list'),
       title: 'NFC tags',
       actions: [
+        if (ref.watch(nfcAdapterProvider) case final OnDemandNfc reader)
+          OmniIconAction(
+            key: const ValueKey('tags-scan'),
+            icon: OmniIcons.tag,
+            label: 'Scan a tag',
+            onPressed: reader.scanNow,
+          ),
         OmniIconAction(
           key: const ValueKey('tags-add'),
           icon: OmniIcons.add,

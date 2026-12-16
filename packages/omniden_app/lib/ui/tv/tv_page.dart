@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -402,7 +404,7 @@ class _TvPageState extends ConsumerState<TvPage> {
       listenable: tv,
       builder: (context, _) {
         final mains = TvTab.mainFor(phone: _phone, adb: tv.adb);
-        if (!mains.contains(_tab)) _tab = mains.first;
+        if (!mains.contains(_tab)) _opened.add(_tab = mains.first);
         return DetailPage.custom(
           title: widget.name,
           actions: [
@@ -433,7 +435,7 @@ class _TvPageState extends ConsumerState<TvPage> {
                           chevron: true,
                           onTap: () {
                             Navigator.of(context).pop();
-                            showPairDevice(this.context, device);
+                            unawaited(showPairDevice(this.context, device));
                           },
                         ),
                       UsedInSection(device: DeviceView(device)),
@@ -591,7 +593,7 @@ class TvHeader extends StatelessWidget {
                           onChangeEnd: tv.setsVolume
                               ? (v) {
                                   if (v.round() != s.volume) {
-                                    tv.setVolume(v.round());
+                                    unawaited(tv.setVolume(v.round()));
                                   }
                                 }
                               : null,

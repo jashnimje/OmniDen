@@ -158,11 +158,16 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
   String _deviceName(String id) =>
       '${ref.read(devicesProvider).value?.where((d) => d['id'] == id).firstOrNull?['name'] ?? id}';
 
+  /// Picks a find. It takes the name it announced, never its hardware id,
+  /// which is not a name a person would give it.
   void _pick(Json found) => setState(() {
     _host.text = '${found['host']}';
     _stableId = found['stableId'] as String?;
-    if (_name.text.isEmpty && _stableId != null && found['knownAs'] == null) {
-      _name.text = _stableId!;
+    final announced = '${found['name'] ?? ''}'.trim();
+    if (_name.text.isEmpty &&
+        announced.isNotEmpty &&
+        found['knownAs'] == null) {
+      _name.text = announced;
     }
   });
 
@@ -299,7 +304,7 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
           ? OmniSearchField(
               fieldKey: const ValueKey('add-driver-search'),
               controller: _search,
-              hint: 'Hue, Home Assistant, Tasmota, Mac…',
+              hint: 'Light, plug, TV, speaker…',
               onChanged: (_) => setState(() {}),
             )
           : null,
@@ -327,11 +332,12 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
                       title: kind == null
                           ? '${d['name']}'
                           : plainDriverName('${d['name']}'),
+                      // What it needs, said before the first step.
                       subtitle: d['transport'] == 'virtual'
                           ? 'No address needed'
                           : d['builtIn'] == false
                           ? 'Your driver'
-                          : null,
+                          : driverNeeds(d),
                       chevron: true,
                       onTap: () => _pickDriver(d),
                     ),
@@ -467,11 +473,11 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
                         ? OmniIcons.check
                         : OmniIcons.wifi,
                     iconForeground: _host.text == f['host'] ? accent : null,
-                    title: '${f['host']}',
-                    subtitle: switch ((f['stableId'], f['knownAs'])) {
-                      (_, final String known) =>
+                    title: '${f['name'] ?? f['host']}',
+                    subtitle: switch (f['knownAs']) {
+                      final String known =>
                         'Already used by ${_deviceName(known)}',
-                      (final String id, _) => id,
+                      _ when f['name'] != null => 'At ${f['host']}',
                       _ => null,
                     },
                     onTap: () => _pick(f),
@@ -497,7 +503,7 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
           fieldKey: const ValueKey('add-name'),
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
-          hint: _virtual ? 'Home' : 'Desk lamp',
+          hint: nameExampleFor(driver),
           onChanged: (_) => setState(() {}),
         ),
         if (!_presence)
@@ -523,6 +529,30 @@ class _AddByHandPageState extends ConsumerState<AddByHandPage> {
   }
 }
 
+/// A name like one a person gives this kind, shown as an example in the
+/// empty Name field ("For example, Kitchen plug"), so it reads as a hint
+/// and never as a name already filled in.
+String nameExampleFor(Json driver) {
+  final example = driver['transport'] == 'virtual'
+      ? 'Home'
+      : switch (driver['category']) {
+          'lighting' => 'Desk lamp',
+          'power' => 'Kettle plug',
+          'media' =>
+            driver['icon'] == 'speaker' ? 'Kitchen speaker' : 'Living room TV',
+          'sensor' => 'Hall door',
+          'microcontroller' => 'Garden board',
+          'computer' => 'Study computer',
+          'phone' => 'Old phone',
+          _ => 'Living room',
+        };
+  return 'For example, $example';
+}
+
 IconData _driverIcon(Json driver) =>
     OmniIcons.forManifestIcon(driver['icon'] as String?) ??
     OmniIcons.forCategory(driver['category'] as String?);
+
+/// What a kind needs before it can be added, in the engine's words
+/// (`driver.list` `needs`), or null.
+String? driverNeeds(Json driver) => driver['needs'] as String?;

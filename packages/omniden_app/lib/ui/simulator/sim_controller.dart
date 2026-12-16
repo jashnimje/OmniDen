@@ -334,9 +334,12 @@ class SimController extends ChangeNotifier {
         !mapEquals(oldPins, pins) ||
         !_sameState(oldParts, parts);
     // The clock's digits change every frame; ten updates a second read
-    // the same and spare the screen most of its work.
+    // the same and spare the screen most of its work. A frame while paused
+    // comes from a step or a reset, and no frame follows it, so it always
+    // shows.
     if (drawn ||
         running != wasRunning ||
+        !running ||
         _clockShown.elapsedMilliseconds >= 100) {
       _clockShown.reset();
       clock.ping();
@@ -351,6 +354,9 @@ class SimController extends ChangeNotifier {
   /// clock.
   @override
   void notifyListeners() {
+    // A view that lets go of a press as it closes can call in after the
+    // controller is gone.
+    if (_disposed) return;
     drawing.ping();
     clock.ping();
     super.notifyListeners();
@@ -457,6 +463,7 @@ class SimController extends ChangeNotifier {
   }
 
   void setProbe(ProbeTarget? target) {
+    if (probe == target) return;
     probe = target;
     notifyListeners();
   }
@@ -479,8 +486,11 @@ class SimController extends ChangeNotifier {
   Iterable<SimProblem> problemsAt(String id) =>
       problems.where((p) => p.where.contains(id));
 
+  var _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     unawaited(_sub?.cancel());
     unawaited(_host?.dispose());
     unawaited(_serialOut.close());

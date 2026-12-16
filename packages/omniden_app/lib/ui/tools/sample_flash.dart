@@ -68,12 +68,12 @@ class _SampleFlashSheetState extends ConsumerState<SampleFlashSheet> {
   @override
   void initState() {
     super.initState();
-    _look();
+    unawaited(_look());
   }
 
   @override
   void dispose() {
-    _events?.cancel();
+    unawaited(_events?.cancel());
     super.dispose();
   }
 
@@ -225,7 +225,8 @@ class _SampleFlashSheetState extends ConsumerState<SampleFlashSheet> {
     if (!picked.pico) {
       throw const _Failed('That is not the Pico\'s drive. Pick RPI-RP2.');
     }
-    setState(() => _stage = 'Writing');
+    // The drive was picked, so it is written even if this screen is gone.
+    if (mounted) setState(() => _stage = 'Writing');
     await drive.write(picked.uri, Uint8List.fromList(image));
   }
 

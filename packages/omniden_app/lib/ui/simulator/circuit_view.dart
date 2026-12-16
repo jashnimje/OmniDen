@@ -13,6 +13,7 @@ import 'breadboard_painter.dart';
 import 'schematic.dart';
 import '../design/canvas/sim_colors.dart';
 import 'sim_controller.dart';
+import 'sim_labels.dart';
 import 'sim_panels.dart' show HoldPress;
 import 'part_names.dart';
 
@@ -26,6 +27,7 @@ class CircuitView extends StatefulWidget {
     this.probing = false,
     this.maxScale = 1.4,
     this.maxHeight = 0.55,
+    this.readableScale = 1.0,
   });
 
   final SimController controller;
@@ -40,6 +42,11 @@ class CircuitView extends StatefulWidget {
   /// The most of the screen's height the drawing takes, so the controls
   /// under it stay in view.
   final double maxHeight;
+
+  /// The size [maxHeight] never shrinks the drawing below, so the holes
+  /// stay big enough to read on a short, wide screen. Only the width can
+  /// make it smaller.
+  final double readableScale;
 
   @override
   State<CircuitView> createState() => _CircuitViewState();
@@ -92,6 +99,7 @@ class _CircuitViewState extends State<CircuitView> {
     final text = OmniText.labelMedium.copyWith(
       fontFamilyFallback: const ['Roboto', 'Helvetica'],
     );
+    final labelScale = simLabelScaler(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = _size;
@@ -99,9 +107,11 @@ class _CircuitViewState extends State<CircuitView> {
             ? constraints.maxWidth
             : size.width;
         final tallest = MediaQuery.sizeOf(context).height * widget.maxHeight;
+        // As wide as there is room for, up to maxScale, and only as short
+        // as the screen's height asks while the holes stay readable.
         final scale = min(
-          min(width / size.width, tallest / size.height),
-          widget.maxScale,
+          min(width / size.width, widget.maxScale),
+          max(tallest / size.height, widget.readableScale),
         );
         final drawn = Size(size.width * scale, size.height * scale);
         final breadboard = widget.kind == CircuitViewKind.breadboard;
@@ -147,6 +157,7 @@ class _CircuitViewState extends State<CircuitView> {
                                         _ => null,
                                       },
                                       litNets: _c.lit,
+                                      textScaler: labelScale,
                                     ),
                                   ),
                                 ),
@@ -157,13 +168,20 @@ class _CircuitViewState extends State<CircuitView> {
                                     _c,
                                     colors,
                                     text,
+                                    textScaler: labelScale,
                                   ),
                                 ),
                               ],
                             )
                           : CustomPaint(
                               size: drawn,
-                              painter: SchematicPainter(_sch, _c, colors, text),
+                              painter: SchematicPainter(
+                                _sch,
+                                _c,
+                                colors,
+                                text,
+                                textScaler: labelScale,
+                              ),
                             ),
                     ),
                   ),

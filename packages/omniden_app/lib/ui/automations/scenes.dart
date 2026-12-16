@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import '../../state/removal.dart';
 import '../../api/rule_calls.dart' show RuleCalls;
 import '../design/automation_look.dart';
 import '../design/design.dart';
+import '../home/home_extras.dart' show sceneRanWithUndo;
 import 'automations_state.dart';
 import 'capture_scene.dart';
 import 'card_look.dart';
@@ -102,17 +105,21 @@ Future<void> openSceneEditor(BuildContext context, {String? id}) =>
     Navigator.of(context)
         .push<void>(MaterialPageRoute(builder: (_) => SceneEditorPage(id: id)));
 
-/// Runs a scene and says how it went.
+/// Runs a scene and says how it went. When a step failed, Undo still puts
+/// back what the steps that ran changed.
 Future<void> runScene(WidgetRef ref, String id, String name) async {
-  final reply = await ref.read(engineApiProvider).runScene(id);
-  final run = reply.value?.firstOrNull;
+  final reply = await ref.read(engineApiProvider).runSceneWithUndo(id);
+  final run = reply.value?.runs.firstOrNull;
   if (run == null) return;
   final failed = run.steps.where((n) => n.error != null).firstOrNull;
-  showMessage(
+  sceneRanWithUndo(
+    ref,
+    id,
     run.ok
-        ? 'Ran $name'
+        ? '$name ran'
         : 'Ran $name, but ${failed?.label ?? 'a step'} failed'
               '${failed?.error == null ? '' : ': ${failed!.error}'}',
+    canUndo: reply.value!.canUndo,
   );
 }
 
@@ -253,7 +260,7 @@ class _SceneEditorPageState extends ConsumerState<SceneEditorPage> {
     if (widget.id == null) {
       _actions = [];
     } else {
-      _load();
+      unawaited(_load());
     }
   }
 

@@ -6,25 +6,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
 import '../../api/rule_calls.dart';
+import '../../state/clock.dart' show hour12Provider;
 import '../../state/hub_mode.dart' show hubLinkProvider;
 import '../../state/providers.dart';
 import '../../state/removal.dart';
 import '../design/design.dart';
+import '../home/home_extras.dart' show draftsProvider;
 import '../help/screen_help.dart';
 import '../home/suggestion_card.dart' show suggestionsProvider;
 import '../settings/settings_screen.dart' show engineStatusProvider;
-import '../settings/away_lighting_page.dart' show HomeHelperRows;
 import '../settings/variables_page.dart' show VariablesPage;
 import 'automation_insights.dart' show AutomationConflictChip;
 import 'automation_page.dart';
 import 'automations_state.dart';
+import 'more_pages.dart';
+import 'capture_scene.dart' show CaptureSceneAction;
 import 'card_look.dart';
 import 'new_automation.dart';
 import 'next_run_line.dart';
 import 'removed_page.dart' show openRecentlyRemoved;
 import 'review_page.dart';
+import 'rule_editor.dart' show openRuleEditor;
 import 'scenes.dart' show automationIconFor, openSceneEditor, runScene;
-import 'suggestions_page.dart';
 import 'test_run.dart';
 import 'type_it_page.dart' show openTypeIt;
 
@@ -32,10 +35,11 @@ import 'type_it_page.dart' show openTypeIt;
 /// ones that need you are found by searching for those words.
 enum AutomationFilter { all, rules, scenes }
 
-/// 2.1: every rule, link and scene as a bold colour card in a two-column
-/// grid. Agent-made ones waiting for review
-/// are flagged at the top. Ideas and Recently removed wait in collapsed
-/// sections at the end.
+/// 2.1: rules and links, then scenes, each a group of rows. Agent-made
+/// ones waiting for review are flagged at the top. The More group at the
+/// end opens Home helpers, Saved values, Ideas for you and Recently
+/// removed, each on a page of its own, and Help is in the header's More
+/// menu.
 class AutomationsScreen extends ConsumerStatefulWidget {
   const AutomationsScreen({super.key});
 
@@ -118,6 +122,8 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
       if (next.value case final all?) _track(all);
     });
     final async = ref.watch(automationsProvider);
+    // Asked with the list, so the drafts are there when it shows.
+    ref.watch(draftsProvider);
     final all = async.value ?? const <AutomationSummary>[];
     final error = async.error;
     return TabPage.custom(
@@ -135,7 +141,24 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
             if (!_searching) _query.clear();
           }),
         ),
-        const ScreenHelpButton(HelpScreen.automations),
+        PopupMenuButton<_AutomationsMore>(
+          key: const ValueKey('automations-menu'),
+          tooltip: 'More',
+          icon: Icon(OmniIcons.more, color: OmniPalette.of(context).muted),
+          onSelected: (choice) => switch (choice) {
+            _AutomationsMore.help => showScreenHelp(
+              context,
+              HelpScreen.automations,
+            ),
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(
+              key: ValueKey('automations-menu-help'),
+              value: _AutomationsMore.help,
+              child: Text('Help'),
+            ),
+          ],
+        ),
       ],
       // The switch shows even with nothing saved, so Scenes can always be
       // found here.
@@ -211,6 +234,7 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     ];
     final scenes = all.where((a) => a.isScene).length;
     final plain = _filter == AutomationFilter.all && !_searching;
+    final drafts = ref.watch(draftsProvider).value ?? const <Json>[];
     return RefreshIndicator(
       onRefresh: () => ref.read(automationsProvider.notifier).refresh(),
       child: ListView(
@@ -233,6 +257,32 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
               actionLabel: 'Show them',
               onAction: () => _search('needs you'),
             ),
+          // Automations left with changes and kept as drafts. They never
+          // run until they are saved for real.
+          if (plain && drafts.isNotEmpty)
+            OmniSection(
+              title: 'Drafts',
+              children: [
+                OmniListGroup(
+                  children: [
+                    for (final d in drafts)
+                      OmniListRow(
+                        key: ValueKey('draft-${d['id']}'),
+                        icon: OmniIcons.edit,
+                        title: '${d['name']}',
+                        subtitle: 'Draft. It never runs until you save it',
+                        chevron: true,
+                        onTap: () => openRuleEditor(
+                          context,
+                          id: d['editing'] as String?,
+                          spec: Map<String, Object?>.from(d['spec'] as Map),
+                          draftId: '${d['id']}',
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           if (shown.isEmpty)
             if (all.isEmpty && plain)
               const _NothingYet()
@@ -245,12 +295,20 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
                     'A scene sets several things at once, like Movie: lamp '
                     '20%, TV on.',
                 compact: true,
-                action: OmniButton(
-                  key: const ValueKey('scenes-filter-new'),
-                  label: 'New scene',
-                  icon: OmniIcons.add,
-                  expand: false,
-                  onPressed: () => openSceneEditor(context),
+                // Saving how things are now is the quick way to a scene.
+                action: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OmniButton(
+                      key: const ValueKey('scenes-filter-new'),
+                      label: 'New scene',
+                      icon: OmniIcons.add,
+                      expand: false,
+                      onPressed: () => openSceneEditor(context),
+                    ),
+                    const SizedBox(height: OmniSpace.sm),
+                    const CaptureSceneAction(),
+                  ],
                 ),
               )
             else if (_filter == AutomationFilter.rules && _q.isEmpty)
@@ -281,54 +339,49 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
                 },
                 compact: true,
               ),
-          if (shown.isNotEmpty) OmniSection(children: [_grid(context, shown)]),
-          // The ways to find more, a section of their own under the cards.
+          // Rules and links, then the scenes, each a group of rows.
+          for (final (title, group) in [
+            (
+              'Rules',
+              [
+                for (final a in shown)
+                  if (!a.isScene) a,
+              ],
+            ),
+            (
+              'Scenes',
+              [
+                for (final a in shown)
+                  if (a.isScene) a,
+              ],
+            ),
+          ])
+            if (group.isNotEmpty)
+              OmniSection(
+                key: ValueKey('automations-${title.toLowerCase()}'),
+                title: title,
+                count: '${group.length}',
+                children: [
+                  OmniListGroup(
+                    children: [for (final a in group) _card(context, a)],
+                  ),
+                  if (title == 'Scenes' && _filter == AutomationFilter.scenes)
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: CaptureSceneAction(),
+                    ),
+                ],
+              ),
+          // The ways to find more: one group under the rows, each row a
+          // page of its own.
           if (plain)
             OmniSection(
-              children: [
-                _helpers(),
-                _savedValues(context),
-                _ideas(),
-                _removed(context),
-              ],
+              key: const ValueKey('automations-more'),
+              title: 'More',
+              children: [_more(context)],
             ),
         ]),
       ),
-    );
-  }
-
-  /// [shown] as two columns of cards, or one from 130% text, where a
-  /// card's name would not fit half the width, or beside a detail pane.
-  /// The cards of a row take one height, their content at the top.
-  Widget _grid(BuildContext context, List<AutomationSummary> shown) {
-    final columns =
-        MediaQuery.textScalerOf(context).scale(10) > 13 ||
-            OmniWidth.of(context).twoPanes
-        ? 1
-        : 2;
-    final gap = OmniGap.grid(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < shown.length; i += columns) ...[
-          if (i > 0) SizedBox(height: gap),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var c = 0; c < columns; c++) ...[
-                  if (c > 0) SizedBox(width: gap),
-                  Expanded(
-                    child: i + c < shown.length
-                        ? _card(context, shown[i + c])
-                        : const SizedBox(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
     );
   }
 
@@ -511,77 +564,55 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     );
   }
 
-  /// Home helpers, collapsed: Follow the sun and away lighting, the ready
-  /// made automations that need only a switch.
-  Widget _helpers() => const OmniDisclosure(
-    key: ValueKey('automations-helpers'),
-    icon: OmniIcons.sun,
-    title: 'Home helpers',
-    summary: 'Follow the sun, away lighting',
-    storageId: 'automations-helpers',
-    children: [HomeHelperRows()],
-  );
-
-  /// Saved values, collapsed: what automations remember between runs.
-  Widget _savedValues(BuildContext context) => OmniDisclosure(
-    key: const ValueKey('automations-saved-values'),
-    icon: OmniIcons.level,
-    title: 'Saved values',
-    summary: 'What automations remember',
-    storageId: 'automations-saved-values',
-    children: [
-      OmniListRow(
-        key: const ValueKey('automations-variables'),
-        icon: OmniIcons.level,
-        title: 'See and change them',
-        subtitle: 'Such as whether you are away. To see, change or clear',
-        chevron: true,
-        divider: false,
-        onTap: () => _push(context, const VariablesPage()),
-      ),
-    ],
-  );
-
-  /// Ideas for you, collapsed: the suggestions from habits and the
-  /// templates.
-  Widget _ideas() {
+  /// Home helpers, Saved values, Ideas for you and Recently removed, each
+  /// a row that opens its own page.
+  Widget _more(BuildContext context) {
     // Home loads the suggestions when the app opens, so this list only
     // shows what is loaded and starts no read of its own.
     final suggestions = ref.watch(suggestionsProvider.exists)
         ? ref.watch(suggestionsProvider).value ?? const []
         : const [];
     final n = suggestions.length;
-    return OmniDisclosure(
-      key: const ValueKey('automations-ideas'),
-      icon: OmniIcons.star,
-      title: 'Ideas for you',
-      summary: n == 0
-          ? 'Templates to start from'
-          : '$n ${n == 1 ? 'automation' : 'automations'} you could add',
-      storageId: 'automations-ideas',
-      children: const [AutomationHelpers()],
+    return OmniListGroup(
+      children: [
+        OmniListRow(
+          key: const ValueKey('automations-helpers'),
+          icon: OmniIcons.sun,
+          title: 'Home helpers',
+          subtitle: 'Follow the sun, away lighting',
+          chevron: true,
+          onTap: () => _push(context, const HomeHelpersPage()),
+        ),
+        OmniListRow(
+          key: const ValueKey('automations-saved-values'),
+          icon: OmniIcons.level,
+          title: 'Saved values',
+          subtitle: 'What automations remember',
+          chevron: true,
+          onTap: () => _push(context, const VariablesPage()),
+        ),
+        OmniListRow(
+          key: const ValueKey('automations-ideas'),
+          icon: OmniIcons.star,
+          title: 'Ideas for you',
+          subtitle: n == 0
+              ? 'Templates to start from'
+              : '$n ${n == 1 ? 'automation' : 'automations'} you could add',
+          chevron: true,
+          onTap: () => _push(context, const IdeasPage()),
+        ),
+        OmniListRow(
+          key: const ValueKey('automations-removed'),
+          icon: OmniIcons.delete,
+          title: 'Recently removed',
+          subtitle: 'Put back one you removed',
+          chevron: true,
+          divider: false,
+          onTap: () => openRecentlyRemoved(context),
+        ),
+      ],
     );
   }
-
-  /// Recently removed, collapsed: a way to put one back.
-  Widget _removed(BuildContext context) => OmniDisclosure(
-    key: const ValueKey('automations-removed'),
-    icon: OmniIcons.delete,
-    title: 'Recently removed',
-    summary: 'Put back one you removed',
-    storageId: 'automations-removed',
-    children: [
-      OmniListRow(
-        key: const ValueKey('automations-removed-open'),
-        icon: OmniIcons.retry,
-        title: 'See what was removed',
-        subtitle: 'Put one back as it was',
-        chevron: true,
-        divider: false,
-        onTap: () => openRecentlyRemoved(context),
-      ),
-    ],
-  );
 
   /// Shows a swiped row again. A dismissed row must leave the tree for a
   /// frame first, so it comes back as a new row.
@@ -592,6 +623,9 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     setState(() => _removing.remove(id));
   }
 }
+
+/// What the More menu on the tab's header holds.
+enum _AutomationsMore { help }
 
 /// The list with nothing saved yet: both ways to start, a rule or a
 /// scene, and typing it. Ideas and Recently removed still follow it.
@@ -674,10 +708,10 @@ class _SwipeBackground extends StatelessWidget {
   );
 }
 
-/// One automation as a bold card in its colour: the icon and its state
-/// (On, Off, Asks, Review), the name, when it runs in one line, and, when
-/// it needs you, why. A tap opens it. A scene's card has Run instead of a
-/// state, since a scene runs when you ask.
+/// One automation as a row in its group: its colour only in the icon
+/// circle, the name, one line with when it runs (and Off when it is off),
+/// and the switch, or Run for a scene, in the trailing slot. When it needs
+/// you, the line says why in the warning colour. A tap opens it.
 class AutomationCard extends ConsumerStatefulWidget {
   const AutomationCard({
     super.key,
@@ -689,7 +723,7 @@ class AutomationCard extends ConsumerStatefulWidget {
   final AutomationSummary automation;
   final VoidCallback? onOpen;
 
-  /// A hold: the card's quick actions, as a Home tile's.
+  /// A hold: the row's quick actions, as a Home tile's.
   final VoidCallback? onLongPress;
 
   @override
@@ -755,107 +789,88 @@ class _AutomationCardState extends ConsumerState<AutomationCard> {
   @override
   Widget build(BuildContext context) {
     final a = _a;
+    final palette = OmniPalette.of(context);
     final on = (_enabled ?? a.enabled) && !a.needsApproval;
     final last = a.lastRun;
     final failedLast = last != null && !last.ok && !a.needsApproval;
-    final color = automationCardColor(a.color);
-    const ink = OmniCardColors.onCard;
-    final small = OmniText.caption.copyWith(color: ink);
-    return Material(
+    // The summary line: Off when it is off, when it runs, then what else
+    // it does and when it runs next.
+    final off = !a.isScene && !a.needsApproval && !on;
+    final next = a.nextRun;
+    // No next run while this phone's automations are stopped.
+    final showNext =
+        next != null && on && !a.needsApproval && !automationsStopped(ref);
+    final summary = SummaryLine([
+      (off ? 'Off · ${whenLine(a)}' : whenLine(a), ValueKey('when-${a.id}')),
+      if (a.askFirst) ('Asks first', ValueKey('asks-first-${a.id}')),
+      if (a.notifyOnRun)
+        ('Tells you when it runs', ValueKey('tells-you-${a.id}')),
+      if (showNext)
+        (
+          'Next: ${nextRunWords(next, hour12: ref.watch(hour12Provider))}',
+          ValueKey('next-run-${a.id}'),
+        ),
+    ]);
+    return KeyedSubtree(
       key: ValueKey(a.isScene ? 'scene-${a.id}' : 'automation-${a.id}'),
-      color: color,
-      borderRadius: BorderRadius.circular(OmniRadii.card),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: OmniAutomationRow(
+        badgeKey: ValueKey('badge-${a.id}'),
+        icon: automationIconFor(a),
+        color: automationCardColor(a.color),
+        name: a.name,
         onTap: widget.onOpen,
         onLongPress: widget.onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.all(OmniSpace.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CardIcon(
-                    key: ValueKey('badge-${a.id}'),
-                    icon: automationIconFor(a),
-                  ),
-                  const Spacer(),
-                  if (a.isScene && !a.needsApproval)
-                    _RunButton(scene: a)
-                  else if (!a.isScene)
-                    _StateBadge(
-                      automation: a,
-                      on: on,
-                      onChanged: a.needsApproval ? null : _enable,
-                    ),
-                ],
+        summary: summary,
+        // Saved with a missing piece: off, and says what it needs. One
+        // that is off and waits for your OK too (restored from a backup
+        // after a device it uses was removed) says it as well, since the
+        // OK alone does not turn it on.
+        problem: (!a.needsApproval || !a.enabled) && a.needs.isNotEmpty
+            ? 'Off. ${a.needs.first}'
+            : null,
+        problemKey: ValueKey('needs-${a.id}'),
+        extra: [
+          // Sets a device the other way from another automation.
+          AutomationConflictChip(id: a.id, conflicts: a.conflicts),
+          if (failedLast && a.needs.isEmpty) ...[
+            Text(
+              'Last run failed${last.error == null ? '' : ': ${last.error}'}',
+              key: ValueKey('last-failed-${a.id}'),
+              style: OmniText.bodyMedium.copyWith(color: palette.bad),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: ValueKey('retry-${a.id}'),
+                onPressed: _retrying ? null : _retry,
+                icon: const Icon(OmniIcons.retry, size: OmniIconSize.control),
+                label: const Text('Retry'),
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.accent,
+                  minimumSize: const Size(OmniTarget.min, OmniTarget.min),
+                  padding: const EdgeInsets.symmetric(horizontal: OmniSpace.xs),
+                ),
               ),
-              const SizedBox(height: OmniSpace.md),
-              Text(a.name, style: OmniText.cardTitle.copyWith(color: ink)),
-              const SizedBox(height: OmniSpace.xs),
-              Text(whenLine(a), key: ValueKey('when-${a.id}'), style: small),
-              if (a.askFirst)
-                Text(
-                  'Asks first',
-                  key: ValueKey('asks-first-${a.id}'),
-                  style: small,
-                ),
-              if (a.notifyOnRun)
-                Text(
-                  'Tells you when it runs',
-                  key: ValueKey('tells-you-${a.id}'),
-                  style: small,
-                ),
-              // Sets a device the other way from another automation.
-              AutomationConflictChip(id: a.id, conflicts: a.conflicts),
-              if (a.needsApproval)
-                Padding(
-                  padding: const EdgeInsets.only(top: OmniSpace.xs),
-                  child: Text('Waiting for your review', style: small),
-                )
-              else if (failedLast) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: OmniSpace.xs),
-                  child: Text(
-                    'Last run failed${last.error == null ? '' : ': ${last.error}'}',
-                    key: ValueKey('last-failed-${a.id}'),
-                    style: OmniText.label.copyWith(color: ink),
-                  ),
-                ),
-                TextButton.icon(
-                  key: ValueKey('retry-${a.id}'),
-                  onPressed: _retrying ? null : _retry,
-                  icon: const Icon(OmniIcons.retry, size: OmniIconSize.control),
-                  label: const Text('Retry'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: ink,
-                    minimumSize: const Size(OmniSpace.target, OmniSpace.target),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: OmniSpace.xs,
-                    ),
-                  ),
-                ),
-              ],
-              // No next run while this phone's automations are stopped.
-              NextRunLine(
-                a,
-                enabled: on && !automationsStopped(ref),
-                color: ink,
+            ),
+          ],
+        ],
+        trailing: a.isScene && !a.needsApproval
+            ? _RunButton(scene: a)
+            : a.isScene
+            ? null
+            : _StateBadge(
+                automation: a,
+                on: on,
+                onChanged: a.needsApproval ? null : _enable,
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
 }
 
-/// The state switch on a rule's card: its word (On, Off, Asks when it is
-/// on and asks before it runs) beside a switch track, so it reads as a
-/// control. A tap turns it on or off, with a 48 dp target. One waiting
-/// for review shows Review and cannot be turned on.
+/// The trailing switch of a rule's row, in a 48 dp target. A tap turns it
+/// on or off. One waiting for review cannot be turned on, so it shows
+/// Review in the slot instead.
 class _StateBadge extends StatelessWidget {
   const _StateBadge({
     required this.automation,
@@ -870,20 +885,7 @@ class _StateBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = automation;
-    final label = a.needsApproval
-        ? 'Review'
-        : !on
-        ? 'Off'
-        : a.askFirst
-        ? 'Asks'
-        : 'On';
-    const ink = OmniCardColors.onCard;
-    final card = automationCardColor(a.color);
-    final text = Text(
-      label,
-      key: ValueKey('enable-label-${a.id}'),
-      style: OmniText.labelMedium.copyWith(color: ink),
-    );
+    final palette = OmniPalette.of(context);
     return Semantics(
       container: true,
       button: true,
@@ -902,25 +904,25 @@ class _StateBadge extends StatelessWidget {
         onTap: onChanged == null ? null : () => onChanged!(!on),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
-            minWidth: OmniSpace.target,
-            minHeight: OmniSpace.target,
+            minWidth: OmniTarget.min,
+            minHeight: OmniTarget.min,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: OmniSpace.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                text,
-                if (!a.needsApproval) ...[
-                  const SizedBox(width: OmniSpace.sm),
-                  _SwitchTrack(
-                    key: ValueKey('enable-switch-${a.id}'),
-                    on: on,
-                    card: card,
+          child: Center(
+            child: a.needsApproval
+                ? Text(
+                    'Review',
+                    key: ValueKey('enable-label-${a.id}'),
+                    style: OmniText.label.copyWith(color: palette.warn),
+                  )
+                // The theme's switch, drawn only: the whole slot takes the
+                // tap and says what it does.
+                : IgnorePointer(
+                    child: Switch(
+                      key: ValueKey('enable-switch-${a.id}'),
+                      value: on,
+                      onChanged: (_) {},
+                    ),
                   ),
-                ],
-              ],
-            ),
           ),
         ),
       ),
@@ -928,46 +930,7 @@ class _StateBadge extends StatelessWidget {
   }
 }
 
-/// A switch drawn in the card's own colours: a white track with the thumb
-/// to the right when on, a faint track with the thumb to the left when
-/// off.
-class _SwitchTrack extends StatelessWidget {
-  const _SwitchTrack({super.key, required this.on, required this.card});
-
-  final bool on;
-  final Color card;
-
-  @override
-  Widget build(BuildContext context) {
-    const ink = OmniCardColors.onCard;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return AnimatedContainer(
-      duration: reduce ? Duration.zero : const Duration(milliseconds: 150),
-      width: 40,
-      height: 24,
-      padding: const EdgeInsets.all(OmniSpace.xs),
-      decoration: BoxDecoration(
-        color: on ? ink : ink.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(OmniShape.full),
-        border: Border.all(color: ink, width: 1.5),
-      ),
-      child: AnimatedAlign(
-        duration: reduce ? Duration.zero : const Duration(milliseconds: 150),
-        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          width: 15,
-          height: 15,
-          decoration: BoxDecoration(
-            color: on ? card : ink,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Run on a scene's card.
+/// Run on a scene's row: a quiet round button.
 class _RunButton extends ConsumerWidget {
   const _RunButton({required this.scene});
 
@@ -975,13 +938,13 @@ class _RunButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Material(
-    color: OmniCardColors.onCard,
+    color: OmniPalette.of(context).raised,
     shape: const CircleBorder(),
     child: OmniIconAction(
       key: ValueKey('scene-run-${scene.id}'),
       icon: OmniIcons.play,
       label: 'Run ${scene.name}',
-      color: automationCardColor(scene.color),
+      color: OmniPalette.of(context).text,
       onPressed: () => runScene(ref, scene.id, scene.name),
     ),
   );
@@ -1001,3 +964,59 @@ bool automationsAreEmpty(WidgetRef ref) =>
       AsyncData(:final value) => value.isEmpty,
       _ => false,
     };
+
+/// A card's summary parts joined by " · ". A part that does not fit on the
+/// line starts the next one, without the dot, so no line starts or ends on
+/// one.
+class SummaryLine extends StatelessWidget {
+  const SummaryLine(this.parts, {super.key});
+
+  final List<(String, Key)> parts;
+
+  static const _dot = ' · ';
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final style = DefaultTextStyle.of(context).style;
+      final scaler = MediaQuery.textScalerOf(context);
+      final direction = Directionality.of(context);
+      double width(String text) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final w = painter.width;
+        painter.dispose();
+        return w;
+      }
+
+      final dot = width(_dot);
+      final lines = <List<Widget>>[];
+      var used = 0.0;
+      for (final (i, (words, key)) in parts.indexed) {
+        final w = width(words);
+        if (i > 0 && used + dot + w <= constraints.maxWidth) {
+          lines.last.addAll([
+            const Text(_dot),
+            Text(words, key: key, maxLines: 1, softWrap: false),
+          ]);
+          used += dot + w;
+        } else {
+          lines.add([Flexible(child: Text(words, key: key))]);
+          used = w;
+        }
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in lines)
+            Row(mainAxisSize: MainAxisSize.min, children: line),
+        ],
+      );
+    },
+  );
+}

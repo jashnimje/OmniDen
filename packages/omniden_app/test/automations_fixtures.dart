@@ -166,7 +166,7 @@ final livingTv = <String, Object?>{
   'name': 'Living room TV',
   'driver': 'android_tv_adb',
   'host': '192.168.1.111',
-  'state': const {'power': true, 'app': 'Netflix'},
+  'state': const {'power': true, 'app': 'Streambox'},
   'capabilities': [
     {
       'id': 'power',
@@ -316,7 +316,7 @@ List<Map<String, Object?>> automationRows() => [
     'highRisk': false,
     'revision': 'r-movie',
     'sentence': [
-      part('when', 'When the TV opens Netflix'),
+      part('when', 'When the TV opens Streambox'),
       part('if', 'after 8 pm'),
       part('text', '→'),
       part('then', 'desk lamp 20%'),

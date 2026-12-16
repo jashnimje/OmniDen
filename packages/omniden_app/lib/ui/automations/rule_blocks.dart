@@ -13,6 +13,8 @@ import '../../rules/rule_spec.dart';
 import '../../state/providers.dart'
     show engineClientProvider, messengerKey, showMessage;
 import '../design/design.dart';
+import '../settings/home_location_page.dart' show HomeLocationPage;
+import '../settings/places_page.dart' show PlacesPage;
 import 'automation_insights.dart' show TryAsIfButton;
 import 'form_parts.dart' show TimeRow;
 import 'pickers.dart';
@@ -85,6 +87,12 @@ class RuleDraft extends ChangeNotifier {
     served
       ..clear()
       ..addAll(reply.parts);
+    needs
+      ..clear()
+      ..addAll(reply.needs);
+    fixes
+      ..clear()
+      ..addAll(reply.fixes);
     notifyListeners();
   }
 
@@ -107,9 +115,27 @@ class RuleDraft extends ChangeNotifier {
     final rule = spec.toJson();
     return TokenSource(() async {
       final tokens = await RuleCalls.fetch(client, rule, path);
-      if (tokens.isNotEmpty) Future.microtask(notifyListeners);
+      if (tokens.isNotEmpty) unawaited(Future.microtask(notifyListeners));
       return tokens;
     }, words: words);
+  }
+
+  /// What each step still needs from the home, by its rule path, shown on
+  /// the step itself (gap 24).
+  final needs = <String, String>{};
+
+  /// What the step at [path] still needs, or null.
+  String? needAt(String path) => needs[path];
+
+  /// Where the need of the step at [path] is set (`home-location`,
+  /// `places`), or null.
+  final fixes = <String, String>{};
+
+  /// Asks for the words again even though the rule did not change, as
+  /// after the home's location was set on another page.
+  Future<void> refreshWords() {
+    _wordsFor = null;
+    return fetchWords();
   }
 
   /// The first issue the engine named at [path] or under it.
@@ -195,6 +221,30 @@ Widget _reorderable({
       ),
   ],
 );
+
+/// Set it, under a step that needs the home's location or someone's
+/// place: opens that setting over the editor, and on the way back asks for
+/// the words again so the note goes once it is set.
+({String label, VoidCallback onTap})? fixAction(
+  BuildContext context,
+  RuleDraft draft,
+  String path,
+) {
+  final page = switch (draft.fixes[path]) {
+    'home-location' => const HomeLocationPage(),
+    'places' => const PlacesPage(),
+    _ => null,
+  };
+  if (page == null || draft.needAt(path) == null) return null;
+  return (
+    label: 'Set it',
+    onTap: () async {
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => page));
+      await draft.refreshWords();
+    },
+  );
+}
 
 void _move<T>(List<T> list, int from, int to) {
   if (from == to || to < 0 || to >= list.length) return;
@@ -353,10 +403,13 @@ class TriggerBlock extends StatelessWidget {
               icon: draft.words.triggerIcon(t),
               parts: draft.words.triggerParts(t),
               error: draft.errorAt('when[$i]'),
-              note: switch (RuleWords.deviceOf(t)) {
-                final id? => draft.words.offlineNote(id),
-                null => null,
-              },
+              note:
+                  draft.needAt('when[$i]') ??
+                  switch (RuleWords.deviceOf(t)) {
+                    final id? => draft.words.offlineNote(id),
+                    null => null,
+                  },
+              noteAction: fixAction(context, draft, 'when[$i]'),
               onBlank: (blank) async {
                 if (t is! TimeTrigger) return;
                 if (blank == Blank.time) {
@@ -449,6 +502,8 @@ class ConditionBlock extends StatelessWidget {
             icon: draft.words.conditionIcon(c),
             parts: draft.words.conditionParts(c),
             error: draft.errorAt('$path[$i]'),
+            note: draft.needAt('$path[$i]'),
+            noteAction: fixAction(context, draft, '$path[$i]'),
             onBlank: (blank) async {
               if (c is! BetweenCondition) return;
               final start = blank == Blank.start;
@@ -1000,7 +1055,7 @@ class _KeepPageState extends State<KeepPage> {
     final thing = current ?? await pickKeepThing(context, _draft.words);
     if (thing == null || !mounted) return;
     final kept = await keepTargetForm(context, thing, _keep);
-    if (kept != null) setState(() => _keep = kept);
+    if (kept != null && mounted) setState(() => _keep = kept);
   }
 
   @override

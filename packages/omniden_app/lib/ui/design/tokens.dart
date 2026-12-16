@@ -33,13 +33,13 @@ abstract final class OmniColors {
   /// switch that is off: 3:1 or more on the page and on a card.
   static const outline = Color(0xFF717B8A);
 
-  static const accent = Color(0xFF00F5D4);
+  /// Decision 14: one softer teal everywhere in dark, so a filled
+  /// button stops glowing. 11.2 to 1 on the background.
+  static const accent = Color(0xFF5FD9C6);
   static const accentInk = Color(0xFF00382F);
   static const accentSoft = Color(0xFF12403A);
   static const accentLine = Color(0xFF1D6B61);
   static const onAccentSoft = Color(0xFF9FF3E6);
-  static const heroTop = Color(0xFF134A43);
-  static const heroBottom = Color(0xFF0F2E2A);
 
   /// A slider's fill, dark enough for [text] on it to pass AA.
   static const sliderFill = Color(0xFF186A60);
@@ -79,8 +79,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     required this.accentSoft,
     required this.onAccentSoft,
     required this.accentLine,
-    required this.heroTop,
-    required this.heroBottom,
     required this.background,
     required this.bar,
     required this.card,
@@ -121,8 +119,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     accentSoft: OmniColors.accentSoft,
     onAccentSoft: OmniColors.onAccentSoft,
     accentLine: OmniColors.accentLine,
-    heroTop: OmniColors.heroTop,
-    heroBottom: OmniColors.heroBottom,
     background: OmniColors.background,
     bar: OmniColors.bar,
     card: OmniColors.card,
@@ -136,18 +132,18 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     brightness: Brightness.light,
     accent: Color(0xFF006A60),
     onAccent: Color(0xFFFFFFFF),
-    accentSoft: Color(0xFFA5F2E3),
+    accentSoft: Color(0xFFD3F1EA),
     onAccentSoft: Color(0xFF00201C),
     accentLine: Color(0xFF338F83),
-    heroTop: Color(0xFFA5F2E3),
-    heroBottom: Color(0xFFC9F3EA),
-    background: Color(0xFFF5FAF8),
-    bar: Color(0xFFEBF1EF),
-    card: Color(0xFFE3EAE8),
-    raised: Color(0xFFD7DFDD),
-    highest: Color(0xFFCDD6D3),
-    sheet: Color(0xFFEBF1EF),
-    line: Color(0xFFC5CFCC),
+    // A card is lighter than the page, so a group reads as one lifted
+    // block, as it does in dark.
+    background: Color(0xFFEEF2F1),
+    bar: Color(0xFFFFFFFF),
+    card: Color(0xFFFFFFFF),
+    raised: Color(0xFFE9EEED),
+    highest: Color(0xFFDCE3E1),
+    sheet: Color(0xFFFFFFFF),
+    line: Color(0xFFDDE3E1),
     text: Color(0xFF161D1C),
     muted: Color(0xFF3F4947),
     outline: Color(0xFF727E7C),
@@ -179,8 +175,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
   final Color accentSoft;
   final Color onAccentSoft;
   final Color accentLine;
-  final Color heroTop;
-  final Color heroBottom;
   final Color background;
   final Color bar;
   final Color card;
@@ -235,6 +229,21 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  /// How much of a thing's own colour shows in its container while it is
+  /// on: a lit tile and a lit hero.
+  static const litLight = 0.26;
+  static const litDark = 0.16;
+
+  /// The container of a thing that is on: [tint] (a light's own colour,
+  /// or the [accent]) mixed into [card], backing off until [text] still
+  /// reads at AA on it.
+  Color lit([Color? tint]) => mutedTint(
+    tint ?? accent,
+    card,
+    amount: isDark ? litDark : litLight,
+    text: text,
+  );
+
   static OmniPalette of(BuildContext context) =>
       Theme.of(context).extension<OmniPalette>() ?? teal;
 
@@ -262,8 +271,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     accentSoft: scheme.primaryContainer,
     onAccentSoft: scheme.onPrimaryContainer,
     accentLine: Color.lerp(scheme.primaryContainer, scheme.primary, 0.35),
-    heroTop: Color.lerp(card, scheme.primaryContainer, 0.85),
-    heroBottom: Color.lerp(card, scheme.primaryContainer, 0.5),
   );
 
   @override
@@ -274,8 +281,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     Color? accentSoft,
     Color? onAccentSoft,
     Color? accentLine,
-    Color? heroTop,
-    Color? heroBottom,
     Color? background,
     Color? bar,
     Color? card,
@@ -313,8 +318,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
     accentSoft: accentSoft ?? this.accentSoft,
     onAccentSoft: onAccentSoft ?? this.onAccentSoft,
     accentLine: accentLine ?? this.accentLine,
-    heroTop: heroTop ?? this.heroTop,
-    heroBottom: heroBottom ?? this.heroBottom,
     background: background ?? this.background,
     bar: bar ?? this.bar,
     card: card ?? this.card,
@@ -358,8 +361,6 @@ class OmniPalette extends ThemeExtension<OmniPalette> {
       accentSoft: mix(accentSoft, other.accentSoft),
       onAccentSoft: mix(onAccentSoft, other.onAccentSoft),
       accentLine: mix(accentLine, other.accentLine),
-      heroTop: mix(heroTop, other.heroTop),
-      heroBottom: mix(heroBottom, other.heroBottom),
       background: mix(background, other.background),
       bar: mix(bar, other.bar),
       card: mix(card, other.card),
@@ -691,10 +692,13 @@ abstract final class OmniIconSize {
   /// Inside a button, chip, segment or field.
   static const control = 20.0;
 
-  /// Rows, header actions, remote keys, the navigation bar.
+  /// Header actions, remote keys, the navigation bar, and the bare glyph
+  /// a row leads with.
   static const standard = 24.0;
 
-  /// The icon box of rows, tiles and disclosures, and its glyph.
+  /// The circle of a tile and the hero, and of a row whose icon carries
+  /// its own colour (an automation, a scene, an app badge), with its
+  /// glyph.
   static const box = 40.0;
   static const boxGlyph = 24.0;
 
@@ -757,7 +761,8 @@ abstract final class OmniShape {
 
 /// Where each component sits on [OmniShape].
 abstract final class OmniRadii {
-  static const tile = OmniShape.lgPlus;
+  /// 20, so a 72 dp tile keeps its corners in proportion.
+  static const tile = OmniShape.lgIncreased;
   static const card = OmniShape.lgPlus;
 
   /// An [OmniDisclosure] card.
@@ -805,31 +810,33 @@ abstract final class OmniText {
     fontFeatures: _tabular,
   );
 
-  /// The open page title.
+  /// The open title of a tab root or a list page, and Home's greeting.
   static const headline = TextStyle(
-    fontSize: 32,
-    height: 40 / 32,
-    fontWeight: FontWeight.w600,
-  );
-
-  /// The hero's state ("On · 60%") and a tile's main reading.
-  static const reading = TextStyle(
     fontSize: 28,
     height: 36 / 28,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// The hero's state ("On · 60%") only, the loudest text on a detail
+  /// page. Tiles say their state in [bodyMedium].
+  static const reading = TextStyle(
+    fontSize: 32,
+    height: 40 / 32,
+    fontWeight: FontWeight.w500,
     fontFeatures: _tabular,
   );
 
-  /// The collapsed page title, a sheet's and a dialog's title.
+  /// The collapsed page title, a sheet's and a dialog's title, and the
+  /// title of every pushed detail page.
   static const title = TextStyle(
     fontSize: 22,
     height: 28 / 22,
     fontWeight: FontWeight.w600,
   );
 
-  /// A section header, a card's and a tile's name.
+  /// Section headers only.
   static const heading = TextStyle(
-    fontSize: 18,
+    fontSize: 16,
     height: 24 / 18,
     fontWeight: FontWeight.w600,
   );
@@ -844,11 +851,11 @@ abstract final class OmniText {
   /// Row titles and paragraphs.
   static const bodyLarge = TextStyle(fontSize: 16, height: 24 / 16);
 
-  /// Emphasis in a paragraph.
+  /// Tile, card, automation and disclosure names, and emphasis.
   static const bodyStrong = TextStyle(
     fontSize: 16,
     height: 24 / 16,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
   );
 
   /// A button's label.

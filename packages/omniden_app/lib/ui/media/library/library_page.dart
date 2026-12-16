@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,9 +50,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   @override
   void initState() {
     super.initState();
-    _loadState();
-    _loadPlayers();
-    _load();
+    unawaited(_loadState());
+    unawaited(_loadPlayers());
+    unawaited(_load());
   }
 
   @override
@@ -113,7 +115,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   void _open(MediaItemView folder) {
     _path.add(folder);
     _clearSearch(reload: false);
-    _load();
+    unawaited(_load());
   }
 
   void _up() {
@@ -122,14 +124,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       return;
     }
     _path.removeLast();
-    _load();
+    unawaited(_load());
   }
 
   void _clearSearch({bool reload = true}) {
     _search.clear();
     if (_query == null) return;
     _query = null;
-    if (reload) _load();
+    if (reload) unawaited(_load());
   }
 
   void _searchFor(String text) {
@@ -139,7 +141,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       return;
     }
     _query = query;
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _choosePlayer() async {

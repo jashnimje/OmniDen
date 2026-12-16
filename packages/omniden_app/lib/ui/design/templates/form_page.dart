@@ -19,7 +19,12 @@ class OmniDiscardGuard extends StatelessWidget {
     this.what = 'this',
     this.onDiscard,
     this.isNew = false,
+    this.onSaveDraft,
   });
+
+  /// Keeps the work as a draft that never runs, true once kept. With it,
+  /// leaving asks Keep editing, Save as draft or Discard (Decision 12).
+  final Future<bool> Function()? onSaveDraft;
 
   final bool dirty;
   final Widget child;
@@ -37,6 +42,43 @@ class OmniDiscardGuard extends StatelessWidget {
     canPop: !dirty,
     onPopInvokedWithResult: (didPop, _) async {
       if (didPop) return;
+      if (onSaveDraft case final saveDraft?) {
+        final answer = await askChoice<_Leave>(
+          context,
+          title: isNew ? 'Leave $what?' : 'Leave with changes?',
+          body: isNew
+              ? 'It has not been saved. Keep it as a draft to finish later. '
+                    'A draft never runs.'
+              : 'What you changed in $what is not saved. Keep it as a '
+                    'draft to finish later. A draft never runs.',
+          answers: const [
+            (
+              label: 'Keep editing',
+              value: _Leave.stay,
+              kind: OmniButtonKind.ghost,
+              key: ValueKey('leave-keep-editing'),
+            ),
+            (
+              label: 'Discard',
+              value: _Leave.discard,
+              kind: OmniButtonKind.destructive,
+              key: ValueKey('leave-discard'),
+            ),
+            (
+              label: 'Save as draft',
+              value: _Leave.draft,
+              kind: OmniButtonKind.primary,
+              key: ValueKey('leave-save-draft'),
+            ),
+          ],
+        );
+        if (!context.mounted || answer == _Leave.stay) return;
+        if (answer == _Leave.draft && !await saveDraft()) return;
+        if (!context.mounted) return;
+        onDiscard?.call();
+        Navigator.of(context).pop();
+        return;
+      }
       final ok = await confirm(
         context,
         title: isNew ? 'Discard $what?' : 'Discard changes?',
@@ -53,6 +95,8 @@ class OmniDiscardGuard extends StatelessWidget {
     child: child,
   );
 }
+
+enum _Leave { stay, draft, discard }
 
 /// T4, create or edit one thing with fields: the large title, field
 /// groups under section headers, and the sticky bottom bar with the

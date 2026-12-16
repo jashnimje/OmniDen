@@ -463,7 +463,7 @@ sealed class RuleCondition {
           ref,
           '${json['op'] ?? '=='}',
           json['value'],
-        );
+        )..forMs = json['for'] as int?;
       }
     }
     return UnknownCondition(json);
@@ -483,8 +483,17 @@ class CompareCondition extends RuleCondition {
   String op;
   Object? value;
 
+  /// How long a thing's state must have held, in ms ("for at least 10
+  /// minutes"), or null for the moment it is checked.
+  int? forMs;
+
   @override
-  Json toJson() => {source: ref, 'op': op, 'value': value};
+  Json toJson() => {
+    source: ref,
+    'op': op,
+    'value': value,
+    if (source == 'state') 'for': ?forMs,
+  };
 }
 
 class BetweenCondition extends RuleCondition {

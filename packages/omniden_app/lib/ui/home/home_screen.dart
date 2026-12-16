@@ -9,6 +9,7 @@ import '../automations/test_run.dart' show RunPage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
+import 'home_extras.dart';
 import '../../state/clock.dart';
 import '../../state/device_features.dart';
 import '../../state/providers.dart';
@@ -35,7 +36,7 @@ import 'timer_strip.dart' show TimerStrip;
 import 'run_section.dart';
 import 'home_activity.dart';
 import 'tile_look.dart';
-import 'home_hero.dart';
+import 'house_switcher.dart' show HouseSwitcher;
 import 'home_notices.dart';
 import 'mode_picker.dart' show ModeChip;
 import 'home_presence.dart';
@@ -119,10 +120,11 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Home's header actions: search, what needs you, help and Add (the +,
-/// so nothing floats over the tiles). They stay on the error state too.
-/// From [largeTextScale] Help and Add move into a More menu, so the
-/// greeting keeps the room to wrap and the bell's count stays clear.
+/// Home's header actions: search, what needs you, Add (the +, so nothing
+/// floats over the tiles) and More with Help, three actions and More as
+/// on every header. They stay on the error state too. From
+/// [largeTextScale] Add moves into More too, so the bell's count stays
+/// clear.
 List<Widget> _homeActions(BuildContext context, WidgetRef ref) {
   final n = needsYouCount(ref);
   final large =
@@ -142,37 +144,35 @@ List<Widget> _homeActions(BuildContext context, WidgetRef ref) {
       badge: n,
       onPressed: () => showNeedsYou(context, ref),
     ),
-    if (large)
-      PopupMenuButton<_HomeMore>(
-        key: const ValueKey('home-more'),
-        tooltip: 'More',
-        icon: Icon(OmniIcons.more, color: OmniPalette.of(context).muted),
-        onSelected: (choice) => switch (choice) {
-          _HomeMore.help => showScreenHelp(context, HelpScreen.home),
-          _HomeMore.add => openAddThing(context),
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(
-            key: ValueKey('home-more-help'),
-            value: _HomeMore.help,
-            child: Text('Help'),
-          ),
-          PopupMenuItem(
-            key: ValueKey('home-more-add'),
-            value: _HomeMore.add,
-            child: Text('Add a device'),
-          ),
-        ],
-      )
-    else ...[
-      const ScreenHelpButton(HelpScreen.home),
+    if (!large)
       OmniIconAction(
         key: const ValueKey('add-device'),
         icon: OmniIcons.add,
         label: 'Add a device',
         onPressed: () => openAddThing(context),
       ),
-    ],
+    PopupMenuButton<_HomeMore>(
+      key: const ValueKey('home-more'),
+      tooltip: 'More',
+      icon: Icon(OmniIcons.more, color: OmniPalette.of(context).muted),
+      onSelected: (choice) => switch (choice) {
+        _HomeMore.help => showScreenHelp(context, HelpScreen.home),
+        _HomeMore.add => openAddThing(context),
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          key: ValueKey('home-more-help'),
+          value: _HomeMore.help,
+          child: Text('Help'),
+        ),
+        if (large)
+          const PopupMenuItem(
+            key: ValueKey('home-more-add'),
+            value: _HomeMore.add,
+            child: Text('Add a device'),
+          ),
+      ],
+    ),
   ];
 }
 
@@ -227,13 +227,19 @@ class _OverviewState extends ConsumerState<_Overview> {
     final offline = tiles?.where(countsAsNotAnswering).toList() ?? const [];
     final title = name == null ? greeting(now) : '${greeting(now)}, $name';
     final columns = TileGrid.columnsOf(context);
+    final layout =
+        ref.watch(homeLayoutProvider).value ??
+        (sections: defaultHomeSections, wide: const <String>{});
     return TabPage.custom(
+      // The greeting is the page's title, under the house in view: no
+      // frame around it.
       title: title,
-      heroTitle: true,
+      titleKey: const ValueKey('home-greeting'),
+      leading: const HouseSwitcher(),
       width: OmniContentWidth.dashboard,
       actions: _homeActions(context, ref),
-      // The hero stays over the tile skeleton while the list loads, so
-      // the body draws its own loading shape.
+      // The status chips stay over the tile skeleton while the list loads,
+      // so the body draws its own loading shape.
       body: (context, padding) => RefreshIndicator(
         onRefresh: () => reloadHome(ref),
         child: ListView(
@@ -243,28 +249,23 @@ class _OverviewState extends ConsumerState<_Overview> {
           children: [
             OmniFlow(
               children: [
-                OmniBlock.hero(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      HomeHero(title: title),
-                      if (tiles != null)
-                        _StatusChips(
-                          presence: shown == PresenceShown.notSetUp
-                              ? null
-                              : presence,
-                          person: person,
-                          // Not set up at all has its own notice below.
-                          // This is a house the engine cannot place the
-                          // person in.
-                          notSetUp:
-                              person != null &&
-                              shown != PresenceShown.notSetUp &&
-                              presence?.home == null,
-                        ),
-                    ],
+                // The mode and summary chips under the title, the section
+                // gap after them.
+                if (tiles != null)
+                  OmniBlock.hero(
+                    child: _StatusChips(
+                      presence: shown == PresenceShown.notSetUp
+                          ? null
+                          : presence,
+                      person: person,
+                      // Not set up at all has its own notice below. This is
+                      // a house the engine cannot place the person in.
+                      notSetUp:
+                          person != null &&
+                          shown != PresenceShown.notSetUp &&
+                          presence?.home == null,
+                    ),
                   ),
-                ),
                 if (tiles == null)
                   OmniTileGridSkeleton(
                     count: OmniWidth.of(context).tileColumns * 2,
@@ -274,41 +275,58 @@ class _OverviewState extends ConsumerState<_Overview> {
                   OmniBlock.item(child: HomeNotices(devices: all)),
                   const OmniBlock.item(child: TimerStrip()),
                   const OmniBlock.item(child: WeatherCard()),
-                  _favourites(context, ref, tiles, drivers),
-                  OmniBlock.section(
-                    child: RunSection(
-                      items: runItems(scenes, summaries),
-                      loading: !scenesRead.hasValue && !scenesRead.hasError,
-                    ),
-                  ),
-                  const OmniBlock.section(child: RoomTileRow()),
-                  for (final g in roomGroups(
-                    tiles.where((d) => !countsAsNotAnswering(d)).toList(),
-                    rooms,
-                  ))
-                    OmniSection(
-                      title: g.title,
-                      actionLabel: 'All',
-                      onAction: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => RoomDevicesPage(
-                            title: g.title,
-                            ids: [for (final d in g.devices) d.id],
+                  // Home's sections in the person's order (Arrange Home).
+                  for (final section in layout.sections)
+                    ...switch (section) {
+                      'favourites' => [
+                        _favourites(context, ref, tiles, drivers, layout.wide),
+                      ],
+                      'scenes' => [
+                        OmniBlock.section(
+                          child: RunSection(
+                            items: runItems(scenes, summaries),
+                            loading:
+                                !scenesRead.hasValue && !scenesRead.hasError,
                           ),
                         ),
-                      ),
-                      children: [
-                        TileGrid(
-                          devices: g.devices,
-                          drivers: drivers,
-                          columns: columns,
-                        ),
                       ],
-                    ),
-                  if (offline.isNotEmpty)
-                    OmniBlock.item(child: OfflineRow(devices: offline)),
-                  OmniBlock.item(child: HomeActivitySection(devices: tiles)),
-                  const OmniBlock.item(child: HomeEnergySection()),
+                      'rooms' => [
+                        const OmniBlock.section(child: RoomTileRow()),
+                        for (final g in roomGroups(
+                          tiles.where((d) => !countsAsNotAnswering(d)).toList(),
+                          rooms,
+                        ))
+                          OmniSection(
+                            title: g.title,
+                            actionLabel: 'All',
+                            onAction: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => RoomDevicesPage(
+                                  title: g.title,
+                                  ids: [for (final d in g.devices) d.id],
+                                ),
+                              ),
+                            ),
+                            children: [
+                              TileGrid(
+                                devices: g.devices,
+                                drivers: drivers,
+                                columns: columns,
+                              ),
+                            ],
+                          ),
+                        if (offline.isNotEmpty)
+                          OmniBlock.item(child: OfflineRow(devices: offline)),
+                      ],
+                      'activity' => [
+                        const OmniBlock.item(child: HomeActivitySection()),
+                      ],
+                      'energy' => [
+                        const OmniBlock.item(child: HomeEnergySection()),
+                      ],
+                      _ => const <Widget>[],
+                    },
+                  const OmniBlock.item(child: FavouriteSuggestionCard()),
                   const OmniBlock.item(child: HomeIdeasSection()),
                 ],
               ],
@@ -326,6 +344,7 @@ class _OverviewState extends ConsumerState<_Overview> {
     WidgetRef ref,
     List<DeviceView> tiles,
     Map<String, Json> drivers,
+    Set<String> wide,
   ) {
     final favourites = tiles.where((d) => d.favourite).toList()
       ..sort(byFavouriteOrder);
@@ -339,6 +358,7 @@ class _OverviewState extends ConsumerState<_Overview> {
             devices: favourites,
             drivers: drivers,
             columns: TileGrid.columnsOf(context),
+            wide: wide,
           ),
       ],
     );
@@ -356,10 +376,14 @@ class TileGrid extends ConsumerWidget {
     required this.devices,
     required this.drivers,
     this.columns,
+    this.wide = const {},
   });
 
   final List<DeviceView> devices;
   final Map<String, Json> drivers;
+
+  /// The devices, by id, shown two columns wide.
+  final Set<String> wide;
 
   /// Tiles a row holds; null takes [columnsOf].
   final int? columns;
@@ -379,7 +403,6 @@ class TileGrid extends ConsumerWidget {
         on: lit,
         offline: !listedOnline(d),
         pending: powerPending(ref, d),
-        level: tileLevel(d),
         tint: tileTint(d),
         tapHint: 'Opens it',
         iconLabel: toggles ? '${lit ? 'Turn off' : 'Turn on'} ${d.name}' : null,
@@ -405,6 +428,10 @@ class TileGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => OmniTileGrid(
     columns: columns ?? columnsOf(context),
+    wide: {
+      for (final (i, d) in devices.indexed)
+        if (wide.contains(d.id)) i,
+    },
     children: [for (final d in devices) _tile(context, ref, d)],
   );
 }
@@ -436,7 +463,7 @@ class OfflineRow extends ConsumerWidget {
           divider: false,
           onTap: () {
             if (one != null) {
-              openDevice(context, one.id);
+              unawaited(openDevice(context, one.id));
               return;
             }
             ref.read(devicesViewProvider.notifier).show(DevicesView.problems);
@@ -488,10 +515,11 @@ class _StatusChips extends ConsumerWidget {
             context,
           ).push(MaterialPageRoute<void>(builder: (_) => const PlacesPage())),
         ),
+      ...homeKindChips(context, ref),
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: OmniGap.item),
+      padding: const EdgeInsets.only(top: OmniGap.text),
       child: OmniChipRow.wraps(children: chips),
     );
   }
@@ -547,6 +575,15 @@ class _FavouritesSheet extends ConsumerWidget {
       subtitle:
           'Starred devices show first on Home. Drag to change their order',
       children: (context) => [
+        OmniListRow(
+          key: const ValueKey('arrange-home'),
+          icon: OmniIcons.edit,
+          title: 'Arrange Home',
+          subtitle: 'The order of Home\'s sections, and wide tiles',
+          chevron: true,
+          onTap: () =>
+              showArrangeHome(context, [for (final d in starred) d.json]),
+        ),
         if (starred.isNotEmpty)
           ReorderableListView(
             key: const ValueKey('favourites-order'),
@@ -559,11 +596,16 @@ class _FavouritesSheet extends ConsumerWidget {
                 Semantics(
                   key: ValueKey('favourite-${starred[i].id}'),
                   customSemanticsActions: {
+                    // Named, so a screen reader hears which one moves.
                     if (i > 0)
-                      const CustomSemanticsAction(label: 'Move up'): () =>
+                      CustomSemanticsAction(
+                        label: 'Move ${starred[i].name} up',
+                      ): () =>
                           _move(ref, starred, i, i - 1),
                     if (i < starred.length - 1)
-                      const CustomSemanticsAction(label: 'Move down'): () =>
+                      CustomSemanticsAction(
+                        label: 'Move ${starred[i].name} down',
+                      ): () =>
                           _move(ref, starred, i, i + 1),
                   },
                   child: OmniListRow(
@@ -621,6 +663,8 @@ int needsYouCount(WidgetRef ref) {
 /// stopped answering.
 Future<void> showNeedsYou(BuildContext context, WidgetRef ref) {
   final shell = ref.read(shellControllerProvider);
+  // Home's own ref: the sheet's is gone once it closes.
+  final home = ref;
   return showOmniSheet<void>(
     context,
     builder: (sheet) => Consumer(
@@ -637,6 +681,15 @@ Future<void> showNeedsYou(BuildContext context, WidgetRef ref) {
           state: waiting.isEmpty && offline.isEmpty
               ? const OmniLoad.empty()
               : const OmniLoad.data(),
+          // Find it on the network for every device not answering at once.
+          primaryLabel: offline.isEmpty ? null : 'Look for them all again',
+          primaryKey: const ValueKey('needs-look-all'),
+          onPrimary: offline.isEmpty
+              ? null
+              : () {
+                  Navigator.of(sheet).pop();
+                  unawaited(lookForThemAll(home));
+                },
           empty: const OmniEmptyState(
             icon: AreaIcons.ok,
             title: 'Nothing needs you',
@@ -669,12 +722,16 @@ Future<void> showNeedsYou(BuildContext context, WidgetRef ref) {
                     );
                     return;
                   }
-                  shell.open(switch (a) {
-                    _ when a.needsApproval => ReviewLink(a.id),
-                    AutomationSummary(lastRun: LastRun(run: final String r)) =>
-                      RunLink(a.id, r),
-                    _ => AutomationLink(a.id),
-                  });
+                  unawaited(
+                    shell.open(switch (a) {
+                      _ when a.needsApproval => ReviewLink(a.id),
+                      AutomationSummary(
+                        lastRun: LastRun(run: final String r),
+                      ) =>
+                        RunLink(a.id, r),
+                      _ => AutomationLink(a.id),
+                    }),
+                  );
                 },
               ),
             for (final d in offline)
@@ -686,7 +743,7 @@ Future<void> showNeedsYou(BuildContext context, WidgetRef ref) {
                 chevron: true,
                 onTap: () {
                   Navigator.of(sheet).pop();
-                  openDevice(context, d.id);
+                  unawaited(openDevice(context, d.id));
                 },
               ),
           ],

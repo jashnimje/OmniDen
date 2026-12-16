@@ -162,7 +162,7 @@ class HomeStatsNotifier extends AsyncNotifier<HomeStats?> {
     });
     ref.onDispose(() {
       _again?.cancel();
-      sub.cancel();
+      unawaited(sub.cancel());
     });
     return loadHomeStats(client);
   }

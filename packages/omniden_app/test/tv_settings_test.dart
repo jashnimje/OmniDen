@@ -81,9 +81,15 @@ void main() {
     testWidgets('a slider writes the whole number it lands on', (tester) async {
       await pumpTv(tester, engine);
       await openTvTab(tester, 'Settings');
+      // On the track, under the slider's words.
       await tester.tapAt(
         tester.getTopLeft(
-              find.byKey(const ValueKey('setting-slider-screen_brightness')),
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('setting-slider-screen_brightness'),
+                ),
+                matching: find.byKey(const ValueKey('slider-track')),
+              ),
             ) +
             const Offset(40, 24),
       );
@@ -109,9 +115,15 @@ void main() {
       };
       await pumpTv(tester, engine);
       await openTvTab(tester, 'Settings');
+      // On the track, under the slider's words.
       await tester.tapAt(
         tester.getTopLeft(
-              find.byKey(const ValueKey('setting-slider-screen_brightness')),
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('setting-slider-screen_brightness'),
+                ),
+                matching: find.byKey(const ValueKey('slider-track')),
+              ),
             ) +
             const Offset(40, 24),
       );

@@ -644,6 +644,7 @@ class AutomationSummary {
     this.revision,
     this.conflicts = const [],
     this.nextRun,
+    this.needs = const [],
   });
 
   factory AutomationSummary.fromJson(Json json) => AutomationSummary(
@@ -674,7 +675,12 @@ class AutomationSummary {
     nextRun: json['nextRun'] is String
         ? DateTime.tryParse(json['nextRun'] as String)
         : null,
+    needs: [for (final n in (json['needs'] as List? ?? const [])) '$n'],
   );
+
+  /// What it still needs from the home before it can run, in words
+  /// ("Needs the home's location"). It stays off until then.
+  final List<String> needs;
 
   final String id;
   final String name;
@@ -1127,6 +1133,15 @@ class EngineApi {
     (r) => [for (final j in _rows(r['runs'])) RunRecord.fromJson(j)],
   );
 
+  /// [runScene], with whether the engine kept an Undo for the run: a run
+  /// that changed nothing has none.
+  Future<Reply<({List<RunRecord> runs, bool canUndo})>> runSceneWithUndo(
+    String id,
+  ) => _call(EngineCalls.sceneRun, {'id': id}, (r) {
+    final runs = [for (final j in _rows(r['runs'])) RunRecord.fromJson(j)];
+    return (runs: runs, canUndo: r['canUndo'] != false);
+  });
+
   Future<Reply<void>> removeScene(String id) =>
       _call(EngineCalls.sceneRemove, {'id': id}, (_) {});
 
@@ -1510,6 +1525,7 @@ class AddFind {
     this.found = const [],
     this.manual = const [],
     this.methods = const [],
+    this.needsLocalNetwork = false,
   });
 
   factory AddFind.fromJson(Json r) => AddFind(
@@ -1529,9 +1545,14 @@ class AddFind {
       for (final m in (r['methods'] as List? ?? const []))
         if (m is String) m,
     ],
+    needsLocalNetwork: r['needsLocalNetwork'] == true,
   );
 
   final List<FoundThing> found;
+
+  /// Whether the phone refused the look because Omni Den may not use the
+  /// local network, so the screen asks for that access.
+  final bool needsLocalNetwork;
 
   /// Drivers no method finds, `{driver, name, category, virtual?}`.
   final List<Json> manual;

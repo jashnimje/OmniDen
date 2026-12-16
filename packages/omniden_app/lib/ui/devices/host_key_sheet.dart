@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,7 +34,7 @@ class _HostKeySheetState extends ConsumerState<_HostKeySheet> {
   @override
   void initState() {
     super.initState();
-    _look();
+    unawaited(_look());
   }
 
   Future<void> _call(String action, [Json extra = const {}]) async {

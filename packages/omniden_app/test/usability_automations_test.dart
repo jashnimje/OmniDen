@@ -508,7 +508,7 @@ void main() {
   });
 
   group('21 a scene run says what ran', () {
-    testWidgets('Run says "Ran Movie"', (tester) async {
+    testWidgets('Run says "Movie ran" with Undo', (tester) async {
       engine.answers['scene.run'] = {
         'ok': true,
         'runs': [
@@ -523,7 +523,9 @@ void main() {
       };
       await _pushed(tester, engine, const ScenesPage());
       await tapKey(tester, 'scene-run-movie');
-      expect(find.text('Ran Movie'), findsOneWidget);
+      // Ran, with Undo to put the devices back (Decision 9).
+      expect(find.text('Movie ran'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
       expect(find.textContaining('is set'), findsNothing);
     });
   });

@@ -163,7 +163,7 @@ void main() {
         'name': 'TV',
         'driver': 'android_tv_adb',
         'host': '192.168.1.60',
-        'state': const {'power': 'on', 'app': 'com.netflix.ninja'},
+        'state': const {'power': 'on', 'app': 'com.streambox.tv'},
         'capabilities': [
           {
             'id': 'power_state',
@@ -187,8 +187,8 @@ void main() {
       'ok': true,
       'apps': [
         {
-          'package': 'com.netflix.ninja',
-          'label': 'Netflix',
+          'package': 'com.streambox.tv',
+          'label': 'Streambox',
           'launchable': true,
         },
       ],
@@ -222,13 +222,13 @@ void main() {
     await tapKey(tester, 'pick-thing-tv');
     await tapKey(tester, 'opt-is-app');
     await tapKey(tester, 'opt-pick');
-    await tapKey(tester, 'choice-com.netflix.ninja');
+    await tapKey(tester, 'choice-com.streambox.tv');
     await tapKey(tester, 'form-done');
 
     await tapKey(tester, 'rule-save');
     expect(savedSpec(engine)['onlyIf'], [
       {'state': 'tv.power', 'op': '!=', 'value': 'asleep'},
-      {'state': 'tv.app', 'op': '==', 'value': 'com.netflix.ninja'},
+      {'state': 'tv.app', 'op': '==', 'value': 'com.streambox.tv'},
     ]);
   });
 
@@ -265,8 +265,8 @@ void main() {
         },
         {'package': 'com.android.shell', 'system': true},
         {
-          'package': 'com.netflix.ninja',
-          'label': 'Netflix',
+          'package': 'com.streambox.tv',
+          'label': 'Streambox',
           'launchable': true,
         },
       ],
@@ -290,10 +290,7 @@ void main() {
       'sett',
     );
     await tester.pump();
-    expect(
-      find.byKey(const ValueKey('choice-com.netflix.ninja')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('choice-com.streambox.tv')), findsNothing);
     await tapKey(tester, 'choice-com.android.tv.settings');
     await tapKey(tester, 'form-done');
     expect(find.textContaining('com.android.tv.settings'), findsOneWidget);
@@ -639,7 +636,7 @@ void main() {
     await tapAdd(tester, 'Add step');
     await tapKey(tester, 'pick-try');
     expect(find.text('Try, with a fallback'), findsWidgets);
-    await notifyIn(tester, 'block-then[0].try', 'Prime');
+    await notifyIn(tester, 'block-then[0].try', 'Cinemo');
     await notifyIn(tester, 'block-then[0].otherwise', 'Living room TV');
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
@@ -649,7 +646,7 @@ void main() {
       {
         'try': [
           {
-            'notify': {'title': 'Prime'},
+            'notify': {'title': 'Cinemo'},
           },
         ],
         'otherwise': [
@@ -873,14 +870,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Discard changes?'), findsOneWidget);
-    await tapKey(tester, 'confirm-cancel');
+    expect(find.text('Leave with changes?'), findsOneWidget);
+    await tapKey(tester, 'leave-keep-editing');
     expect(find.byType(RuleEditorPage), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tapKey(tester, 'confirm');
+    await tapKey(tester, 'leave-discard');
     expect(find.byType(RuleEditorPage), findsNothing);
     expect(engine.callsOf('automation.save'), isEmpty);
+    expect(engine.callsOf('automation.draft.save'), isEmpty);
   });
 
   testWidgets('a rule that does not open says why, with Try again', (

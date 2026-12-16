@@ -10,6 +10,7 @@ import '../../state/recents.dart';
 import '../automations/automations.dart';
 import '../design/automation_look.dart' show AutomationBadge;
 import '../design/design.dart';
+import '../devices/capability_control.dart' show isHighRiskCapability;
 import '../devices/device_text.dart';
 import '../devices/open_device.dart';
 import '../settings/settings_screen.dart';
@@ -103,7 +104,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _openScene(BuildContext context, String id) {
     noteOpened(context, RecentKind.scene, id);
-    openSceneEditor(context, id: id);
+    unawaited(openSceneEditor(context, id: id));
   }
 
   Future<void> _submit(String text) async {
@@ -124,14 +125,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       });
       return;
     }
-    final result = await callEngine(
-      ref,
-      read['command'] as String,
-      Map<String, Object?>.from(read['args'] as Map),
-    );
+    final command = read['command'] as String;
+    final args = Map<String, Object?>.from(read['args'] as Map);
+    if (!await _mayRun(command, args)) return;
     if (!mounted) return;
-    if (read['command'] == 'flow.run' && result['ok'] == true) {
+    final result = await callEngine(ref, command, args);
+    if (!mounted) return;
+    if (command == 'flow.run' && result['ok'] == true) {
       showMessage(runSummary(read['summary'], result));
+    }
+    // Approval came after the list was read: the review opens all the same.
+    if (command == 'flow.run' &&
+        (result['error'] as Map?)?['type'] == 'needs_user' &&
+        args['id'] is String) {
+      _review(args['id'] as String);
     }
     setState(
       () => _summary = result['ok'] == true ? '${read['summary']}' : null,
@@ -140,6 +147,47 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _field.clear();
       setState(() => _reading = null);
     }
+  }
+
+  /// Whether [command] may go: an automation waiting for approval opens
+  /// its review instead of running, and a step that runs a command on a
+  /// computer asks first, as its control on the device's page does.
+  Future<bool> _mayRun(String command, Json args) async {
+    final id = args['id'];
+    if (command == 'flow.run' && id is String) {
+      final automations = ref.read(summariesProvider).value ?? const [];
+      final a = automations.where((a) => a.id == id).firstOrNull;
+      if (a != null && a.needsApproval) {
+        showMessage('${a.name} waits for your approval. Review it first');
+        _review(id);
+        return false;
+      }
+    }
+    if (command == 'device.invoke' && id is String) {
+      final device = [
+        for (final j in ref.read(devicesProvider).value ?? const <Json>[])
+          DeviceView(j),
+      ].where((d) => d.id == id).firstOrNull;
+      final cap = device?.capabilities
+          .where((c) => c['id'] == args['capability'])
+          .firstOrNull;
+      if (device != null && cap != null && isHighRiskCapability(cap)) {
+        return confirm(
+          context,
+          title: 'Run ${cap['label'] ?? cap['id']}?',
+          body:
+              'This runs a command on ${device.json['host']} '
+              '(${device.name}).',
+          action: 'Run',
+        );
+      }
+    }
+    return true;
+  }
+
+  void _review(String id) {
+    _remember();
+    unawaited(ref.read(shellControllerProvider).open(ReviewLink(id)));
   }
 
   /// The engine explains a line it half understood. Its generic answer
@@ -329,7 +377,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 chevron: true,
                 onTap: () {
                   _remember();
-                  openDevice(context, d.id);
+                  unawaited(openDevice(context, d.id));
                 },
               ),
           ]),
@@ -352,7 +400,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 chevron: true,
                 onTap: () {
                   _remember();
-                  ref.read(shellControllerProvider).open(AutomationLink(a.id));
+                  unawaited(
+                    ref
+                        .read(shellControllerProvider)
+                        .open(AutomationLink(a.id)),
+                  );
                 },
               ),
             for (final sc in scenes)

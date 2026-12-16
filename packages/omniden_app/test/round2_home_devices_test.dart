@@ -67,7 +67,8 @@ void main() {
       expect(find.byIcon(OmniIcons.error), findsNothing);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('run-state-movie'))).data,
-        'Scene',
+        // Idle, it says how many devices it sets.
+        '1 device',
       );
     });
 
@@ -96,7 +97,6 @@ void main() {
         find.byKey(const ValueKey('room-tile-lounge')).first,
       );
       expect(tile.offline, isTrue);
-      expect(tile.wash, isNull);
       expect(tile.onIconTap, isNull);
     });
 
@@ -301,8 +301,8 @@ void main() {
           'tv.processes': {
             'ok': true,
             'apps': [
-              {'package': 'com.netflix.ninja', 'pid': 1, 'memoryKb': 1000},
-              {'package': 'com.netflix.ninja', 'pid': 2, 'memoryKb': 1000},
+              {'package': 'com.streambox.tv', 'pid': 1, 'memoryKb': 1000},
+              {'package': 'com.streambox.tv', 'pid': 2, 'memoryKb': 1000},
               {
                 'package': 'com.google.android.gms.unstable',
                 'pid': 3,
@@ -316,17 +316,17 @@ void main() {
         'ok': true,
         'apps': [
           {'package': 'com.google.android.gms', 'system': true},
-          {'package': 'com.netflix.ninja', 'label': 'Netflix'},
+          {'package': 'com.streambox.tv', 'label': 'Streambox'},
         ],
       };
       await pumpTv(tester, engine);
       await openTvTab(tester, 'System');
       expect(
-        find.byKey(const ValueKey('tv-process-com.netflix.ninja')),
+        find.byKey(const ValueKey('tv-process-com.streambox.tv')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('tv-process-stop-com.netflix.ninja')),
+        find.byKey(const ValueKey('tv-process-stop-com.streambox.tv')),
         findsOneWidget,
       );
       expect(find.text('Google Play services'), findsOneWidget);

@@ -9,7 +9,7 @@ import '../tokens.dart';
 import 'load_state.dart';
 
 /// T3, one thing (a device, sensor, tag, board, place, hub or run): the
-/// large title is its name, header [actions] (star, more), [banners]
+/// title in the bar is its name, header [actions] (star, more), [banners]
 /// (offline, needs pairing), the [hero] card with its main control,
 /// optional [tabs] chips, then the [children], then the collapsed
 /// [sections] (Automations, Activity, More settings). While it loads it
@@ -96,6 +96,9 @@ class DetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OmniPage(
     width: OmniContentWidth.reading,
+    // The state is the news on a thing's page, so the title sits small in
+    // the bar beside back and the hero is the loudest text.
+    large: false,
     title: title,
     actions: state.isData ? actions : const [],
     padded: false,

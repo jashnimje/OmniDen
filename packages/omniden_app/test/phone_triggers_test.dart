@@ -30,32 +30,32 @@ void main() {
   test('an app opening and closing becomes phone.app', () async {
     await send({
       'kind': 'app',
-      'package': 'com.netflix.mediaclient',
-      'label': 'Netflix',
+      'package': 'com.streambox.mobile',
+      'label': 'Streambox',
       'event': 'opened',
     });
     await send({
       'kind': 'app',
-      'package': 'com.netflix.mediaclient',
+      'package': 'com.streambox.mobile',
       'event': 'closed',
     });
     await send({'kind': 'app', 'package': 'x', 'event': 'paused'});
     await send({'kind': 'app', 'event': 'opened'});
     expect(sent('phone.app'), [
       {
-        'package': 'com.netflix.mediaclient',
-        'label': 'Netflix',
+        'package': 'com.streambox.mobile',
+        'label': 'Streambox',
         'event': 'opened',
       },
-      {'package': 'com.netflix.mediaclient', 'event': 'closed'},
+      {'package': 'com.streambox.mobile', 'event': 'closed'},
     ]);
   });
 
   test('a notification is passed on with its title and text', () async {
     await send({
       'kind': 'notification',
-      'package': 'com.whatsapp',
-      'label': 'WhatsApp',
+      'package': 'com.chatly',
+      'label': 'Chatly',
       'title': 'Mum',
       'text': 'Dinner is ready',
     });
@@ -68,8 +68,8 @@ void main() {
     });
     expect(sent('phone.notification'), [
       {
-        'package': 'com.whatsapp',
-        'label': 'WhatsApp',
+        'package': 'com.chatly',
+        'label': 'Chatly',
         'title': 'Mum',
         'text': 'Dinner is ready',
       },

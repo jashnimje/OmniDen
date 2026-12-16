@@ -9,6 +9,7 @@ import '../../state/providers.dart';
 import '../boards/firmware_sheet.dart';
 import '../boards/usb_board.dart';
 import '../design/design.dart';
+import '../settings/local_network_prompt.dart';
 import '../tags/tags_page.dart' show showAddTagSheet;
 import 'add_by_hand_page.dart';
 import 'add_phone_page.dart';
@@ -20,13 +21,24 @@ import '../devices/weather_page.dart' show AddWeatherRow;
 
 /// Add covers the whole screen, tab bar included, as a task you finish or
 /// close with its cross.
-Future<void> openAddThing(BuildContext context) =>
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => const AddPage(),
-      ),
-    );
+Future<void> openAddThing(BuildContext context) async {
+  final route = MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => const AddPage(),
+  );
+  _openAdd = route;
+  try {
+    await Navigator.of(context, rootNavigator: true).push(route);
+  } finally {
+    if (identical(_openAdd, route)) _openAdd = null;
+  }
+}
+
+Route<void>? _openAdd;
+
+/// The open Add page's route, so finishing an add leaves Add, and Back from
+/// the new device goes to wherever the person opened Add from.
+Route<void>? get openAddRoute => _openAdd?.isActive == true ? _openAdd : null;
 
 /// 6.1 Add: the engine looks on every method at once. While it looks a
 /// banner says so; then what it found, with Add, the ones already added
@@ -177,6 +189,11 @@ class _AddPageState extends ConsumerState<AddPage> {
           key: const ValueKey('add-page'),
           padding: padding,
           children: omniFlow(context, [
+            if (wantsLocalNetworkPrompt(
+              ref,
+              refused: find?.needsLocalNetwork ?? false,
+            ))
+              LocalNetworkPrompt(onGranted: _discover),
             if (_looking)
               OmniBanner.info(
                 key: const ValueKey('add-looking'),

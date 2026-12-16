@@ -17,7 +17,7 @@ const _png =
 
 Map<String, Object?> phoneDevice() => {
   'id': phoneId,
-  'name': 'Pixel',
+  'name': 'Den Phone',
   'driver': 'android_phone_adb',
   'host': '192.168.1.77',
   'stableId': 'adb-FAKE-AbCdEf',

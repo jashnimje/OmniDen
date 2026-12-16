@@ -489,6 +489,30 @@ void main() {
       expect(find.byKey(const ValueKey('setup-done')), findsOneWidget);
     });
 
+    testWidgets('Finish offers two filled-in automations for its kind, then '
+        'opens its page', (tester) async {
+      engine.answers['automation.ideas'] = {
+        'ok': true,
+        'ideas': [
+          {
+            'name': 'TV off at 23:00',
+            'description': 'Turns the TV off at 23:00 every day.',
+            'spec': {'name': 'TV off at 23:00'},
+          },
+        ],
+      };
+      await pumpScreen(tester, engine, steps(const NextStep(NextKind.done)));
+      await tapKey(tester, 'setup-close');
+      expect(engine.callsOf('automation.ideas').single.$2, {
+        'device': 'android_tv',
+      });
+      expect(find.text('TV off at 23:00'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeviceRoute), findsOneWidget);
+    });
+
     testWidgets('Finish saves a new name and room with device.organize', (
       tester,
     ) async {
@@ -818,8 +842,10 @@ void main() {
             .widget<TextField>(find.byKey(const ValueKey('add-name')))
             .controller!
             .text,
-        'a8bb50aa',
+        // A hardware id is not a name: the field stays for the person.
+        '',
       );
+      expect(find.text('a8bb50aa'), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('add-name')),
         'Hall lamp',

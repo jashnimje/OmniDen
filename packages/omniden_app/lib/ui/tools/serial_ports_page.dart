@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -35,10 +37,15 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
   String? _error;
   var _openedForBoard = false;
 
+  /// Whether the learner asked for the paired Bluetooth boards too. Asking
+  /// is what brings up the phone's Nearby devices prompt, so opening the
+  /// terminal for a USB board never does.
+  var _withBluetooth = false;
+
   @override
   void initState() {
     super.initState();
-    _look();
+    unawaited(_look());
   }
 
   Future<void> _look() async {
@@ -48,7 +55,7 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
     });
     // On a phone, Bluetooth serial boards are listed only once Nearby
     // devices is allowed. The scanner's radio asks for it.
-    if (ref.read(flashRouteProvider) == FlashRoute.phone) {
+    if (_withBluetooth && ref.read(flashRouteProvider) == FlashRoute.phone) {
       await ref.read(bleRadioProvider).prepare();
     }
     final r = await ref.read(engineClientProvider).call(SerialCalls.ports);
@@ -101,6 +108,20 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
     final ports = _ports;
     final usb = [...?ports?.where((p) => p.kind != 'bluetooth')];
     final bluetooth = [...?ports?.where((p) => p.kind == 'bluetooth')];
+    final askBluetooth =
+        !_withBluetooth &&
+        bluetooth.isEmpty &&
+        ref.read(flashRouteProvider) == FlashRoute.phone;
+    final showBluetooth = OmniButton.ghost(
+      key: const ValueKey('ports-bluetooth'),
+      label: 'Show paired Bluetooth boards',
+      icon: OmniIcons.bluetooth,
+      expand: false,
+      onPressed: () {
+        setState(() => _withBluetooth = true);
+        unawaited(_look());
+      },
+    );
     return ListPage(
       title: 'Serial terminal',
       actions: [
@@ -122,17 +143,19 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
         icon: OmniIcons.board,
         title: 'No board found',
         message: Platform.isIOS
-            ? 'An iPhone has no serial port for apps. Use the Bluetooth '
+            ? 'iOS has no serial port for apps. Use the Bluetooth '
                   'scanner for boards that talk over BLE.'
             : 'Plug a board in with a USB data cable (some cables only '
                   'charge), and say yes if the phone asks to let Omni Den use '
                   'it. For a Bluetooth serial board, pair it in the phone\'s '
                   'Bluetooth settings first.',
-        action: OmniButton.ghost(
-          label: 'Look again',
-          icon: OmniIcons.retry,
-          onPressed: _look,
-        ),
+        action: askBluetooth
+            ? showBluetooth
+            : OmniButton.ghost(
+                label: 'Look again',
+                icon: OmniIcons.retry,
+                onPressed: _look,
+              ),
       ),
       children: (context) => [
         Text(
@@ -161,7 +184,12 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
                     ),
                 ],
               ),
-              if (bluetooth.isEmpty)
+              if (askBluetooth)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: showBluetooth,
+                )
+              else if (bluetooth.isEmpty)
                 Text(
                   'A Bluetooth serial board (HC-05, an ESP32 running '
                   'BluetoothSerial) shows here once it is paired in the '

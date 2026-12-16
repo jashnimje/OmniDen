@@ -12,6 +12,7 @@ import 'breadboard_layout.dart';
 import 'part_art.dart';
 import '../design/canvas/sim_colors.dart';
 import 'sim_controller.dart';
+import 'sim_labels.dart';
 
 /// The board, the breadboard and the wires.
 class BreadboardBackPainter extends CustomPainter {
@@ -23,11 +24,19 @@ class BreadboardBackPainter extends CustomPainter {
     this.litNets = const {},
     this.litHoles = const {},
     this.netTints,
+    this.textScaler = TextScaler.noScaling,
   });
 
   final BreadboardLayout layout;
   final SimColors colors;
   final TextStyle text;
+
+  /// The labels' text size ([simLabelScaler]).
+  final TextScaler textScaler;
+
+  /// The labels the last paint drew, and where.
+  @visibleForTesting
+  late SimLabels labels;
 
   /// Holes joined to what a finger or the pointer is on, lit together.
   final Set<String> litHoles;
@@ -45,6 +54,7 @@ class BreadboardBackPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / layout.size.width);
+    labels = SimLabels(textScaler, Offset.zero & layout.size);
     _board(canvas);
     if (layout.breadboard != null) _breadboard(canvas);
     _wires(canvas);
@@ -90,22 +100,22 @@ class BreadboardBackPainter extends CustomPainter {
       canvas.drawCircle(pad.at, 2, Paint()..color = SimColors.pad);
       final label = boardPinLabel(pad.pin);
       final used = usedLabels.contains(pad.pin);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: pinText.copyWith(
-            fontWeight: used ? FontWeight.w800 : FontWeight.w500,
-            color: used
-                ? SimColors.onPcb
-                : SimColors.onPcb.withValues(alpha: 0.75),
-          ),
+      labels.paint(
+        canvas,
+        label,
+        pinText.copyWith(
+          fontWeight: used ? FontWeight.w800 : FontWeight.w500,
+          color: used
+              ? SimColors.onPcb
+              : SimColors.onPcb.withValues(alpha: 0.75),
         ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final dx = pad.side == maps.HeaderSide.left
-          ? pad.at.dx + 8
-          : pad.at.dx - 8 - tp.width;
-      tp.paint(canvas, Offset(dx, pad.at.dy - tp.height / 2));
+        (s) => Offset(
+          pad.side == maps.HeaderSide.left
+              ? pad.at.dx + 8
+              : pad.at.dx - 8 - s.width,
+          pad.at.dy - s.height / 2,
+        ),
+      );
     }
   }
 
@@ -211,13 +221,12 @@ class BreadboardBackPainter extends CustomPainter {
     // The labels as printed: a to j above and below, and every fifth
     // column number down both sides of the terminal strips.
     final label = text.copyWith(color: colors.label, fontSize: 7);
-    void write(String s, Offset at) {
-      final tp = TextPainter(
-        text: TextSpan(text: s, style: label),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
-    }
+    void write(String s, Offset at) => labels.paint(
+      canvas,
+      s,
+      label,
+      (size) => at - Offset(size.width / 2, size.height / 2),
+    );
 
     for (final row in 'abcdefghij'.split('')) {
       write(row, layout.hole(row, 1) - Offset(0, pitch * 0.9));
@@ -345,7 +354,8 @@ class BreadboardBackPainter extends CustomPainter {
       !setEquals(old.litNets, litNets) ||
       !setEquals(old.litHoles, litHoles) ||
       !mapEquals(old.netTints, netTints) ||
-      old.colors.palette != colors.palette;
+      old.colors.palette != colors.palette ||
+      old.textScaler != textScaler;
 }
 
 /// What a board pin is printed as: "D2", "A0", "5V".
@@ -355,17 +365,30 @@ String boardPinLabel(maps.HeaderPin p) =>
 /// The parts as they are now, the pins the program drives high, and what
 /// a problem or the meter lights.
 class BreadboardFrontPainter extends CustomPainter {
-  BreadboardFrontPainter(this.layout, this.controller, this.colors, this.text)
-    : super(repaint: controller.drawing);
+  BreadboardFrontPainter(
+    this.layout,
+    this.controller,
+    this.colors,
+    this.text, {
+    this.textScaler = TextScaler.noScaling,
+  }) : super(repaint: controller.drawing);
 
   final BreadboardLayout layout;
   final SimController controller;
   final SimColors colors;
   final TextStyle text;
 
+  /// The labels' text size ([simLabelScaler]).
+  final TextScaler textScaler;
+
+  /// The labels the last paint drew, and where.
+  @visibleForTesting
+  late SimLabels labels;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / layout.size.width);
+    labels = SimLabels(textScaler, Offset.zero & layout.size);
     final c = controller;
     // Header pins the program drives high glow green.
     for (final MapEntry(key: label, value: pad) in layout.usedPads.entries) {
@@ -411,26 +434,19 @@ class BreadboardFrontPainter extends CustomPainter {
       paintPart(canvas, p, c.parts[p.id] ?? const {}, colors, text: text);
       final label = p.spec.label;
       if (label != null && p.onBreadboard && p.kind.pins.length == 2) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: label,
-            style: text.copyWith(color: colors.label, fontSize: 8),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(
+        labels.paint(
           canvas,
-          Offset(p.body.right + 4, p.body.center.dy - tp.height / 2),
+          label,
+          text.copyWith(color: colors.label, fontSize: 8),
+          (s) => Offset(p.body.right + 4, p.body.center.dy - s.height / 2),
         );
       } else if (label != null && !p.onBreadboard) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: label,
-            style: text.copyWith(color: colors.palette.text, fontSize: 9),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset(p.body.left, p.body.bottom + 3));
+        labels.paint(
+          canvas,
+          label,
+          text.copyWith(color: colors.palette.text, fontSize: 9),
+          (_) => Offset(p.body.left, p.body.bottom + 3),
+        );
       }
       if (c.problemsAt(p.id).isNotEmpty) {
         _ring(canvas, p.body.inflate(5), _problemColour(c, p.id));
@@ -472,16 +488,12 @@ class BreadboardFrontPainter extends CustomPainter {
     );
   }
 
-  void _small(Canvas canvas, String s, Offset at) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: s,
-        style: text.copyWith(color: SimColors.onPcb, fontSize: 7),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
-  }
+  void _small(Canvas canvas, String s, Offset at) => labels.paint(
+    canvas,
+    s,
+    text.copyWith(color: SimColors.onPcb, fontSize: 7),
+    (size) => at - Offset(size.width / 2, size.height / 2),
+  );
 
   @override
   bool shouldRepaint(BreadboardFrontPainter old) => true;

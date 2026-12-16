@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:nfc_manager/ndef_record.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'package:nfc_manager/nfc_manager_android.dart';
+import 'package:nfc_manager/nfc_manager_ios.dart';
 
 import '../api/engine_calls.dart' show Json;
 
@@ -51,6 +52,15 @@ class NfcWriteError implements Exception {
   String toString() => message;
 }
 
+/// A reader that opens only when asked, as the iOS phone's does: the system
+/// shows its reader sheet for each session, so the app opens one when the
+/// person taps Scan a tag, never on its own.
+abstract interface class OnDemandNfc {
+  /// Opens a reading session. Tags read go to the [NfcAdapter.startReading]
+  /// callback.
+  Future<void> scanNow();
+}
+
 /// A phone without NFC, and the default outside the Android app.
 class NoNfc implements NfcAdapter {
   const NoNfc();
@@ -74,7 +84,9 @@ class NoNfc implements NfcAdapter {
 
 /// NFC through the nfc_manager plugin, in Android reader mode. Reader mode
 /// also stops Android dispatching the tag as an intent while the app is in
-/// front, so a scan reaches the engine once.
+/// front, so a scan reaches the engine once. On iOS the same calls open the
+/// system's reader sheet, which stays up for several tags until it times
+/// out or a write ends it.
 class PluginNfcAdapter implements NfcAdapter {
   PluginNfcAdapter([NfcManager? manager]) : _given = manager;
 
@@ -97,8 +109,16 @@ class PluginNfcAdapter implements NfcAdapter {
     if (_running) return;
     try {
       await _manager.startSession(
-        pollingOptions: NfcPollingOption.values.toSet(),
+        pollingOptions: pollingOptions,
         onDiscovered: _discovered,
+        alertMessageIos: _write == null
+            ? 'Hold a tag near the top of the phone'
+            : 'Hold the tag to write near the top of the phone',
+        invalidateAfterFirstReadIos: false,
+        onSessionErrorIos: (_) {
+          _running = false;
+          cancelWrite();
+        },
       );
       _running = true;
     } on Object {
@@ -109,8 +129,15 @@ class PluginNfcAdapter implements NfcAdapter {
   @override
   Future<void> startReading(void Function(NfcScan scan) onScan) async {
     _onScan = onScan;
-    if (await isAvailable()) await _start();
+    if (readsOnItsOwn && await isAvailable()) await _start();
   }
+
+  /// The kinds of tag a session looks for.
+  Set<NfcPollingOption> get pollingOptions => NfcPollingOption.values.toSet();
+
+  /// Whether [startReading] opens a session itself. The iOS phone's adapter
+  /// waits for [OnDemandNfc.scanNow].
+  bool get readsOnItsOwn => true;
 
   @override
   Future<NfcScan> writeNext(TagPayload payload) async {
@@ -148,7 +175,7 @@ class PluginNfcAdapter implements NfcAdapter {
 
   Future<void> _discovered(NfcTag tag) async {
     final android = NfcTagAndroid.from(tag);
-    if (android == null) return;
+    if (android == null) return _discoveredIos(tag);
     final uid = hexOf(android.id);
     final ndef = NdefAndroid.from(tag);
     if (_write case final write?) {
@@ -166,6 +193,57 @@ class PluginNfcAdapter implements NfcAdapter {
     }
     final records = ndef?.cachedNdefMessage?.records ?? const <NdefRecord>[];
     _onScan?.call(NfcScan(uid, recordsJson(records)));
+  }
+
+  /// A tag an iOS phone read. Its UID comes from whichever kind of tag it is,
+  /// and a tag that gives none is still reported, by its records alone.
+  Future<void> _discoveredIos(NfcTag tag) async {
+    final uid = iosTagUid(
+      mifare: MiFareIos.from(tag)?.identifier,
+      iso15693: Iso15693Ios.from(tag)?.identifier,
+      iso7816: Iso7816Ios.from(tag)?.identifier,
+      felica: FeliCaIos.from(tag)?.currentIDm,
+    );
+    final ndef = NdefIos.from(tag);
+    if (_write case final write?) {
+      _write = null;
+      try {
+        final message = tagMessage(write.payload);
+        if (ndef == null || ndef.status == NdefStatusIos.notSupported) {
+          throw const NfcWriteError('This tag cannot hold a link');
+        }
+        if (ndef.status == NdefStatusIos.readOnly) {
+          throw const NfcWriteError('This tag is locked');
+        }
+        if (message.byteLength > ndef.capacity) {
+          throw NfcWriteError(
+            'This tag holds ${ndef.capacity} bytes and the link needs '
+            '${message.byteLength}',
+          );
+        }
+        await ndef.writeNdef(message);
+        write.done.complete(NfcScan(uid, recordsJson(message.records)));
+        await _endIos('Written');
+      } on Object catch (e) {
+        final error = e is NfcWriteError
+            ? e
+            : NfcWriteError('Writing failed: $e');
+        write.done.completeError(error);
+        await _endIos(null, error: error.message);
+      }
+      return;
+    }
+    final records = ndef?.cachedNdefMessage?.records ?? const <NdefRecord>[];
+    _onScan?.call(NfcScan(uid, recordsJson(records)));
+  }
+
+  Future<void> _endIos(String? done, {String? error}) async {
+    _running = false;
+    try {
+      await _manager.stopSession(alertMessageIos: done, errorMessageIos: error);
+    } on Object {
+      return;
+    }
   }
 
   static Future<void> _writeTo(
@@ -231,6 +309,15 @@ Uint8List _bytesOf(String hex) {
       int.parse(hex.substring(i, i + 2), radix: 16),
   ]);
 }
+
+/// The UID of a tag an iOS phone read, as upper-case hex, from the first of
+/// its identifiers it has. Empty for a tag that gives none.
+String iosTagUid({
+  List<int>? mifare,
+  List<int>? iso15693,
+  List<int>? iso7816,
+  List<int>? felica,
+}) => hexOf(mifare ?? iso15693 ?? iso7816 ?? felica ?? const []);
 
 String hexOf(List<int> bytes) =>
     [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')]
@@ -330,4 +417,27 @@ NfcScan? scanFromPlatform(Object? data) {
       })
         recordJson(tnf, type, payload),
   ]);
+}
+
+/// The iOS phone's reader: the same plugin calls, with a session opened only
+/// when the person asks for one.
+class IosNfcAdapter extends PluginNfcAdapter implements OnDemandNfc {
+  IosNfcAdapter([super.manager]);
+
+  @override
+  bool get readsOnItsOwn => false;
+
+  /// The tags Omni Den writes and reads. FeliCa and ISO 7816 cards need the
+  /// system codes and application ids they answer to listed in the app's
+  /// Info.plist, or iOS ends the session.
+  @override
+  Set<NfcPollingOption> get pollingOptions => const {
+    NfcPollingOption.iso14443,
+    NfcPollingOption.iso15693,
+  };
+
+  @override
+  Future<void> scanNow() async {
+    if (await isAvailable()) await _start();
+  }
 }

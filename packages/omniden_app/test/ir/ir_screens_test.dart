@@ -209,7 +209,7 @@ void main() {
         'error': {
           'type': 'unavailable',
           'message':
-              'Pixel has no IR blaster. Pick an Omni Den board with an '
+              'Den Phone has no IR blaster. Pick an Omni Den board with an '
               'IR LED as the sender',
         },
       };
@@ -292,7 +292,7 @@ void main() {
         'ok': false,
         'error': {
           'type': 'timeout',
-          'message': 'Pixel did not answer within 10 s',
+          'message': 'Den Phone did not answer within 10 s',
         },
       };
       await pumpScreen(tester, engine, const IrRemotePage(id: 'bedroom_ac'));

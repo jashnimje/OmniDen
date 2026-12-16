@@ -9,7 +9,7 @@ class LoopbackLink {
   LoopbackLink() {
     host = EngineHost(send: _toUi.add);
     _toService.stream.listen((m) {
-      if (!serviceDeaf) host.receive(m);
+      if (!serviceDeaf) unawaited(host.receive(m));
     });
   }
 

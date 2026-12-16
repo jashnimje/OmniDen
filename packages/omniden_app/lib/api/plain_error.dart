@@ -25,6 +25,14 @@ const _inApp = {
   'pairing_failed': 'Look at the device, allow Omni Den, then try again.',
 };
 
+/// Error types whose sentence the app always uses: what the person does is
+/// the same whatever the engine adds (an address, a method).
+const _always = {
+  'needs_local_network':
+      'Omni Den is not allowed on the local network. Allow local network '
+      'access for it, then try again.',
+};
+
 /// The sentence for an error type when the message has nothing usable left.
 const _byType = {
   'timeout':
@@ -39,6 +47,7 @@ const _byType = {
 };
 
 String plainError(String type, String? message) {
+  if (_always[type] case final sentence?) return sentence;
   var text = (message ?? '').trim();
   final hadType = _typeName.hasMatch(text);
   text = text.replaceFirst(_typeName, '');

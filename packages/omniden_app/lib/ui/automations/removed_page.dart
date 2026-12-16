@@ -100,6 +100,8 @@ class _RemovedPageState extends ConsumerState<RemovedPage> {
     final reply = await callEngine(ref, undo.command, undo.args);
     if (!mounted) return;
     setState(() => _restoring.remove(key));
+    // callEngine has said why it could not, such as a room of that name
+    // added since.
     if (reply['ok'] != true) return;
     showMessage('$name is back, as it was.');
     ref.invalidate(removedAutomationsProvider);

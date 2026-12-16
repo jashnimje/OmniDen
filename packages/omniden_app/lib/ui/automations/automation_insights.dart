@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../state/clock.dart' show hour12Provider;
@@ -108,7 +110,7 @@ class _AutomationInsightsState extends ConsumerState<AutomationInsights> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -269,11 +271,15 @@ class _TryAsIfButtonState extends ConsumerState<TryAsIfButton> {
     // A saved rule carries its id, so the page can run it for real.
     final id = draft.id;
     setState(() => _busy = true);
+    final rule = draft.spec.toJson();
+    // The engine checks a rule's name, and one not named yet is still worth
+    // a try, as the editor's Test run gives it.
+    if ('${rule['name'] ?? ''}'.trim().isEmpty) rule['name'] = 'New automation';
     final result = await ref
         .read(engineClientProvider)
         .call(
           EngineCalls.automationDryRun,
-          RulesCoreCalls.tryAsIfArgs(draft.spec.toJson(), widget.index, id: id),
+          RulesCoreCalls.tryAsIfArgs(rule, widget.index, id: id),
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -306,7 +312,9 @@ class _TryAsIfButtonState extends ConsumerState<TryAsIfButton> {
     alignment: AlignmentDirectional.centerStart,
     child: TextButton.icon(
       key: ValueKey('try-as-if-${widget.index}'),
-      onPressed: _busy ? null : _try,
+      // Like Test run, it waits for a THEN: a rule that does nothing has
+      // nothing to show.
+      onPressed: _busy || widget.draft.spec.then.isEmpty ? null : _try,
       icon: const Icon(OmniIcons.test, size: OmniIconSize.control),
       label: const Text('Pretend this just happened'),
       style: TextButton.styleFrom(

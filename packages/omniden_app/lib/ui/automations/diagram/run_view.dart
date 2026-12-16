@@ -181,7 +181,7 @@ class _DryRunDiagramState extends ConsumerState<DryRunDiagram> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -255,7 +255,7 @@ class _LastRunSectionState extends ConsumerState<LastRunSection> {
   void initState() {
     super.initState();
     _events = ref.read(engineClientProvider).events.listen(_onEvent);
-    _load();
+    unawaited(_load());
     unawaited(
       storedRule(ref, widget.id).then((spec) {
         if (mounted && spec != null) setState(() => _spec = spec);
@@ -265,7 +265,7 @@ class _LastRunSectionState extends ConsumerState<LastRunSection> {
 
   @override
   void dispose() {
-    _events?.cancel();
+    unawaited(_events?.cancel());
     _stepper?.cancel();
     super.dispose();
   }
@@ -325,14 +325,16 @@ class _LastRunSectionState extends ConsumerState<LastRunSection> {
     _queue.clear();
     _finished = false;
     if (_base == null) {
-      DiagramCalls.fetch(
-        ref.read(engineClientProvider),
-        DiagramCalls.idArgs(widget.id),
-      ).then((d) {
-        if (!mounted || d == null) return;
-        _base = d;
-        _show();
-      });
+      unawaited(
+        DiagramCalls.fetch(
+          ref.read(engineClientProvider),
+          DiagramCalls.idArgs(widget.id),
+        ).then((d) {
+          if (!mounted || d == null) return;
+          _base = d;
+          _show();
+        }),
+      );
     }
     setState(() => _caption = 'Running now');
   }
@@ -372,7 +374,7 @@ class _LastRunSectionState extends ConsumerState<LastRunSection> {
     _stepper = null;
     _liveRun = null;
     _finished = false;
-    _load();
+    unawaited(_load());
   }
 
   @override

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'card.dart' show omniMarginOf;
-import 'tile.dart' show OmniIconBox;
+import 'list_row.dart' show OmniListGroup;
 import 'tokens.dart';
 
 /// A collapsed section (docs/ui/design-v2.md, The collapsed section): a
@@ -18,7 +18,9 @@ import 'tokens.dart';
 /// Screen readers hear the header as a button with its expanded state.
 ///
 /// A disclosure inside another one (Developer details inside More
-/// settings) draws flat, as a row of its parent's card.
+/// settings) draws flat, as a row of its parent's card. So does one in an
+/// [OmniListGroup]: a run of disclosures is one group card, each opening in
+/// place inside it.
 class OmniDisclosure extends StatefulWidget {
   const OmniDisclosure({
     super.key,
@@ -51,6 +53,10 @@ class OmniDisclosure extends StatefulWidget {
   /// or 12 below when a screen places it by hand. A nested disclosure
   /// ignores it.
   final EdgeInsetsGeometry? margin;
+
+  /// Where the header's words start: the row inset, the glyph and the
+  /// space after it. A divider in a group starts here.
+  static const textStart = OmniSpace.lg + OmniIconSize.standard + OmniSpace.lg;
 
   @override
   State<OmniDisclosure> createState() => _OmniDisclosureState();
@@ -113,6 +119,10 @@ class _OmniDisclosureState extends State<OmniDisclosure>
   Widget build(BuildContext context) {
     final palette = OmniPalette.of(context);
     final nested = _DisclosureScope.of(context);
+    // In a group of rows it is one of the rows: flat, divided like them.
+    final slot = OmniListGroup.slotOf(context);
+    final grouped = slot?.grouped ?? false;
+    final flat = nested || grouped;
     final w = widget;
     final summary = w.summary;
     final header = Semantics(
@@ -132,8 +142,8 @@ class _OmniDisclosureState extends State<OmniDisclosure>
             padding: OmniInset.row,
             child: Row(
               children: [
-                OmniIconBox(icon: w.icon, size: OmniIconSize.box),
-                const SizedBox(width: OmniGap.item),
+                Icon(w.icon, size: OmniIconSize.standard, color: palette.muted),
+                const SizedBox(width: OmniSpace.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,9 +151,8 @@ class _OmniDisclosureState extends State<OmniDisclosure>
                     children: [
                       Text(
                         w.title,
-                        style: OmniText.bodyStrong.copyWith(
-                          color: palette.text,
-                        ),
+                        style: (flat ? OmniText.bodyLarge : OmniText.bodyStrong)
+                            .copyWith(color: palette.text),
                       ),
                       if (summary != null)
                         Text(
@@ -188,7 +197,12 @@ class _OmniDisclosureState extends State<OmniDisclosure>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Divider(height: 1, thickness: 1, color: palette.line),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: palette.line,
+              indent: grouped ? OmniDisclosure.textStart : 0,
+            ),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 nested ? 0 : OmniSpace.lg,
@@ -209,9 +223,20 @@ class _OmniDisclosureState extends State<OmniDisclosure>
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      children: [header, body],
+      children: [
+        header,
+        body,
+        if (grouped && !slot!.last)
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: palette.outlineVariant,
+            // Starts at the text, as a row's does.
+            indent: OmniDisclosure.textStart,
+          ),
+      ],
     );
-    if (nested) {
+    if (flat) {
       return Material(type: MaterialType.transparency, child: content);
     }
     final radius = BorderRadius.circular(OmniRadii.section);

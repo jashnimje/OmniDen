@@ -272,6 +272,18 @@ Future<RuleStep?> pickStep(
     ),
   };
   final choices = [
+    // Listed even with no device yet, saying why (Decision 10).
+    if (devices.isEmpty)
+      const LibraryChoice(
+        key: 'pick-device-action',
+        title: 'Turn a device on or off, or set it',
+        icon: OmniIcons.devices,
+        category: StepCategories.devices,
+        onTap: null,
+        unavailable:
+            'No device here can be told what to do yet. Add one, and it '
+            'shows here.',
+      ),
     for (final t in devices)
       form(
         dv,
@@ -302,11 +314,21 @@ Future<RuleStep?> pickStep(
         AutomationIcons.room,
         (c) => forEachForm(c, words, tokens: tokens, inRoom: true),
         subtitle: andList(words.rooms),
+      )
+    else
+      const LibraryChoice(
+        key: 'pick-foreach-room',
+        title: 'Do something to each device in a room',
+        icon: AutomationIcons.room,
+        category: StepCategories.rooms,
+        onTap: null,
+        unavailable: 'There are no rooms yet. Add one in Settings, Rooms.',
       ),
     ...kinds.values,
   ];
   return showLibrary(
     context,
+    examples: stepExamples,
     title: 'Then…',
     hint: 'Search devices and steps',
     categories: StepCategories.all,
@@ -367,7 +389,7 @@ List<LibraryChoice> _actionChoices(Thing t) => [
       ),
 ];
 
-/// "Open Netflix on TV" for each app each TV can open, loaded the first
+/// "Open Streambox on TV" for each app each TV can open, loaded the first
 /// time someone types in the library.
 Future<List<LibraryChoice>> _appChoices(
   BuildContext context,

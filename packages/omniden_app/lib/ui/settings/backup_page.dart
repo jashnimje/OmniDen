@@ -157,6 +157,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         if (mounted) setState(() => _busy = busy);
       },
       onError: fail,
+      offerReplace: true,
     );
     if (done == null || !mounted) return;
     setState(() => _restored = done);
@@ -197,8 +198,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               icon: OmniIcons.download,
               title: 'Restore from a file',
               subtitle:
-                  'Pick it in $backupFolder or any app. Shows what '
-                  'changes first',
+                  'Pick it in $backupFolder or any app. Add it to what is '
+                  'here, or replace everything',
               onTap: _busy ? null : _restore,
             ),
           ],

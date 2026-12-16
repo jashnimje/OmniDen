@@ -9,8 +9,9 @@ import '../../api/learn_calls.dart';
 import '../../state/providers.dart';
 import '../simulator/sim_host.dart';
 
-/// Where a lesson's simulators run: a background isolate, or the test's
-/// own isolate when a test overrides it with [LocalSimHost.new].
+/// Where a lesson's and a sample's simulators run: a background isolate,
+/// or the test's own isolate when a test overrides it with
+/// [LocalSimHost.new].
 final learnSimHostProvider = Provider<SimHostFactory>(
   (ref) => IsolateSimHost.new,
 );

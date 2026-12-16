@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -382,7 +384,7 @@ class _OmniSendFieldState extends State<OmniSendField> {
   Future<void> _send() async {
     final text = _text.text.trim();
     if (text.isEmpty) return;
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     if (await widget.onSend(text) && mounted) _text.clear();
   }
 

@@ -110,7 +110,7 @@ class _BtLink implements SerialLink {
   void _ended() {
     if (_closed) return;
     _closed = true;
-    _in.close();
+    unawaited(_in.close());
   }
 
   @override

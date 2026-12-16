@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'tokens.dart';
 
-/// The 56 dp slider of the mockups: the fill grows from the left with the
-/// 16 [label] on it and the value on the right. It moves as the finger moves
+/// A level: the [label] and the value on a 20 dp line, then a 48 dp
+/// track whose fill grows from the left, with a handle at its end. It
+/// moves as the finger moves
 /// but reports [onChangeEnd] only on release, so a device gets one command
 /// per gesture. Screen readers can step it up and down.
 class OmniLabelledSlider extends StatefulWidget {
@@ -19,8 +22,7 @@ class OmniLabelledSlider extends StatefulWidget {
     this.format,
     this.onChanged,
     this.fill,
-    this.labelOnFill,
-    this.height = OmniSpace.targetLarge,
+    this.height = OmniTarget.min,
   });
 
   final String label;
@@ -42,10 +44,14 @@ class OmniLabelledSlider extends StatefulWidget {
   /// Paints the fill (the warmth gradient); a flat accent fill without it.
   final Gradient? fill;
 
-  /// The label colour while the fill is under it (dark on the warmth
-  /// gradient). Over the empty track the label is always light.
-  final Color? labelOnFill;
+  /// The track's height.
   final double height;
+
+  /// The handle's colour: the body text on a flat fill, and the light's
+  /// own ink on a warmth gradient, whose pale end the light body text of
+  /// the dark theme would not read on.
+  static Color handleColourOf(OmniPalette palette, {Gradient? gradient}) =>
+      gradient == null ? palette.text : LightWhite.onWarm;
 
   @override
   State<OmniLabelledSlider> createState() => _OmniLabelledSliderState();
@@ -84,7 +90,9 @@ class _OmniLabelledSliderState extends State<OmniLabelledSlider> {
     final f = (local.dx / width).clamp(0.0, 1.0);
     final v = _clamp(widget.min + f * (widget.max - widget.min));
     if (v == _value) return;
-    if (_detent(v) != _detent(_value)) HapticFeedback.selectionClick();
+    if (_detent(v) != _detent(_value)) {
+      unawaited(HapticFeedback.selectionClick());
+    }
     setState(() => _value = v);
     widget.onChanged?.call(v);
   }
@@ -96,7 +104,7 @@ class _OmniLabelledSliderState extends State<OmniLabelledSlider> {
 
   void _nudge(int direction) {
     final step = widget.step ?? (widget.max - widget.min) / 20;
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     setState(() => _value = _clamp(_value + direction * step));
     widget.onChangeEnd?.call(_value);
   }
@@ -106,6 +114,86 @@ class _OmniLabelledSliderState extends State<OmniLabelledSlider> {
     final palette = OmniPalette.of(context);
     final enabled = widget.onChangeEnd != null;
     final step = widget.step ?? (widget.max - widget.min) / 20;
+    final height = widget.height > OmniTarget.min
+        ? widget.height
+        : OmniTarget.min;
+    final track = SizedBox(
+      height: height,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final width = box.maxWidth;
+          final filled = width * _fraction;
+          // The handle carries the edge a soft fill does not, 3 to 1 or
+          // more on the fill it sits at the end of.
+          final handle = (filled - _handleInset - _handleWidth).clamp(
+            _handleInset,
+            width - _handleInset - _handleWidth,
+          );
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: enabled
+                ? (d) {
+                    _setFrom(d.localPosition, width);
+                    _end();
+                  }
+                : null,
+            onHorizontalDragStart: enabled
+                ? (d) {
+                    _dragging = true;
+                    _setFrom(d.localPosition, width);
+                  }
+                : null,
+            onHorizontalDragUpdate: enabled
+                ? (d) => _setFrom(d.localPosition, width)
+                : null,
+            onHorizontalDragEnd: enabled ? (_) => _end() : null,
+            // A tap also cancels the drag recogniser; sending then would
+            // send the old value before onTapUp sends the new one.
+            onHorizontalDragCancel: enabled
+                ? () {
+                    if (_dragging) _end();
+                  }
+                : null,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(height / 2),
+              child: Stack(
+                children: [
+                  Positioned.fill(child: ColoredBox(color: palette.raised)),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: filled,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: widget.fill == null ? palette.sliderFill : null,
+                        gradient: widget.fill,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: handle,
+                    top: (height - _handleHeight) / 2,
+                    width: _handleWidth,
+                    height: _handleHeight,
+                    child: DecoratedBox(
+                      key: const ValueKey('slider-handle'),
+                      decoration: BoxDecoration(
+                        color: OmniLabelledSlider.handleColourOf(
+                          palette,
+                          gradient: widget.fill,
+                        ),
+                        borderRadius: BorderRadius.circular(_handleWidth / 2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
     return Semantics(
       slider: true,
       enabled: enabled,
@@ -116,115 +204,45 @@ class _OmniLabelledSliderState extends State<OmniLabelledSlider> {
       onIncrease: enabled ? () => _nudge(1) : null,
       onDecrease: enabled ? () => _nudge(-1) : null,
       excludeSemantics: true,
-      child: SizedBox(
-        height: widget.height > OmniSpace.target
-            ? widget.height
-            : OmniSpace.target,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final width = box.maxWidth;
-            final filled = width * _fraction;
-            final labelLit = filled > 112;
-            final onFill = widget.labelOnFill ?? palette.onSliderFill;
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: enabled
-                  ? (d) {
-                      _setFrom(d.localPosition, width);
-                      _end();
-                    }
-                  : null,
-              onHorizontalDragStart: enabled
-                  ? (d) {
-                      _dragging = true;
-                      _setFrom(d.localPosition, width);
-                    }
-                  : null,
-              onHorizontalDragUpdate: enabled
-                  ? (d) => _setFrom(d.localPosition, width)
-                  : null,
-              onHorizontalDragEnd: enabled ? (_) => _end() : null,
-              // A tap also cancels the drag recogniser; sending then would
-              // send the old value before onTapUp sends the new one.
-              onHorizontalDragCancel: enabled
-                  ? () {
-                      if (_dragging) _end();
-                    }
-                  : null,
-              child: Center(
-                child: Opacity(
-                  opacity: enabled ? 1 : 0.5,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      widget.height / 2 < OmniShape.lg
-                          ? widget.height / 2
-                          : OmniShape.lg,
-                    ),
-                    child: SizedBox(
-                      height: widget.height,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: ColoredBox(color: palette.raised),
-                          ),
-                          Positioned(
-                            left: 0,
-                            top: 0,
-                            bottom: 0,
-                            width: filled,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: widget.fill == null
-                                    ? palette.sliderFill
-                                    : null,
-                                gradient: widget.fill,
-                              ),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: OmniSpace.screen,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      widget.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: OmniText.body.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                        color: labelLit ? onFill : palette.text,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    _text(_value),
-                                    style: OmniText.number.copyWith(
-                                      fontSize: OmniText.body.fontSize,
-                                      fontWeight: FontWeight.w500,
-                                      // Over the fill the muted grey would
-                                      // drop below AA.
-                                      color: _fraction > 0.8
-                                          ? onFill
-                                          : palette.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+      child: Opacity(
+        opacity: enabled ? 1 : 0.5,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // The words sit above the track, so no fill colour ever runs
+            // under them.
+            Row(
+              key: const ValueKey('slider-words'),
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: OmniText.label.copyWith(color: palette.text),
                   ),
                 ),
-              ),
-            );
-          },
+                const SizedBox(width: OmniGap.inline),
+                Text(
+                  _text(_value),
+                  style: OmniText.bodyMedium.tabular.copyWith(
+                    color: palette.muted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: OmniGap.inline),
+            KeyedSubtree(key: const ValueKey('slider-track'), child: track),
+          ],
         ),
       ),
     );
   }
+
+  static const _handleWidth = 4.0;
+  static const _handleHeight = 24.0;
+
+  /// The handle's distance in from the fill's end and the track's ends.
+  static const _handleInset = 6.0;
 }

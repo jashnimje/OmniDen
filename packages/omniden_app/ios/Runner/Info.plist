@@ -96,5 +96,11 @@
 	<string>With location all the time, Omni Den can tell when you arrive at or leave a place even while it is closed. It keeps only which places you are in, never where you were.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Omni Den uses Bluetooth to list nearby Bluetooth devices and beacons, and to talk to your boards over Bluetooth.</string>
+	<key>NFCReaderUsageDescription</key>
+	<string>Omni Den reads NFC tags you hold to the phone to run an automation, and writes a tag's link when you set one up.</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 </dict>
 </plist>

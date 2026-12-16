@@ -56,9 +56,14 @@ class Launcher extends StatefulWidget {
     this.serviceRunning,
     this.recheck = const Duration(seconds: 2),
     this.startFailed = serviceStartFailed,
+    this.restarts,
   });
 
   final Future<Started> Function() start;
+
+  /// Fires when the home was closed to open again, as switching between
+  /// this device and a hub does in the app, so [start] runs once more.
+  final Stream<void>? restarts;
 
   /// What the failure screen says when [start] fails.
   final String startFailed;
@@ -88,12 +93,16 @@ class Launcher extends StatefulWidget {
 class _LauncherState extends State<Launcher> {
   late Future<Started> _started;
   StreamSubscription<Map<String, Object?>>? _stoppedSub;
+  StreamSubscription<void>? _restartSub;
   String? _stopped;
   Timer? _comeBack;
 
   @override
   void initState() {
     super.initState();
+    _restartSub = widget.restarts?.listen((_) {
+      if (mounted) setState(_run);
+    });
     _run();
   }
 
@@ -101,19 +110,21 @@ class _LauncherState extends State<Launcher> {
     _stopped = null;
     _comeBack?.cancel();
     _comeBack = null;
-    _stoppedSub?.cancel();
+    unawaited(_stoppedSub?.cancel());
     _stoppedSub = null;
     final started = _started = widget.start();
-    started.then((s) {
-      if (!mounted || _started != started) return;
-      _stoppedSub = s.client.events
-          .where((e) => e['event'] == serviceStoppedEvent)
-          .listen((e) {
-            final reason = '${e['reason']}';
-            setState(() => _stopped = reason);
-            if (reason != stoppedFromNotification) _watchForRestart();
-          });
-    }, onError: (Object e) => debugPrint('Omni Den could not start: $e'));
+    unawaited(
+      started.then((s) {
+        if (!mounted || _started != started) return;
+        _stoppedSub = s.client.events
+            .where((e) => e['event'] == serviceStoppedEvent)
+            .listen((e) {
+              final reason = '${e['reason']}';
+              setState(() => _stopped = reason);
+              if (reason != stoppedFromNotification) _watchForRestart();
+            });
+      }, onError: (Object e) => debugPrint('Omni Den could not start: $e')),
+    );
   }
 
   void _watchForRestart() {
@@ -142,7 +153,8 @@ class _LauncherState extends State<Launcher> {
   @override
   void dispose() {
     _comeBack?.cancel();
-    _stoppedSub?.cancel();
+    unawaited(_stoppedSub?.cancel());
+    unawaited(_restartSub?.cancel());
     super.dispose();
   }
 
@@ -181,7 +193,10 @@ class _LauncherState extends State<Launcher> {
     future: _started,
     builder: (context, snap) {
       if (snap.data case final started?) {
+        // A home opened again gets a fresh scope, so nothing read from the
+        // one before is shown as this one's.
         return ProviderScope(
+          key: ObjectKey(started.client),
           overrides: [
             engineConnectionProvider.overrideWithValue(started.client),
             hubErrorProvider.overrideWithValue(started.hubError),

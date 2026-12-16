@@ -67,9 +67,11 @@ class _BoardPageState extends ConsumerState<BoardPage> {
     super.initState();
     unawaited(_describe());
     // Make offers to carry on with the board opened last.
-    Future.microtask(() {
-      if (mounted) ref.read(lastBoardProvider.notifier).set(widget.id);
-    });
+    unawaited(
+      Future.microtask(() {
+        if (mounted) ref.read(lastBoardProvider.notifier).set(widget.id);
+      }),
+    );
   }
 
   /// Quiet: an offline board is a state of this page, not a snackbar.

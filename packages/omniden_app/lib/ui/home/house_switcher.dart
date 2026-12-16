@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,7 +13,8 @@ import '../onboarding/home_setup.dart' show SetupStep, openHomeSetup;
 /// the ones that belong to the person (who you are) or come later.
 const newHouseSteps = [SetupStep.home, SetupStep.presence];
 
-/// The house in view at the top of Home, as its name with a down arrow.
+/// The house in view, as its name with a down arrow: on Home's header
+/// row, and under the title on Devices.
 /// It opens the list of houses. Nothing shows with an engine that has no
 /// houses.
 class HouseSwitcher extends ConsumerWidget {
@@ -37,21 +40,20 @@ class HouseSwitcher extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(OmniIcons.home, size: 20, color: palette.onAccentSoft),
-              const SizedBox(width: OmniSpace.xs),
               Flexible(
                 child: Text(
                   house.name,
                   key: const ValueKey('house-name'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: OmniText.label.copyWith(color: palette.onAccentSoft),
+                  style: OmniText.bodyStrong.copyWith(color: palette.text),
                 ),
               ),
+              const SizedBox(width: OmniSpace.xs),
               Icon(
                 Symbols.keyboard_arrow_down_rounded,
-                size: 22,
-                color: palette.onAccentSoft,
+                size: OmniIconSize.control,
+                color: palette.text,
               ),
             ],
           ),
@@ -83,7 +85,7 @@ Future<void> showHouses(BuildContext context) => showOmniSheet<void>(
               onTap: () {
                 Navigator.of(sheet).pop();
                 if (h.id != shown) {
-                  ref.read(houseInViewProvider.notifier).show(h.id);
+                  unawaited(ref.read(houseInViewProvider.notifier).show(h.id));
                 }
               },
               trailing: PopupMenuButton<String>(

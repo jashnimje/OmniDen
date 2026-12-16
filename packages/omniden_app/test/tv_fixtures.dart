@@ -22,7 +22,7 @@ Map<String, Object?> tvDevice({Map<String, Object?>? state}) => {
       state ??
       const {
         'power': 'on',
-        'app': 'com.netflix.ninja',
+        'app': 'com.streambox.tv',
         'playing': 'playing',
         'volume': 20,
       },
@@ -76,8 +76,8 @@ FakeEngine tvEngine() {
     'tv.state': {
       'ok': true,
       'power': 'on',
-      'app': 'com.netflix.ninja',
-      'activity': 'com.netflix.ninja/.MainActivity',
+      'app': 'com.streambox.tv',
+      'activity': 'com.streambox.tv/.MainActivity',
       'playing': 'paused',
       'volume': 30,
       'volumeMax': 100,
@@ -118,8 +118,8 @@ FakeEngine tvEngine() {
       'ok': true,
       'apps': [
         {
-          'package': 'com.netflix.ninja',
-          'label': 'Netflix',
+          'package': 'com.streambox.tv',
+          'label': 'Streambox',
           'versionName': '9.1',
           'versionCode': 91,
           'system': false,
@@ -127,8 +127,8 @@ FakeEngine tvEngine() {
           'launchable': true,
         },
         {
-          'package': 'com.sonyliv',
-          'label': 'SonyLIV',
+          'package': 'com.livo.tv',
+          'label': 'Livo',
           'versionName': '6.0',
           'system': false,
           'enabled': false,

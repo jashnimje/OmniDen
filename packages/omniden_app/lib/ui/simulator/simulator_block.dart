@@ -3,6 +3,8 @@
 /// problems, with a way into the full-screen view.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -64,7 +66,7 @@ class _SimulatorBlockState extends State<SimulatorBlock> {
     if (widget.autoRun && _c.canRun) _c.run();
     if (widget.openFullScreen && _c.load.ok) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _fullScreen();
+        if (mounted) unawaited(_fullScreen());
       });
     }
   }

@@ -19,6 +19,7 @@ import '../settings/home_location_page.dart'
         homePlaceName,
         openHomeLocation,
         phoneLocationProvider;
+import '../settings/local_network_prompt.dart';
 import '../settings/phone_access.dart';
 import '../settings/places_page.dart' show homeZone, zonesProvider;
 
@@ -82,16 +83,21 @@ final setupPhoneHereProvider =
     });
 
 /// What a look on the Wi-Fi finds that this home does not have yet, for
-/// the device step to offer.
-final setupFoundProvider = FutureProvider.autoDispose<List<FoundThing>>((
-  ref,
-) async {
-  final find = await EngineApi(ref.read(engineClientProvider)).discover();
-  return [
-    for (final f in find.value?.found ?? const <FoundThing>[])
-      if (f.candidate['knownAs'] == null) f,
-  ];
-});
+/// the device step to offer, and whether the phone refused the look for
+/// want of local network access.
+final setupFoundProvider =
+    FutureProvider.autoDispose<
+      ({List<FoundThing> found, bool needsLocalNetwork})
+    >((ref) async {
+      final find = await EngineApi(ref.read(engineClientProvider)).discover();
+      return (
+        found: [
+          for (final f in find.value?.found ?? const <FoundThing>[])
+            if (f.candidate['knownAs'] == null) f,
+        ],
+        needsLocalNetwork: find.value?.needsLocalNetwork ?? false,
+      );
+    });
 
 /// Opens the home setup on its first open step, or on [start]. A house
 /// added later goes through only [steps].
@@ -250,7 +256,7 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
       ref.watch(setupPhoneHereProvider).value;
 
   /// What a look on the Wi-Fi found, null while it looks.
-  List<FoundThing>? get _found => ref.watch(setupFoundProvider).value;
+  List<FoundThing>? get _found => ref.watch(setupFoundProvider).value?.found;
 
   Future<void> _ask(Future<bool> Function(PhoneAccess access) ask) =>
       _run(() async {
@@ -574,7 +580,16 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
   /// What the look on the Wi-Fi found, each one added with a tap, or what
   /// can be added when it found nothing.
   List<Widget> _foundBody() {
-    final found = _found;
+    final refused =
+        ref.watch(setupFoundProvider).value?.needsLocalNetwork ?? false;
+    return [
+      if (wantsLocalNetworkPrompt(ref, refused: refused))
+        LocalNetworkPrompt(onGranted: () => ref.invalidate(setupFoundProvider)),
+      ..._foundRows(_found),
+    ];
+  }
+
+  List<Widget> _foundRows(List<FoundThing>? found) {
     if (found == null) {
       return const [
         OmniHeroCard(

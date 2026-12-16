@@ -116,23 +116,48 @@ typedef RuleWordPiece = ({String text, String? blank, String? token});
 /// the editor sent it, and [missing], what still keeps the rule from being
 /// saved.
 class RuleWordsReply {
-  const RuleWordsReply(this.parts, this.missing);
+  const RuleWordsReply(
+    this.parts,
+    this.missing, [
+    this.needs = const {},
+    this.fixes = const {},
+  ]);
 
-  factory RuleWordsReply.of(Json r) => RuleWordsReply({
-    for (final p in (r['parts'] as List).whereType<Map>())
-      if (p['part'] is Map)
-        keyOf(p['part'] as Map): [
-          for (final w in (p['words'] as List? ?? const []).whereType<Map>())
-            (
-              text: '${w['text'] ?? ''}',
-              blank: w['blank'] as String?,
-              token: w['token'] as String?,
-            ),
-        ],
-  }, r['missing'] as String?);
+  factory RuleWordsReply.of(Json r) => RuleWordsReply(
+    {
+      for (final p in (r['parts'] as List).whereType<Map>())
+        if (p['part'] is Map)
+          keyOf(p['part'] as Map): [
+            for (final w in (p['words'] as List? ?? const []).whereType<Map>())
+              (
+                text: '${w['text'] ?? ''}',
+                blank: w['blank'] as String?,
+                token: w['token'] as String?,
+              ),
+          ],
+    },
+    r['missing'] as String?,
+    {
+      for (final n in (r['needs'] as List? ?? const []).whereType<Map>())
+        if (n['path'] is String) n['path'] as String: '${n['words']}',
+    },
+    {
+      for (final n in (r['needs'] as List? ?? const []).whereType<Map>())
+        if (n['path'] is String && n['fix'] is String)
+          n['path'] as String: n['fix'] as String,
+    },
+  );
 
   final Map<String, List<RuleWordPiece>> parts;
   final String? missing;
+
+  /// What a step still needs from the home, by its rule path
+  /// (`when[0]`): "Needs the home's location". The rule saves off.
+  final Map<String, String> needs;
+
+  /// Where each need in [needs] is set, by the same path: `home-location`
+  /// or `places`.
+  final Map<String, String> fixes;
 
   /// The key a part's words are found by: its JSON.
   static String keyOf(Map part) => jsonEncode(part);

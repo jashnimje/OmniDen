@@ -81,8 +81,14 @@ abstract final class HousesCalls {
     'energy.price.set',
     'alerts.get',
     'alerts.set',
-    // Recently removed of the house in view.
+    // Recently removed, drafts, the logbook and Home's Activity of the
+    // house in view.
     'removed.list',
+    'automation.draft.save',
+    'automation.draft.list',
+    'automation.draft.remove',
+    'logbook.list',
+    'home.activity',
     'weather.add',
     'weather.refresh',
   };

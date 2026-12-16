@@ -297,9 +297,19 @@ class _HoldPressState extends State<HoldPress> {
     for (final (_, _, t) in _waiting.values) {
       t.cancel();
     }
+    // Let go of every press, after the frame, as the tree is locked now.
+    final release = widget.onRelease;
+    final held = <Offset>[];
     for (final (at, timer) in _down.values) {
       timer.cancel();
-      widget.onRelease(at);
+      held.add(at);
+    }
+    if (held.isNotEmpty) {
+      scheduleMicrotask(() {
+        for (final at in held) {
+          release(at);
+        }
+      });
     }
     super.dispose();
   }
@@ -332,12 +342,13 @@ class SimRunBar extends StatelessWidget {
     // A program that stopped runs again from the start.
     final going = c.wantsRun && !stopped;
     // Its own layer, so the ticking clock repaints only this row.
-    // One row: the controls keep their 48 dp, and the time takes what is
-    // left, so the bar never breaks onto a second line.
+    // The controls keep their 48 dp, and the time sits after them on the
+    // same line while it fits. With large text it goes under them whole,
+    // never cut off.
     return RepaintBoundary(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
         spacing: OmniSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           OmniIconAction(
             key: const ValueKey('sim-run'),
@@ -399,40 +410,35 @@ class SimRunBar extends StatelessWidget {
               ),
             ),
           ),
-          // The time, with a slow run's real speed under it, so the bar
-          // keeps to one line.
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.only(left: OmniGap.inline),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          // The time, with a slow run's real speed under it.
+          Padding(
+            padding: const EdgeInsets.only(left: OmniGap.inline),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  simTime(c.time),
+                  key: const ValueKey('sim-time'),
+                  semanticsLabel: 'Simulated time ${simTime(c.time)}',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: OmniText.number.copyWith(color: palette.muted),
+                ),
+                if (going && c.achieved > 0 && c.achieved < c.speed * 0.8)
                   Text(
-                    simTime(c.time),
-                    key: const ValueKey('sim-time'),
-                    semanticsLabel: 'Simulated time ${simTime(c.time)}',
+                    '${c.achieved.toStringAsFixed(1)}x real time',
+                    key: const ValueKey('sim-achieved'),
+                    semanticsLabel:
+                        'Running at ${c.achieved.toStringAsFixed(1)} times '
+                        'real time',
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.fade,
-                    style: OmniText.number.copyWith(color: palette.muted),
+                    style: OmniText.labelMedium.copyWith(color: palette.muted),
                   ),
-                  if (going && c.achieved > 0 && c.achieved < c.speed * 0.8)
-                    Text(
-                      '${c.achieved.toStringAsFixed(1)}x real time',
-                      key: const ValueKey('sim-achieved'),
-                      semanticsLabel:
-                          'Running at ${c.achieved.toStringAsFixed(1)} times '
-                          'real time',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                      style: OmniText.labelMedium.copyWith(
-                        color: palette.muted,
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
         ],
@@ -602,4 +608,63 @@ class _SimVisibilityState extends State<SimVisibility>
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The simulator's tools as one segmented control while every label fits
+/// its segment on one line, and as a wrapping row of chips when large
+/// text would break a word ("Plotte r") across two lines.
+class SimToolPicker<T> extends StatelessWidget {
+  const SimToolPicker({
+    super.key,
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<OmniSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context);
+      // The label as the segment draws it, in the theme's own font.
+      final style = DefaultTextStyle.of(context).style
+          .merge(OmniText.label.tabular);
+      var widest = 0.0;
+      for (final s in segments) {
+        final painter = TextPainter(
+          text: TextSpan(text: s.label, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        widest = max(widest, painter.width);
+        painter.dispose();
+      }
+      // A segment's label has its own padding and the pill's inset.
+      final room =
+          (constraints.maxWidth - 2 * OmniSpace.xs) / segments.length -
+          2 * OmniSpace.sm;
+      if (widest <= room) {
+        return OmniSegmented<T>(
+          segments: segments,
+          selected: selected,
+          onChanged: onChanged,
+        );
+      }
+      return OmniChipRow.wraps(
+        children: [
+          for (final s in segments)
+            OmniFilterChip(
+              key: s.key,
+              label: s.label,
+              selected: s.value == selected,
+              onTap: () => onChanged(s.value),
+            ),
+        ],
+      );
+    },
+  );
 }

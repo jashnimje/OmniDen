@@ -289,7 +289,9 @@ Future<T?> _optionsForm<T>(
                   context,
                   builder: (_) => ChoiceSheet(title: option.title, load: load),
                 );
-                if (choice != null) setState(() => field.text = choice.value);
+                if (choice != null && context.mounted) {
+                  setState(() => field.text = choice.value);
+                }
               },
             ),
           ],

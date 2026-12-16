@@ -14,7 +14,7 @@ Map<String, Object?> _found({bool pairing = true}) => {
   'ok': true,
   'phones': [
     {
-      'name': 'Pixel 8',
+      'name': 'Den Phone',
       'guid': 'adb-FAKE-AbCdEf',
       'host': '192.168.1.77',
       'pairingPort': ?(pairing ? 37123 : null),
@@ -116,7 +116,7 @@ void main() {
       'port': 41234,
       'stableId': 'adb-FAKE-AbCdEf',
     });
-    expect(add['name'], 'Pixel 8');
+    expect(add['name'], 'Den Phone');
     expect(engine.callsOf('thing.next').single.$2, {
       'id': 'phone_77',
       'paired': true,

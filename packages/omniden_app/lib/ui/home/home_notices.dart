@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/engine_calls.dart';
 import '../../service/permissions.dart';
 import '../../state/notices.dart';
+import '../add/add_page.dart' show openAddThing;
+import '../add/guided_steps_page.dart' show addAndFollow;
 import '../design/design.dart';
 import '../settings/places_page.dart' show PlacesPage, zonesProvider;
+import 'home_extras.dart' show foundNearbyProvider, homeViewProvider;
 import 'home_presence.dart';
 
 /// The Android switches the service reads in `Permissions.status`, and
@@ -58,7 +63,16 @@ class HomeNotice {
     required this.onAction,
     this.warning = true,
     this.short,
+    this.putsAway = false,
+    this.icon,
   });
+
+  /// Whether [action] itself puts the notice away (Got it), so it needs
+  /// no Not now beside it.
+  final bool putsAway;
+
+  /// The icon beside an info notice, the place pin when null.
+  final IconData? icon;
 
   /// Whether Not now can put it away: a notice that does not block use. A
   /// warning says something has stopped working, so it stays until fixed.
@@ -84,6 +98,9 @@ List<HomeNotice> homeNotices({
   required VoidCallback setUpPresence,
   required VoidCallback turnOnLocation,
   required VoidCallback allowAlarms,
+  bool firstHome = false,
+  List<Json> found = const [],
+  void Function(Json found)? addFound,
 }) => [
   if (presence == PresenceShown.notSetUp)
     HomeNotice(
@@ -111,7 +128,35 @@ List<HomeNotice> homeNotices({
       action: 'Allow it',
       onAction: allowAlarms,
     ),
+  // The first Home with a device says once how a tile works.
+  if (firstHome)
+    HomeNotice(
+      id: tilesGuideNotice,
+      message:
+          "Tap a tile's icon to switch it, tap the tile to open it, and hold "
+          'it for quick controls.',
+      short: 'Tap the icon to switch, the tile to open, hold for more.',
+      action: 'Got it',
+      onAction: () {},
+      warning: false,
+      putsAway: true,
+      icon: OmniIcons.info,
+    ),
+  // A device that joined the Wi-Fi after setup, once. After Not now it
+  // stays listed on Add.
+  for (final f in found)
+    HomeNotice(
+      id: 'found-${f['key']}',
+      message: '${f['words']}',
+      action: 'Add',
+      onAction: () => addFound?.call(f),
+      warning: false,
+      icon: OmniIcons.add,
+    ),
 ];
+
+/// The id of the card that says how a tile works.
+const tilesGuideNotice = 'tiles-guide';
 
 /// Home's notice: presence that nothing detects, or an Android switch
 /// that stops arrivals or timed automations from working. At most one
@@ -135,8 +180,35 @@ class _HomeNoticesState extends ConsumerState<HomeNotices> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.invalidate(phoneSwitchStatusProvider),
+      onResume: () {
+        ref.invalidate(phoneSwitchStatusProvider);
+        // Back in the app: look on the Wi-Fi again for anything new, and
+        // mention one thing found since setup (gap 15).
+        unawaited(_lookAgain());
+      },
     );
+  }
+
+  Future<void> _lookAgain() async {
+    if (widget.devices.isEmpty) return;
+    await ref.read(homeViewProvider).found(scan: true);
+    if (mounted) ref.invalidate(foundNearbyProvider);
+  }
+
+  Future<void> _addFound(Json found) async {
+    final candidate = found['candidate'];
+    if (candidate is! Map) {
+      await openAddThing(context);
+      return;
+    }
+    await addAndFollow(
+      context,
+      ref,
+      Map<String, Object?>.from(candidate),
+      name: '${found['name'] ?? candidate['name'] ?? 'Device'}',
+      always: true,
+    );
+    if (mounted) ref.invalidate(foundNearbyProvider);
   }
 
   @override
@@ -157,6 +229,14 @@ class _HomeNoticesState extends ConsumerState<HomeNotices> {
           .push(MaterialPageRoute<void>(builder: (_) => const PlacesPage())),
       turnOnLocation: switches.openLocationSwitch,
       allowAlarms: switches.openExactAlarms,
+      firstHome: widget.devices.any((d) => d.favourite),
+      // Looked for once a session, only once Home has its own devices.
+      found: widget.devices.isEmpty
+          ? const []
+          : ref.watch(foundNearbyProvider).value ?? const [],
+      // Add adds that one device, as Add's own found list does, and then
+      // follows the steps it needs.
+      addFound: (f) => _addFound(f),
     );
     final putAway = ref.watch(putAwayNoticesProvider).value ?? const {};
     final shown = [
@@ -189,12 +269,21 @@ class _HomeNoticesState extends ConsumerState<HomeNotices> {
                   words(n),
                   key: ValueKey('home-notice-${n.id}'),
                   actionLabel: n.action,
-                  onAction: n.onAction,
-                  secondaryLabel: n.canPutAway ? 'Not now' : null,
+                  onAction: n.putsAway
+                      ? () {
+                          n.onAction();
+                          notNow(n);
+                        }
+                      : n.onAction,
+                  secondaryLabel: n.canPutAway && !n.putsAway
+                      ? 'Not now'
+                      : null,
                   secondaryKey: ValueKey('home-notice-not-now-${n.id}'),
-                  onSecondary: n.canPutAway ? () => notNow(n) : null,
+                  onSecondary: n.canPutAway && !n.putsAway
+                      ? () => notNow(n)
+                      : null,
                   showIcon: true,
-                  icon: OmniIcons.place,
+                  icon: n.icon ?? OmniIcons.place,
                 ),
       ],
     );

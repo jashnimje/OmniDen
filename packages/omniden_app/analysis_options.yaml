@@ -32,6 +32,14 @@ linter:
   rules:
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+    # A context used after an await must be checked with `mounted` first
+    # (flutter_lints turns it on, named here so it stays on), and a Future
+    # started from code that does not await it is a choice made with
+    # `unawaited(...)`, not by accident. test/mounted_after_await_test.dart
+    # guards the setState and context uses the lint does not see.
+    use_build_context_synchronously: true
+    unawaited_futures: true
+    discarded_futures: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

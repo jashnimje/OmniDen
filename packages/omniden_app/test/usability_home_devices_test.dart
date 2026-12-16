@@ -47,8 +47,10 @@ void main() {
       expect(find.byType(ScenesPage), findsOneWidget);
     });
 
-    testWidgets('search lists Scenes and a named scene under Automations, '
-        'never under Settings', (tester) async {
+    testWidgets('search lists Scenes and a named scene under Automations '
+        'first, and a setting about scenes after them, under Settings', (
+      tester,
+    ) async {
       final engine = household();
       engine.answers['scene.list'] = {
         'ok': true,
@@ -79,14 +81,27 @@ void main() {
         find.byKey(const ValueKey('search-scene-movie_scene')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: find.byType(OmniSectionHeader),
-          matching: find.textContaining('Settings'),
-        ),
-        findsNothing,
+      // A setting that runs a scene is found too, but it says it is a
+      // setting and lists after the scenes themselves.
+      final settings = find.descendant(
+        of: find.byType(OmniSectionHeader),
+        matching: find.textContaining('Settings'),
       );
-      expect(find.textContaining('Settings,'), findsNothing);
+      for (final header in settings.evaluate()) {
+        expect(
+          tester.getTopLeft(find.byWidget(header.widget)).dy,
+          greaterThan(tester.getTopLeft(scenes).dy),
+        );
+      }
+      final shake = find.byKey(
+        const ValueKey('search-place-Shake to run a scene'),
+      );
+      expect(shake, findsOneWidget);
+      expect(settings, findsOneWidget);
+      expect(
+        tester.getTopLeft(shake).dy,
+        greaterThan(tester.getTopLeft(settings).dy),
+      );
     });
   });
 
@@ -254,7 +269,7 @@ void main() {
 
   group('15 at 200% text', () {
     testWidgets('the bell keeps its count inside its own button, clear of '
-        'Help', (tester) async {
+        'Add', (tester) async {
       await pumpHome(tester, household());
       final bell = tester.getRect(
         find.descendant(
@@ -266,8 +281,10 @@ void main() {
         find.byKey(const ValueKey('omni-icon-badge')),
       );
       expect(bell.contains(badge.topRight - const Offset(0.5, -0.5)), isTrue);
-      final help = tester.getRect(find.byKey(const ValueKey('help-home')));
-      expect(badge.overlaps(help), isFalse);
+      // Help is under More, so Add is the bell's neighbour.
+      expect(find.byKey(const ValueKey('help-home')), findsNothing);
+      final add = tester.getRect(find.byKey(const ValueKey('add-device')));
+      expect(badge.overlaps(add), isFalse);
     });
 
     testWidgets('Help and Add move into More, the badge stays inside the '

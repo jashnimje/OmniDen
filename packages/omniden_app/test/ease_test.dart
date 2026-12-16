@@ -83,18 +83,18 @@ void main() {
   });
 
   group('automation rows', () {
-    testWidgets('the state says On or Off, and says what a tap does', (
+    testWidgets('the switch says On or Off, and says what a tap does', (
       tester,
     ) async {
       final engine = automationsEngine();
       await pumpPage(tester, engine, const AutomationsScreen());
       expect(
         tester
-            .widget<Text>(
-              find.byKey(const ValueKey('enable-label-arrive_home')),
+            .widget<Switch>(
+              find.byKey(const ValueKey('enable-switch-arrive_home')),
             )
-            .data,
-        'On',
+            .value,
+        isTrue,
       );
       // A switch: its name, toggled on, and what a tap does.
       final node = tester.getSemantics(
@@ -176,8 +176,8 @@ void main() {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel(InstalledApps.name),
         (call) async => [
-          {'package': 'com.netflix.mediaclient', 'label': 'Netflix'},
-          {'package': 'com.whatsapp', 'label': 'WhatsApp'},
+          {'package': 'com.streambox.mobile', 'label': 'Streambox'},
+          {'package': 'com.chatly', 'label': 'Chatly'},
         ],
       );
       addTearDown(
@@ -217,21 +217,21 @@ void main() {
       await tapKey(tester, 'phone-app-choose');
       await tester.enterText(
         find.byKey(const ValueKey('picker-search')),
-        'whats',
+        'chat',
       );
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('pick-phone-app-com.netflix.mediaclient')),
+        find.byKey(const ValueKey('pick-phone-app-com.streambox.mobile')),
         findsNothing,
       );
-      await tapKey(tester, 'pick-phone-app-com.whatsapp');
-      expect(find.text('WhatsApp'), findsOneWidget);
+      await tapKey(tester, 'pick-phone-app-com.chatly');
+      expect(find.text('Chatly'), findsOneWidget);
       await tapKey(tester, 'form-done');
       await tapKey(tester, 'rule-save');
       expect((savedSpec(engine)['when'] as List).single, {
         'on': 'phone.app_opened',
         'event': true,
-        'match': {'package': 'com.whatsapp'},
+        'match': {'package': 'com.chatly'},
       });
     });
   });

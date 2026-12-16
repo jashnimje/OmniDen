@@ -18,7 +18,7 @@ Map<String, Object?> _movieNight({bool approved = false}) => {
   'spec': {'name': 'Movie night'},
   'flow': {
     'nodes': [
-      {'id': 'when', 'type': 'on', 'label': 'When the TV opens Netflix'},
+      {'id': 'when', 'type': 'on', 'label': 'When the TV opens Streambox'},
       {
         'id': 'lamp',
         'type': 'device_capability',
@@ -89,7 +89,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('When the TV opens Netflix'), findsOneWidget);
+      expect(find.text('When the TV opens Streambox'), findsOneWidget);
       expect(find.text('Control Desk lamp and Hall bulb'), findsOneWidget);
       expect(find.text('Read Living room TV\'s state'), findsOneWidget);
       expect(find.byKey(const ValueKey('can-commands')), findsNothing);

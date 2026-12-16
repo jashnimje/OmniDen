@@ -63,7 +63,7 @@ class _DiagramEditorState extends ConsumerState<DiagramEditor> {
   void initState() {
     super.initState();
     _draft.addListener(_onEdit);
-    _fetch();
+    unawaited(_fetch());
   }
 
   @override
@@ -72,7 +72,7 @@ class _DiagramEditorState extends ConsumerState<DiagramEditor> {
     if (old.draft != widget.draft) {
       old.draft.removeListener(_onEdit);
       widget.draft.addListener(_onEdit);
-      _fetch();
+      unawaited(_fetch());
     }
   }
 
@@ -118,7 +118,7 @@ class _DiagramEditorState extends ConsumerState<DiagramEditor> {
 
   void _retry() {
     setState(() => _failed = false);
-    _fetch();
+    unawaited(_fetch());
   }
 
   @override
@@ -138,7 +138,7 @@ class _DiagramEditorState extends ConsumerState<DiagramEditor> {
               message: 'Switch to Sentence to see and change this automation.',
               onRetry: () {
                 setState(() => _loading = true);
-                _fetch();
+                unawaited(_fetch());
               },
             ),
         ],
@@ -227,7 +227,13 @@ class _DiagramEditorState extends ConsumerState<DiagramEditor> {
     final p = n.path;
     if (p == null) return;
     final checks = n.checks;
-    openRulePart(context, _draft, checks.length == 1 ? checks.single.path : p);
+    unawaited(
+      openRulePart(
+        context,
+        _draft,
+        checks.length == 1 ? checks.single.path : p,
+      ),
+    );
   }
 
   /// A "+": what it adds, asking first when the line can take a step or a

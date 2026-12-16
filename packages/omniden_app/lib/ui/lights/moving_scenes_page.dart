@@ -29,7 +29,7 @@ class _MovingScenesPageState extends ConsumerState<MovingScenesPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
     _ended = ref
         .read(engineClientProvider)
         .events
@@ -39,7 +39,7 @@ class _MovingScenesPageState extends ConsumerState<MovingScenesPage> {
 
   @override
   void dispose() {
-    _ended?.cancel();
+    unawaited(_ended?.cancel());
     super.dispose();
   }
 
@@ -412,7 +412,6 @@ Future<EffectStepView?> editEffectStep(
           max: 6500,
           step: 100,
           fill: LightWhite.kelvin,
-          labelOnFill: LightWhite.onWarm,
           format: (v) => '${v.round()} K',
           onChangeEnd: (v) => setState(() => kelvin = v),
         ),

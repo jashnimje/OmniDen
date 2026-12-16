@@ -230,7 +230,9 @@ class _WledPageState extends ConsumerState<WledPage> {
         onChangeEnd: (v) {
           final sx = (v / 100 * 255).round();
           setState(() => _speed = sx);
-          _invoke(WledCalls.effect, WledCalls.effectParams(fx, speed: sx));
+          unawaited(
+            _invoke(WledCalls.effect, WledCalls.effectParams(fx, speed: sx)),
+          );
         },
       ),
       const SizedBox(height: OmniSpace.sm),
@@ -242,7 +244,12 @@ class _WledPageState extends ConsumerState<WledPage> {
         onChangeEnd: (v) {
           final ix = (v / 100 * 255).round();
           setState(() => _intensity = ix);
-          _invoke(WledCalls.effect, WledCalls.effectParams(fx, intensity: ix));
+          unawaited(
+            _invoke(
+              WledCalls.effect,
+              WledCalls.effectParams(fx, intensity: ix),
+            ),
+          );
         },
       ),
       const SizedBox(height: OmniSpace.sm),

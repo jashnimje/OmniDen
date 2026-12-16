@@ -197,7 +197,7 @@ class _UsbLink implements SerialLink {
     _gone = null;
     if (_closed) return;
     _closed = true;
-    _in.close();
+    unawaited(_in.close());
   }
 
   @override

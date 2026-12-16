@@ -11,9 +11,7 @@ class WidgetCalls {
   /// switches only with `unlocked: true`.
   static const favouriteToggle = 'favourite.toggle';
 
-  static Map<String, Object?> tilesArgs({List<String>? ids}) => {
-    'ids': ?ids,
-  };
+  static Map<String, Object?> tilesArgs({List<String>? ids}) => {'ids': ?ids};
 
   static Map<String, Object?> toggleArgs(
     String id, {

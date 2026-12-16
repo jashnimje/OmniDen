@@ -14,6 +14,7 @@ import 'package:omniden_sim/omniden_sim.dart';
 import '../design/canvas/sim_colors.dart';
 import 'part_names.dart';
 import 'sim_controller.dart';
+import 'sim_labels.dart';
 
 const _grid = 20.0;
 const _partLength = 60.0;
@@ -182,6 +183,33 @@ class SchematicLayout {
       wires.add(SchematicWire([origin, origin + Offset(lane.end, 0)], net));
       lane.emit(this, origin);
     }
+    // A board pin in the middle of another pin's chain (A0 reading a
+    // divider) has nothing of its own to hang: its line goes to the chain's
+    // joint, beside the chain so it never runs over a part.
+    var side = 0;
+    for (final (i, lane) in laneItems.indexed) {
+      if (lane.hasParts) continue;
+      final net = wiring.pins[lane.gpio]!.net.index;
+      final origin = Offset(laneX, laneY[i]);
+      final others = [
+        for (final p in _netPoints[net] ?? const <Offset>[])
+          if (p != origin) p,
+      ];
+      if (others.isEmpty) continue;
+      final to = others.reduce(
+        (a, b) => (a - origin).distance <= (b - origin).distance ? a : b,
+      );
+      final x = max(laneX + 16, to.dx - 26 - (side++ % 3) * 7);
+      wires.add(
+        SchematicWire([
+          origin,
+          Offset(x, origin.dy),
+          Offset(x, to.dy),
+          to,
+        ], net),
+      );
+      dots.add(to);
+    }
     // Everything not on a lane goes in a column on the right.
     var colX = laneX + max(widest, 80) + 60;
     var colY = top;
@@ -348,6 +376,9 @@ class _Lane {
   double above = 0, below = 0, end = 30;
   final _ops = <void Function(SchematicLayout l, Offset o)>[];
 
+  /// Whether any part hangs off this lane.
+  bool get hasParts => _ops.isNotEmpty;
+
   void knob(PartModel p, double x, {required bool junction}) {
     // The wiper sits on the lane, the track runs up and down from it.
     above = max(above, _partLength / 2 + 30);
@@ -446,17 +477,30 @@ extension on Rect {
 /// Paints a [SchematicLayout] with the live state: lit LEDs, a pressed
 /// button closed, the LCD's lines and the servo's angle in their boxes.
 class SchematicPainter extends CustomPainter {
-  SchematicPainter(this.layout, this.controller, this.colors, this.text)
-    : super(repaint: controller.drawing);
+  SchematicPainter(
+    this.layout,
+    this.controller,
+    this.colors,
+    this.text, {
+    this.textScaler = TextScaler.noScaling,
+  }) : super(repaint: controller.drawing);
 
   final SchematicLayout layout;
   final SimController controller;
   final SimColors colors;
   final TextStyle text;
 
+  /// The labels' text size ([simLabelScaler]).
+  final TextScaler textScaler;
+
+  /// The labels the last paint drew, and where.
+  @visibleForTesting
+  late SimLabels labels;
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / layout.size.width);
+    labels = SimLabels(textScaler, Offset.zero & layout.size);
     final ink = colors.palette.text;
     final line = Paint()
       ..color = ink
@@ -782,16 +826,13 @@ class SchematicPainter extends CustomPainter {
     TextStyle style, {
     bool alignRight = false,
     bool centreY = false,
-  }) {
-    final tp = TextPainter(
-      text: TextSpan(text: s, style: style),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    var o = at;
-    if (alignRight) o -= Offset(tp.width, 0);
-    if (centreY) o -= Offset(0, tp.height / 2);
-    tp.paint(canvas, o);
-  }
+  }) => labels.paint(
+    canvas,
+    s,
+    style,
+    (size) =>
+        at - Offset(alignRight ? size.width : 0, centreY ? size.height / 2 : 0),
+  );
 
   @override
   bool shouldRepaint(SchematicPainter old) => true;

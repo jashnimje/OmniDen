@@ -5,8 +5,8 @@ import '../design/design.dart';
 import '../home/suggestion_card.dart';
 import 'new_automation.dart' show openNewAutomation;
 
-/// Inside Ideas for you on the Automations list: the suggestions from
-/// habits, or what to do while there are none.
+/// The Ideas for you page's body: the suggestions from habits, or what to
+/// expect while there are none, and the templates to start from.
 class AutomationHelpers extends ConsumerWidget {
   const AutomationHelpers({super.key});
 
@@ -20,38 +20,42 @@ class AutomationHelpers extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (suggestions.isNotEmpty)
-          OmniListRow(
-            key: const ValueKey('suggestions-row'),
-            icon: OmniIcons.star,
-            title: 'Suggestions',
-            subtitle: suggestions.first.words,
-            value: '${suggestions.length}',
-            chevron: true,
-            semanticLabel:
-                '${suggestions.length} suggestion'
-                '${suggestions.length == 1 ? '' : 's'} from your habits',
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const SuggestionsPage()),
-            ),
-          )
-        else
+        if (suggestions.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: OmniSpace.sm),
+            padding: const EdgeInsets.only(bottom: OmniSpace.md),
             child: Text(
               'Ideas show up once you do the same thing at about the same '
               'time for a couple of weeks.',
               style: OmniText.captionOf(context),
             ),
           ),
-        OmniListRow(
-          key: const ValueKey('ideas-templates'),
-          icon: OmniIcons.add,
-          title: 'Start from a template',
-          subtitle: 'Arrive home, bedtime and more',
-          chevron: true,
-          divider: false,
-          onTap: () => openNewAutomation(context),
+        OmniListGroup(
+          children: [
+            if (suggestions.isNotEmpty)
+              OmniListRow(
+                key: const ValueKey('suggestions-row'),
+                icon: OmniIcons.star,
+                title: 'Suggestions',
+                subtitle: suggestions.first.words,
+                value: '${suggestions.length}',
+                chevron: true,
+                semanticLabel:
+                    '${suggestions.length} suggestion'
+                    '${suggestions.length == 1 ? '' : 's'} from your habits',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => const SuggestionsPage()),
+                ),
+              ),
+            OmniListRow(
+              key: const ValueKey('ideas-templates'),
+              icon: OmniIcons.add,
+              title: 'Start from a template',
+              subtitle: 'Arrive home, bedtime and more',
+              chevron: true,
+              divider: false,
+              onTap: () => openNewAutomation(context),
+            ),
+          ],
         ),
       ],
     );

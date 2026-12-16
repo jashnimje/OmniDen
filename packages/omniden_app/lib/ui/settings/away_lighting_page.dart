@@ -29,13 +29,13 @@ final awayLightProvider = FutureProvider.autoDispose<AwayLightView?>((
   }
 });
 
-/// The home helpers, in Automations' collapsed Home helpers: lights that
-/// follow the sun, and away lighting.
+/// The home helpers, on the Home helpers page that Automations' More group
+/// opens: lights that follow the sun, and away lighting.
 class HomeHelperRows extends StatelessWidget {
   const HomeHelperRows({super.key});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => OmniListGroup(
     children: [
       OmniListRow(
         key: const ValueKey('helpers-sun-lighting'),

@@ -124,6 +124,8 @@ class WorkbenchController extends ChangeNotifier {
   /// Opens the circuit for editing.
   Future<void> open() async {
     final r = await client.call(SimCalls.open, {'id': id});
+    // Left while it opened: no simulator is started for a closed page.
+    if (_disposed) return;
     if (r['ok'] != true || r['circuit'] is! Map) {
       error = r['ok'] == true ? 'This circuit did not open.' : errorMessage(r);
       loading = false;
@@ -165,6 +167,11 @@ class WorkbenchController extends ChangeNotifier {
     selected.removeWhere((id) => id != 'board' && d.part(id) == null);
     if (selectedWire != null && d.wire(selectedWire!) == null) {
       selectedWire = null;
+    }
+    // A wire being drawn from a part an undo took away cannot finish.
+    if (draft case WireDraft(from: PinEnd(:final part))
+        when d.part(part) == null) {
+      draft = null;
     }
     _rebuild();
   }
@@ -243,6 +250,7 @@ class WorkbenchController extends ChangeNotifier {
   /// A fresh simulator on the circuit as it is now. A run that was going
   /// carries on in the new one.
   void _restartSim() {
+    if (_disposed) return;
     final old = sim;
     final wasRunning = old?.wantsRun ?? false;
     final c = circuit;
@@ -271,31 +279,42 @@ class WorkbenchController extends ChangeNotifier {
   Future<bool> edit(String command, Json args) {
     final done = Completer<bool>();
     _queue = _queue.then((_) async {
-      final r = await client.call(command, {'id': id, ...args});
-      if (_disposed) return done.complete(false);
-      if (r['ok'] != true) {
-        error = errorMessage(r);
+      try {
+        await _run(command, args, done);
+      } on Object {
+        // A failed edit must not stall every edit after it.
+        if (!done.isCompleted) done.complete(false);
+        error = 'That edit did not go through. Try it again.';
         _notify();
-        return done.complete(false);
       }
-      error = null;
-      if (r['circuit'] case final Map v) {
-        _applyView(v.cast<String, Object?>());
-      }
-      final added = [
-        for (final a in ((r['edit'] as Map?)?['added'] as List? ?? const []))
-          '$a',
-      ];
-      if (command == SimCalls.place || command == SimCalls.paste) {
-        selected
-          ..clear()
-          ..addAll(added.where((a) => doc?.part(a) != null));
-        selectedWire = null;
-      }
-      _notify();
-      done.complete(true);
     });
     return done.future;
+  }
+
+  Future<void> _run(String command, Json args, Completer<bool> done) async {
+    final r = await client.call(command, {'id': id, ...args});
+    if (_disposed) return done.complete(false);
+    if (r['ok'] != true) {
+      error = errorMessage(r);
+      _notify();
+      return done.complete(false);
+    }
+    error = null;
+    if (r['circuit'] case final Map v) {
+      _applyView(v.cast<String, Object?>());
+    }
+    final added = [
+      for (final a in ((r['edit'] as Map?)?['added'] as List? ?? const []))
+        '$a',
+    ];
+    if (command == SimCalls.place || command == SimCalls.paste) {
+      selected
+        ..clear()
+        ..addAll(added.where((a) => doc?.part(a) != null));
+      selectedWire = null;
+    }
+    _notify();
+    done.complete(true);
   }
 
   void clearError() {
@@ -479,24 +498,28 @@ class WorkbenchController extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteSelection() async {
+  /// Deletes what is selected. False when nothing was, or the engine
+  /// refused.
+  Future<bool> deleteSelection() async {
     final parts = _selectedParts;
     final wire = selectedWire;
-    if (parts.isEmpty && wire == null) return;
-    await edit(SimCalls.delete, {
+    if (parts.isEmpty && wire == null) return false;
+    return edit(SimCalls.delete, {
       if (parts.isNotEmpty) 'parts': parts,
       if (wire != null) 'wires': [wire],
     });
   }
 
-  Future<void> copySelection() async {
+  /// Copies the selected parts. False when there were none, or the engine
+  /// refused, and then the clip is left as it was.
+  Future<bool> copySelection() async {
     final parts = _selectedParts;
-    if (parts.isEmpty) return;
+    if (parts.isEmpty) return false;
     final r = await client.call(SimCalls.copy, {'id': id, 'parts': parts});
-    if (r['ok'] == true) {
-      clip = (r['clip'] as Map).cast<String, Object?>();
-      _notify();
-    }
+    if (_disposed || r['ok'] != true) return false;
+    clip = (r['clip'] as Map).cast<String, Object?>();
+    _notify();
+    return true;
   }
 
   Future<void> paste({int dx = 3, int dy = 3}) async {
@@ -505,9 +528,10 @@ class WorkbenchController extends ChangeNotifier {
     await edit(SimCalls.paste, {'clip': c, 'dx': dx, 'dy': dy});
   }
 
+  /// Copies and pastes the selection. Nothing is pasted when nothing was
+  /// copied, so an older clip never comes back.
   Future<void> duplicateSelection() async {
-    await copySelection();
-    await paste();
+    if (await copySelection()) await paste();
   }
 
   Future<void> nudge(int dx, int dy) async {
@@ -530,6 +554,7 @@ class WorkbenchController extends ChangeNotifier {
 
   Future<void> rename(String to) async {
     final r = await client.call(SimCalls.rename, {'id': id, 'name': to});
+    if (_disposed) return;
     if (r['ok'] == true) {
       name = to;
       _notify();
@@ -545,12 +570,14 @@ class WorkbenchController extends ChangeNotifier {
       SimCalls.program,
       SimCalls.programArgs(id, hex: hex, lesson: lesson, label: label),
     );
+    if (_disposed) return false;
     if (r['ok'] != true) {
       error = errorMessage(r);
       _notify();
       return false;
     }
     final shown = await client.call(SimCalls.show, {'id': id});
+    if (_disposed) return false;
     if (shown['ok'] == true && shown['circuit'] is Map) {
       _applyView(
         (shown['circuit'] as Map).cast<String, Object?>(),

@@ -62,7 +62,8 @@ class _ProgramSheetState extends ConsumerState<_ProgramSheet> {
   Widget build(BuildContext context) {
     final board = _c.doc?.board ?? 'uno';
     final samples = ref.watch(samplesProvider).value ?? const <Sample>[];
-    final lessons = ref.watch(learnListProvider).value;
+    final lessonsLoad = ref.watch(learnListProvider);
+    final lessons = lessonsLoad.value;
     final runnable = [
       for (final s in samples)
         if (s.boards.contains(board) && canSimulate(board)) s,
@@ -75,7 +76,14 @@ class _ProgramSheetState extends ConsumerState<_ProgramSheet> {
       children: [
         if (_busy) const OmniProgressBar(semanticLabel: 'Loading the program'),
         const OmniSectionHeader('Lessons'),
-        if (lessons == null)
+        if (lessons == null && lessonsLoad.hasError)
+          OmniBanner.error(
+            'The lessons did not load.',
+            key: const ValueKey('workbench-program-lessons-error'),
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(learnListProvider),
+          )
+        else if (lessons == null)
           const OmniProgressBar(semanticLabel: 'Loading the lessons')
         else
           OmniListGroup.collection(

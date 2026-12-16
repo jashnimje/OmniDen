@@ -259,9 +259,9 @@ void main() {
         (p.flowControl, p.flowSoft),
         (p.warn, p.card),
         (p.info, p.card),
-        (p.text, p.heroTop),
-        (p.onAccentSoft, p.heroTop),
-        (p.text, p.heroBottom),
+        // The flat lit hero and tile: a warm light's and the accent's.
+        (p.text, p.lit(LightWhite.warm)),
+        (p.text, p.lit()),
         (p.onSliderFill, p.sliderFill),
         (LightWhite.onWarm, LightWhite.warm),
         (LightWhite.onWarm, LightWhite.cool),
@@ -290,6 +290,32 @@ void main() {
           greaterThanOrEqualTo(4.5),
         );
       }
+    });
+
+    test('a card, the bar and sheets are lighter than the page', () {
+      expect(p.background, const Color(0xFFEEF2F1));
+      for (final surface in [p.card, p.bar, p.sheet]) {
+        expect(surface, const Color(0xFFFFFFFF));
+        expect(
+          surface.computeLuminance(),
+          greaterThan(p.background.computeLuminance()),
+        );
+      }
+      expect(p.raised, const Color(0xFFE9EEED));
+      expect(p.highest, const Color(0xFFDCE3E1));
+      expect(p.line, const Color(0xFFDDE3E1));
+      expect(p.accentSoft, const Color(0xFFD3F1EA));
+      // The selected soft accent with its ink and with the accent on it.
+      expect(contrastRatio(p.onAccentSoft, p.accentSoft), greaterThan(14));
+      expect(contrastRatio(p.accent, p.accentSoft), greaterThanOrEqualTo(4.5));
+      // Text on white and on the page.
+      expect(contrastRatio(p.text, p.card), greaterThan(17));
+      expect(contrastRatio(p.muted, p.card), greaterThan(9));
+      expect(contrastRatio(p.text, p.background), greaterThan(15));
+      expect(contrastRatio(p.muted, p.background), greaterThan(8));
+      // The lit tiles measured for the doc.
+      expect(p.lit(LightWhite.warm).toARGB32(), 0xFFFFEDD9);
+      expect(p.lit().toARGB32(), 0xFFBDD8D6);
     });
 
     test('icons and marks reach 3 to 1 on a light card', () {

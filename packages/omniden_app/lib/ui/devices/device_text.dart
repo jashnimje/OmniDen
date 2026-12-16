@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:omniden_engine/omniden_engine.dart'
-    show appLabelFor, clockOfDay;
+    show appLabelFor, clockOfDay, deviceToKelvin, deviceToPercent, isWhiteScale;
 
 import '../../api/engine_calls.dart';
 import '../../api/tv_calls.dart';
@@ -140,9 +140,74 @@ double? levelFraction(DeviceView d, Json cap) {
   );
 }
 
+/// Whether [cap] is a light's brightness kept in the light's own units
+/// (Hue's 1 to 254, Tuya's 10 to 1000), which reads as a percent.
+bool isRawBrightness(Json cap) =>
+    cap['type'] == 'level' &&
+    rangeOf(cap).unit.isEmpty &&
+    (cap['id'] == 'brightness' || cap['id'] == 'dimmer');
+
+/// A level's [value] in words: a brightness in the light's own units as a
+/// percent of its range ("90%"), a white temperature in kelvin ("2700 K"),
+/// any other with its unit.
+String levelText(Json cap, num value) {
+  if (isWhiteScale(cap)) {
+    final k = deviceToKelvin(cap, value);
+    return k == null ? 'Not read yet' : formatValue(k.round(), 'K');
+  }
+  if (isRawBrightness(cap)) {
+    return formatValue(deviceToPercent(cap, value).round(), '%');
+  }
+  return formatValue(value, rangeOf(cap).unit);
+}
+
+/// [d]'s brightness: the level named for it, else its first level that is
+/// not a white temperature.
+Json? brightnessOf(DeviceView d) =>
+    d.capabilities
+        .where((c) => c['type'] == 'level' && c['id'] == 'brightness')
+        .firstOrNull ??
+    d.capabilities
+        .where((c) => c['type'] == 'level' && !isWhiteScale(c))
+        .firstOrNull;
+
+/// [d]'s white temperature, as a warmth or as a level on its own scale.
+Json? warmthOf(DeviceView d) =>
+    d.capabilityOf('color_temp') ??
+    d.capabilities.where(isWhiteScale).firstOrNull;
+
+/// [d]'s white in kelvin, from whatever scale it keeps it on, or null.
+double? kelvinNow(DeviceView d) {
+  final temp = warmthOf(d);
+  final v = temp == null ? null : d.state[temp['stateKey']];
+  if (v is! num) return null;
+  if (isWhiteScale(temp!)) return deviceToKelvin(temp, v)?.toDouble();
+  return kelvinOf(v, rangeOf(temp).unit);
+}
+
 /// A colour temperature in kelvin, from kelvin or mired.
 double? kelvinOf(num value, String unit) =>
     unit == 'mired' ? (value <= 0 ? null : 1000000 / value) : value.toDouble();
+
+/// What a Warmth slider reads when the light reports no warmth: it is
+/// showing a colour or an effect, which has no warmth, or it has not
+/// said yet. Never a bare dash.
+String noWarmthWords(DeviceView d) {
+  switch (d.json['mode']) {
+    case {'kind': 'colour'}:
+      return 'Off while in colour';
+    case {'kind': 'scene'}:
+      return 'Off while in an effect';
+  }
+  final rgb = [
+    for (final k in ['r', 'g', 'b']) d.state[k],
+  ];
+  final coloured =
+      d.capabilityOf('color_rgb') != null &&
+      rgb.every((v) => v is num) &&
+      rgb.any((v) => (v as num) > 0);
+  return coloured ? 'Off while in colour' : 'Not read yet';
+}
 
 String warmthWord(double kelvin) => kelvin < 3500
     ? 'warm'
@@ -163,17 +228,13 @@ String formatValue(num value, String unit) {
 /// The brightness and warmth of a light that is on: "80% · warm".
 String? _lightLine(DeviceView d) {
   final parts = <String>[];
-  final level = d.capabilityOf('level');
+  final level = brightnessOf(d);
   if (level != null) {
     final v = d.state[level['stateKey']];
-    if (v is num) parts.add(formatValue(v, rangeOf(level).unit));
+    if (v is num) parts.add(levelText(level, v));
   }
-  final temp = d.capabilityOf('color_temp');
-  if (temp != null) {
-    final v = d.state[temp['stateKey']];
-    final k = v is num ? kelvinOf(v, rangeOf(temp).unit) : null;
-    if (k != null) parts.add(warmthWord(k));
-  }
+  final k = kelvinNow(d);
+  if (k != null) parts.add(warmthWord(k));
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
@@ -208,11 +269,11 @@ bool countsAsNotAnswering(DeviceView d, {DateTime? now}) {
   );
 }
 
-/// A TV app's name from its package, the engine's way: com.netflix.ninja
-/// reads "Netflix".
+/// A TV app's name from its package, the engine's way: com.streambox.tv
+/// reads "Streambox".
 String appName(String package) => appLabelFor(package);
 
-/// What a TV is doing: "Netflix · vol 35", "Asleep". A TV whose last read
+/// What a TV is doing: "Streambox · vol 35", "Asleep". A TV whose last read
 /// got no answer is not answering, never "Off": the engine only guesses it
 /// is off, with `reachable` false.
 String tvLine(DeviceView d) {
@@ -262,7 +323,7 @@ bool isLit(DeviceView d) => switch (kindOf(d)) {
   _ => powerOf(d) == true,
 };
 
-/// The one line under a tile's name: "80% · warm", "Netflix · vol 35",
+/// The one line under a tile's name: "80% · warm", "Streambox · vol 35",
 /// "Off", "Not answering", "2 h ago".
 String stateLine(DeviceView d, {DateTime? now}) {
   if (tvNeedsPairing(d)) return notPaired;
@@ -306,13 +367,9 @@ String stateLine(DeviceView d, {DateTime? now}) {
         if (!on) return 'Off';
         // A light that says what it is in: "On · Ocean · 60%".
         if (d.json['mode'] case {'label': final String mode}) {
-          final level = d.capabilityOf('level');
+          final level = brightnessOf(d);
           final v = level == null ? null : d.state[level['stateKey']];
-          return [
-            'On',
-            mode,
-            if (v is num) formatValue(v, rangeOf(level!).unit),
-          ].join(' · ');
+          return ['On', mode, if (v is num) levelText(level!, v)].join(' · ');
         }
         return _lightLine(d) ?? 'On';
       }
@@ -360,13 +417,6 @@ String rowSubtitle(
     if (driverName.isNotEmpty) driverName,
     if (detail.isNotEmpty) detail,
   ].join(' · ');
-}
-
-/// A tile's level bar, for a light that is on.
-double? tileLevel(DeviceView d) {
-  if (!d.online || powerOf(d) != true) return null;
-  final level = d.capabilityOf('level');
-  return level == null ? null : levelFraction(d, level);
 }
 
 /// The person thing the household's greeting and presence come from.

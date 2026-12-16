@@ -249,7 +249,16 @@ void main() {
         find.byKey(const ValueKey('slider-bedroom.rgb.c')),
         findsOneWidget,
       );
-      await tester.tapAt(tester.getTopRight(warm) + const Offset(-2, 24));
+      // On the track's far end, under the slider's words.
+      await tester.tapAt(
+        tester.getTopRight(
+              find.descendant(
+                of: warm,
+                matching: find.byKey(const ValueKey('slider-track')),
+              ),
+            ) +
+            const Offset(-2, 24),
+      );
       await tester.pump();
       final white = lastInvoke()['params'] as Map;
       expect(white, containsPair('c', 0));

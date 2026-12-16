@@ -91,12 +91,12 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
   @override
   void initState() {
     super.initState();
-    _look();
+    unawaited(_look());
   }
 
   @override
   void dispose() {
-    _events?.cancel();
+    unawaited(_events?.cancel());
     super.dispose();
   }
 

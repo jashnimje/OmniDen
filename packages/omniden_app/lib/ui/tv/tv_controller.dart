@@ -164,7 +164,7 @@ class TvController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
-    _events?.cancel();
+    unawaited(_events?.cancel());
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -175,6 +175,13 @@ class TvController extends ChangeNotifier {
 
   /// The Apps tab learned labels, so the header can name the app in front.
   void labelsChanged() => _changed();
+
+  /// What to do once a TV or phone over ADB stopped letting Omni Den in.
+  String get _letInAgain => isPhone
+      ? 'The phone has not let Omni Den in yet. Add it again from Add, '
+            'Another phone, with a new pairing code.'
+      : 'The TV has not let Omni Den in yet. Tap Pair again, then '
+            'choose Allow on the TV.';
 
   /// Reads the state without a snackbar, since it runs every few seconds.
   ///
@@ -213,11 +220,7 @@ class TvController extends ChangeNotifier {
           : null;
     } else if ((result['error'] as Map?)?['type'] == 'needs_user') {
       needsPairing = true;
-      offline = isPhone
-          ? 'The phone has not let Omni Den in yet. Add it again from Add, '
-                'Another phone, with a new pairing code.'
-          : 'The TV has not let Omni Den in yet. Tap Pair again, then '
-                'choose Allow on the TV.';
+      offline = _letInAgain;
     } else {
       offline = errorMessage(result);
     }
@@ -289,13 +292,28 @@ class TvController extends ChangeNotifier {
     return result['ok'] == true;
   }
 
-  /// Types [text] into the box in focus on the TV: over the remote in any
-  /// language, else over ADB.
-  Future<bool> typeText(String text) async {
-    final result = viaRemote
-        ? await call(RemoteCalls.text, RemoteCalls.textArgs(id, text))
-        : await call(TvCalls.text, TvCalls.textArgs(id, text));
-    return result['ok'] == true;
+  /// Types [text] into the box in focus on the TV, in any language. The
+  /// engine picks the way: the remote once paired, ADB for plain letters,
+  /// else the helper's keyboard. A phone types over ADB.
+  ///
+  /// When the TV needs Omni Den's helper for it (letters plain typing
+  /// cannot send), [needsHelper] says so instead of the engine's message.
+  Future<bool> typeText(String text, {VoidCallback? needsHelper}) async {
+    final (command, args) = isPhone
+        ? (TvCalls.text, TvCalls.textArgs(id, text))
+        : (RemoteCalls.text, RemoteCalls.textArgs(id, text));
+    final result = await client.call(command, args);
+    if (result['ok'] == true) return true;
+    final helper =
+        needsHelper != null &&
+        !isPhone &&
+        (result['error'] as Map?)?['type'] == 'not_ready';
+    if (helper) {
+      needsHelper();
+    } else {
+      showMessage(errorMessage(result));
+    }
+    return false;
   }
 
   /// Wakes a TV that is not on and puts one that is on to sleep. Over the
@@ -405,12 +423,13 @@ class TvController extends ChangeNotifier {
         _changed();
       case 'device.offline' || 'device.pollFailed':
         if (event['device'] != id) return;
-        if (!adb &&
-            RemoteCalls.needsPairing({
-              'error': {'type': event['errorType']},
-            })) {
+        if (RemoteCalls.needsPairing({
+          'error': {'type': event['errorType']},
+        })) {
+          // A TV over ADB whose key was taken back asks to pair, the same
+          // words as refresh gives, so the banner does not flip each poll.
           needsPairing = true;
-          offline = null;
+          offline = adb ? _letInAgain : null;
           _changed();
           return;
         }

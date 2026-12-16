@@ -127,7 +127,7 @@ ThemeData omniTheme({
             ? p.raised.withValues(alpha: 0.5)
             : states.contains(WidgetState.selected)
             ? p.accent
-            : p.raised,
+            : p.highest,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.disabled)

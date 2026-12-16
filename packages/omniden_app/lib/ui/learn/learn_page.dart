@@ -96,7 +96,8 @@ class LearnContinueCard extends StatelessWidget {
           const SizedBox(height: OmniSpace.md),
           OmniButton(
             key: const ValueKey('learn-continue'),
-            label: 'Continue',
+            // A lesson not begun is started, not continued.
+            label: started ? 'Continue' : 'Start',
             icon: OmniIcons.play,
             onPressed: () => openLesson(context, lesson.id),
           ),

@@ -72,9 +72,13 @@ class EngineSerialSource extends TerminalSource {
     _events ??= _engine.events.where((e) => e['port'] == port).listen((e) {
       switch (e['event']) {
         case SerialCalls.data:
-          _incoming.add(base64.decode('${e['data']}'));
+          if (!_incoming.isClosed) {
+            _incoming.add(base64.decode('${e['data']}'));
+          }
         case SerialCalls.closed:
-          if (e['reason'] != 'opened again' && e['reason'] != 'closed') {
+          if (e['reason'] != 'opened again' &&
+              e['reason'] != 'closed' &&
+              !_ended.isClosed) {
             _ended.add(_why('${e['reason']}'));
           }
       }
@@ -158,8 +162,12 @@ class BleUartSource extends TerminalSource {
     try {
       final link = _link = await _radio.connectUart(id);
       _sub = link.input.listen(
-        _incoming.add,
-        onDone: () => _ended.add('The board went out of reach.'),
+        (bytes) {
+          if (!_incoming.isClosed) _incoming.add(bytes);
+        },
+        onDone: () {
+          if (!_ended.isClosed) _ended.add('The board went out of reach.');
+        },
       );
       return null;
     } on Object catch (e) {
@@ -229,11 +237,16 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   @override
   void initState() {
     super.initState();
-    _start();
+    unawaited(_start());
   }
 
   Future<void> _start() async {
     final prefs = await ref.read(terminalPrefsStoreProvider).load();
+    // Left while the settings loaded: nothing is opened.
+    if (!mounted) return;
+    // The saved commands and line ending show and apply while the port
+    // opens, so a command saved meanwhile keeps the rest.
+    setState(() => _prefs = prefs);
     _subs
       ..add(_source.incoming.listen(_onBytes))
       ..add(
@@ -242,18 +255,38 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
         }),
       );
     final error = await _source.open(prefs.baud);
-    if (!mounted) return;
+    if (!mounted) {
+      // Left while the port opened: dispose closed it before the open
+      // finished, so close what the open just made.
+      unawaited(_source.close());
+      return;
+    }
+    // A speed chosen while the port opened applies now it is open.
+    final want = _prefs?.baud;
+    String? baudError;
+    if (error == null &&
+        want != null &&
+        want != prefs.baud &&
+        _source.hasBaud) {
+      baudError = await _source.setBaud(want);
+      if (!mounted) return;
+      // The port still runs at the speed it opened at, so that is kept.
+      if (baudError != null) {
+        await _savePrefs(_prefs!.copyWith(baud: prefs.baud));
+        if (!mounted) return;
+      }
+    }
     setState(() {
-      _prefs = prefs;
       _opening = false;
-      _error = error;
+      // A problem shown while it opened, such as a send that failed, stays.
+      _error = error ?? baudError ?? _error;
     });
   }
 
   @override
   void dispose() {
     for (final s in _subs) {
-      s.cancel();
+      unawaited(s.cancel());
     }
     unawaited(_source.close());
     _input.dispose();
@@ -336,11 +369,16 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
           _TerminalSettingsSheet(prefs: prefs, hasBaud: _source.hasBaud),
     );
     if (next == null || !mounted) return;
-    if (next.baud != prefs.baud && _source.hasBaud) {
+    var keep = next;
+    // While the port opens, the new speed is kept and set once it is open.
+    if (next.baud != prefs.baud && _source.hasBaud && !_opening) {
       final error = await _source.setBaud(next.baud);
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      setState(() => _error = error);
+      // The port still runs at the old speed, so that is what is kept.
+      if (error != null) keep = next.copyWith(baud: prefs.baud);
     }
-    await _savePrefs(next);
+    await _savePrefs(keep);
   }
 
   Future<void> _addSaved() async {

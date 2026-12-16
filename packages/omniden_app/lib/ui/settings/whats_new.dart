@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -165,7 +167,7 @@ const releaseNotes = <({String version, String date, List<String> notes})>[
           'and use what an earlier step found, such as a web reply or your '
           'answer.',
       'Add step, trigger and condition open one searchable library with '
-          'suggestions. Search "netflix" to open it on the TV.',
+          'suggestions. Search an app\'s name to open it on the TV.',
       'Automations can ask you first, or ask a question mid-run, right from '
           'the notification, and tell you when they run.',
       'New steps: ask, get a value, text, calculate, date and time, and '
@@ -357,7 +359,7 @@ void whatsNewOnStart(BuildContext context, WidgetRef ref) {
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (context.mounted) {
-      showWhatsNewAfterUpdate(context, seen, hasHome: hasHome);
+      unawaited(showWhatsNewAfterUpdate(context, seen, hasHome: hasHome));
     }
   });
 }

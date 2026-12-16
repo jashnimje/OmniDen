@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/engine_calls.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
+import '../devices/device_sections.dart' show roomPresets;
 import '../home/home_data.dart' show roomsProvider;
 
 const _noRoom = '';
@@ -43,6 +44,10 @@ class _RoomFieldState extends ConsumerState<RoomField> {
       title: 'New room',
       label: 'Room name',
       action: 'Add',
+      suggestions: [
+        for (final r in roomPresets)
+          if (!(_rooms ?? const []).any((x) => x.name == r)) r,
+      ],
     );
     if (name == null || !mounted) return;
     final saved = await ref.read(engineApiProvider).saveRoom(name: name.trim());

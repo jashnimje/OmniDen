@@ -3,6 +3,8 @@
 /// switches, and the label. They take effect in a run at once.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:omniden_sim/omniden_sim.dart';
@@ -88,8 +90,18 @@ class _LabelField extends StatefulWidget {
 class _LabelFieldState extends State<_LabelField> {
   late final _text = TextEditingController(text: widget.part.label ?? '');
 
+  /// Saves the label when it changed. A label typed without Enter is kept
+  /// too, when the field loses focus or the sheet closes.
+  void _commit() {
+    final v = _text.text.trim();
+    final label = v.isEmpty ? null : v;
+    if (label == widget.part.label) return;
+    unawaited(widget.c.setProp(widget.part.id, 'label', label));
+  }
+
   @override
   void dispose() {
+    _commit();
     _text.dispose();
     super.dispose();
   }
@@ -97,14 +109,17 @@ class _LabelFieldState extends State<_LabelField> {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: OmniGap.field),
-    child: OmniTextField(
-      label: 'Label',
-      fieldKey: const ValueKey('workbench-prop-label'),
-      controller: _text,
-      onSubmitted: (v) => widget.c.setProp(
-        widget.part.id,
-        'label',
-        v.trim().isEmpty ? null : v.trim(),
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (has) {
+        if (!has) _commit();
+      },
+      child: OmniTextField(
+        label: 'Label',
+        fieldKey: const ValueKey('workbench-prop-label'),
+        controller: _text,
+        onSubmitted: (_) => _commit(),
       ),
     ),
   );
@@ -142,8 +157,16 @@ class _NumberPropState extends State<NumberProp> {
     }
   }
 
+  /// A value typed without Enter, kept as the sheet closes.
   @override
   void dispose() {
+    final v = parseSi(_text.text);
+    if (_text.text != _shown(widget.value) &&
+        v != null &&
+        widget.def.check(widget.def.type == PropType.integer ? v.round() : v) ==
+            null) {
+      widget.onChanged(v);
+    }
     _text.dispose();
     super.dispose();
   }
@@ -179,33 +202,42 @@ class _NumberPropState extends State<NumberProp> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OmniTextField(
-            label: _title(def.name),
-            fieldKey: ValueKey('workbench-prop-${def.name}-text'),
-            controller: _text,
-            unit: def.unit,
-            helper: def.help,
-            error: _why,
-            onSubmitted: (t) => _commit(parseSi(t)),
-            // Times ten and divide by ten sit in the field, by the value.
-            action: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OmniIconAction(
-                  key: ValueKey('workbench-prop-${def.name}-down'),
-                  icon: Symbols.keyboard_double_arrow_down_rounded,
-                  label: 'Divide ${_words(def.name)} by ten',
-                  onPressed: () =>
-                      _commit(scaleValue(v, 0.1, min: _min, max: _max)),
-                ),
-                OmniIconAction(
-                  key: ValueKey('workbench-prop-${def.name}-up'),
-                  icon: Symbols.keyboard_double_arrow_up_rounded,
-                  label: 'Multiply ${_words(def.name)} by ten',
-                  onPressed: () =>
-                      _commit(scaleValue(v, 10, min: _min, max: _max)),
-                ),
-              ],
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (has) {
+              if (!has && _text.text != _shown(widget.value)) {
+                _commit(parseSi(_text.text));
+              }
+            },
+            child: OmniTextField(
+              label: _title(def.name),
+              fieldKey: ValueKey('workbench-prop-${def.name}-text'),
+              controller: _text,
+              unit: def.unit,
+              helper: def.help,
+              error: _why,
+              onSubmitted: (t) => _commit(parseSi(t)),
+              // Times ten and divide by ten sit in the field, by the value.
+              action: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OmniIconAction(
+                    key: ValueKey('workbench-prop-${def.name}-down'),
+                    icon: Symbols.keyboard_double_arrow_down_rounded,
+                    label: 'Divide ${_words(def.name)} by ten',
+                    onPressed: () =>
+                        _commit(scaleValue(v, 0.1, min: _min, max: _max)),
+                  ),
+                  OmniIconAction(
+                    key: ValueKey('workbench-prop-${def.name}-up'),
+                    icon: Symbols.keyboard_double_arrow_up_rounded,
+                    label: 'Multiply ${_words(def.name)} by ten',
+                    onPressed: () =>
+                        _commit(scaleValue(v, 10, min: _min, max: _max)),
+                  ),
+                ],
+              ),
             ),
           ),
           Slider(

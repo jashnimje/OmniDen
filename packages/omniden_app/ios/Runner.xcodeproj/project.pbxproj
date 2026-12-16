@@ -22,6 +22,7 @@
 		F75157F91E784D6FD5E35BAF /* FavouritesKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 751F5AA0B7DE66A758B9F253 /* FavouritesKit.swift */; };
 		21AEBE2188A499A0F8BD65AA /* FavouriteIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF51DCC5FB2CFB1C28A6637 /* FavouriteIntents.swift */; };
 		E0B46D20C10741DBBD7F1C1D /* RunnerFavouritesBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 191C00978102975EA980B458 /* RunnerFavouritesBridge.swift */; };
+		867E9BB149BF5C8C878CE2C9 /* RunnerNotifyBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8283E0D989F91F454B815807 /* RunnerNotifyBridge.swift */; };
 		C53219DE151E292CDDF049F5 /* FavouritesWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2E5709100710D1C4D1C2C3C6 /* FavouritesWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -88,6 +89,7 @@
 		DFF51DCC5FB2CFB1C28A6637 /* FavouriteIntents.swift */ = {isa = PBXFileReference; path = FavouriteIntents.swift; lastKnownFileType = sourcecode.swift; sourceTree = "<group>"; };
 		AF06A68528526381B0161A07 /* FavouritesWidget.swift */ = {isa = PBXFileReference; path = FavouritesWidget.swift; lastKnownFileType = sourcecode.swift; sourceTree = "<group>"; };
 		191C00978102975EA980B458 /* RunnerFavouritesBridge.swift */ = {isa = PBXFileReference; path = RunnerFavouritesBridge.swift; lastKnownFileType = sourcecode.swift; sourceTree = "<group>"; };
+		8283E0D989F91F454B815807 /* RunnerNotifyBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerNotifyBridge.swift; sourceTree = "<group>"; };
 		9644B761069B940DF847ECA5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		721E92B3FE06CD0143031CD4 /* FavouritesWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FavouritesWidget.entitlements; sourceTree = "<group>"; };
 		2E5709100710D1C4D1C2C3C6 /* FavouritesWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FavouritesWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -165,6 +167,7 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				8283E0D989F91F454B815807 /* RunnerNotifyBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -373,6 +376,7 @@
 				F75157F91E784D6FD5E35BAF /* FavouritesKit.swift in Sources */,
 				21AEBE2188A499A0F8BD65AA /* FavouriteIntents.swift in Sources */,
 				E0B46D20C10741DBBD7F1C1D /* RunnerFavouritesBridge.swift in Sources */,
+				867E9BB149BF5C8C878CE2C9 /* RunnerNotifyBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

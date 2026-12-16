@@ -10,10 +10,10 @@ import '../../state/house.dart' show houseInViewProvider;
 import '../../state/providers.dart';
 import '../automations/scenes.dart'
     show automationIconFor, openScenes, openSceneEditor, sceneIconFor;
-import '../design/automation_look.dart';
 import '../design/design.dart';
 import '../fun/springy_press.dart';
 import '../shell/shell.dart';
+import 'home_extras.dart' show sceneRanWithUndo;
 
 /// One thing Home runs with a tap: a scene, or an automation whose only
 /// trigger is manual.
@@ -25,12 +25,17 @@ class RunItem {
     required this.isScene,
     this.color,
     this.waiting = false,
+    this.devices,
   });
 
   final String id;
   final String name;
   final IconData icon;
   final bool isScene;
+
+  /// How many devices a scene sets, for its tile's line. Null for an
+  /// automation.
+  final int? devices;
   final String? color;
 
   /// Waiting for review, so a tap opens the review instead.
@@ -51,6 +56,7 @@ List<RunItem> runItems(List<Scene> scenes, List<AutomationSummary>? summaries) {
           isScene: true,
           color: s.color ?? byId[id]?.color,
           waiting: byId[id]?.needsApproval ?? false,
+          devices: sceneDeviceCount(s),
         ),
     for (final a in summaries ?? const <AutomationSummary>[])
       if (a.manualOnly && !a.isScene)
@@ -64,6 +70,18 @@ List<RunItem> runItems(List<Scene> scenes, List<AutomationSummary>? summaries) {
         ),
   ];
 }
+
+/// How many devices [scene] sets: each `thing.action` names its device
+/// before the dot, and one device set twice counts once.
+int sceneDeviceCount(Scene scene) =>
+    {for (final a in scene.actions) a.action.split('.').first}.length;
+
+/// "2 devices", the line under a scene's name.
+String sceneDevicesWords(int n) => switch (n) {
+  0 => 'No devices yet',
+  1 => '1 device',
+  _ => '$n devices',
+};
 
 /// The scenes Surprise me picks from: the ones that run on a tap. Null
 /// with fewer than two, when there is no surprise to have.
@@ -202,9 +220,12 @@ class _RunTileState extends ConsumerState<RunTile> {
     });
     final target = widget.pick?.call() ?? _item;
     final api = ref.read(engineApiProvider);
-    final reply = target.isScene
-        ? await api.runScene(target.id)
-        : await api.runAutomation(target.id);
+    final scene = target.isScene ? await api.runSceneWithUndo(target.id) : null;
+    final reply = scene == null
+        ? await api.runAutomation(target.id)
+        : scene.ok
+        ? Reply.ok(scene.value!.runs)
+        : Reply<List<RunRecord>>.failed(scene.failure!);
     if (!mounted) return;
     final error = _errorOf(reply);
     setState(() {
@@ -212,6 +233,16 @@ class _RunTileState extends ConsumerState<RunTile> {
       _error = error;
       _ran = widget.pick == null ? null : target.name;
     });
+    // A scene that ran, even with a step that failed, can be put back to
+    // how the steps that ran found it.
+    if (target.isScene && scene?.value != null) {
+      sceneRanWithUndo(
+        ref,
+        target.id,
+        error == null ? '${target.name} ran' : 'Ran ${target.name}, but $error',
+        canUndo: scene!.value!.canUndo,
+      );
+    }
     if (error == null) {
       _reset = Timer(RunTile.doneFor, () {
         if (mounted) setState(() => _state = _RunState.idle);
@@ -236,12 +267,14 @@ class _RunTileState extends ConsumerState<RunTile> {
   void _open({bool review = false}) {
     if (widget.pick != null) return;
     if (_item.isScene && !review) {
-      openSceneEditor(context, id: _item.id);
+      unawaited(openSceneEditor(context, id: _item.id));
       return;
     }
-    ref
-        .read(shellControllerProvider)
-        .open(review ? ReviewLink(_item.id) : AutomationLink(_item.id));
+    unawaited(
+      ref
+          .read(shellControllerProvider)
+          .open(review ? ReviewLink(_item.id) : AutomationLink(_item.id)),
+    );
   }
 
   String get _stateText => switch (_state) {
@@ -250,99 +283,44 @@ class _RunTileState extends ConsumerState<RunTile> {
     _RunState.done => _ran == null ? 'Done' : 'Ran $_ran',
     _RunState.failed => _error ?? 'Did not run',
     _RunState.idle when widget.pick != null => 'A random scene',
-    _RunState.idle => _item.isScene ? 'Scene' : 'Tap to run',
+    _RunState.idle =>
+      _item.isScene ? sceneDevicesWords(_item.devices ?? 0) : 'Tap to run',
   };
 
   @override
   Widget build(BuildContext context) {
     final item = _item;
     final palette = OmniPalette.of(context);
-    final radius = BorderRadius.circular(OmniRadii.button);
     final failed = _state == _RunState.failed;
-    final card = palette.card;
-    final own = AutomationLook.colorOf(item.color);
-    final caption = OmniDepth.captionOn(
-      own == null ? card : OmniDepth.washTopOf(own, card),
-      palette: palette,
-    );
     return Semantics(
-      container: true,
-      button: true,
-      label: '${item.name}, $_stateText',
-      hint: item.waiting
-          ? 'Opens its review'
-          : widget.pick != null
-          ? 'Runs one of your scenes at random'
-          : 'Runs it',
-      onLongPressHint: widget.pick == null ? 'Open it' : null,
       liveRegion: _state != _RunState.idle,
-      excludeSemantics: true,
-      onTap: _tap,
-      onLongPress: widget.pick == null ? _open : null,
-      child: SpringyPress(
-        child: DecoratedBox(
-          decoration: OmniDepth.surface(
-            color: card,
-            gradient: own == null ? null : OmniDepth.wash(own, card),
-            radius: radius,
-            border: failed ? palette.badLine : null,
-          ),
-          child: Material(
-            key: ValueKey(item.isScene ? 'scene-${item.id}' : 'run-${item.id}'),
-            type: MaterialType.transparency,
-            shape: RoundedRectangleBorder(borderRadius: radius),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: _tap,
-              onLongPress: widget.pick == null ? _open : null,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: OmniTarget.primary,
-                ),
-                child: Padding(
-                  padding: OmniInset.chip,
-                  child: Row(
-                    children: [
-                      AutomationBadge(
-                        icon: item.icon,
-                        color: item.color,
-                        size: OmniIconSize.box,
-                      ),
-                      const SizedBox(width: OmniGap.item),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              item.name,
-                              maxLines: runLines(context, 2),
-                              overflow: TextOverflow.ellipsis,
-                              style: OmniText.bodyStrong,
-                            ),
-                            Text(
-                              _stateText,
-                              key: ValueKey('run-state-${item.id}'),
-                              maxLines: runLines(context, failed ? 3 : 1),
-                              overflow: TextOverflow.ellipsis,
-                              style: OmniText.labelMedium.copyWith(
-                                color: failed
-                                    ? palette.bad
-                                    : item.waiting
-                                    ? palette.warn
-                                    : caption,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _Indicator(state: _state, id: item.id),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+      child: KeyedSubtree(
+        key: ValueKey(item.isScene ? 'scene-${item.id}' : 'run-${item.id}'),
+        // A tile like a device's, so scenes sit on Home's grid with them.
+        child: OmniTile(
+          icon: item.icon,
+          name: item.name,
+          // More lines at large text, so a scene's name is never cut.
+          nameLines: runLines(context, 2),
+          state: _stateText,
+          stateKey: ValueKey('run-state-${item.id}'),
+          stateColor: failed
+              ? palette.bad
+              : item.waiting
+              ? palette.warn
+              : null,
+          semanticLabel: '${item.name}, $_stateText',
+          tapHint: item.waiting
+              ? 'Opens its review'
+              : widget.pick != null
+              ? 'Runs one of your scenes at random'
+              : 'Runs it',
+          longPressHint: widget.pick == null ? 'Open it' : null,
+          onTap: _tap,
+          onLongPress: widget.pick == null ? _open : null,
+          trailing: _state == _RunState.idle
+              ? null
+              : _Indicator(state: _state, id: item.id),
         ),
       ),
     );

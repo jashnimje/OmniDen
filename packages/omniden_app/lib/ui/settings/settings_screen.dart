@@ -80,7 +80,8 @@ class SettingsPlace {
       for (final t in [title, ...keywords])
         ...t.toLowerCase().split(RegExp(r'[\s,-]+')),
     ];
-    final asked = query.toLowerCase().split(RegExp(r'\s+'))
+    // Split as the titles are, so "Wi-Fi" finds "Wi-Fi channels".
+    final asked = query.toLowerCase().split(RegExp(r'[\s,-]+'))
       ..removeWhere((w) => w.isEmpty);
     return asked.isNotEmpty &&
         asked.every((q) => words.any((w) => w.startsWith(q)));
@@ -88,7 +89,7 @@ class SettingsPlace {
 
   void open(BuildContext context, WidgetRef ref) {
     if (link case final link?) {
-      ref.read(shellControllerProvider).open(link);
+      unawaited(ref.read(shellControllerProvider).open(link));
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page()));
@@ -202,14 +203,6 @@ final settingsPlaces = [
       'gpio',
       'wire',
     ],
-  ),
-  _screen(
-    AppScreen.tags,
-    'NFC tags',
-    OmniIcons.tag,
-    section: _devices,
-    keywords: ['nfc', 'tag', 'sticker', 'tap'],
-    shownOn: (f) => f.nfc,
   ),
   // Make.
   _screen(
@@ -398,7 +391,7 @@ final settingsPlaces = [
   ),
   _screen(
     AppScreen.alerts,
-    'Alerts and mode',
+    'Alerts and modes',
     OmniIcons.notifications,
     section: _yourHome,
     keywords: ['notifications', 'house mode', 'modes', 'night', 'battery'],
@@ -418,6 +411,23 @@ final settingsPlaces = [
     section: _thisPhone,
     keywords: ['battery', 'background', 'permissions'],
     shownOn: _hasService,
+  ),
+  SettingsPlace(
+    'Shake to run a scene',
+    Symbols.vibration_rounded,
+    ShakeScenePage.new,
+    section: _thisPhone,
+    keywords: ['shake', 'motion', 'gesture', 'scene'],
+    shownOn: (f) => f.shake,
+  ),
+  // The NFC row sits on the Settings tab, under This phone.
+  _screen(
+    AppScreen.tags,
+    'NFC tags',
+    OmniIcons.tag,
+    section: _thisPhone,
+    keywords: ['nfc', 'tag', 'sticker', 'tap'],
+    shownOn: (f) => f.nfc,
   ),
   // Settings, Running it.
   _screen(
@@ -506,7 +516,7 @@ final engineStatusProvider = FutureProvider<Json>((ref) async {
         (_) => again ??= Timer(DevicesNotifier.settle, ref.invalidateSelf),
       );
   ref.onDispose(() {
-    sub.cancel();
+    unawaited(sub.cancel());
     again?.cancel();
   });
   return (await ref.watch(engineApiProvider).engineStatus()).or(const {});

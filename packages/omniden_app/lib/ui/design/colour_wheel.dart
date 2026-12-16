@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -54,7 +56,7 @@ class _OmniColourWheelState extends State<OmniColourWheel> {
   void _end() {
     final picked = _dragging;
     if (picked == null) return;
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     widget.onPick?.call(picked.toColor());
     setState(() => _dragging = null);
   }

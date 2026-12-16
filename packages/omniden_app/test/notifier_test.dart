@@ -10,7 +10,7 @@ void main() {
   late List<String?> links;
   late AutomationNotifier notifier;
 
-  setUp(() {
+  setUp(() async {
     engine = FakeEngine();
     engine.answers['automation.get'] = {'ok': true, 'name': 'Home, film time'};
     posted = [];
@@ -22,7 +22,8 @@ void main() {
             posted.add((channel, title, body));
             links.add(link);
           },
-    )..start();
+    );
+    await notifier.start();
   });
 
   tearDown(() => notifier.stop());

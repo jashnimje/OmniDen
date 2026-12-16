@@ -114,7 +114,7 @@ class _TuyaCloudPageState extends ConsumerState<TuyaCloudPage> {
     try {
       result = await ref.read(engineClientProvider).call(command, args);
     } on Object {
-      setState(() => _failure = ApiFailure.unreachable);
+      if (mounted) setState(() => _failure = ApiFailure.unreachable);
       return null;
     }
     if (!mounted) return null;

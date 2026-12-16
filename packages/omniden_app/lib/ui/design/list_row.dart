@@ -48,7 +48,8 @@ class StatusDot extends StatelessWidget {
   );
 }
 
-/// A list row: a 40 dp icon box (or any [leading]), a 16 title with an
+/// A list row: a bare 24 dp glyph in muted (or any [leading], or a 40 dp
+/// circle when the icon carries its own [iconBackground]), a 16 title with an
 /// optional 14 subtitle of up to [subtitleLines] lines (one more at large
 /// text), and on the right a [value] in the accent, a status [dot], a
 /// [trailing] widget or a chevron. A one-line row is at least 56 dp and a
@@ -140,6 +141,12 @@ class OmniListRow extends StatelessWidget {
         ),
     ];
     final hasLeading = leading != null || icon != null;
+    // A row leads with a bare glyph. Only an icon with its own colour (an
+    // app's badge) sits in a circle.
+    final boxed = icon != null && iconBackground != null;
+    final leadWidth = leading != null || boxed
+        ? OmniIconSize.box
+        : OmniIconSize.standard;
     final side = grouped ? OmniSpace.lg : 0.0;
     final content = Container(
       constraints: BoxConstraints(
@@ -150,14 +157,20 @@ class OmniListRow extends StatelessWidget {
         children: [
           if (leading != null)
             leading!
-          else if (icon != null)
+          else if (boxed)
             OmniIconBox(
               icon: icon!,
               size: OmniIconSize.box,
               background: iconBackground,
               foreground: iconForeground,
+            )
+          else if (icon != null)
+            Icon(
+              icon,
+              size: OmniIconSize.standard,
+              color: iconForeground ?? (selected ? fg : palette.muted),
             ),
-          if (hasLeading) const SizedBox(width: OmniGap.item),
+          if (hasLeading) const SizedBox(width: OmniSpace.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,8 +214,7 @@ class OmniListRow extends StatelessWidget {
                 // Kept as space when selected, so the row keeps its height.
                 color: selected ? Colors.transparent : palette.outlineVariant,
                 // Starts at the text, so the icons read as one column.
-                indent:
-                    side + (hasLeading ? OmniIconSize.box + OmniGap.item : 0),
+                indent: side + (hasLeading ? leadWidth + OmniSpace.lg : 0),
               ),
             ],
           )
@@ -314,6 +326,13 @@ class OmniListGroup extends StatelessWidget {
   final List<Widget> children;
   final OmniListGroupStyle style;
 
+  /// Where the widget at [context] sits in a group: whether the group is a
+  /// card and whether it is the last row. Null outside a group.
+  static ({bool grouped, bool last})? slotOf(BuildContext context) {
+    final slot = _GroupSlot.of(context);
+    return slot == null ? null : (grouped: slot.grouped, last: slot.last);
+  }
+
   @override
   Widget build(BuildContext context) {
     final grouped = style == OmniListGroupStyle.grouped;
@@ -357,4 +376,148 @@ class _GroupSlot extends InheritedWidget {
   @override
   bool updateShouldNotify(_GroupSlot old) =>
       old.grouped != grouped || old.last != last;
+}
+
+/// A thing that runs, as a row in an [OmniListGroup]: an automation or a
+/// scene. Its colour lives only in the 40 dp [color] circle, with the
+/// [icon] in white. The [name] wraps. Under it is one [summary] line in
+/// muted, or a [problem] line in the warning colour with an icon ("Off.
+/// Needs the home's location"), then any [extra] lines. The switch or the
+/// run button sits in one 48 dp [trailing] slot. A tap opens it.
+class OmniAutomationRow extends StatelessWidget {
+  const OmniAutomationRow({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.name,
+    this.summary,
+    this.problem,
+    this.problemKey,
+    this.extra = const [],
+    this.trailing,
+    this.onTap,
+    this.onLongPress,
+    this.badgeKey,
+  });
+
+  final IconData icon;
+
+  /// The automation's own colour. White reads at AA on every one.
+  final Color color;
+  final String name;
+
+  /// The one line under the name, drawn in muted.
+  final Widget? summary;
+
+  /// Why it cannot run, in place of the summary.
+  final String? problem;
+  final Key? problemKey;
+
+  /// Lines under the summary (a conflict, a retry).
+  final List<Widget> extra;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// The circle's key, for tests.
+  final Key? badgeKey;
+
+  /// The circle and the space after it, where the text and the divider
+  /// start.
+  static const textStart = OmniIconSize.box + OmniSpace.lg;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OmniPalette.of(context);
+    final slot = _GroupSlot.of(context);
+    final side = (slot?.grouped ?? false) ? OmniSpace.lg : 0.0;
+    final caption = OmniText.bodyMedium.copyWith(color: palette.muted);
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: OmniSpace.rowTwoLine),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: side, vertical: OmniSpace.md),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: OmniIconBox(
+                key: badgeKey,
+                icon: icon,
+                size: OmniIconSize.box,
+                background: color,
+                foreground: OmniCardColors.onCard,
+              ),
+            ),
+            const SizedBox(width: OmniSpace.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    style: OmniText.bodyStrong.copyWith(color: palette.text),
+                  ),
+                  if (problem != null)
+                    Row(
+                      children: [
+                        Icon(
+                          OmniIcons.needs,
+                          size: OmniIconSize.inline,
+                          color: palette.warn,
+                        ),
+                        const SizedBox(width: OmniGap.text),
+                        Flexible(
+                          child: Text(
+                            problem!,
+                            key: problemKey,
+                            style: OmniText.bodyMedium.copyWith(
+                              color: palette.warn,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (summary != null)
+                    DefaultTextStyle.merge(style: caption, child: summary!),
+                  for (final w in extra)
+                    DefaultTextStyle.merge(style: caption, child: w),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: OmniGap.inline),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: OmniTarget.min,
+                  minHeight: OmniTarget.min,
+                ),
+                child: Center(child: trailing),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    final last = slot == null || slot.last;
+    final row = last
+        ? content
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              content,
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: palette.outlineVariant,
+                // Starts at the text and runs to the card's edge.
+                indent: side + textStart,
+              ),
+            ],
+          );
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(onTap: onTap, onLongPress: onLongPress, child: row),
+    );
+  }
 }

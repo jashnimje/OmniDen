@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:omniden_engine/omniden_engine.dart'
@@ -353,7 +355,7 @@ class _TestRunPageState extends ConsumerState<TestRunPage> {
     super.initState();
     _dry = widget.dryRun;
     _dryDone = widget.dryRun != null || widget.id == null || !_tests;
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -461,7 +463,7 @@ class _TestRunPageState extends ConsumerState<TestRunPage> {
                 _dryFailure = null;
                 _dryDone = false;
               });
-              _load();
+              unawaited(_load());
             },
           )
         else if (!_dryDone)
@@ -583,7 +585,7 @@ class _RunPageState extends ConsumerState<RunPage> {
     _run = widget.run;
     _name = widget.name;
     _labels = widget.labels ?? const {};
-    if (_run == null || widget.labels == null) _load();
+    if (_run == null || widget.labels == null) unawaited(_load());
   }
 
   Future<void> _load() async {

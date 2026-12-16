@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -67,7 +69,7 @@ class _WriteTagSheetState extends State<WriteTagSheet> {
   @override
   void initState() {
     super.initState();
-    _write();
+    unawaited(_write());
   }
 
   Future<void> _write() async {

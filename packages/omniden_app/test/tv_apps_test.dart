@@ -34,11 +34,11 @@ void main() {
         {'id': tvId, 'filter': 'user'},
       ],
     );
-    expect(inList('Netflix'), findsOneWidget);
-    expect(inList('SonyLIV'), findsOneWidget);
+    expect(inList('Streambox'), findsOneWidget);
+    expect(inList('Livo'), findsOneWidget);
     expect(inList('Disabled'), findsOneWidget);
     expect(inList('Running'), findsOneWidget);
-    expect(inList('com.netflix.ninja · 9.1'), findsOneWidget);
+    expect(inList('com.streambox.tv · 9.1'), findsOneWidget);
     expect(find.text('Search 2 apps'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('apps-filter-system')));
@@ -51,13 +51,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(argsOf(engine, 'tv.apps').last, {'id': tvId, 'filter': 'all'});
 
-    await tester.enterText(find.byKey(const ValueKey('apps-search')), 'sony');
+    await tester.enterText(find.byKey(const ValueKey('apps-search')), 'livo');
     await tester.pump();
-    expect(inList('Netflix'), findsNothing);
-    expect(inList('SonyLIV'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('apps-search')), 'ninja');
+    expect(inList('Streambox'), findsNothing);
+    expect(inList('Livo'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('apps-search')), 'box.tv');
     await tester.pump();
-    expect(inList('Netflix'), findsOneWidget);
+    expect(inList('Streambox'), findsOneWidget);
   });
 
   testWidgets('an app without a label is named from its package, with a '
@@ -82,7 +82,7 @@ void main() {
       'ok': true,
       'apps': [
         {'package': 'com.google.android.gms', 'system': true},
-        {'package': 'com.netflix.ninja', 'label': 'Netflix'},
+        {'package': 'com.streambox.tv', 'label': 'Streambox'},
       ],
     };
     await pumpTv(tester, engine);
@@ -93,7 +93,7 @@ void main() {
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
     final header = tester.getTopLeft(inList('System apps').last);
-    expect(tester.getTopLeft(inList('Netflix')).dy, lessThan(header.dy));
+    expect(tester.getTopLeft(inList('Streambox')).dy, lessThan(header.dy));
     expect(
       tester.getTopLeft(inList('Google Play services')).dy,
       greaterThan(header.dy),
@@ -117,13 +117,13 @@ void main() {
       'event': 'device.stateChanged',
       'device': {
         'id': tvId,
-        'state': {'app': 'com.netflix.ninja'},
+        'state': {'app': 'com.streambox.tv'},
       },
     });
     await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('tv-app'))).data,
-      'Netflix',
+      'Streambox',
     );
   });
 
@@ -137,13 +137,13 @@ void main() {
       ('stop', 'stop'),
       ('clear-cache', 'clear_cache'),
     ]) {
-      await openApp(tester, 'com.netflix.ninja');
+      await openApp(tester, 'com.streambox.tv');
       await tester.tap(find.byKey(ValueKey('app-$key')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('confirm')), findsNothing);
       expect(appCalls().last, {
         'id': tvId,
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
         'action': action,
       });
       await tester.tapAt(const Offset(10, 10));
@@ -152,14 +152,14 @@ void main() {
   });
 
   for (final (key, action, title) in [
-    ('clear-data', 'clear_data', 'Clear all data of Netflix?'),
-    ('uninstall', 'uninstall', 'Uninstall Netflix?'),
-    ('disable', 'disable', 'Disable Netflix?'),
+    ('clear-data', 'clear_data', 'Clear all data of Streambox?'),
+    ('uninstall', 'uninstall', 'Uninstall Streambox?'),
+    ('disable', 'disable', 'Disable Streambox?'),
   ]) {
     testWidgets('$action asks first, and Cancel sends nothing', (tester) async {
       await pumpTv(tester, engine);
       await openTvTab(tester, 'Apps');
-      await openApp(tester, 'com.netflix.ninja');
+      await openApp(tester, 'com.streambox.tv');
       await tester.tap(find.byKey(ValueKey('app-$key')));
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
@@ -174,7 +174,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(appCalls().single, {
         'id': tvId,
-        'package': 'com.netflix.ninja',
+        'package': 'com.streambox.tv',
         'action': action,
       });
       expect(engine.callsOf('tv.apps').length, listed + 1);
@@ -186,7 +186,7 @@ void main() {
   ) async {
     await pumpTv(tester, engine);
     await openTvTab(tester, 'Apps');
-    await openApp(tester, 'com.sonyliv');
+    await openApp(tester, 'com.livo.tv');
     expect(find.byKey(const ValueKey('app-disable')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('app-enable')));
     await tester.pumpAndSettle();
@@ -201,7 +201,7 @@ void main() {
     };
     await pumpTv(tester, engine);
     await openTvTab(tester, 'Apps');
-    await openApp(tester, 'com.netflix.ninja');
+    await openApp(tester, 'com.streambox.tv');
     await tester.tap(find.byKey(const ValueKey('app-info')));
     await tester.pumpAndSettle();
     expect(find.textContaining('targetSdk: 34'), findsOneWidget);

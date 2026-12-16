@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/api/message_calls.dart' show BrokerView;
 import 'package:omniden_app/ui/settings/mqtt_page.dart';
@@ -259,7 +260,19 @@ void main() {
         find.text('http://127.0.0.1:38960/hook/door_bell'),
         findsOneWidget,
       );
+      // "Token copied" shows once the phone's clipboard has it.
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
       await tapKey(tester, 'webhook-copy-token');
+      expect(copied, 'tok_abc');
       expect(find.text('Token copied'), findsOneWidget);
       await tapKey(tester, 'webhook-token-done');
       expect(find.text('tok_abc'), findsNothing);

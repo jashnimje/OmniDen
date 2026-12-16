@@ -109,48 +109,122 @@ Future<Json?> pickBackup(
   return backup;
 }
 
-/// Shows what [backup] changes, and on Restore brings it in. The import's
-/// result, or null when the user said no or it failed ([onError] says why).
+/// How a restore brings a backup in: added to what is here, or in place of
+/// all of it.
+enum RestoreMode { merge, replace }
+
+/// Shows what [backup] changes, and on Restore brings it in. With
+/// [offerReplace] (a home that already has things) it offers "Add to
+/// what's here", the default, and "Replace everything", which asks again
+/// first since what the backup lacks is lost. The import's result, or null
+/// when the user said no or it failed ([onError] says why).
 Future<Json?> restoreBackup(
   BuildContext context,
   WidgetRef ref,
   Json backup, {
   required void Function(bool busy) onBusy,
   required void Function(String message) onError,
+  bool offerReplace = false,
 }) async {
   final engine = ref.read(engineClientProvider);
-  onBusy(true);
-  final plan = await engine.call(BackupCalls.import, {
-    'backup': backup,
-    'mode': 'merge',
-    'dryRun': true,
-  });
-  onBusy(false);
-  if (plan['ok'] != true) {
-    onError(errorMessage(plan));
+  Future<Json?> call(RestoreMode mode, {required bool dryRun}) async {
+    onBusy(true);
+    final r = await engine.call(BackupCalls.import, {
+      'backup': backup,
+      'mode': mode.name,
+      if (dryRun) 'dryRun': true,
+    });
+    onBusy(false);
+    if (r['ok'] == true) return r;
+    onError(errorMessage(r));
     return null;
   }
-  if (!context.mounted) return null;
-  final ok = await confirm(
-    context,
-    title: 'Restore this backup?',
-    body:
-        '${restoreSummary(plan)} Things and automations you have that are '
-        'not in the backup stay as they are.',
-    action: 'Restore',
-  );
-  if (!ok) return null;
-  onBusy(true);
-  final done = await engine.call(BackupCalls.import, {
-    'backup': backup,
-    'mode': 'merge',
-  });
-  onBusy(false);
-  if (done['ok'] != true) {
-    onError(errorMessage(done));
-    return null;
+
+  final plan = await call(RestoreMode.merge, dryRun: true);
+  if (plan == null || !context.mounted) return null;
+  final RestoreMode? mode;
+  if (offerReplace) {
+    mode = await askChoice<RestoreMode?>(
+      context,
+      title: 'Restore this backup?',
+      body:
+          '${restoreSummary(plan)} Add to what\'s here keeps the things and '
+          'automations you have that are not in the backup. Replace '
+          'everything makes the home exactly the backup.',
+      answers: const [
+        (
+          label: 'Cancel',
+          value: null,
+          kind: OmniButtonKind.ghost,
+          key: ValueKey('confirm-cancel'),
+        ),
+        (
+          label: 'Replace everything',
+          value: RestoreMode.replace,
+          kind: OmniButtonKind.ghost,
+          key: ValueKey('restore-replace'),
+        ),
+        (
+          label: 'Add to what\'s here',
+          value: RestoreMode.merge,
+          kind: OmniButtonKind.primary,
+          key: ValueKey('confirm'),
+        ),
+      ],
+    );
+  } else {
+    mode =
+        await confirm(
+          context,
+          title: 'Restore this backup?',
+          body:
+              '${restoreSummary(plan)} Things and automations you have that '
+              'are not in the backup stay as they are.',
+          action: 'Restore',
+        )
+        ? RestoreMode.merge
+        : null;
   }
-  return done;
+  if (mode == null || !context.mounted) return null;
+  if (mode == RestoreMode.replace) {
+    final replace = await call(RestoreMode.replace, dryRun: true);
+    if (replace == null || !context.mounted) return null;
+    final sure = await confirm(
+      context,
+      title: 'Replace everything?',
+      body: replaceWarning(replace),
+      action: 'Replace everything',
+      destructive: true,
+    );
+    if (!sure) return null;
+  }
+  return call(mode, dryRun: false);
+}
+
+/// What a replace loses, from its dry run: "It removes 2 things and 1
+/// automation that are not in the backup. This cannot be undone."
+String replaceWarning(Json plan) {
+  final removed = plan['remove'] as Map? ?? const {};
+  int n(String kind) => (removed[kind] as List?)?.length ?? 0;
+  final parts = [
+    for (final (kind, one) in [
+      ('things', 'thing'),
+      ('rooms', 'room'),
+      ('automations', 'automation'),
+      ('variables', 'saved value'),
+      ('drivers', 'driver'),
+    ])
+      if (n(kind) case final count when count > 0)
+        '$count ${count == 1 ? one : '${one}s'}',
+  ];
+  final list = parts.length <= 1
+      ? parts.firstOrNull
+      : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+  return list == null
+      ? 'The home becomes exactly the backup. Nothing here is lost, as '
+            'everything here is in it.'
+      : 'It removes $list that are not in the backup, with their history. '
+            'This cannot be undone.';
 }
 
 int _count(Json result, String change, String kind) =>

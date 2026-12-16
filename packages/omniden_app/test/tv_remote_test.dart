@@ -35,7 +35,7 @@ void main() {
       });
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('tv-app'))).data,
-        'Netflix',
+        'Streambox',
       );
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('tv-playing'))).data,
@@ -140,13 +140,13 @@ void main() {
         'event': 'device.stateChanged',
         'device': {
           'id': tvId,
-          'state': {'power': 'on', 'app': 'com.sonyliv', 'volume': 12},
+          'state': {'power': 'on', 'app': 'com.livo.tv', 'volume': 12},
         },
       });
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('tv-app'))).data,
-        'Sony LIV',
+        'Livo',
       );
       expect(volumeShows('12'), isTrue);
     });
@@ -335,7 +335,8 @@ void main() {
       ]);
     });
 
-    testWidgets('the text box types on the TV and clears', (tester) async {
+    testWidgets('the text box types on the TV through the engine\'s '
+        'any-language path, and clears', (tester) async {
       await pumpTv(tester, engine);
       await openSectionKey(tester, 'tv-more-buttons');
       final box = find.byKey(const ValueKey('tv-text'));
@@ -345,7 +346,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('tv-text-send')));
       await tester.pumpAndSettle();
-      expect(argsOf(engine, 'tv.text').single, {
+      // remote.text picks ADB for plain letters and the helper's keyboard
+      // for any other script, so typing is never limited to English.
+      expect(engine.callsOf('tv.text'), isEmpty);
+      expect(argsOf(engine, 'remote.text').single, {
         'id': tvId,
         'text': 'stranger things',
       });

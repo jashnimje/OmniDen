@@ -159,7 +159,7 @@ class WeatherPage extends ConsumerWidget {
             if (w.updated case final at?)
               Text(
                 'Updated ${TimeOfDay.fromDateTime(at.toLocal()).format(context)}. '
-                'From Open-Meteo, read every hour near your home.',
+                'From the weather service, read every hour near your home.',
                 style: OmniText.captionOf(context),
               ),
           ],

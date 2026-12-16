@@ -414,8 +414,8 @@ void main() {
       final engine = FakeEngine()
         ..devices = [
           {
-            'id': 'pixel',
-            'name': 'Pixel',
+            'id': 'den_phone',
+            'name': 'Den Phone',
             'driver': 'phone',
             'online': true,
             'state': {'screen_on': true, 'battery': 80, 'charging': true},
@@ -442,10 +442,13 @@ void main() {
             ],
           },
         ];
-      await pumpScreen(tester, engine, const DevicePage(id: 'pixel'));
+      await pumpScreen(tester, engine, const DevicePage(id: 'den_phone'));
       expect(find.text('Screen on'), findsWidgets);
       expect(find.text('Battery 80%, charging'), findsOneWidget);
-      expect(find.byKey(const ValueKey('device-power-pixel')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('device-power-den_phone')),
+        findsNothing,
+      );
       expect(find.text('Readings'), findsOneWidget);
       expect(find.text('Torch'), findsOneWidget);
       // Its switches come before its events.

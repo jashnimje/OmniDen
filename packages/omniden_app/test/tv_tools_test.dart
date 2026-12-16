@@ -69,7 +69,7 @@ void main() {
           'ok': true,
           'apps': [
             {
-              'package': 'com.netflix.ninja',
+              'package': 'com.streambox.tv',
               'pid': 4321,
               'memoryKb': 300000,
               'foreground': true,
@@ -87,7 +87,7 @@ void main() {
           find.text('52 °C').evaluate().length,
       1,
     );
-    await tapKey(tester, 'tv-process-stop-com.netflix.ninja');
+    await tapKey(tester, 'tv-process-stop-com.streambox.tv');
     await tapKey(tester, 'confirm');
     expect(argsOf(engine, 'tv.app').last, containsPair('action', 'stop'));
     await tester.ensureVisible(find.byKey(const ValueKey('tv-reboot')));

@@ -68,9 +68,9 @@ void main() {
           'ask': {
             'title': 'Which app?',
             'body': 'For the TV',
-            'choices': ['Netflix', 'YouTube'],
+            'choices': ['Streambox', 'Vidly'],
             'input': false,
-            'default': 'Netflix',
+            'default': 'Streambox',
             'timeoutMs': 120000,
             'as': '%app',
             'newer': 1,
@@ -102,7 +102,7 @@ void main() {
         },
         {
           'do': 'tv.launch_app',
-          'params': {'package': 'com.netflix.ninja'},
+          'params': {'package': 'com.streambox.tv'},
           'as': '%state',
         },
       ];
@@ -154,8 +154,8 @@ void main() {
     test('new steps read as sentences with tokens in words', () {
       words.tokenLabels['%reply.body'] = 'Web reply · body';
       expect(
-        words.step(AskStep('Which app?', choices: ['Netflix', 'YouTube'])),
-        'Ask: Which app?, with Netflix or YouTube',
+        words.step(AskStep('Which app?', choices: ['Streambox', 'Vidly'])),
+        'Ask: Which app?, with Streambox or Vidly',
       );
       expect(
         words.step(AskStep('Your name?', input: true)),
@@ -196,10 +196,8 @@ void main() {
             hasTo: to != null,
           );
       expect(
-        words.trigger(
-          on('app_opened', match: {'package': 'com.netflix.ninja'}),
-        ),
-        'Netflix opens',
+        words.trigger(on('app_opened', match: {'package': 'com.streambox.tv'})),
+        'Streambox opens',
       );
       expect(words.trigger(on('notification')), 'A notification arrives');
       expect(
@@ -234,8 +232,8 @@ void main() {
         'ok': true,
         'apps': [
           {
-            'package': 'com.netflix.ninja',
-            'label': 'Netflix',
+            'package': 'com.streambox.tv',
+            'label': 'Streambox',
             'launchable': true,
           },
         ],
@@ -360,15 +358,15 @@ void main() {
 
       await tester.enterText(
         find.byKey(const ValueKey('picker-search')),
-        'netflix',
+        'streambox',
       );
       await tester.pumpAndSettle();
-      expect(find.text('Open Netflix on TV'), findsOneWidget);
-      await tapText(tester, 'Open Netflix on TV');
+      expect(find.text('Open Streambox on TV'), findsOneWidget);
+      await tapText(tester, 'Open Streambox on TV');
       await tapKey(tester, 'rule-save');
       expect((savedSpec(engine)['then'] as List).last, {
         'do': 'tv.launch_app',
-        'params': {'package': 'com.netflix.ninja'},
+        'params': {'package': 'com.streambox.tv'},
       });
     });
 
@@ -384,25 +382,25 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const ValueKey('ask-choice-0')),
-        'Netflix',
+        'Streambox',
       );
       await tester.enterText(
         find.byKey(const ValueKey('ask-choice-1')),
-        'YouTube',
+        'Vidly',
       );
       await tester.pump();
       await tapKey(tester, 'ask-add-choice');
       await tester.enterText(
         find.byKey(const ValueKey('ask-choice-2')),
-        'Prime',
+        'Cinemo',
       );
       await tester.pump();
-      await tapKey(tester, 'ask-default-YouTube');
+      await tapKey(tester, 'ask-default-Vidly');
       await tester.enterText(find.byKey(const ValueKey('ask-timeout')), '2');
       await tester.pump();
       await tapKey(tester, 'form-done');
       expect(
-        find.text('Ask: Which app?, with Netflix, YouTube or Prime'),
+        find.text('Ask: Which app?, with Streambox, Vidly or Cinemo'),
         findsOneWidget,
       );
       await tapKey(tester, 'rule-save');
@@ -410,8 +408,8 @@ void main() {
         {
           'ask': {
             'title': 'Which app?',
-            'choices': ['Netflix', 'YouTube', 'Prime'],
-            'default': 'YouTube',
+            'choices': ['Streambox', 'Vidly', 'Cinemo'],
+            'default': 'Vidly',
             'timeoutMs': 120000,
           },
         },
@@ -562,7 +560,7 @@ void main() {
         engine,
         const RuleEditorPage(
           initial: {
-            'name': 'Netflix lights',
+            'name': 'Streambox lights',
             'when': [],
             'then': [
               {'wait': 1000},
@@ -586,11 +584,11 @@ void main() {
       await tapKey(tester, 'pick-phone-app');
       await tester.enterText(
         find.byKey(const ValueKey('phone-app')),
-        'com.netflix.ninja',
+        'com.streambox.tv',
       );
       await tester.pump();
       await tapKey(tester, 'form-done');
-      expect(find.text('Netflix opens'), findsOneWidget);
+      expect(find.text('Streambox opens'), findsOneWidget);
 
       await tapAdd(tester, 'Add trigger');
       await tapKey(tester, 'pick-phone-charging');
@@ -602,7 +600,7 @@ void main() {
         {
           'on': 'phone.app_opened',
           'event': true,
-          'match': {'package': 'com.netflix.ninja'},
+          'match': {'package': 'com.streambox.tv'},
         },
         {
           'on': 'phone.charging',
@@ -628,7 +626,7 @@ void main() {
               {
                 'ask': {
                   'title': 'Which app?',
-                  'choices': ['Netflix', 'YouTube'],
+                  'choices': ['Streambox', 'Vidly'],
                 },
               },
               {

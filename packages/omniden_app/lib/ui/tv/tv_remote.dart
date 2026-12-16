@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 
 import '../../api/tv_calls.dart';
+import '../../state/providers.dart' show showMessage;
 import '../design/design.dart';
 import 'tv_controller.dart';
 import 'tv_mouse.dart';
@@ -242,26 +243,64 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
 
   TvController get tv => widget.tv;
 
+  /// Whether a text is on its way, so a second Send does not type it twice.
+  var _sending = false;
+
+  /// What the app row was last read for: the route and the app in front.
+  /// A TV that was asleep, a route that changed or an app not in the row
+  /// reads the row again (`remote.apps` lists the apps the TV opened).
+  (bool, String?)? _appsFor;
+  var _loadingApps = false;
+
   @override
   void initState() {
     super.initState();
+    tv.addListener(_maybeReloadApps);
     unawaited(_loadApps());
   }
 
   @override
   void didUpdateWidget(TvRemoteTab old) {
     super.didUpdateWidget(old);
+    if (!identical(old.tv, tv)) {
+      old.tv.removeListener(_maybeReloadApps);
+      tv.addListener(_maybeReloadApps);
+    }
     if (!_mode.takes(tv)) _mode = _RemoteMode.remote;
   }
 
   @override
   void dispose() {
+    tv.removeListener(_maybeReloadApps);
     _text.dispose();
     super.dispose();
   }
 
+  void _maybeReloadApps() {
+    if (_loadingApps || tv.offline != null) return;
+    final now = (tv.viaRemote, tv.state.app);
+    // Asked once for what is in front now: an app the row does not list
+    // (the TV's own home screen) or a TV that did not say is not asked
+    // again on every state read, only once something changed.
+    if (now == _appsFor) return;
+    final apps = _apps;
+    final stale =
+        apps == null ||
+        now.$1 != _appsFor?.$1 ||
+        (now.$2 != null && apps.every((a) => a.package != now.$2));
+    if (stale) unawaited(_loadApps());
+  }
+
   Future<void> _loadApps() async {
-    final apps = await tv.launchable();
+    _loadingApps = true;
+    final asked = (tv.viaRemote, tv.state.app);
+    final List<LaunchableApp>? apps;
+    try {
+      apps = await tv.launchable();
+    } finally {
+      _loadingApps = false;
+    }
+    _appsFor = asked;
     if (!mounted || apps == null) return;
     for (final a in apps) {
       if (a.label != null) tv.appLabels[a.package] = a.label!;
@@ -274,7 +313,7 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
     unawaited(
       long ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick(),
     );
-    tv.key(k.keycode, longPress: long);
+    unawaited(tv.key(k.keycode, longPress: long));
   }
 
   /// [k] as an [OmniRemoteKey]: its icon, its word, or both. [iconOnly]
@@ -321,9 +360,29 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
 
   Future<void> _sendText() async {
     final text = _text.text;
-    if (text.isEmpty) return;
+    if (text.isEmpty || _sending) return;
+    _sending = true;
     unawaited(HapticFeedback.selectionClick());
-    if (await tv.typeText(text) && mounted) _text.clear();
+    try {
+      final sent = await tv.typeText(
+        text,
+        // Letters plain typing cannot send need the helper's keyboard on
+        // the TV: say so in plain words, with the button that installs it.
+        needsHelper: () => showMessage(
+          'The TV needs Omni Den\'s helper to type that.',
+          action: 'Install it',
+          onAction: () {
+            if (mounted) unawaited(installTvHelper(context, tv));
+          },
+        ),
+      );
+      if (!sent || !mounted) return;
+      // Keep anything typed while it was on its way.
+      final now = _text.text;
+      _text.text = now.startsWith(text) ? now.substring(text.length) : now;
+    } finally {
+      _sending = false;
+    }
   }
 
   /// The box that types on the TV, into whatever field has focus there.
@@ -408,7 +467,7 @@ class _TvRemoteTabState extends State<TvRemoteTab> {
 
   void _launch(String package) {
     unawaited(HapticFeedback.selectionClick());
-    tv.launch(package);
+    unawaited(tv.launch(package));
   }
 
   /// The full remote, one tap down on the same page.

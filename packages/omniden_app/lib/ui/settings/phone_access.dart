@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../nfc/nfc.dart';
 import '../../service/permissions.dart';
@@ -204,8 +207,16 @@ class AndroidPhoneAccess implements PhoneAccess {
         false;
   }
 
+  /// Android opens Omni Den's page in its settings. iOS has no channel for
+  /// it: its Settings app opens on Omni Den's page, where Local Network is.
   @override
-  Future<void> openAppSettings() => permissions.openAppSettings();
+  Future<void> openAppSettings() async {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await _try(() => launchUrl(Uri.parse('app-settings:')));
+      return;
+    }
+    await permissions.openAppSettings();
+  }
 }
 
 final phoneAccessProvider = Provider<PhoneAccess>(

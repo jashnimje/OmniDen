@@ -82,8 +82,8 @@ abstract final class AutomationLook {
   };
 }
 
-/// The rounded square badge of an automation, scene or template: [icon]
-/// on its [color] (`#RRGGBB`), or on plain grey without one.
+/// The round badge of an automation, scene or template: [icon] on its
+/// [color] (`#RRGGBB`), or on plain grey without one.
 class AutomationBadge extends StatelessWidget {
   const AutomationBadge({
     super.key,
@@ -104,9 +104,10 @@ class AutomationBadge extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
+        // A circle: a row's icon that carries its own colour.
         decoration: BoxDecoration(
           color: AutomationLook.badgeOf(color, p),
-          borderRadius: BorderRadius.circular(OmniRadii.iconBox),
+          shape: BoxShape.circle,
         ),
         child: Icon(
           icon,

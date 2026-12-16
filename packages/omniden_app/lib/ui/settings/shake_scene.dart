@@ -116,3 +116,17 @@ class ShakeSceneRow extends ConsumerWidget {
     ref.invalidate(shakeSceneProvider);
   }
 }
+
+/// Shake to run a scene on its own page, for search to open: the same row
+/// the Settings tab shows under This phone.
+class ShakeScenePage extends StatelessWidget {
+  const ShakeScenePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListPage(
+    title: 'Shake to run a scene',
+    children: (_) => [
+      const OmniListGroup(children: [ShakeSceneRow(divider: false)]),
+    ],
+  );
+}

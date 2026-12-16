@@ -60,9 +60,11 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
   @override
   void initState() {
     super.initState();
-    newestBackup(ref.read(phoneFilesProvider)).then((found) {
-      if (mounted && found != null) setState(() => _found = found);
-    }, onError: (Object _) {});
+    unawaited(
+      newestBackup(ref.read(phoneFilesProvider)).then((found) {
+        if (mounted && found != null) setState(() => _found = found);
+      }, onError: (Object _) {}),
+    );
   }
 
   Future<void> _restoreFrom(Json? backup) async {
