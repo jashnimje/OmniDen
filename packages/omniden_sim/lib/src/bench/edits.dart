@@ -52,7 +52,20 @@ class BenchChange {
   void applyTo(BenchDoc doc) {
     switch (what) {
       case 'doc':
-        doc.setMeta(after!);
+        // Only the fields this edit changed, so a field changed outside the
+        // history since (the title a rename gives) stays as it is.
+        final now = doc.metaState();
+        final was = before ?? const {};
+        final next = after!;
+        for (final k in {...was.keys, ...next.keys}) {
+          if ('${was[k]}' == '${next[k]}') continue;
+          if (next[k] == null) {
+            now.remove(k);
+          } else {
+            now[k] = next[k];
+          }
+        }
+        doc.setMeta(now);
       case 'part':
         _apply(
           doc.parts,
@@ -281,6 +294,7 @@ abstract final class BenchCommands {
       if (doc.part(newId) != null) {
         throw BenchError('There is already a part called "$newId".');
       }
+      if (rot % 90 != 0) throw BenchError('rot is 0, 90, 180 or 270.');
       _checkProps(k.id, props);
       var part = BenchPart(
         id: newId,
@@ -288,7 +302,7 @@ abstract final class BenchCommands {
         props: {...newPartProps[kind] ?? const {}, ...props},
         label: label,
         at: at ?? GridPoint.zero,
-        rot: rot,
+        rot: rot % 360,
         flip: flip,
         span: span == null || span == defaultSpan(kind) ? null : span,
       );
@@ -430,7 +444,7 @@ abstract final class BenchCommands {
       if (parts.isEmpty && wires.isEmpty) {
         throw BenchError('Name a part or a wire to delete.');
       }
-      for (final id in parts) {
+      for (final id in parts.toSet()) {
         if (id == 'board') throw BenchError('The board stays on the bench.');
         doc.partOrThrow(id);
       }
@@ -446,7 +460,7 @@ abstract final class BenchCommands {
       for (final w in [...doc.wires]) {
         if (wiresGone.contains(w.id)) r.removeWire(w.id);
       }
-      for (final id in parts) {
+      for (final id in parts.toSet()) {
         r.removePart(id);
       }
     },
@@ -576,6 +590,20 @@ abstract final class BenchCommands {
           if (!breadboardColumns.containsKey(value)) {
             throw BenchError('breadboard is none, mini, half or full.');
           }
+          // A wire end in a hole the new size lacks would save a file
+          // that does not load.
+          final to = Breadboard('$value', rails: doc.rails);
+          final off = {
+            for (final w in doc.wires)
+              for (final e in w.ends)
+                if (e is HoleEnd && !to.has(e.hole)) e.hole,
+          };
+          if (off.isNotEmpty) {
+            throw BenchError(
+              'Move the wires in ${off.join(', ')} first: a $value '
+              'breadboard has no such holes.',
+            );
+          }
           r.setMeta((m) => m.breadboard = '$value');
           return;
         }
@@ -591,8 +619,19 @@ abstract final class BenchCommands {
           if (to == null) {
             throw BenchError('There is no board "$value".');
           }
-          // Wires stay on the pins of the same name; a pin the new board
-          // lacks shows as open.
+          // Wires stay on the pins of the same name, so every wired pin
+          // must exist on the new board too.
+          final missing = {
+            for (final w in doc.wires)
+              for (final e in w.ends)
+                if (e is BoardEnd && to.resolve(e.pin) == null) e.pin,
+          };
+          if (missing.isNotEmpty) {
+            throw BenchError(
+              'Move the wires on ${missing.join(', ')} first: '
+              '${to.name} has no such pin.',
+            );
+          }
           r.setMeta((m) => m.board = to.id);
           return;
         }

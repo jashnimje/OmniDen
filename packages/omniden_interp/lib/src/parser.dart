@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'ast.dart';
 import 'errors.dart';
 import 'lexer.dart';
@@ -1255,6 +1257,8 @@ class Parser {
     final t = _t;
     final loc = t.loc;
     switch (t.kind) {
+      case TokKind.bad:
+        throw t.problem!;
       case TokKind.intLit:
         _i++;
         return IntLit(
@@ -1449,6 +1453,18 @@ class Parser {
       case SizeofExpr(:final operand):
         final t = _staticType(operand);
         return t == null ? null : _sizeOf(t, e.loc);
+      // std::min, std::max and std::abs, which the cores other than the
+      // AVR one use, are constexpr.
+      case Call(callee: Ident(:final name), :final args)
+          when name.startsWith('__omni_'):
+        final v = [for (final a in args) constInt(a)];
+        if (v.contains(null)) return null;
+        return switch ((name, v.length)) {
+          ('__omni_min', 2) => math.min(v[0]!, v[1]!),
+          ('__omni_max', 2) => math.max(v[0]!, v[1]!),
+          ('__omni_abs', 1) => v[0]!.abs(),
+          _ => null,
+        };
       default:
         return null;
     }

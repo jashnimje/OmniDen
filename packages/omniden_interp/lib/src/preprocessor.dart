@@ -489,16 +489,19 @@ class _CondEval {
     if (toks.isEmpty) _bad();
     final v = _ternary();
     if (_i != toks.length) _bad();
-    return v;
+    return v.$1;
   }
 
-  int _ternary() {
+  // Each value is (bits, unsigned). C evaluates #if in intmax_t, or in
+  // uintmax_t once an operand is unsigned: -1 > 0u is true.
+  (int, bool) _ternary() {
     final c = _binary(0);
     if (_eat('?')) {
       final a = _ternary();
       if (!_eat(':')) _bad();
       final b = _ternary();
-      return c != 0 ? a : b;
+      final u = a.$2 || b.$2;
+      return c.$1 != 0 ? (a.$1, u) : (b.$1, u);
     }
     return c;
   }
@@ -516,7 +519,24 @@ class _CondEval {
     ['*', '/', '%'],
   ];
 
-  int _binary(int level) {
+  static BigInt _big(int v) => BigInt.from(v).toUnsigned(64);
+
+  static final _maxSigned = (BigInt.one << 63) - BigInt.one;
+
+  /// Whether the integer literal [text] is more than intmax_t holds.
+  static bool _pastSigned(String text) {
+    final t = text.toLowerCase().replaceAll(RegExp(r'[ul]+$'), '');
+    final v = t.startsWith('0x')
+        ? BigInt.tryParse(t.substring(2), radix: 16)
+        : t.startsWith('0b')
+        ? BigInt.tryParse(t.substring(2), radix: 2)
+        : t.length > 1 && t.startsWith('0')
+        ? BigInt.tryParse(t.substring(1), radix: 8)
+        : BigInt.tryParse(t);
+    return v != null && v > _maxSigned;
+  }
+
+  (int, bool) _binary(int level) {
     if (level >= _levels.length) return _unary();
     var v = _binary(level + 1);
     while (true) {
@@ -528,50 +548,67 @@ class _CondEval {
       }
       _i++;
       final r = _binary(level + 1);
-      v = switch (t.text) {
-        '||' => (v != 0 || r != 0) ? 1 : 0,
-        '&&' => (v != 0 && r != 0) ? 1 : 0,
-        '|' => v | r,
-        '^' => v ^ r,
-        '&' => v & r,
-        '==' => v == r ? 1 : 0,
-        '!=' => v != r ? 1 : 0,
-        '<' => v < r ? 1 : 0,
-        '>' => v > r ? 1 : 0,
-        '<=' => v <= r ? 1 : 0,
-        '>=' => v >= r ? 1 : 0,
-        '<<' => v << r,
-        '>>' => v >> r,
-        '+' => v + r,
-        '-' => v - r,
-        '*' => v * r,
+      final (x, xu) = v;
+      final (y, yu) = r;
+      // Shifts keep the left operand's type; the rest use both.
+      final u = t.text == '<<' || t.text == '>>' ? xu : xu || yu;
+      int cmp() => u ? _big(x).compareTo(_big(y)) : x.compareTo(y);
+      Never div0() => throw SketchError(
+        SketchErrorKind.preprocessor,
+        'Division by zero in #if.',
+        t.loc,
+      );
+      final out = switch (t.text) {
+        '||' => (x != 0 || y != 0) ? 1 : 0,
+        '&&' => (x != 0 && y != 0) ? 1 : 0,
+        '|' => x | y,
+        '^' => x ^ y,
+        '&' => x & y,
+        '==' => x == y ? 1 : 0,
+        '!=' => x != y ? 1 : 0,
+        '<' => cmp() < 0 ? 1 : 0,
+        '>' => cmp() > 0 ? 1 : 0,
+        '<=' => cmp() <= 0 ? 1 : 0,
+        '>=' => cmp() >= 0 ? 1 : 0,
+        '<<' => x << y,
+        '>>' => u ? x >>> y : x >> y,
+        '+' => x + y,
+        '-' => x - y,
+        '*' => x * y,
         '/' =>
-          r == 0
-              ? throw SketchError(
-                  SketchErrorKind.preprocessor,
-                  'Division by zero in #if.',
-                  t.loc,
-                )
-              : v ~/ r,
+          y == 0
+              ? div0()
+              : u
+              ? (_big(x) ~/ _big(y)).toSigned(64).toInt()
+              : x ~/ y,
         _ =>
-          r == 0
-              ? throw SketchError(
-                  SketchErrorKind.preprocessor,
-                  'Division by zero in #if.',
-                  t.loc,
-                )
-              : v.remainder(r),
+          y == 0
+              ? div0()
+              : u
+              ? _big(x).remainder(_big(y)).toSigned(64).toInt()
+              : x.remainder(y),
       };
+      // A comparison or logical result is a plain int.
+      final logical = const {
+        '||', '&&', '==', '!=', '<', '>', '<=', '>=', //
+      }.contains(t.text);
+      v = (out, logical ? false : u);
     }
   }
 
-  int _unary() {
+  (int, bool) _unary() {
     final t = _peek;
     if (t == null) _bad();
-    if (_eat('!')) return _unary() == 0 ? 1 : 0;
-    if (_eat('-')) return -_unary();
+    if (_eat('!')) return (_unary().$1 == 0 ? 1 : 0, false);
+    if (_eat('-')) {
+      final (x, u) = _unary();
+      return (-x, u);
+    }
     if (_eat('+')) return _unary();
-    if (_eat('~')) return ~_unary();
+    if (_eat('~')) {
+      final (x, u) = _unary();
+      return (~x, u);
+    }
     if (_eat('(')) {
       final v = _ternary();
       if (!_eat(')')) _bad();
@@ -579,10 +616,13 @@ class _CondEval {
     }
     _i++;
     switch (t.kind) {
-      case TokKind.intLit || TokKind.charLit:
-        return t.intValue;
+      case TokKind.intLit:
+        // A literal too big for intmax_t is a uintmax_t, as in GCC.
+        return (t.intValue, t.unsignedSuffix || _pastSigned(t.text));
+      case TokKind.charLit:
+        return (t.intValue, t.unsignedSuffix);
       case TokKind.ident:
-        return t.text == 'true' ? 1 : 0;
+        return (t.text == 'true' ? 1 : 0, false);
       default:
         _bad();
     }

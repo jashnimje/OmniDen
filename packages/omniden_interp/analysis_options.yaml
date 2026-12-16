@@ -3,3 +3,7 @@ include: package:lints/recommended.yaml
 analyzer:
   exclude:
     - tool/host/**
+
+linter:
+  rules:
+    discarded_futures: true

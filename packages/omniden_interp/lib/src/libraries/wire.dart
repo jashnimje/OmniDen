@@ -48,6 +48,9 @@ final wireClass = NativeClass(
     'write': NativeFn((c) {
       c.need(1, 2);
       final self = c.selfEv;
+      // The AVR core's TwoWire::write of many bytes returns the count it
+      // was given, stored or not; the others return the count stored.
+      final givenCount = c.board.isAvr;
       if (c.n == 2) {
         final p = c.raw(0);
         final n = c.ulong(1);
@@ -59,7 +62,7 @@ final wireClass = NativeClass(
           for (var k = 0; k < count && w.tx.length < w.limit; k++, put++) {
             w.tx.add((ptr.base[ptr.index + k] as int) & 0xFF);
           }
-          return put;
+          return givenCount ? count : put;
         });
       }
       if (c.isText(0)) {
@@ -73,7 +76,7 @@ final wireClass = NativeClass(
             w.tx.add(b & 0xFF);
             put++;
           }
-          return put;
+          return givenCount ? str.length : put;
         });
       }
       final v = c.u8(0);

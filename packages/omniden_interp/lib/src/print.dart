@@ -28,6 +28,8 @@ String printInt(int v, IntType ty, int base) {
 /// `Print::printFloat`, done in the board's `double`, which is a 32-bit
 /// float on AVR boards.
 String printFloat(double number, int digits, Board board) {
+  // The ESP8266 core prints through dtostrf, which never says "ovf".
+  if (board.id == 'esp8266') return _espDtostrf(number, 0, digits);
   final f32 = board.doubleBits == 32;
   double r(double x) => f32 ? toF32(x) : x;
   number = r(number);
@@ -138,7 +140,9 @@ String integerToText(int v, IntType ty, int base, Board board) {
     }
     return v.toRadixString(base);
   }
-  if (board.isAvr || !ty.name.contains('long')) {
+  // The ESP8266's ltoa goes through itoa, so a negative long prints its
+  // unsigned bits there as on the AVR.
+  if (board.isAvr || board.id == 'esp8266' || !ty.name.contains('long')) {
     final bits = ty.bits < board.intBits ? board.intBits : ty.bits;
     return (v & ((1 << bits) - 1)).toRadixString(base);
   }

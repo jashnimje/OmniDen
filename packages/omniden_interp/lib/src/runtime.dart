@@ -448,6 +448,20 @@ class Machine {
         throw RuntimeFault(e.message, _faultLoc);
       }
       rethrow;
+    } on RangeError {
+      // A native that missed a bounds check must stop the sketch with a
+      // message, never crash the run.
+      _faultLoc = pc < f.fn.locs.length ? f.fn.locs[pc] : null;
+      throw RuntimeFault(
+        'This reads or writes outside an array or a text.',
+        _faultLoc,
+      );
+    } on TypeError {
+      _faultLoc = pc < f.fn.locs.length ? f.fn.locs[pc] : null;
+      throw RuntimeFault(
+        'A value of the wrong type reached this line.',
+        _faultLoc,
+      );
     }
   }
 

@@ -468,6 +468,7 @@ BenchDoc layoutFromNets(Circuit c) {
     board: c.board,
     title: c.title,
     breadboard: size,
+    rails: c.layout?.rails,
     boardSide: c.layout?.board ?? 'left',
   );
   final groupOfPin = <String, String>{};

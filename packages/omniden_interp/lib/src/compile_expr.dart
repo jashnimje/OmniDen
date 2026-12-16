@@ -119,20 +119,11 @@ extension _Exprs on Compiler {
     if (l.isRef) {
       return Val(
         l.type,
-        (s) {
-          final p = s[i] as Ptr;
-          return p.base[p.index];
-        },
+        (s) => (s[i] as Ptr).read(loc),
         loc,
         lv: LValue(
-          (s) {
-            final p = s[i] as Ptr;
-            return p.base[p.index];
-          },
-          (s, v) {
-            final p = s[i] as Ptr;
-            p.base[p.index] = v;
-          },
+          (s) => (s[i] as Ptr).read(loc),
+          (s, v) => (s[i] as Ptr).write(v, loc),
           (s) => s[i] as Ptr,
         ),
       );

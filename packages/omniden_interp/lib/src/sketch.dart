@@ -50,6 +50,9 @@ class Sketch {
     );
     pre.defineAll(libs.first.macros);
     final toks = pre.run(Lexer(source).lex());
+    for (final t in toks) {
+      if (t.kind == TokKind.bad) throw t.problem!;
+    }
     final nativeTypes = <String, CType>{
       for (final lib in libs)
         for (final c in lib.classes) c.name: c.type,

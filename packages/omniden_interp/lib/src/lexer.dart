@@ -1,8 +1,22 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'errors.dart';
 
-enum TokKind { ident, intLit, floatLit, charLit, stringLit, punct, eof }
+enum TokKind {
+  ident,
+  intLit,
+  floatLit,
+  charLit,
+  stringLit,
+  punct,
+  eof,
+
+  /// Text the lexer could not read, such as a stray quote. It is an error
+  /// only if it survives the preprocessor, as GCC only warns inside
+  /// `#if 0`.
+  bad,
+}
 
 /// One token of sketch source.
 class Token {
@@ -20,6 +34,7 @@ class Token {
     this.longCount = 0,
     this.floatSuffix = false,
     this.radix = 10,
+    this.problem,
   });
 
   final TokKind kind;
@@ -40,6 +55,9 @@ class Token {
   final int longCount;
   final bool floatSuffix;
   final int radix;
+
+  /// Why a [TokKind.bad] token could not be read.
+  final SketchError? problem;
 
   /// Macros already expanded into this token, so they never expand again.
   Set<String> hidden = const {};
@@ -62,6 +80,7 @@ class Token {
       longCount: longCount,
       floatSuffix: floatSuffix,
       radix: radix,
+      problem: problem,
     );
     t.hidden = hidden;
     return t;
@@ -99,7 +118,27 @@ class Lexer {
         out.add(Token(TokKind.eof, '', SourceLoc(_line, _i - _lineStart + 1)));
         return out;
       }
-      out.add(_next());
+      final start = _i;
+      try {
+        out.add(_next());
+      } on SketchError catch (e) {
+        // Keep the problem as a token and go on from the next line.
+        out.add(
+          Token(
+            TokKind.bad,
+            src.substring(start, start + 1),
+            e.loc,
+            logicalLine: _logical,
+            startOfLine: _bol,
+            spaceBefore: _space,
+            problem: e,
+          ),
+        );
+        if (_i <= start) _i = start + 1;
+        while (_i < src.length && src.codeUnitAt(_i) != 0x0A) {
+          _i++;
+        }
+      }
       _bol = false;
       _space = false;
     }
@@ -282,7 +321,7 @@ class Lexer {
       } else if (body.endsWith('l')) {
         body = body.substring(0, body.length - 1);
       }
-      final v = double.tryParse(body);
+      final v = isHex ? _hexFloat(body) : double.tryParse(body);
       if (v == null) {
         throw SketchError(
           SketchErrorKind.syntax,
@@ -354,6 +393,19 @@ class Lexer {
       longCount: longs,
       radix: radix,
     );
+  }
+
+  /// A hex float such as `0x1.8p3`: hex digits, a point, and a power of
+  /// two. Null when it is not one.
+  static double? _hexFloat(String body) {
+    final m = RegExp(r'^0x([0-9a-f]*)(?:\.([0-9a-f]*))?p([+-]?\d+)$')
+        .firstMatch(body);
+    if (m == null) return null;
+    final whole = m[1]!, frac = m[2] ?? '';
+    if (whole.isEmpty && frac.isEmpty) return null;
+    final mant = BigInt.parse('0$whole$frac', radix: 16);
+    final exp = int.parse(m[3]!) - 4 * frac.length;
+    return mant.toDouble() * math.pow(2, exp);
   }
 
   int _escape(SourceLoc loc) {

@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'board.dart';
 import 'compiler.dart';
 import 'errors.dart';
@@ -214,12 +217,21 @@ Bound _indexOf(CallCtx c, {required bool last}) {
   final g = _selfText(c);
   final p = c.text(0);
   final from = c.n > 1 ? c.uint(1) : null;
+  final isChar = c.type(0) is IntType;
   return Bound(c.t.int_, (s) {
     final str = g(s) as String;
     final needle = p(s) as String;
     if (last) {
-      final f = from == null ? str.length : (from(s) as int);
-      if (f >= str.length + 1) return str.lastIndexOf(needle);
+      // The core's String::lastIndexOf: -1 for empty text or needle, and
+      // for a char looked for from past the end.
+      if (str.isEmpty || needle.isEmpty || needle.length > str.length) {
+        return -1;
+      }
+      var f = from == null ? str.length - 1 : (from(s) as int);
+      if (f >= str.length) {
+        if (isChar && from != null) return -1;
+        f = str.length - 1;
+      }
       return str.lastIndexOf(needle, f);
     }
     final f = from == null ? 0 : from(s) as int;
@@ -572,24 +584,37 @@ Bound _strchr(CallCtx c, {required bool last}) {
 Bound _strtol(CallCtx c, IntType ty) {
   c.need(3);
   final t = c.text(0);
+  final raw = c.raw(0);
+  final end = c.raw(1);
   final base = c.int_(2);
+  final loc = c.loc;
   return Bound(ty, (s) {
-    final str = (t(s) as String).trimLeft();
+    final whole = t(s) as String;
+    final str = whole.trimLeft();
+    var used = whole.length - str.length;
     var b = base(s) as int;
     var body = str;
     var neg = false;
     if (body.startsWith('-') || body.startsWith('+')) {
       neg = body.startsWith('-');
       body = body.substring(1);
+      used++;
     }
     if ((b == 0 || b == 16) &&
         (body.startsWith('0x') || body.startsWith('0X'))) {
       b = 16;
       body = body.substring(2);
+      used += 2;
     } else if (b == 0) {
       b = body.startsWith('0') ? 8 : 10;
     }
+    // The limit the value saturates at, as C's strtol and strtoul do.
+    final max = ty.signed
+        ? (neg ? 1 << (ty.bits - 1) : (1 << (ty.bits - 1)) - 1)
+        : (1 << ty.bits) - 1;
     var v = 0;
+    var digits = 0;
+    var over = false;
     for (final cu in body.codeUnits) {
       final d = cu >= 0x30 && cu <= 0x39
           ? cu - 0x30
@@ -597,8 +622,20 @@ Bound _strtol(CallCtx c, IntType ty) {
           ? (cu | 0x20) - 0x61 + 10
           : 99;
       if (d >= b) break;
-      v = v * b + d;
+      digits++;
+      if (!over) {
+        v = v * b + d;
+        if (v > max) over = true;
+      }
     }
+    // The end pointer is the first character not read, or the start when
+    // there were no digits.
+    final e = end(s);
+    final from = raw(s);
+    if (e is Ptr && from is Ptr) {
+      e.write(digits == 0 ? from : from.plus(used + digits), loc);
+    }
+    if (over) return ty.signed ? (neg ? -max : max) : max;
     return ty.wrap(neg ? -v : v);
   });
 }
@@ -804,10 +841,10 @@ String formatC(
       case 's':
         final ty = nextType();
         final v = next();
-        body = v is String ? v : readCString(v, loc);
-        if (ty is IntType) {
+        if (ty is IntType || (v is! String && v is! Ptr && v != null)) {
           throw RuntimeFault('%s was given a number, not text.', loc);
         }
+        body = v is String ? v : readCString(v, loc);
         if (prec != null && body.length > prec) body = body.substring(0, prec);
       case 'f' || 'F' || 'e' || 'E' || 'g' || 'G':
         final v = next();
@@ -840,7 +877,7 @@ String formatC(
       out.write(' ' * (width - total));
     } else if (zero &&
         numeric &&
-        (prec == null || conv == 'f' || conv == 'e' || conv == 'g')) {
+        (prec == null || 'feg'.contains(conv.toLowerCase()))) {
       out.write(sign);
       out.write('0' * (width - total));
       out.write(body);
@@ -867,18 +904,16 @@ String _formatFloat(double d, String conv, int prec, bool alt) {
   if (d.isInfinite) return conv == conv.toUpperCase() ? 'INF' : 'inf';
   switch (conv) {
     case 'f' || 'F':
-      return d.toStringAsFixed(prec);
+      return _fixed(d, prec);
     case 'e' || 'E':
       final s = _exp(d, prec);
       return conv == 'E' ? s.toUpperCase() : s;
     default:
       final p = prec == 0 ? 1 : prec;
-      final x = d == 0
-          ? 0
-          : int.parse(d.toStringAsExponential(p - 1).split('e')[1]);
+      final x = d == 0 ? 0 : int.parse(_exp(d, p - 1).split('e')[1]);
       String s;
       if (p > x && x >= -4) {
-        s = d.toStringAsFixed(p - 1 - x);
+        s = _fixed(d, p - 1 - x);
       } else {
         s = _exp(d, p - 1);
       }
@@ -896,7 +931,63 @@ String _formatFloat(double d, String conv, int prec, bool alt) {
   }
 }
 
+/// [d] with [prec] digits after the point, from its exact value, as the
+/// boards' C library prints it: every digit kept past Dart's own 20 and
+/// 1e21, and an exact tie rounded to even (2.5 is 2, 0.125 is 0.12).
+String _fixed(double d, int prec) {
+  final (n, den) = _exact(d.abs());
+  final scaled = _roundDiv(n * BigInt.from(10).pow(prec), den);
+  var digits = scaled.toString().padLeft(prec + 1, '0');
+  if (prec > 0) {
+    digits =
+        '${digits.substring(0, digits.length - prec)}.'
+        '${digits.substring(digits.length - prec)}';
+  }
+  return d.isNegative ? '-$digits' : digits;
+}
+
+/// The exact value of a finite [d] >= 0 as a fraction.
+(BigInt, BigInt) _exact(double d) {
+  final bits = (ByteData(8)..setFloat64(0, d)).getUint64(0);
+  final exp = (bits >> 52) & 0x7FF;
+  var mant = BigInt.from(bits & 0xFFFFFFFFFFFFF);
+  var e = exp - 1075;
+  if (exp == 0) {
+    e = -1074;
+  } else {
+    mant += BigInt.one << 52;
+  }
+  return e >= 0 ? (mant << e, BigInt.one) : (mant, BigInt.one << -e);
+}
+
+/// [n] / [d] rounded to the nearest whole number, ties to even.
+BigInt _roundDiv(BigInt n, BigInt d) {
+  final q = n ~/ d;
+  final r2 = (n - q * d) * BigInt.two;
+  if (r2 > d || (r2 == d && q.isOdd)) return q + BigInt.one;
+  return q;
+}
+
 String _exp(double d, int prec) {
+  if (d != 0) {
+    final (n, den) = _exact(d.abs());
+    var x = (math.log(d.abs()) / math.ln10).floor();
+    BigInt digitsAt(int x) {
+      final shift = prec - x;
+      return shift >= 0
+          ? _roundDiv(n * BigInt.from(10).pow(shift), den)
+          : _roundDiv(n, den * BigInt.from(10).pow(-shift));
+    }
+
+    var m = digitsAt(x);
+    final top = BigInt.from(10).pow(prec + 1);
+    if (m >= top) m = digitsAt(++x);
+    if (m < top ~/ BigInt.from(10)) m = digitsAt(--x);
+    final t = m.toString();
+    final es = x.abs().toString().padLeft(2, '0');
+    return '${d.isNegative ? '-' : ''}${t[0]}.${t.substring(1)}'
+        'e${x < 0 ? '-' : '+'}$es';
+  }
   final s = d.toStringAsExponential(prec);
   final parts = s.split('e');
   final e = int.parse(parts[1]);

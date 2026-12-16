@@ -81,6 +81,7 @@ class PropDef {
         if (value is! num || (type == PropType.integer && value is! int)) {
           return 'is ${type == PropType.integer ? 'a whole number' : 'a number'}';
         }
+        if (!value.isFinite) return 'is a number';
         if (min != null && value < min!) return 'is at least $min';
         if (max != null && value > max!) return 'is at most $max';
       case PropType.text:

@@ -482,7 +482,7 @@ class Network {
     }
     _built = true;
     for (final e in railElements) {
-      e.measure();
+      _measureRailElement(e);
     }
     batch(() {
       _queue.addAll(groups);
@@ -519,11 +519,18 @@ class Network {
     if (!_built) return;
     final inner = e.nets.where((n) => !n.isRail);
     if (inner.isEmpty) {
-      e.measure();
+      _measureRailElement(e);
       onRailElement?.call(e);
       return;
     }
     _queueGroup(inner.first.group!);
+  }
+
+  /// An element with both ends on rails is in no group, so nothing else
+  /// settles it: a diode across the supply would stay off and read 0 mA.
+  void _measureRailElement(Element e) {
+    for (var i = 0; i < 4 && e.settle(); i++) {}
+    e.measure();
   }
 
   void _queueGroup(Group g) {

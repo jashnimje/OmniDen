@@ -18,9 +18,14 @@ typedef NativeBind = Bound Function(CallCtx c);
 /// time, when the argument types are known, so each call site gets its
 /// own closure.
 class NativeFn {
-  const NativeFn(this.bind, {this.waits = false});
+  const NativeFn(this.bind, {this.waits = false, this.pure = false});
 
   final NativeBind bind;
+
+  /// True when the call reads only its arguments, such as `std::max`, so
+  /// with constant arguments it is a constant too: an array size or a case
+  /// value, as it is in C++.
+  final bool pure;
 
   /// True when the call may wait (such as `delay`) or run sketch code (such
   /// as an MQTT callback). Such calls get their own engine step.

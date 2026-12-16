@@ -40,9 +40,18 @@ Map<String, String> coreMacros(Board b) => {
   'PSTR(s)': '(s)',
   '__FlashStringHelper': 'char',
   'FPSTR(p)': '(p)',
-  'min(a,b)': '((a)<(b)?(a):(b))',
-  'max(a,b)': '((a)>(b)?(a):(b))',
-  'abs(x)': '((x)>0?(x):-(x))',
+  // The AVR core's min, max and abs are macros that read an argument
+  // twice. The other cores use std::min, std::max and std::abs, which read
+  // each once.
+  if (b.isAvr) ...{
+    'min(a,b)': '((a)<(b)?(a):(b))',
+    'max(a,b)': '((a)>(b)?(a):(b))',
+    'abs(x)': '((x)>0?(x):-(x))',
+  } else ...{
+    'min(a,b)': '__omni_min(a,b)',
+    'max(a,b)': '__omni_max(a,b)',
+    'abs(x)': '__omni_abs(x)',
+  },
   'constrain(amt,low,high)': '((amt)<(low)?(low):((amt)>(high)?(high):(amt)))',
   'radians(deg)': '((deg)*DEG_TO_RAD)',
   'degrees(rad)': '((rad)*RAD_TO_DEG)',
@@ -158,12 +167,14 @@ Map<String, NativeFn> printMethods(
     if (c.n == 2) {
       final p = c.raw(0);
       final len = c.ulong(1);
+      final loc = c.loc;
       return Bound(c.t.sizeT, (s) {
-        final ptr = p(s) as Ptr;
+        final ptr = _ptr(p(s), loc);
         final n = len(s) as int;
         final sb = StringBuffer();
         for (var k = 0; k < n; k++) {
-          sb.writeCharCode((ptr.base[ptr.index + k] as int) & 0xFF);
+          final b = ptr.plus(k).read(loc);
+          sb.writeCharCode((b is int ? b : 0) & 0xFF);
         }
         out(self(s)!, sb.toString());
         return n;
@@ -390,6 +401,17 @@ void _parseNumber(SerialPort p, bool isFloat) {
   _fixStep(m, 1000);
 }
 
+/// std::min or std::max, reading each argument once.
+NativeFn _minMax({required bool less}) => NativeFn(pure: true, (c) {
+  c.need(2);
+  final ty = c.t.common(c.type(0), c.type(1));
+  final a = c.arg(0, ty), b = c.arg(1, ty);
+  return Bound(ty, (s) {
+    final x = a(s) as num, y = b(s) as num;
+    return less ? (y < x ? y : x) : (x < y ? y : x);
+  });
+});
+
 NativeFn _fn(Bound Function(CallCtx c) bind, {bool waits = false}) =>
     NativeFn(bind, waits: waits);
 
@@ -446,10 +468,11 @@ bool _isPunctC(int ch) =>
 
 /// avr-libc's random(): the Park-Miller generator the Uno uses.
 int _nextRandom(_CoreState st) {
-  var x = st.randomState;
+  // avr-libc reads the seed as a signed long, and C's % keeps the sign.
+  var x = st.randomState.toSigned(32);
   if (x == 0) x = 123459876;
   final hi = x ~/ 127773;
-  final lo = x % 127773;
+  final lo = x.remainder(127773);
   x = 16807 * lo - 2836 * hi;
   if (x < 0) x += 0x7fffffff;
   st.randomState = x;
@@ -466,6 +489,22 @@ int _analogPin(Board b, int pin) =>
     b.isAvr && pin >= 0 && pin < 8 ? pin + 14 : pin;
 
 final Map<String, NativeFn> _coreFunctions = {
+  '__omni_min': _minMax(less: true),
+  '__omni_max': _minMax(less: false),
+  '__omni_abs': NativeFn(pure: true, (c) {
+    c.need(1);
+    final ty = c.type(0) is FloatType
+        ? c.type(0)
+        : c.t.promote(c.type(0) as IntType);
+    final v = c.arg(0, ty);
+    return Bound(ty, (s) {
+      final x = v(s) as num;
+      // std::abs(-0.0) is 0.0.
+      if (x is double) return x.abs();
+      if (x >= 0) return x;
+      return (ty as IntType).wrap(-(x as int));
+    });
+  }),
   'pinMode': _fn((c) {
     c.need(2);
     final pin = c.u8(0);
@@ -544,10 +583,13 @@ final Map<String, NativeFn> _coreFunctions = {
     return voidCall(c, (s) {
       m.sync();
       final range = _state(m).pwmRange;
-      var duty = v(s) as int;
-      if (duty < 0) duty = 0;
-      if (duty > range) duty = range;
-      m.hal.analogWrite(pin(s) as int, duty, range);
+      final p = pin(s) as int;
+      final value = v(s) as int;
+      if (m.board.isAvr) {
+        m.hal.analogWrite(p, _avrDuty(m, p, value), range);
+        return;
+      }
+      m.hal.analogWrite(p, value.clamp(0, range), range);
     });
   }),
   'millis': _fn((c) {
@@ -657,14 +699,17 @@ final Map<String, NativeFn> _coreFunctions = {
         o = c.long(3),
         p = c.long(4);
     final w = c.t.long;
+    // The ESP8266 core rounds to the nearest step; the others truncate.
+    final rounds = c.board.id == 'esp8266';
     return Bound(c.t.long, (s) {
       final inMin = a(s) as int;
       final run = w.wrap((b(s) as int) - inMin);
       if (run == 0) return -1;
       final outMin = o(s) as int;
-      final num = w.wrap(
+      var num = w.wrap(
         w.wrap((x(s) as int) - inMin) * w.wrap((p(s) as int) - outMin),
       );
+      if (rounds) num = w.wrap(num + run ~/ 2);
       return w.wrap(num ~/ run + outMin);
     });
   }),
@@ -924,15 +969,55 @@ final _serialObjects = <String, (String, Object Function(Machine))>{
   'Serial': ('HardwareSerial', (m) => SerialPort(m, 0)),
 };
 
+/// Deep sleep: the chip stops until its timer wakes it. A real ESP32
+/// then starts the sketch again from setup(), and an ESP8266 does when D0
+/// is wired to RST. The interpreter models the sleep and leaves the sketch
+/// asleep, which is what it prints and drives until the restart.
+WaitTask _sleepForGood() => DelayTask(1 << 62);
+
+final _esp32Sleep = <String, NativeFn>{
+  'esp_sleep_enable_timer_wakeup': _fn((c) {
+    c.need(1);
+    final us = c.arg(0, c.t.ullong);
+    return Bound(c.t.int_, (s) {
+      us(s);
+      return 0;
+    });
+  }),
+  'esp_deep_sleep_start': _fn(waits: true, (c) {
+    c.need(0);
+    final m = c.m;
+    return voidCall(c, (_) => m.startWait(_sleepForGood()));
+  }),
+};
+
+/// The ESP8266 core's `ESP` object, as far as deep sleep.
+final _espClass = NativeClass(
+  'EspClass',
+  construct: (c) => c.error('Use the ESP object.'),
+  methods: {
+    'deepSleep': NativeFn(waits: true, (c) {
+      if (c.n < 1 || c.n > 2) c.need(1);
+      final us = c.arg(0, c.t.ullong);
+      final m = c.m;
+      return voidCall(c, (s) {
+        us(s);
+        m.startWait(_sleepForGood());
+      });
+    }),
+  },
+);
+
 /// The functions and objects every sketch has without an include.
 Library coreLibrary(Board b) => Library(
   name: 'Board core',
   headers: const ['Arduino.h'],
   macros: coreMacros(b),
-  classes: [_serialClass],
-  functions: _coreFunctions,
+  classes: [_serialClass, if (b.id == 'esp8266') _espClass],
+  functions: {..._coreFunctions, if (b.id == 'esp32') ..._esp32Sleep},
   objects: {
     ..._serialObjects,
+    if (b.id == 'esp8266') 'ESP': ('EspClass', (m) => Object()),
     if (!b.isAvr || b.id == 'mega')
       'Serial1': ('HardwareSerial', (m) => SerialPort(m, 1)),
     if (b.id == 'esp32' || b.id == 'pico_w')
@@ -973,3 +1058,27 @@ final softwareSerialLibrary = Library(
   headers: const ['SoftwareSerial.h'],
   classes: [_softSerialClass],
 );
+
+/// The Uno and Nano pins with a timer behind them, and the two on the
+/// 16-bit timer 1.
+const _avrTimerPins = {3, 5, 6, 9, 10, 11};
+const _avrTimer1Pins = {9, 10};
+
+/// The duty, out of 255, the AVR core's `analogWrite` gives [value] on
+/// [pin], as `wiring_analog.c` writes it: 0 is low and 255 is high; a pin
+/// with no timer is low below 128 and high from it; otherwise [value] goes
+/// into the timer's compare register. Timers 0 and 2 keep its low 8 bits,
+/// so 256 is 0 and -1 is 255. Timer 1 counts to 255 but keeps all 16 bits,
+/// and a compare value past 255 never matches, so the pin stays at the
+/// level it has.
+int _avrDuty(Machine m, int pin, int value) {
+  if (value == 0) return 0;
+  if (value == 255) return 255;
+  if (!_avrTimerPins.contains(pin)) return value < 128 ? 0 : 255;
+  if (_avrTimer1Pins.contains(pin)) {
+    final compare = value & 0xFFFF;
+    if (compare > 255) return m.hal.digitalRead(pin) ? 255 : 0;
+    return compare;
+  }
+  return value & 0xFF;
+}

@@ -384,6 +384,10 @@ extension _Calls on Compiler {
     Val? self,
   }) {
     final bound = nf.bind(CallCtx(this, name, args, loc, self: self));
+    if (nf.pure && args.every((a) => a.constValue is num)) {
+      final v = bound.ev(Compiler._empty);
+      return Val(bound.type, (_) => v, loc, constValue: v);
+    }
     if (!nf.waits) return Val(bound.type, bound.ev, loc);
     final temp = bound.type is VoidType ? -1 : b.temp();
     final next = b.pc + 1;
@@ -655,7 +659,11 @@ extension _Calls on Compiler {
     for (final f in st.fields) {
       final target = _fieldVal((s) => s[0], f, SourceLoc.none).lv!;
       final mi = explicit[f.name];
-      if (mi != null) {
+      if (mi?.args case [final InitList list]) {
+        // `x{4}` or `arr{1, 2}`: the braces initialize the member as they
+        // would a variable of its type.
+        _initFromExpr(f.type, target, list, list.loc);
+      } else if (mi != null) {
         _initFromArgs(f.type, target, mi.args, mi.loc);
       } else if (f.init != null) {
         final init = f.init as Expr;

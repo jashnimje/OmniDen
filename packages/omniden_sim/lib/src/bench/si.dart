@@ -3,16 +3,16 @@ library;
 
 import 'dart:math';
 
-const _prefixes = {
-  'p': 1e-12,
-  'n': 1e-9,
-  'u': 1e-6,
-  'µ': 1e-6,
-  'm': 1e-3,
-  'k': 1e3,
-  'K': 1e3,
-  'M': 1e6,
-  'G': 1e9,
+const _exponents = {
+  'p': -12,
+  'n': -9,
+  'u': -6,
+  'µ': -6,
+  'm': -3,
+  'k': 3,
+  'K': 3,
+  'M': 6,
+  'G': 9,
 };
 
 /// Reads [text] as a number with an SI prefix: `4k7` is 4700, `100n` is
@@ -23,8 +23,9 @@ num? parseSi(String text) {
   if (t.isEmpty) return null;
   // A unit after the number and prefix is dropped.
   t = t.replaceFirst(RegExp(r'(ohms?|Ohms?|Ω|F|H|V|A|Hz|W|s|lx|C|%)$'), '');
+  // num.tryParse takes NaN and Infinity, which no part value is.
   final plain = num.tryParse(t);
-  if (plain != null) return plain;
+  if (plain != null) return plain.isFinite ? plain : null;
   final m = RegExp(r'^(-?\d*)(?:\.(\d+))?([pnuµmkKMGR])(\d*)$').firstMatch(t);
   if (m == null) return null;
   final whole = m.group(1)!;
@@ -35,12 +36,19 @@ num? parseSi(String text) {
     if (frac == null && after.isEmpty) return null;
   }
   if (frac != null && after.isNotEmpty) return null;
+  // The digits and a power of ten read as one decimal, so the value is a
+  // single rounding however many digits there are: 4p7 is 47e-13, exactly
+  // the double 4.7e-12.
+  final fraction = frac ?? after;
   final digits =
-      '${whole.isEmpty || whole == '-' ? '${whole}0' : whole}.'
-      '${frac ?? (after.isEmpty ? '0' : after)}';
-  final base = double.parse(digits);
-  final scale = prefix == 'R' ? 1.0 : _prefixes[prefix]!;
-  final v = base * scale;
+      '${whole == '-'
+          ? '-0'
+          : whole.isEmpty
+          ? '0'
+          : whole}$fraction';
+  final exp = (prefix == 'R' ? 0 : _exponents[prefix]!) - fraction.length;
+  final v = double.parse('${digits}e$exp');
+  if (!v.isFinite) return null;
   return v == v.roundToDouble() && v.abs() < 1e15 ? v.round() : v;
 }
 
