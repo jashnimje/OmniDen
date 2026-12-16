@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:omniden_engine/omniden_engine.dart' show presenceDriverId;
 
@@ -50,7 +52,7 @@ class _PresenceBeaconSectionState extends State<_PresenceBeaconSection> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
