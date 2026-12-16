@@ -19,8 +19,14 @@ void main() {
         discoveryTargets: () async => const [],
         latestRelease: () async => null,
       );
-      // Another test holds the first port handed out.
-      final taken = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      // Another test holds the first port handed out. It holds it alone:
+      // on Linux two sockets that both allow reuse can share a UDP port,
+      // so a shared hold would not stop the hub binding it.
+      final taken = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        0,
+        reuseAddress: false,
+      );
       var asked = 0;
       try {
         await startHubOnFreePorts(
