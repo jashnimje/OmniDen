@@ -1,7 +1,9 @@
 title: A low signal
 task: >-
-  Make pin 7 LOW instead of HIGH. Say what A0 reads, then run it. A level
-  shifter has to pass both levels of a signal, not only the high one.
+  Move the wire at the top of the divider from pin 7 to GND, so the signal
+  going in is 0 V, the same as a LOW pin. The code stays as it is. Say what
+  A0 reads, then run it. A level shifter has to pass both levels of a
+  signal, not only the high one.
 hint: >-
   Work the divider sum again with 0 V at the top.
 check:

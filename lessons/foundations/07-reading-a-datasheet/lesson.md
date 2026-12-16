@@ -93,7 +93,7 @@ On a real board this gives about 8.6 mA.
 Serial.println("1.9 V across 220 Ohm is 8.6 mA, under the LED's 20 mA.");
 ```
 
-The `5V` pin lights the LED. The sketch prints the sum: the resistor has 5 V - 3.1 V = 1.9 V across it.
+The `5V` pin lights the LED. The sketch prints the sum: the resistor has 5 V - 3.1 V = 1.9 V across it. Its last two lines make pin 9 a 5 V output, ready for exercise 2, so you can try a pin as the supply without writing any code. The Uno track's first lesson explains them.
 
 ## Simulate
 

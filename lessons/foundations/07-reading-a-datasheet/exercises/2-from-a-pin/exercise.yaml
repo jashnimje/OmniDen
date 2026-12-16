@@ -1,9 +1,8 @@
 title: From a pin
 task: >-
-  Move the blue LED's resistor from 5V to pin 9. Add pinMode(9, OUTPUT); and
-  digitalWrite(9, HIGH); to setup(), which make pin 9 a 5 V output (the Uno
-  track's first lesson explains them). Check the current against the
-  ATmega328P's pin ratings.
+  Move the blue LED's resistor from 5V to pin 9. The sketch already makes
+  pin 9 a 5 V output, so there is no code to change. Measure the current
+  and check it against the ATmega328P's pin ratings.
 hint: >-
   A pin set HIGH is a 5 V supply too, with a little resistance of its own
   inside the chip. Look up the current per pin in the datasheet.

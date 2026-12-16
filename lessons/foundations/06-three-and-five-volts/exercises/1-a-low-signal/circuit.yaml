@@ -1,0 +1,30 @@
+format: 1
+title: The divider's top moved from pin 7 to GND, for a LOW signal
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: c10, orient: down, span: 4}
+  - id: r2
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: d14, orient: down, span: 4}
+  - id: r3
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e18, orient: down, span: 4}
+nets:
+  - name: shifted
+    pins: [r1.b, r2.a, board.A0]
+    color: yellow
+  - [r2.b, r3.a]
+  - name: ground
+    pins: [r1.a, r3.b, board.GND]
+    color: black

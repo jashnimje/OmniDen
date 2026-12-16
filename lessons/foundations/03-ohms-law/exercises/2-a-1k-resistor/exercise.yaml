@@ -1,15 +1,19 @@
 title: A 1 kOhm resistor
 task: >-
-  Now use a 1 kOhm resistor (brown black red). Predict the current, then
-  change the sketch to match and see how close you were.
+  Now use a 1 kOhm resistor (brown black red). The code stays as it is.
+  Predict the current, then measure it with the meter in series with the LED
+  and see how close you were.
 hint: >-
   A resistor about twice as big as 470 Ohm gives about half the current.
 check:
-  kind: plot
-  run_ms: 2000
-  value: current_ma
-  samples: 3
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
   min: 2.5
   max: 3.6
   prompt: >-
-    Open the serial plotter or monitor at 9600 baud and watch current_ma.
+    Power off. Move the red lead to the mA socket and set the meter to DC mA.
+    Unplug the wire from the LED's short leg to GND, put the red probe on the
+    short leg and the black probe on GND, then power on and read the current.
+    Put the red lead back in the V socket when you finish.

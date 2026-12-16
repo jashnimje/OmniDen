@@ -2,10 +2,14 @@
 //
 // Wiring:
 //   5V -> 330 Ohm -> LED long leg; LED short leg -> button -> GND
+//
+// Hold the button to close the loop.
+// The code is the lesson's own: this exercise is all in the wiring and
+// the meter.
 
 void setup() {
   Serial.begin(9600);
-  Serial.println("Hold the button to close the loop.");
+  Serial.println("The LED is lit by the 5V pin, not by code.");
 }
 
 void loop() {

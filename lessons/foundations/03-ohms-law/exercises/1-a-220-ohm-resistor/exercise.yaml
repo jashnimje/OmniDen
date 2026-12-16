@@ -1,17 +1,22 @@
 title: A 220 Ohm resistor
 task: >-
-  Swap the 470 Ohm resistor for a 220 Ohm one (red red brown). Work out the
-  current with Ohm's law first, then change the sketch so it prints the
-  right current.
+  Swap the 470 Ohm resistor for a 220 Ohm one (red red brown). The code
+  stays as it is. Work out the current with Ohm's law first, then measure it
+  with the meter in series with the LED. The sketch still divides by 470 Ohm,
+  so say what current_ma prints now too, and why the meter is the one to
+  trust.
 hint: >-
-  The circuit changed, so one number in the sketch has to change with it.
-  The LED still takes about 2 V.
+  The LED still takes about 2 V. Divide what is left by the new resistance.
+  The sketch's sum only knows the resistor it was written for.
 check:
-  kind: plot
-  run_ms: 2000
-  value: current_ma
-  samples: 3
+  kind: meter
+  run_ms: 1000
+  measure: current_ma
+  through: led1
   min: 11.5
   max: 15.5
   prompt: >-
-    Open the serial plotter or monitor at 9600 baud and watch current_ma.
+    Power off. Move the red lead to the mA socket and set the meter to DC mA.
+    Unplug the wire from the LED's short leg to GND, put the red probe on the
+    short leg and the black probe on GND, then power on and read the current.
+    Put the red lead back in the V socket when you finish.

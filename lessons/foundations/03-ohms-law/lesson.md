@@ -104,7 +104,7 @@ If `current_ma` reads about 10.6, `A0` is on the LED's short leg, at 0 V. If it 
 
 ## Try it
 
-Three changes, each a chance to do the sum before the Uno does it.
+Three changes, each a chance to do the sum first. The first two swap the resistor and leave the code as it is, so the meter checks your sum. The third adds a line to the sketch.
 
 ## Done
 
