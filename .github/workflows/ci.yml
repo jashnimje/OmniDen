@@ -197,8 +197,10 @@ jobs:
       - name: Start the smoke bulb
         working-directory: packages/omniden_app
         run: |
+          # The first dart run builds hooks first, which can take minutes
+          # on a busy runner, so it gets five.
           nohup dart run tool/smoke_bulb.dart > "$RUNNER_TEMP/smoke_bulb.log" 2>&1 &
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 300); do
             grep -q 'smoke bulb on' "$RUNNER_TEMP/smoke_bulb.log" && exit 0
             sleep 1
           done
