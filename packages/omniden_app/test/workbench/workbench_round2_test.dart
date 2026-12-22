@@ -225,7 +225,7 @@ WorkbenchPainter _front(WidgetTester tester) => tester
     )
     .map((w) => w.painter)
     .whereType<WorkbenchPainter>()
-    .first;
+    .firstWhere((p) => p.marks);
 
 void main() {
   testWidgets('keys rotate, flip, nudge, duplicate and delete the selection, '
@@ -394,6 +394,7 @@ void main() {
     final c = _c(tester);
 
     // A wire from the servo's signal pin out to the side and to a hole.
+    await _tapKey(tester, 'workbench-tool-wire');
     await _tapAt(tester, _pin(tester, 's1', 'signal'));
     await _tapAt(
       tester,
@@ -404,6 +405,7 @@ void main() {
     expect(wire['from'], 's1.signal');
     expect(wire['to'], 'a20');
     final wireId = '${wire['id']}';
+    await _tapKey(tester, 'workbench-tool-move');
 
     final onWire = _find(tester, (hit, _) => hit is WireHit);
     // A finger on the wire lights the holes it joins.
@@ -413,7 +415,7 @@ void main() {
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .map((w) => w.painter)
         .whereType<WorkbenchBackPainter>()
-        .single;
+        .firstWhere((p) => p.board);
     expect(back.litHoles, contains('a20'));
     await touch.up();
     await _settle(tester);
@@ -484,6 +486,19 @@ void main() {
       tester,
       (hit, at) => hit is EmptyHit && _c(tester).layout!.holeAt('a1') != null,
     );
+    // The library holds more parts than its panel shows at once.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('workbench-part-buzzer')),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('workbench-library')),
+            matching: find.byType(Scrollable),
+          )
+          // The list's, after the search field's own.
+          .last,
+    );
+    await tester.pump();
     final g = await tester.startGesture(
       tester.getCenter(find.byKey(const ValueKey('workbench-part-buzzer'))),
     );
@@ -781,9 +796,9 @@ void main() {
     await _done(tester, b);
   });
 
-  testWidgets('a wire on the way when the run changes wiring: the run goes '
-      'on in the new circuit, and an undo of the part a wire is drawn from '
-      'drops the wire', (tester) async {
+  testWidgets('a wire on the way when the run changes wiring: the run stops '
+      'and Restart with changes runs the new circuit, and an undo of the part '
+      'a wire is drawn from drops the wire', (tester) async {
     final b = _Bench();
     await b.open(tester);
     final id = await b.circuit(tester);
@@ -802,7 +817,9 @@ void main() {
     final first = c.sim!;
     expect(first.wantsRun, isTrue);
 
-    // A wire from the LED's anode changes what is joined: a new run.
+    // A wire from the LED's anode changes what is joined: the run stops,
+    // and the bench offers the new circuit.
+    await _tapKey(tester, 'workbench-tool-wire');
     await _tapAt(tester, _pin(tester, 'led1', 'anode'));
     expect(c.draft?.from, const PinEnd('led1', 'anode'));
     final pad = c.layout!.header.firstWhere((p) => p.pin.label == 'pin 9');
@@ -810,7 +827,19 @@ void main() {
     await _until(tester, () => c.doc!.wires.isNotEmpty);
     expect(_wires(await b.doc(tester, id)).single['to'], 'board.D9');
     expect(c.sim, isNot(same(first)));
+    expect(c.sim!.wantsRun, isFalse);
+    expect(c.runStale, isTrue);
+    final banner = find.byKey(const ValueKey('workbench-restart-banner'));
+    expect(banner, findsOneWidget);
+    await tester.tap(
+      find.descendant(of: banner, matching: find.text('Restart with changes')),
+    );
+    await _settle(tester);
     expect(c.sim!.wantsRun, isTrue);
+    expect(c.runStale, isFalse);
+    expect(banner, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sim-run')));
+    await _settle(tester);
 
     // Undo the wire, then the LED, with a wire from it being drawn.
     await _key(tester, LogicalKeyboardKey.keyZ, ctrl: true);
@@ -942,9 +971,9 @@ void main() {
     await _done(tester, b);
   });
 
-  testWidgets('two fingers zoom and twist the selection a quarter turn, a '
-      'third is ignored and lifting it keeps the pinch; a wheel pans, with Ctrl zooms; a trackpad pans and '
-      'zooms', (tester) async {
+  testWidgets('two fingers zoom and never edit, even twisted with a part '
+      'selected; a third is ignored and lifting it keeps the pinch; a wheel '
+      'pans, with Ctrl zooms; a trackpad pans and zooms', (tester) async {
     final b = _Bench();
     await b.open(tester);
     final id = await b.circuit(tester);
@@ -964,7 +993,7 @@ void main() {
     await a.moveTo(mid - const Offset(80, 0));
     await tester.pump();
     expect(s.scale, closeTo(min(scale * 2, 6), 1e-6));
-    // A twist past 45 degrees turns the selected part.
+    // A twist past 45 degrees turns nothing: two fingers only look.
     await z.moveTo(mid + const Offset(0, 80));
     await a.moveTo(mid - const Offset(0, 80));
     await tester.pump();
@@ -983,7 +1012,8 @@ void main() {
     await a.up();
     await z.up();
     await _settle(tester);
-    expect(_part(await b.doc(tester, id), 'r1')!['rot'] ?? 0, (rot + 90) % 360);
+    expect(_part(await b.doc(tester, id), 'r1')!['rot'] ?? 0, rot);
+    expect(c.canUndo, isFalse);
     expect(c.selected, {'r1'});
 
     final wheel = TestPointer(40, PointerDeviceKind.mouse);
@@ -1029,6 +1059,7 @@ void main() {
     final s = _canvas(tester);
     final magnifier = find.byKey(const ValueKey('workbench-magnifier'));
     expect(pitch * s.scale, lessThan(minTarget));
+    await _tapKey(tester, 'workbench-tool-wire');
 
     var g = await tester.startGesture(_hole(tester, 'c12'));
     await tester.pump();
@@ -1042,7 +1073,7 @@ void main() {
       await _key(tester, LogicalKeyboardKey.equal);
     }
     expect(pitch * s.scale, greaterThanOrEqualTo(minTarget));
-    final hole = _find(tester, (hit, _) => hit is EndHit && hit.end is HoleEnd);
+    final hole = _find(tester, (_, at) => s.nearestEnd(at)?.end is HoleEnd);
     g = await tester.startGesture(hole);
     await tester.pump();
     expect(magnifier, findsNothing);

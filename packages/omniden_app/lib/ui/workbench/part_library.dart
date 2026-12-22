@@ -29,6 +29,7 @@ const libraryGroups = [
   'Displays',
   'Passives',
   'Switching',
+  'Wireless',
 ];
 
 const libraryEntries = [
@@ -43,6 +44,12 @@ const libraryEntries = [
     'Lights',
     'rgb led colour color light',
     Symbols.palette_rounded,
+  ),
+  LibraryEntry(
+    'led_strip',
+    'Lights',
+    'led strip neopixel ws2812 addressable rgb',
+    Symbols.gradient_rounded,
   ),
   LibraryEntry(
     'button',
@@ -75,6 +82,30 @@ const libraryEntries = [
     Symbols.sensors_rounded,
   ),
   LibraryEntry(
+    'pir',
+    'Sensors',
+    'pir motion sensor movement presence',
+    Symbols.directions_walk_rounded,
+  ),
+  LibraryEntry(
+    'ds18b20',
+    'Sensors',
+    'ds18b20 temperature probe one-wire onewire',
+    Symbols.device_thermostat_rounded,
+  ),
+  LibraryEntry(
+    'bme280',
+    'Sensors',
+    'bme280 temperature humidity pressure i2c',
+    Symbols.air_rounded,
+  ),
+  LibraryEntry(
+    'touch_pad',
+    'Inputs',
+    'touch pad capacitive sensor',
+    Symbols.touch_app_rounded,
+  ),
+  LibraryEntry(
     'buzzer',
     'Sound and motion',
     'buzzer piezo sound tone beep speaker',
@@ -99,6 +130,12 @@ const libraryEntries = [
     Symbols.tv_rounded,
   ),
   LibraryEntry(
+    'ssd1306',
+    'Displays',
+    'oled display screen ssd1306 i2c 128x64',
+    Symbols.smart_display_rounded,
+  ),
+  LibraryEntry(
     'resistor',
     'Passives',
     'resistor ohm resistance',
@@ -115,6 +152,30 @@ const libraryEntries = [
     'Switching',
     'relay switch coil',
     Symbols.toggle_on_rounded,
+  ),
+  LibraryEntry(
+    'relay_module',
+    'Switching',
+    'relay module board switch',
+    Symbols.toggle_on_rounded,
+  ),
+  LibraryEntry(
+    'npn_transistor',
+    'Switching',
+    'npn transistor bjt 2n2222 switch',
+    Symbols.swap_vert_rounded,
+  ),
+  LibraryEntry(
+    'shift_register_74hc595',
+    'Switching',
+    'shift register 74hc595 outputs expander',
+    Symbols.view_week_rounded,
+  ),
+  LibraryEntry(
+    'hc05',
+    'Wireless',
+    'hc-05 hc05 bluetooth serial module',
+    Symbols.bluetooth_rounded,
   ),
 ];
 

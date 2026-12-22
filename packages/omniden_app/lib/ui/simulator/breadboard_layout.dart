@@ -112,13 +112,24 @@ class NetSpot {
 }
 
 class BreadboardLayout {
-  BreadboardLayout._(this.doc, this.circuit, this.wiring, this.map);
+  BreadboardLayout._(
+    this.doc,
+    this.circuit,
+    this.wiring,
+    this.map, {
+    this.untangle = false,
+  });
 
   /// The document drawn.
   final BenchDoc doc;
   final Circuit circuit;
   final Wiring wiring;
   final maps.BoardMap? map;
+
+  /// Whether a jumper the layout made may leave its straight line to keep
+  /// off another net's wire. Only a lesson's drawing, whose wires the
+  /// layout chose; a workbench wire stays where the maker put it.
+  final bool untangle;
 
   Size size = Size.zero;
   Rect boardRect = Rect.zero;
@@ -138,8 +149,12 @@ class BreadboardLayout {
   Offset origin = Offset.zero;
 
   /// A lesson's or a sample's circuit, laid out into a document first.
-  static BreadboardLayout of(Circuit circuit, Wiring wiring) =>
-      ofBench(benchFromCircuit(circuit), wiring, circuit: circuit);
+  static BreadboardLayout of(Circuit circuit, Wiring wiring) => ofBench(
+    benchFromCircuit(circuit),
+    wiring,
+    circuit: circuit,
+    untangle: !circuit.isBench,
+  );
 
   /// The drawing of [doc]. [wiring] is built from `doc.toCircuit()`, or
   /// from [circuit] when given, which joins the same.
@@ -152,9 +167,16 @@ class BreadboardLayout {
     Wiring wiring, {
     Circuit? circuit,
     Offset? origin,
+    bool untangle = false,
   }) {
     final c = circuit ?? wiring.circuit;
-    var l = BreadboardLayout._(doc, c, wiring, simBoardMap(doc.board));
+    var l = BreadboardLayout._(
+      doc,
+      c,
+      wiring,
+      simBoardMap(doc.board),
+      untangle: untangle,
+    );
     if (origin != null) {
       l._build(origin);
       final b = l._bounds();
@@ -165,7 +187,8 @@ class BreadboardLayout {
     // Everything drawn starts a margin in from the top left.
     final bounds = l._bounds();
     final shift = Offset(24 - bounds.left, 28 - bounds.top);
-    l = BreadboardLayout._(doc, c, wiring, l.map).._build(shift);
+    l = BreadboardLayout._(doc, c, wiring, l.map, untangle: untangle)
+      .._build(shift);
     l.size = Size(bounds.width + 48, bounds.height + 58);
     return l;
   }
@@ -310,7 +333,8 @@ class BreadboardLayout {
     final side = GridPoint(0, -1).rotated(p.rot);
     final u = Offset(along.x.toDouble(), along.y.toDouble());
     final s = Offset(side.x.toDouble(), side.y.toDouble());
-    final points = pins.values.toList();
+    // A part with no pins (one with no model yet) sits at its place.
+    final points = pins.isEmpty ? [px(p.at)] : pins.values.toList();
     final mid = (points.first + points.last) / 2;
     final len = (points.last - points.first).distance;
     Rect rect(Offset centre, double alongLen, double acrossLen) {
@@ -486,6 +510,72 @@ class BreadboardLayout {
       }
       wires.add(WireRun(points, net, color: w.color, jumper: jumper, id: w.id));
     }
+    if (untangle) _untangleJumpers();
+  }
+
+  /// A jumper laid along a row of holes, such as from a sensor's pin to a
+  /// divider ten columns on, runs over the holes between its ends, and so
+  /// over any wire that comes into one of them. Each one that would hide
+  /// another net's wire steps off onto the nearest free line between the
+  /// rows, runs along it, and steps back into its far hole.
+  void _untangleJumpers() {
+    bool hides(List<Offset> points, int net, int self) {
+      for (final (i, other) in wires.indexed) {
+        if (i == self || other.net < 0 || other.net == net) continue;
+        for (var j = 1; j < points.length; j++) {
+          for (var k = 1; k < other.points.length; k++) {
+            if (_sameLine(
+              (points[j - 1], points[j]),
+              (other.points[k - 1], other.points[k]),
+            )) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    for (var i = 0; i < wires.length; i++) {
+      final w = wires[i];
+      if (!w.jumper || w.net < 0 || w.points.length != 2) continue;
+      if (!hides(w.points, w.net, i)) continue;
+      final a = w.points.first, b = w.points.last;
+      final upright = (a.dx - b.dx).abs() < 0.01;
+      // Half a hole either side first, then further out.
+      for (var step = 0; step < 8; step++) {
+        final d = _half * (2 * (step ~/ 2) + 1) * (step.isEven ? 1 : -1);
+        final off = upright ? Offset(d, 0) : Offset(0, d);
+        final points = [a, a + off, b + off, b];
+        if (!hides(points, w.net, i)) {
+          wires[i] = WireRun(
+            points,
+            w.net,
+            color: w.color,
+            jumper: true,
+            id: w.id,
+          );
+          break;
+        }
+      }
+    }
+  }
+
+  /// Two segments on one line that overlap by more than a point.
+  static bool _sameLine((Offset, Offset) s, (Offset, Offset) t) {
+    final (a, b) = s;
+    final (c, d) = t;
+    bool flat(Offset p, Offset q) => (p.dy - q.dy).abs() < 0.01;
+    bool upright(Offset p, Offset q) => (p.dx - q.dx).abs() < 0.01;
+    if (flat(a, b) && flat(c, d) && (a.dy - c.dy).abs() < 0.01) {
+      return max(min(a.dx, b.dx), min(c.dx, d.dx)) + 1 <
+          min(max(a.dx, b.dx), max(c.dx, d.dx));
+    }
+    if (upright(a, b) && upright(c, d) && (a.dx - c.dx).abs() < 0.01) {
+      return max(min(a.dy, b.dy), min(c.dy, d.dy)) + 1 <
+          min(max(a.dy, b.dy), max(c.dy, d.dy));
+    }
+    return false;
   }
 
   /// Half the distance between two holes: wires run on these lines, between

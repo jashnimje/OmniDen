@@ -1,17 +1,25 @@
 /// The workbench's drawing, and every gesture on it, the same by touch and
-/// by mouse:
+/// by mouse. Every change to the circuit is something the person meant,
+/// and they see it before it lands:
 ///
-/// - two fingers pan, pinch zooms and a twist turns the selection; a
-///   wheel or a trackpad pans, and with Ctrl or Command zooms;
-/// - a tap on a part selects it; a drag moves it, the board too, once the
-///   finger passes a small dead zone, so a tap is never a move;
-/// - a tap on a pin or a free hole starts a wire, taps between add bends,
-///   a tap on the last bend takes it away, and a tap on a pin or hole ends
-///   it; back or Escape cancels;
-/// - a long press opens a part's or a wire's menu, and on empty space
-///   starts a box that selects every part in it;
-/// - every pin and hole answers within 48 dp, and when the holes are closer
-///   than that a magnifier above the finger shows which one is lit.
+/// - two fingers pan and pinch zooms, and never edit; a wheel or a
+///   trackpad pans, and with Ctrl or Command zooms;
+/// - the Move tool: a tap selects a part, a wire or the board, a drag on a
+///   part moves it (the board too) once the finger passes a small dead
+///   zone, and a drag anywhere else pans. A selected wire shows a handle on
+///   each end and each bend: a drag on a handle moves that end or bend,
+///   with the hole or pin it would land on lit and what it would join
+///   said, and it lands on lift, or goes back when lifted on nothing. A
+///   drag along a selected wire moves the whole wire;
+/// - the Wire tool: a tap on a pin or a free hole starts a wire, taps
+///   between add bends, a tap on the last bend takes it away, and a tap on
+///   a pin or hole ends it, with what it joins shown while the finger is
+///   down; a drag pans; back or Escape cancels;
+/// - a long press opens a part's, a pin's or a wire's menu, and on empty
+///   space starts a box that selects every part in it;
+/// - every pin, hole and handle answers within 48 dp, and when the holes
+///   are closer than that a magnifier above the finger shows which one is
+///   lit.
 library;
 
 import 'dart:async';
@@ -31,13 +39,17 @@ import '../design/canvas/sim_colors.dart';
 import '../simulator/part_names.dart';
 import '../simulator/sim_controller.dart';
 import '../simulator/sim_labels.dart';
+import 'edit_words.dart';
 import 'workbench_controller.dart';
 
-/// Parts that stand up off the breadboard over the holes beside them.
-const _standing = {'led', 'light_sensor'};
-
-/// The smallest a pin's or hole's touch area is, across, in logical pixels.
+/// The smallest a pin's, hole's or handle's touch area is, across, in
+/// logical pixels.
 const minTarget = 48.0;
+
+/// How close, in logical pixels, a finger must be to a wire's line for the
+/// wire to win over the part under it: on the drawn stroke, so a part a
+/// wire runs across stays easy to pick beside it.
+const wireLineReach = 4.0;
 
 /// How far a finger moves before a press becomes a drag.
 const dragDeadZone = 10.0;
@@ -62,8 +74,21 @@ class EndHit extends CanvasHit {
 }
 
 class WireHit extends CanvasHit {
-  const WireHit(this.id);
+  const WireHit(this.id, [this.at]);
   final String id;
+
+  /// Where on the drawing the wire was pressed.
+  final Offset? at;
+}
+
+/// A handle of the selected wire: an end (0 its start, 1 its end), or a
+/// bend by its index when [bend].
+class HandleHit extends CanvasHit {
+  const HandleHit(this.wire, this.index, this.at, {this.bend = false});
+  final String wire;
+  final int index;
+  final Offset at;
+  final bool bend;
 }
 
 class BoardHit extends CanvasHit {
@@ -74,7 +99,32 @@ class EmptyHit extends CanvasHit {
   const EmptyHit();
 }
 
-enum _Mode { none, pending, press, dragPart, pan, boxArmed, box, pinch }
+enum _Mode {
+  none,
+  pending,
+  press,
+  dragPart,
+  dragEnd,
+  dragBend,
+  dragWire,
+  pan,
+  boxArmed,
+  box,
+  pinch,
+}
+
+/// What a finger down, or a drag, would do when it lifts: the pin or hole
+/// lit, and what it would join, in words.
+class DragNote {
+  const DragNote(this.text, {this.short = false, this.warning = false});
+  final String text;
+
+  /// It would join a supply to ground, or two supplies.
+  final bool short;
+
+  /// It would do something that is likely a mistake.
+  final bool warning;
+}
 
 class WorkbenchCanvas extends StatefulWidget {
   const WorkbenchCanvas({
@@ -82,6 +132,7 @@ class WorkbenchCanvas extends StatefulWidget {
     required this.controller,
     required this.onMenu,
     this.onAnnounce,
+    this.onMessage,
     this.probing = false,
   });
 
@@ -97,6 +148,10 @@ class WorkbenchCanvas extends StatefulWidget {
 
   /// Says [text] to a screen reader.
   final void Function(String text)? onAnnounce;
+
+  /// Shows [text] on screen with Undo, for an edit that landed and is
+  /// likely a mistake (a short).
+  final void Function(String text)? onMessage;
 
   @override
   State<WorkbenchCanvas> createState() => WorkbenchCanvasState();
@@ -120,7 +175,6 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
 
   // The pinch at its start.
   double _pinchDistance = 1;
-  double _pinchAngle = 0;
   double _pinchScale = 1;
   Offset _pinchOffset = Offset.zero;
   Offset _pinchFocal = Offset.zero;
@@ -132,23 +186,47 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
   /// The holes joined to what a finger or the pointer is on.
   Set<String> _touched = const {};
 
+  /// The wire a handle drag or a whole-wire drag reshapes, as it was.
+  BenchWire? _shaping;
+
+  /// The pin or hole the finger would land on, in drawing units, and what
+  /// landing there would do.
+  EndHit? _target;
+  DragNote? note;
+
+  /// While a wire end is dragged over nothing, the line from where it is
+  /// held to the finger, in drawing units.
+  (Offset, Offset)? _rubber;
+
+  /// A whole-wire drag that would put an end where it cannot go.
+  bool _shapeBad = false;
+
   /// Each net's holes for Show connections, kept while the document is
   /// the same.
   BenchDoc? _tintsOf;
   Map<String, int> _tints = const {};
+
+  /// A finger, a pen or a mouse button is drawing a wire, or the Wire tool
+  /// is on.
+  bool get _wiring => _c.tool == BenchTool.wire || _c.draft != null;
 
   /// Lights every hole joined to what is under the view point [at]: a pin,
   /// a hole, a board pin or a wire.
   void _touch(Offset at) {
     final doc = _c.doc;
     if (doc == null) return;
-    final next = switch (hitAt(toDrawing(at), forWire: _c.draft != null)) {
+    final p = toDrawing(at);
+    final hit = hitAt(p, forWire: _wiring);
+    final next = switch (hit) {
       EndHit(:final end) => doc.holesJoinedTo(end),
-      WireHit(:final id) => switch (doc.wire(id)) {
+      WireHit(:final id) || HandleHit(wire: final id) => switch (doc.wire(id)) {
         final w? => doc.holesJoinedTo(w.from),
         null => const <String>{},
       },
-      _ => const <String>{},
+      _ => switch (nearestEnd(p)) {
+        final e? => doc.holesJoinedTo(e.end),
+        null => const <String>{},
+      },
     };
     if (!_sameSet(next, _touched)) setState(() => _touched = next);
   }
@@ -190,7 +268,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
   Offset toDrawing(Offset at) => (at - offset) / scale;
   Offset toScreen(Offset at) => at * scale + offset;
 
-  /// How far, in drawing units, a pin or hole answers a touch.
+  /// How far, in drawing units, a pin, hole or handle answers a touch.
   double get reach => max(minTarget / 2 / scale, pitch * 0.5);
 
   /// The grid point at the middle of the view, where a tapped part lands.
@@ -215,6 +293,32 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     setState(() {});
   }
 
+  /// Brings item [id] (a part, a wire, `board` or `breadboard`) into the
+  /// middle of the view, zooming out only when it would not fit.
+  void frameItem(String id) {
+    final l = _l;
+    if (l == null || _viewport.isEmpty) return;
+    Rect? r = switch (id) {
+      'board' => l.boardRect,
+      'breadboard' => l.breadboard,
+      _ => l.parts.where((p) => p.id == id).firstOrNull?.body,
+    };
+    if (r == null) {
+      final w = l.wires.where((w) => w.id == id).firstOrNull;
+      if (w != null) {
+        r = Rect.fromPoints(w.points.first, w.points.first);
+        for (final p in w.points) {
+          r = r!.expandToInclude(Rect.fromCircle(center: p, radius: 1));
+        }
+      }
+    }
+    if (r == null) return;
+    final fits = min(_viewport.width / r.width, _viewport.height / r.height);
+    if (scale > fits * 0.9) scale = (fits * 0.9).clamp(0.25, 6.0).toDouble();
+    offset = _viewport.center(Offset.zero) - r.center * scale;
+    setState(() {});
+  }
+
   void zoomBy(double factor, {Offset? around}) {
     final focal = around ?? _viewport.center(Offset.zero);
     final at = toDrawing(focal);
@@ -223,33 +327,92 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     setState(() {});
   }
 
-  /// What is under the drawing point [at]: a part's body, a pin or a free
-  /// hole within reach, a wire, the board, or nothing.
+  /// What is under the drawing point [at].
+  ///
+  /// For wiring ([forWire]), only a pin, a board pin or a free hole within
+  /// reach counts. Otherwise, in order: a handle of the selected wire, a
+  /// wire right under the finger, a part's body, a pin or board pin within
+  /// reach, a wire nearby, the board, or nothing. Free holes are not hits
+  /// there, so a tap or a drag on the breadboard never starts a wire.
   CanvasHit hitAt(Offset at, {bool forWire = false}) {
     final l = _l;
-    if (l == null) return const EmptyHit();
-    final end = nearestEnd(at, except: forWire ? _c.draft?.from : null);
-    if (!forWire) {
-      final part = l.partAt(at, reach: 0);
-      // An LED's dome stands up over the next row, so a tap right on a hole
-      // under it takes the hole. A part lying flat on the board, or a
-      // module, covers its holes.
-      final standing = part != null && _standing.contains(part.kind.id);
-      if (standing && end != null && (end.at - at).distance < pitch * 0.3) {
-        return end;
-      }
-      if (part != null) return PartHit(part.id);
+    final doc = _c.doc;
+    if (l == null || doc == null) return const EmptyHit();
+    if (forWire) {
+      return nearestEnd(at, except: _c.draft?.from) ?? const EmptyHit();
     }
-    if (end != null) return end;
-    if (forWire) return const EmptyHit();
+    // A handle wins within a finger's reach, except over a part's body,
+    // where only the drawn handle itself does, so the part stays easy to
+    // pick and drag beside a selected wire's end.
+    if (handleAt(at) case final h?) {
+      final onPart = l.partAt(at, reach: 0) != null;
+      final drawn = WorkbenchPainter.handleRadius * 1.5 / scale;
+      if (!onPart || (h.at - at).distance <= drawn) return h;
+    }
+    bool shown(String? id) => id != null && doc.layerOf(id)?.hidden != true;
+    final line = l.wireAt(at, reach: wireLineReach / scale);
+    if (line?.id case final id? when shown(id)) {
+      // Near a pin the wire is on, the pin's part wins, so the part stays
+      // easy to pick.
+      final w = doc.wire(id);
+      final onPin =
+          w != null &&
+          [
+            for (final (i, e) in w.ends.indexed)
+              if (e is! HoleEnd)
+                i == 0 ? line!.points.first : line!.points.last,
+          ].any((p) => (p - at).distance < reach);
+      if (!onPin) return WireHit(id, at);
+    }
+    final part = l.partAt(at, reach: 0);
+    if (part != null && shown(part.id)) return PartHit(part.id);
+    if (nearestEnd(at, pinsOnly: true) case final end?
+        when end.end is! PinEnd || shown((end.end as PinEnd).part)) {
+      return end;
+    }
     final wire = l.wireAt(at, reach: max(6, reach * 0.5));
-    if (wire?.id case final id?) return WireHit(id);
+    if (wire?.id case final id? when shown(id)) return WireHit(id, at);
     if (l.boardRect.contains(at)) return const BoardHit();
     return const EmptyHit();
   }
 
-  /// The nearest pin, board pin or free hole to [at] within [reach].
-  EndHit? nearestEnd(Offset at, {WireEnd? except}) {
+  /// The handle of the selected wire nearest [at] within [reach]: its two
+  /// ends first, then its bends.
+  HandleHit? handleAt(Offset at) {
+    final id = _c.selectedWire;
+    final l = _l;
+    if (id == null || l == null || _wiring || _c.isLocked(id)) return null;
+    final w = _c.doc?.wire(id);
+    final run = l.wires.where((r) => r.id == id).firstOrNull;
+    if (w == null || run == null) return null;
+    HandleHit? best;
+    var bestD = reach;
+    void consider(HandleHit h) {
+      final d = (h.at - at).distance;
+      if (d <= bestD) {
+        bestD = d;
+        best = h;
+      }
+    }
+
+    consider(HandleHit(id, 0, run.points.first));
+    consider(HandleHit(id, 1, run.points.last));
+    if (best != null) return best;
+    for (final (i, b) in w.bends.indexed) {
+      consider(HandleHit(id, i, l.px(b), bend: true));
+    }
+    return best;
+  }
+
+  /// The nearest pin, board pin or free hole to [at] within [reach]. A
+  /// hole held by wire [freeFor] counts as free, as that wire is moving.
+  /// With [pinsOnly], holes are left out.
+  EndHit? nearestEnd(
+    Offset at, {
+    WireEnd? except,
+    String? freeFor,
+    bool pinsOnly = false,
+  }) {
     final l = _l;
     final doc = _c.doc;
     if (l == null || doc == null) return null;
@@ -277,14 +440,19 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       consider(BoardEnd(label), pad.at);
     }
     final bb = doc.bb;
-    if (bb.present) {
+    if (bb.present && !pinsOnly) {
       final holders = doc.holeUse.holders;
       final (gx, gy) = l.gridAt(at);
       final r = (reach / pitch).ceil();
       for (var x = gx.floor() - r; x <= gx.ceil() + r; x++) {
         for (var y = gy.floor() - r; y <= gy.ceil() + r; y++) {
           final hole = bb.holeAt(GridPoint(x, y));
-          if (hole == null || holders.containsKey(hole)) continue;
+          if (hole == null) continue;
+          final holder = holders[hole];
+          if (holder != null &&
+              (freeFor == null || !holder.startsWith('$freeFor.'))) {
+            continue;
+          }
           consider(HoleEnd(hole), l.px(GridPoint(x, y)));
         }
       }
@@ -306,8 +474,10 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     }
     if (_pointers.length > 2) return;
     _downAt = e.localPosition;
+    // A wire being drawn runs to where the finger is, not where it was.
+    _hover = e.localPosition;
     final at = toDrawing(e.localPosition);
-    _downHit = hitAt(at, forWire: _c.draft != null);
+    _downHit = hitAt(at, forWire: _wiring);
     if (e.kind == PointerDeviceKind.mouse && e.buttons == kSecondaryButton) {
       _mode = _Mode.none;
       _menuFor(hitAt(at), e.position);
@@ -315,7 +485,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     }
     // While it runs, holding a button presses it.
     final sim = _c.sim;
-    if (_c.draft == null && sim != null && sim.wantsRun) {
+    if (!_wiring && sim != null && sim.wantsRun) {
       if (_downHit case PartHit(:final id)) {
         final kind = _c.doc?.part(id)?.partKind;
         if (kind != null && kind.controls.any((c) => c.name == 'pressed')) {
@@ -329,27 +499,74 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     _mode = _Mode.pending;
     _long?.cancel();
     _long = Timer(longPress, () => _longPress(e.position));
-    if (e.kind != PointerDeviceKind.mouse) _magnify(e.localPosition);
+    if (e.kind != PointerDeviceKind.mouse && _wiring) {
+      _magnify(e.localPosition);
+    }
+    if (_wiring) _aim(at);
     _touch(e.localPosition);
   }
 
-  void _magnify(Offset at) {
+  void _magnify(Offset at, {EndHit? hit}) {
     if (!_crowded) {
       _magnifyAt = null;
       _magnified = null;
       return;
     }
-    final hit = nearestEnd(toDrawing(at), except: _c.draft?.from);
+    final end = hit ?? nearestEnd(toDrawing(at), except: _c.draft?.from);
     setState(() {
-      _magnifyAt = hit == null ? null : at;
-      _magnified = hit;
+      _magnifyAt = end == null ? null : at;
+      _magnified = end;
+    });
+  }
+
+  /// In the Wire tool: lights the pin or hole under [at] and says what a
+  /// tap there would do, while the finger is still down.
+  void _aim(Offset at) {
+    final hit = nearestEnd(at, except: _c.draft?.from);
+    final d = _c.draft;
+    DragNote? next;
+    if (hit != null) {
+      if (d == null) {
+        next = DragNote('Lift to start a wire at ${endName(hit.end, _c.doc)}.');
+      } else {
+        next = _noteFor(_c.previewOf(d.from, hit.end));
+      }
+    }
+    setState(() {
+      _target = hit;
+      note = next;
+    });
+  }
+
+  DragNote? _noteFor(WirePreview? p) {
+    final doc = _c.doc;
+    if (p == null || doc == null) return null;
+    return DragNote(
+      joinWords(p, doc),
+      short: p.short,
+      warning: p.warning != null,
+    );
+  }
+
+  void _clearAim() {
+    if (_target == null && note == null && _rubber == null) return;
+    setState(() {
+      _target = null;
+      note = null;
+      _rubber = null;
+      _shapeBad = false;
     });
   }
 
   void _longPress(Offset global) {
     if (_mode != _Mode.pending) return;
+    // In the Wire tool a held finger still lands as a tap: it shows what
+    // it would do for as long as it is held, and lifting does it.
+    if (_wiring) return;
     unawaited(HapticFeedback.mediumImpact());
-    switch (_downHit) {
+    _clearAim();
+    final hit = hitAt(toDrawing(_downAt));
+    switch (hit) {
       // A part, a pin or a wire has a menu; anywhere else a box starts.
       case EmptyHit() || BoardHit() || EndHit(end: HoleEnd() || BoardEnd()):
         setState(() {
@@ -357,6 +574,10 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
           _box = Rect.fromPoints(_downAt, _downAt);
           _magnifyAt = null;
         });
+      case HandleHit(:final wire):
+        _mode = _Mode.none;
+        setState(() => _magnifyAt = null);
+        _menuFor(WireHit(wire, toDrawing(_downAt)), global);
       case final hit:
         _mode = _Mode.none;
         setState(() => _magnifyAt = null);
@@ -370,10 +591,12 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
         if (!_c.selected.contains(id)) _c.select(id);
       case WireHit(:final id):
         _c.selectWire(id);
+      case HandleHit(:final wire):
+        _c.selectWire(wire);
+        widget.onMenu(WireHit(wire, hit.at), global);
+        return;
       case EndHit(:final end) when end is PinEnd:
         if (!_c.selected.contains(end.part)) _c.select(end.part);
-        widget.onMenu(PartHit(end.part), global);
-        return;
       case BoardHit() || EmptyHit() || EndHit():
         return;
     }
@@ -384,35 +607,28 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     final before = _pointers[e.pointer];
     _pointers[e.pointer] = e.localPosition;
     _hover = e.localPosition;
+    final at = toDrawing(e.localPosition);
     switch (_mode) {
       case _Mode.pinch:
         _updatePinch();
       case _Mode.pending:
-        _magnify(e.localPosition);
+        if (_wiring) {
+          _magnify(e.localPosition);
+          _aim(at);
+        }
         if ((e.localPosition - _downAt).distance < dragDeadZone) return;
         _long?.cancel();
         _magnifyAt = null;
-        final grab = switch (_downHit) {
-          PartHit(:final id) => id,
-          EndHit(end: PinEnd(:final part)) when _c.draft == null => part,
-          BoardHit() when _c.draft == null => 'board',
-          _ => null,
-        };
-        if (grab != null) {
-          final ids = _c.selected.contains(grab) ? {..._c.selected} : {grab};
-          if (!_c.selected.contains(grab)) _c.select(grab);
-          _c.startDrag(ids);
-          _mode = _Mode.dragPart;
-          _dragTo(e.localPosition);
-        } else {
-          _mode = _Mode.pan;
-          setState(() {
-            offset += e.localPosition - _downAt;
-            _touched = const {};
-          });
-        }
+        _clearAim();
+        _startDrag(e.localPosition);
       case _Mode.dragPart:
         _dragTo(e.localPosition);
+      case _Mode.dragEnd:
+        _dragEnd(e.localPosition);
+      case _Mode.dragBend:
+        _dragBend(at);
+      case _Mode.dragWire:
+        _dragWire(e.localPosition);
       case _Mode.pan:
         if (before != null) {
           setState(() => offset += e.localPosition - before);
@@ -427,9 +643,237 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     }
   }
 
+  /// A press became a drag: in the Move tool it moves what it was on, a
+  /// handle, the selected wire or a part; anything else, and every drag in
+  /// the Wire tool, pans.
+  void _startDrag(Offset local) {
+    final doc = _c.doc;
+    final hit = _downHit;
+    if (!_wiring && doc != null) {
+      if (hit case HandleHit(:final wire, :final bend)) {
+        if (_c.isLocked(wire)) {
+          _lockedNote();
+        } else if (doc.wire(wire) case final w?) {
+          _shaping = w;
+          _mode = bend ? _Mode.dragBend : _Mode.dragEnd;
+          bend ? _dragBend(toDrawing(local)) : _dragEnd(local);
+          return;
+        }
+      }
+      if (hit case WireHit(:final id)
+          when id == _c.selectedWire && !_c.isLocked(id)) {
+        final w = doc.wire(id);
+        if (w != null &&
+            (w.bends.isNotEmpty || w.ends.any((e) => e is HoleEnd))) {
+          _shaping = w;
+          _mode = _Mode.dragWire;
+          _dragWire(local);
+          return;
+        }
+      }
+      var grabbed = true;
+      final grab = switch (hit) {
+        PartHit(:final id) => id,
+        EndHit(end: PinEnd(:final part)) => part,
+        BoardHit() || EndHit(end: BoardEnd()) => 'board',
+        _ => null,
+      };
+      if (grab != null) {
+        if (!_c.selected.contains(grab)) _c.select(grab);
+        if (_c.selected.any(_c.isLocked)) {
+          _lockedNote();
+          grabbed = false;
+        }
+      }
+      if (grab != null && grabbed) {
+        final ids = {..._c.selected};
+        _c.startDrag(ids);
+        _mode = _Mode.dragPart;
+        _dragTo(local);
+        return;
+      }
+    }
+    _mode = _Mode.pan;
+    setState(() {
+      offset += local - _downAt;
+      _touched = const {};
+    });
+  }
+
+  /// A drag on something locked pans, and says why it did not move.
+  void _lockedNote() {
+    _lockedShown = true;
+    setState(
+      () => note = const DragNote(
+        'That is locked, so the drag looks around instead. Unlock it in '
+        'Layers to move it.',
+        warning: true,
+      ),
+    );
+  }
+
+  /// The locked note is up for this drag, and goes when it ends.
+  bool _lockedShown = false;
+
   void _dragTo(Offset at) {
     final d = (at - _downAt) / scale;
     _c.dragTo(GridPoint((d.dx / pitch).round(), (d.dy / pitch).round()));
+  }
+
+  /// A wire end follows the finger: the pin or free hole it would land on
+  /// is lit and the wire is drawn to it, with what it would join; over
+  /// nothing, a line runs to the finger and lifting puts the end back.
+  void _dragEnd(Offset local) {
+    final w = _shaping;
+    final hit = _downHit;
+    if (w == null || hit is! HandleHit) return;
+    final at = toDrawing(local);
+    final moving = hit.index == 0 ? w.from : w.to;
+    final other = hit.index == 0 ? w.to : w.from;
+    final target = nearestEnd(at, except: other, freeFor: w.id);
+    final run = _l?.wires.where((r) => r.id == w.id).firstOrNull;
+    final held = switch ((run, hit.index)) {
+      (final r?, 0) => r.points.length > 1 ? r.points[1] : r.points.first,
+      (final r?, _) =>
+        r.points.length > 1 ? r.points[r.points.length - 2] : r.points.last,
+      _ => at,
+    };
+    _c.previewReshape(switch (target?.end) {
+      null => null,
+      final e when e == moving => null,
+      final e => hit.index == 0 ? w.copyWith(from: e) : w.copyWith(to: e),
+    });
+    _magnify(local, hit: target);
+    final doc = _c.doc;
+    setState(() {
+      // The strip it would land in lights, not the one it left.
+      _touched = switch (target?.end) {
+        HoleEnd(:final hole) when doc != null =>
+          doc.bb.holesOf(doc.bb.stripOf(hole)).toSet(),
+        _ => const <String>{},
+      };
+      _target = target;
+      _rubber = target == null ? (held, at) : null;
+      note = target == null
+          ? const DragNote('Lift on a pin or a hole to move the end there.')
+          : target.end == moving
+          ? const DragNote('Lift here to leave the end where it was.')
+          : _noteFor(_c.previewOf(other, target.end, replacing: w.id));
+    });
+  }
+
+  /// A bend follows the finger, on the grid.
+  void _dragBend(Offset at) {
+    final w = _shaping;
+    final hit = _downHit;
+    final l = _l;
+    if (w == null || hit is! HandleHit || l == null) return;
+    final bends = [...w.bends]..[hit.index] = l.snap(at);
+    _c.previewReshape(w.copyWith(bends: bends));
+  }
+
+  /// The whole wire follows the finger by whole holes: its ends in holes
+  /// and its bends move, its ends on pins stay. Where an end has no free
+  /// hole, it says so and lifting puts the wire back.
+  void _dragWire(Offset local) {
+    final w = _shaping;
+    final doc = _c.doc;
+    if (w == null || doc == null) return;
+    final d = (local - _downAt) / scale;
+    final step = GridPoint((d.dx / pitch).round(), (d.dy / pitch).round());
+    final moved = _wireMovedBy(w, step, doc);
+    if (moved == null) {
+      _c.previewReshape(null);
+      setState(() {
+        _shapeBad = true;
+        note = const DragNote(
+          'An end of the wire has no free hole there. Lift to put it back.',
+          warning: true,
+        );
+      });
+      return;
+    }
+    _c.previewReshape(step == GridPoint.zero ? null : moved);
+    setState(() {
+      _shapeBad = false;
+      note = step == GridPoint.zero
+          ? null
+          : _noteFor(_c.previewOf(moved.from, moved.to, replacing: w.id));
+    });
+  }
+
+  /// [w] moved by [step], or null when an end in a hole would land off the
+  /// breadboard or in a hole something else holds.
+  static BenchWire? _wireMovedBy(BenchWire w, GridPoint step, BenchDoc doc) {
+    final bb = doc.bb;
+    final holders = doc.holeUse.holders;
+    WireEnd? move(WireEnd e) {
+      if (e is! HoleEnd) return e;
+      final at = bb.point(e.hole);
+      final hole = at == null ? null : bb.holeAt(at + step);
+      if (hole == null) return null;
+      final holder = holders[hole];
+      if (holder != null && !holder.startsWith('${w.id}.')) return null;
+      return HoleEnd(hole);
+    }
+
+    final from = move(w.from), to = move(w.to);
+    if (from == null || to == null) return null;
+    return w.copyWith(
+      from: from,
+      to: to,
+      bends: [for (final b in w.bends) b + step],
+    );
+  }
+
+  /// Lands a handle or whole-wire drag, or puts the wire back.
+  void _landShape() {
+    final w = _shaping;
+    final next = _c.reshape;
+    final hit = _downHit;
+    _shaping = null;
+    final bad = _shapeBad;
+    final short = note?.short ?? false;
+    _clearAim();
+    if (w == null) return;
+    if (next == null || bad || '${next.toState()}' == '${w.toState()}') {
+      _c.previewReshape(null);
+      if (_mode == _Mode.dragEnd || bad) {
+        widget.onAnnounce?.call('The wire went back where it was.');
+      }
+      return;
+    }
+    final doc = _c.doc;
+    final words = switch (hit) {
+      HandleHit(bend: false) =>
+        'Moved the wire end to ${endName(hit.index == 0 ? next.from : next.to, doc)}.',
+      HandleHit() => 'Moved the bend.',
+      _ => 'Moved the wire.',
+    };
+    unawaited(
+      _c
+          .reroute(
+            w.id,
+            from: next.from == w.from ? null : next.from,
+            to: next.to == w.to ? null : next.to,
+            bends: '${next.bends}' == '${w.bends}' ? null : next.bends,
+          )
+          .then((ok) {
+            if (!ok) return;
+            if (short) {
+              widget.onMessage?.call('$words That makes a short.');
+            } else {
+              widget.onAnnounce?.call(words);
+            }
+          }),
+    );
+  }
+
+  void _cancelShape() {
+    if (_shaping == null) return;
+    _shaping = null;
+    _c.previewReshape(null);
+    _clearAim();
   }
 
   void _up(PointerEvent e) {
@@ -449,7 +893,6 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       }
       return;
     }
-    _mode = _Mode.none;
     setState(() {
       _magnifyAt = null;
       if (e.kind != PointerDeviceKind.mouse) _touched = const {};
@@ -459,9 +902,12 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
         if (_pressed case final id?) _c.sim?.control(id, 'pressed', false);
         _pressed = null;
       case _Mode.pending:
+        _clearAim();
         if (e is PointerUpEvent) _tap(toDrawing(e.localPosition));
       case _Mode.dragPart:
         unawaited(_c.endDrag());
+      case _Mode.dragEnd || _Mode.dragBend || _Mode.dragWire:
+        _landShape();
       case _Mode.box:
         _selectBox();
       case _Mode.boxArmed:
@@ -469,10 +915,16 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       case _Mode.none || _Mode.pan || _Mode.pinch:
         break;
     }
+    if (_lockedShown) {
+      _lockedShown = false;
+      _clearAim();
+    }
+    _mode = _Mode.none;
   }
 
   void _cancel(PointerCancelEvent e) {
     if (_mode == _Mode.dragPart) _c.cancelDrag();
+    _cancelShape();
     if (_pressed case final id?) _c.sim?.control(id, 'pressed', false);
     _pressed = null;
     _pointers.remove(e.pointer);
@@ -502,8 +954,9 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     widget.onAnnounce?.call('$n ${n == 1 ? 'part' : 'parts'} selected');
   }
 
-  /// A tap: finishes or bends a wire being drawn, selects a part or a
-  /// wire, or starts a wire on a pin or a free hole.
+  /// A tap. In the Wire tool it starts a wire on a pin or a free hole,
+  /// bends one being drawn, or ends it on a pin or hole. In the Move tool
+  /// it selects a part, a wire or the board, or lets go on empty space.
   void _tap(Offset at) {
     final shift =
         HardwareKeyboard.instance.isShiftPressed ||
@@ -521,16 +974,31 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       }
       return;
     }
-    if (_c.draft != null) {
-      switch (hitAt(at, forWire: true)) {
+    if (_wiring) {
+      final hit = hitAt(at, forWire: true);
+      final d = _c.draft;
+      if (d == null) {
+        if (hit case EndHit(:final end)) {
+          _c.startWire(end);
+          widget.onAnnounce?.call(
+            'Wire from ${endName(end, _c.doc)}. Tap where it goes.',
+          );
+        }
+        return;
+      }
+      switch (hit) {
         case EndHit(:final end):
-          final from = _c.draft!.from;
+          final from = d.from;
+          final short = _c.previewOf(from, end)?.short ?? false;
           unawaited(
             _c.finishWire(end).then((ok) {
-              if (ok) {
-                widget.onAnnounce?.call(
-                  'Wired ${endName(from, _c.doc)} to ${endName(end, _c.doc)}.',
-                );
+              if (!ok) return;
+              final words =
+                  'Wired ${endName(from, _c.doc)} to ${endName(end, _c.doc)}.';
+              if (short) {
+                widget.onMessage?.call('$words That makes a short.');
+              } else {
+                widget.onAnnounce?.call(words);
               }
             }),
           );
@@ -540,13 +1008,14 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       return;
     }
     switch (hitAt(at)) {
+      case HandleHit():
+        break;
       case PartHit(:final id):
         _c.select(id, add: shift);
-      case EndHit(:final end):
-        _c.startWire(end);
-        widget.onAnnounce?.call(
-          'Wire from ${endName(end, _c.doc)}. Tap where it goes.',
-        );
+      case EndHit(end: PinEnd(:final part)):
+        _c.select(part, add: shift);
+      case EndHit():
+        _c.select('board');
       case WireHit(:final id):
         _c.selectWire(id);
       case BoardHit():
@@ -556,21 +1025,25 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     }
   }
 
+  /// Two fingers: pan and zoom only. Whatever one finger was doing (a
+  /// drag, a held button, a wire end) is put back first.
   void _startPinch() {
     _long?.cancel();
     if (_mode == _Mode.dragPart) _c.cancelDrag();
+    _cancelShape();
     if (_pressed case final id?) _c.sim?.control(id, 'pressed', false);
     _pressed = null;
     _mode = _Mode.pinch;
     final [a, b] = _pointers.values.take(2).toList();
     _pinchDistance = max((a - b).distance, 1);
-    _pinchAngle = (b - a).direction;
     _pinchScale = scale;
     _pinchOffset = offset;
     _pinchFocal = (a + b) / 2;
     setState(() {
       _box = null;
       _magnifyAt = null;
+      _target = null;
+      note = null;
     });
   }
 
@@ -587,18 +1060,6 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       scale = next;
       offset = focal - at * next;
     });
-    // A twist past 45 degrees turns the selection a quarter.
-    var turn = (b - a).direction - _pinchAngle;
-    while (turn > pi) {
-      turn -= 2 * pi;
-    }
-    while (turn < -pi) {
-      turn += 2 * pi;
-    }
-    if (turn.abs() > pi / 4 && _c.selected.isNotEmpty) {
-      _pinchAngle = (b - a).direction;
-      unawaited(_c.rotateSelection(by: turn > 0 ? 90 : 270));
-    }
   }
 
   void _signal(PointerSignalEvent e) {
@@ -656,91 +1117,159 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
             final sim = _c.sim;
             return ListenableBuilder(
               listenable: Listenable.merge([_c, ?sim?.drawing]),
-              builder: (context, _) => Semantics(
-                key: const ValueKey('workbench-canvas'),
-                label: _describe(sim),
-                image: true,
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: _down,
-                  onPointerMove: _move,
-                  onPointerUp: _up,
-                  onPointerCancel: _cancel,
-                  onPointerHover: (e) {
-                    if (_c.draft != null) {
-                      setState(() => _hover = e.localPosition);
-                    }
-                    _touch(e.localPosition);
-                  },
-                  onPointerSignal: _signal,
-                  onPointerPanZoomStart: _panZoomStart,
-                  onPointerPanZoomUpdate: _panZoomUpdate,
-                  child: ClipRect(
-                    child: Stack(
-                      children: [
-                        // The breadboard and the board on a layer of their
-                        // own, painted again only when the view moves or
-                        // the layout changes, so a running circuit
-                        // repaints just its parts.
-                        if (_l != null)
-                          Positioned.fill(
-                            child: RepaintBoundary(
-                              child: CustomPaint(
-                                painter: WorkbenchBackPainter(
-                                  layout: _l!,
-                                  colors: colors,
-                                  text: text,
-                                  textScaler: simLabelScaler(context),
-                                  scale: scale,
-                                  offset: offset,
-                                  litNet: switch (sim?.probe) {
-                                    NetProbe(:final net) => net,
-                                    _ => null,
-                                  },
-                                  litHoles: {..._touched, ..._legStrips()},
-                                  netTints: _netTints(),
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: _l == null || sim == null
-                                ? null
-                                : WorkbenchPainter(
-                                    back: false,
+              builder: (context, _) {
+                final litNet = switch (sim?.probe) {
+                  NetProbe(:final net) => net,
+                  _ => null,
+                };
+                return Semantics(
+                  key: const ValueKey('workbench-canvas'),
+                  label: _describe(sim),
+                  image: true,
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: _down,
+                    onPointerMove: _move,
+                    onPointerUp: _up,
+                    onPointerCancel: _cancel,
+                    onPointerHover: (e) {
+                      if (_c.draft != null) {
+                        setState(() => _hover = e.localPosition);
+                      }
+                      // A pointer over a pin in the Wire tool shows what a
+                      // click there would do.
+                      if (_wiring) _aim(toDrawing(e.localPosition));
+                      _touch(e.localPosition);
+                    },
+                    onPointerSignal: _signal,
+                    onPointerPanZoomStart: _panZoomStart,
+                    onPointerPanZoomUpdate: _panZoomUpdate,
+                    child: ClipRect(
+                      child: Stack(
+                        children: [
+                          // The breadboard and the board on a layer of their
+                          // own, painted again only when the view moves or
+                          // the layout changes, so a running circuit
+                          // repaints just its parts.
+                          if (_l != null)
+                            Positioned.fill(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: WorkbenchBackPainter(
                                     layout: _l!,
-                                    controller: _c,
-                                    sim: sim,
                                     colors: colors,
                                     text: text,
                                     textScaler: simLabelScaler(context),
                                     scale: scale,
                                     offset: offset,
-                                    hover: _hover,
-                                    box: _box,
+                                    litNet: litNet,
+                                    litHoles: {..._touched, ..._legStrips()},
+                                    netTints: _netTints(),
+                                    wires: false,
+                                    doc: _c.doc,
                                   ),
+                                ),
+                              ),
+                            ),
+                          if (_l != null && sim != null)
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: WorkbenchPainter(
+                                  back: false,
+                                  marks: false,
+                                  layout: _l!,
+                                  controller: _c,
+                                  sim: sim,
+                                  colors: colors,
+                                  text: text,
+                                  textScaler: simLabelScaler(context),
+                                  scale: scale,
+                                  offset: offset,
+                                ),
+                              ),
+                            ),
+                          // The wires over the parts, as jumpers run over
+                          // them on a real board, on a layer painted again
+                          // only when the view or the wiring changes.
+                          if (_l != null)
+                            Positioned.fill(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: WorkbenchBackPainter(
+                                    layout: _l!,
+                                    colors: colors,
+                                    text: text,
+                                    textScaler: simLabelScaler(context),
+                                    scale: scale,
+                                    offset: offset,
+                                    litNet: litNet,
+                                    board: false,
+                                    doc: _c.doc,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _l == null || sim == null
+                                  ? null
+                                  : WorkbenchPainter(
+                                      back: false,
+                                      parts: false,
+                                      layout: _l!,
+                                      controller: _c,
+                                      sim: sim,
+                                      colors: colors,
+                                      text: text,
+                                      textScaler: simLabelScaler(context),
+                                      scale: scale,
+                                      offset: offset,
+                                      hover: _hover,
+                                      box: _box,
+                                      target: _target?.at,
+                                      targetShort: note?.short ?? false,
+                                      rubber: _rubber,
+                                      handles: !_wiring,
+                                    ),
+                            ),
                           ),
-                        ),
-                        if ((_magnifyAt, _magnified)
-                            case (final at?, final hit?)
-                            when _l != null && sim != null)
-                          _Magnifier(
-                            at: at,
-                            view: _viewport,
-                            hit: hit,
-                            layout: _l!,
-                            controller: _c,
-                            sim: sim,
-                            colors: colors,
-                            text: text,
-                            scale: scale,
-                          ),
-                      ],
+                          if ((_magnifyAt, _magnified)
+                              case (final at?, final hit?)
+                              when _l != null && sim != null)
+                            _Magnifier(
+                              at: at,
+                              view: _viewport,
+                              hit: hit,
+                              layout: _l!,
+                              controller: _c,
+                              sim: sim,
+                              colors: colors,
+                              text: text,
+                              scale: scale,
+                            ),
+                          if (note case final n?)
+                            Positioned(
+                              key: const ValueKey('workbench-drag-note'),
+                              top: OmniGap.inline,
+                              left: OmniGap.inline,
+                              right: OmniGap.inline,
+                              child: IgnorePointer(
+                                child: OmniBanner(
+                                  kind: n.short
+                                      ? BannerKind.error
+                                      : n.warning
+                                      ? BannerKind.warning
+                                      : BannerKind.info,
+                                  message: n.text,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             );
           },
         );
@@ -782,7 +1311,9 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       if (_c.selected.isNotEmpty)
         'Selected: ${_c.selected.map(_name).join(', ')}.',
       if (_c.draft case final d?)
-        'Drawing a wire from ${endName(d.from, _c.doc)}.',
+        'Drawing a wire from ${endName(d.from, _c.doc)}.'
+      else if (_c.tool == BenchTool.wire)
+        'Wire tool: tap a pin or a hole to start a wire.',
     ];
     final open = [
       for (final MapEntry(:key, :value) in _c.pins.entries)
@@ -813,11 +1344,21 @@ class WorkbenchBackPainter extends CustomPainter {
     this.litHoles = const {},
     this.netTints,
     this.textScaler = TextScaler.noScaling,
+    this.board = true,
+    this.wires = true,
+    this.doc,
   });
 
   final BreadboardLayout layout;
   final SimColors colors;
   final TextStyle text;
+
+  /// The document, for what is hidden or turned off.
+  final BenchDoc? doc;
+
+  /// Which of the board and breadboard, and the wires, this layer paints.
+  final bool board;
+  final bool wires;
 
   /// The labels' text size ([simLabelScaler]).
   final TextScaler textScaler;
@@ -840,12 +1381,27 @@ class WorkbenchBackPainter extends CustomPainter {
       litHoles: litHoles,
       netTints: netTints,
       textScaler: textScaler,
+      board: board,
+      wires: wires,
+      faintBoard: doc?.boardLayer.hidden ?? false,
+      faintBreadboard: doc?.breadboardLayer.hidden ?? false,
+      faintWires: {
+        for (final w in doc?.wires ?? const <BenchWire>[])
+          if (w.layer.hidden) w.id,
+      },
+      offWires: {
+        for (final w in doc?.wires ?? const <BenchWire>[])
+          if (w.layer.disabled) w.id,
+      },
     ).paint(canvas, layout.size);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(WorkbenchBackPainter old) =>
+      !identical(old.doc, doc) ||
+      old.board != board ||
+      old.wires != wires ||
       !identical(old.layout, layout) ||
       old.scale != scale ||
       old.offset != offset ||
@@ -872,9 +1428,33 @@ class WorkbenchPainter extends CustomPainter {
     this.hover,
     this.box,
     this.highlight,
+    this.target,
+    this.targetShort = false,
+    this.rubber,
+    this.handles = false,
     this.back = true,
+    this.parts = true,
+    this.marks = true,
     this.textScaler = TextScaler.noScaling,
   });
+
+  /// Paints the parts, and what editing adds over them (the pin rings, the
+  /// selection, the wire being drawn, the handles and the target). The
+  /// bench puts its wires between the two.
+  final bool parts;
+  final bool marks;
+
+  /// The pin or hole a drag or a press would land on, in drawing units,
+  /// ringed boldly; in the danger colour when landing there makes a short.
+  final Offset? target;
+  final bool targetShort;
+
+  /// A wire end dragged over nothing: the line from where the wire is held
+  /// to the finger.
+  final (Offset, Offset)? rubber;
+
+  /// Draws the selected wire's handles, its ends and bends, to drag.
+  final bool handles;
 
   /// Paints the breadboard and board too; false when
   /// [WorkbenchBackPainter] has them on a layer below.
@@ -918,16 +1498,32 @@ class WorkbenchPainter extends CustomPainter {
         textScaler: textScaler,
       ).paint(canvas, layout.size);
     }
-    BreadboardFrontPainter(
-      layout,
-      sim,
-      colors,
-      text,
-      textScaler: textScaler,
-    ).paint(canvas, layout.size);
+    if (parts) {
+      final doc = controller.doc;
+      BreadboardFrontPainter(
+        layout,
+        sim,
+        colors,
+        text,
+        textScaler: textScaler,
+        faintParts: {
+          for (final p in doc?.parts ?? const <BenchPart>[])
+            if (p.layer.hidden) p.id,
+        },
+        offParts: {
+          for (final p in doc?.parts ?? const <BenchPart>[])
+            if (p.layer.disabled) p.id,
+        },
+      ).paint(canvas, layout.size);
+    }
+    if (!marks) {
+      canvas.restore();
+      return;
+    }
     _rings(canvas);
     _selection(canvas);
     _draft(canvas);
+    _aim(canvas);
     if (highlight case final h?) {
       canvas.drawCircle(
         h,
@@ -1017,7 +1613,78 @@ class WorkbenchPainter extends CustomPainter {
             ..strokeJoin = StrokeJoin.round
             ..color = accent.withValues(alpha: 0.4),
         );
+        if (handles) _handles(canvas, w);
       }
+    }
+  }
+
+  /// The handle's ring across, on screen, whatever the zoom.
+  static const handleRadius = 11.0;
+  static const bendRadius = 7.0;
+
+  void _handles(Canvas canvas, WireRun w) {
+    final accent = colors.palette.accent;
+    final fill = Paint()..color = colors.palette.card;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5 / scale
+      ..color = accent;
+    for (final at in [w.points.first, w.points.last]) {
+      canvas
+        ..drawCircle(at, handleRadius / scale, fill)
+        ..drawCircle(at, handleRadius / scale, ring)
+        ..drawCircle(at, 3 / scale, Paint()..color = accent);
+    }
+    final bends =
+        controller.reshape?.bends ??
+        controller.doc?.wire(w.id ?? '')?.bends ??
+        const <GridPoint>[];
+    for (final b in bends) {
+      final at = layout.px(b);
+      canvas
+        ..drawCircle(at, bendRadius / scale, fill)
+        ..drawCircle(at, bendRadius / scale, ring);
+    }
+  }
+
+  void _aim(Canvas canvas) {
+    final accent = colors.palette.accent;
+    if (rubber case (final from, final to)) {
+      canvas
+        ..drawLine(
+          from,
+          to,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3 / scale
+            ..strokeCap = StrokeCap.round
+            ..color = accent.withValues(alpha: 0.7),
+        )
+        ..drawCircle(
+          to,
+          handleRadius / scale,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5 / scale
+            ..color = accent,
+        );
+    }
+    if (target case final t?) {
+      final colour = targetShort ? colors.palette.bad : accent;
+      canvas
+        ..drawCircle(
+          t,
+          handleRadius / scale,
+          Paint()..color = colour.withValues(alpha: 0.25),
+        )
+        ..drawCircle(
+          t,
+          handleRadius / scale,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3 / scale
+            ..color = colour,
+        );
     }
   }
 

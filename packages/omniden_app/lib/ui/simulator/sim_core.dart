@@ -7,8 +7,6 @@ library;
 import 'dart:async';
 import 'dart:math';
 
-import 'package:omniden_engine/omniden_engine.dart' show SimHal;
-import 'package:omniden_interp/omniden_interp.dart';
 import 'package:omniden_sim/omniden_sim.dart';
 
 /// What a simulator block runs: a circuit and, for a board with a chip
@@ -67,61 +65,25 @@ const _tickBudgetUs = 12000;
 /// Runs one [Simulation] and turns it into frames.
 class SimCore {
   SimCore(this.source)
-    : sim = Simulation.load(source.circuit, hex: source.hex) {
+    : sim = Simulation.load(
+        source.circuit,
+        hex: source.hex,
+        sketch: source.interpreted ? source.sketch : null,
+      ) {
     _attach();
-    if (source.interpreted) {
-      try {
-        _sketch = Sketch.compile(
-          source.sketch!,
-          board: Board.byId(sim.circuit.board) ?? Board.uno,
-        );
-      } on SketchError catch (e) {
-        _sketchError = e;
-      }
-      _startSketch();
-    }
   }
 
   final SimSource source;
   final Simulation sim;
 
-  /// The interpreted sketch, its board hardware and its run, when the
-  /// program is source rather than a compiled program.
-  Sketch? _sketch;
-  SimHal? _hal;
-  SketchRun? _run;
-  SketchError? _sketchError;
-  final _eeprom = List.filled(1024, 0xff);
+  /// Why the program stopped: the chip's halt, or why the sketch could
+  /// not run or stopped on the interpreter.
+  String? get _halted => sim.sketchError?.describe ?? sim.chip?.halted;
 
-  void _startSketch() {
-    final sketch = _sketch;
-    if (sketch == null) return;
-    _hal = SimHal(sim, _eeprom);
-    _run = sketch.start(_hal!);
-  }
-
-  /// Why the program stopped: the chip's halt, or the sketch's error.
-  String? get _halted => sim.chip?.halted ?? _sketchError?.describe;
-
-  /// Runs the program to [timeNs] of simulated time: the interpreter first,
-  /// then the circuit on its own for whatever the sketch did not run.
+  /// Runs the program, on the chip model or the interpreter, to [timeNs]
+  /// of simulated time.
   void _runTo(int timeNs) {
-    final run = _run;
-    if (run != null && run.state == RunState.running && timeNs > sim.timeNs) {
-      run.runForMicros((timeNs - sim.timeNs) ~/ nsPerUs);
-      if (run.error case final e?) {
-        _sketchError ??= e;
-      }
-      _drainSketchSerial();
-    }
     if (timeNs > sim.timeNs) sim.runUntilNs(timeNs);
-  }
-
-  void _drainSketchSerial() {
-    final hal = _hal;
-    if (hal == null || hal.serial.isEmpty) return;
-    _serial.write(hal.serial);
-    hal.serial.clear();
   }
 
   double _speed = 1;
@@ -199,11 +161,7 @@ class SimCore {
       case SimOp.control:
         sim.control('${m['part']}', '${m['name']}', m['value']);
       case SimOp.serial:
-        if (_hal case final hal?) {
-          hal.rx.addAll('${m['text']}'.codeUnits);
-        } else {
-          sim.writeSerial('${m['text']}');
-        }
+        sim.writeSerial('${m['text']}');
       case SimOp.watch:
         _watched
           ..clear()
@@ -225,10 +183,6 @@ class SimCore {
     _traceLevels.clear();
     _indexElements();
     _seedWatched();
-    if (source.interpreted && _sketch != null) {
-      _sketchError = null;
-      _startSketch();
-    }
   }
 
   /// Starts each watched pin's trace with the level it has now.
@@ -267,7 +221,7 @@ class SimCore {
     _dirty = true;
   }
 
-  Map<String, Object?>? get _sketchErrorJson => switch (_sketchError) {
+  Map<String, Object?>? get _sketchErrorJson => switch (sim.sketchError) {
     null => null,
     final e => {
       'message': e.message,
@@ -293,6 +247,7 @@ class SimCore {
       'speed': _speed,
       'achieved': _achieved,
       'halted': _halted,
+      'runsOn': sim.simulatorNote,
       'sketchError': ?_sketchErrorJson,
       'parts': {for (final p in w.parts.values) p.id: _plain(p.state)},
       'volts': [for (final n in nets) n.voltage],

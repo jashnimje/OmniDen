@@ -218,7 +218,8 @@ class SchematicLayout {
       if (_placed.contains(p.id)) continue;
       _placed.add(p.id);
       final pins = p.kind.pins;
-      final boxed = pins.length > 2 && p.kind.id != 'knob';
+      // A part with no pins (one with no model yet) is a box with none.
+      final boxed = (pins.length > 2 || pins.isEmpty) && p.kind.id != 'knob';
       final h = boxed ? max(60.0, pins.length * _grid + _grid) : _partLength;
       final w = boxed ? 110.0 : 30.0;
       final body = Rect.fromLTWH(colX + 30, colY, w, h);
@@ -668,6 +669,19 @@ class SchematicPainter extends CustomPainter {
       return;
     }
     final names = p.pins.keys.toList();
+    // A one-pin part (a touch pad) is a pad at the end of its wire.
+    if (names.length < 2) {
+      final at = names.isEmpty ? p.body.center : p.pins[names.first]!;
+      final pad = Rect.fromCenter(center: at, width: 16, height: 10);
+      canvas.drawRect(pad, line);
+      _text(
+        canvas,
+        label,
+        at + const Offset(14, -4),
+        text.copyWith(color: ink),
+      );
+      return;
+    }
     final a = p.pins[names[0]]!;
     final b = p.pins[names[1]]!;
     if (p.kind.id == 'knob') {

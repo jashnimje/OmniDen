@@ -68,6 +68,12 @@ void paintPart(
       _diode(canvas, part);
     case 'motor':
       _motor(canvas, body, state);
+    case 'ssd1306':
+      _oled(canvas, body, state);
+    case 'led_strip':
+      _strip(canvas, body, state);
+    case 'pir':
+      _pir(canvas, body, state);
     default:
       _module(canvas, body, part.kind.name, text);
   }
@@ -84,6 +90,9 @@ Color _hex(Object? v) => PartColors.hex(v);
 
 Offset _nearestOn(Rect r, Offset p) =>
     Offset(p.dx.clamp(r.left, r.right), p.dy.clamp(r.top, r.bottom));
+
+/// The corner of a sensor's or module's own board.
+const _boardCorner = Radius.circular(3);
 
 /// Parts drawn as a module with a header, whatever their pin count.
 const _moduleKinds = {'motor'};
@@ -240,7 +249,7 @@ void _dome(Canvas canvas, Offset c, Color light, double brightness) {
 void _button(Canvas canvas, Rect body, bool pressed) {
   final r = Rect.fromCenter(center: body.center, width: 24, height: 24);
   canvas.drawRRect(
-    RRect.fromRectAndRadius(r, const Radius.circular(3)),
+    RRect.fromRectAndRadius(r, _boardCorner),
     Paint()..color = PartColors.buttonBase,
   );
   canvas.drawCircle(
@@ -403,7 +412,7 @@ void _lcd(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
 
 void _dht(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
   canvas.drawRRect(
-    RRect.fromRectAndRadius(body, const Radius.circular(3)),
+    RRect.fromRectAndRadius(body, _boardCorner),
     Paint()..color = PartColors.dht,
   );
   final grille = Paint()..color = PartColors.dhtGrille;
@@ -425,7 +434,7 @@ void _dht(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
 
 void _sonar(Canvas canvas, Rect body, Map<String, Object?> s, TextStyle t) {
   canvas.drawRRect(
-    RRect.fromRectAndRadius(body, const Radius.circular(3)),
+    RRect.fromRectAndRadius(body, _boardCorner),
     Paint()..color = PartColors.module,
   );
   for (final dy in [0.3, 0.7]) {
@@ -575,3 +584,82 @@ const _font = <List<int>>[
   [8, 4, 4, 2, 4, 4, 8],
   [0, 4, 2, 31, 2, 4, 0],
 ];
+
+/// The OLED's panel, pixel by pixel, from the `panel` bytes the part
+/// reports: one byte for each 8 rows of a column, a page at a time.
+void _oled(Canvas canvas, Rect body, Map<String, Object?> s) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.oledBoard,
+  );
+  final w = _num(s['width'], 128).toInt();
+  final h = _num(s['height'], 64).toInt();
+  final glass = body.deflate(4);
+  final cell = min(glass.width / w, glass.height / h);
+  final screen = Rect.fromCenter(
+    center: glass.center,
+    width: cell * w,
+    height: cell * h,
+  );
+  canvas.drawRect(screen, Paint()..color = PartColors.oledGlass);
+  final panel = s['panel'] as List? ?? const [];
+  if (s['on'] != true) return;
+  final ink = Paint()..color = PartColors.oledLit;
+  for (var page = 0; page * 8 < h; page++) {
+    for (var x = 0; x < w; x++) {
+      final i = page * w + x;
+      if (i >= panel.length) return;
+      final bits = (panel[i] as num).toInt();
+      if (bits == 0) continue;
+      for (var b = 0; b < 8; b++) {
+        if (bits & (1 << b) == 0) continue;
+        canvas.drawRect(
+          Rect.fromLTWH(
+            screen.left + x * cell,
+            screen.top + (page * 8 + b) * cell,
+            cell,
+            cell,
+          ),
+          ink,
+        );
+      }
+    }
+  }
+}
+
+/// The strip's LEDs in a row, each in the colour it shows.
+void _strip(Canvas canvas, Rect body, Map<String, Object?> s) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, const Radius.circular(2)),
+    Paint()..color = PartColors.buzzer,
+  );
+  final colors = s['colors'] as List? ?? const [];
+  if (colors.isEmpty) return;
+  final across = body.width >= body.height;
+  final n = colors.length;
+  final step = (across ? body.width : body.height) / n;
+  final r = min(step, across ? body.height : body.width) * 0.35;
+  for (var i = 0; i < n; i++) {
+    final c = across
+        ? Offset(body.left + step * (i + 0.5), body.center.dy)
+        : Offset(body.center.dx, body.top + step * (i + 0.5));
+    final color = _hex(colors[i]);
+    canvas.drawCircle(c, r, Paint()..color = PartColors.knobFace);
+    if (color.toARGB32() & 0xFFFFFF != 0) {
+      canvas.drawCircle(c, r * 0.8, Paint()..color = color);
+    }
+  }
+}
+
+/// The PIR's board with its dome, lit while its output is high.
+void _pir(Canvas canvas, Rect body, Map<String, Object?> s) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.lcdBoard,
+  );
+  final r = min(body.width, body.height) * 0.4;
+  canvas.drawCircle(body.center, r, Paint()..color = PartColors.pirDome);
+  if (s['out'] == true) {
+    canvas.drawCircle(body.center, r * 0.35, Paint()..color = PartColors.pirOn);
+  }
+}

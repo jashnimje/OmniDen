@@ -39,6 +39,10 @@ class SimColors {
   final Color wireEdge;
 
   /// The board's circuit board, with white printing on it (6.2:1).
+  /// The layer a hidden or turned-off item is painted through on the
+  /// workbench: about a third of its strength.
+  static const faint = Color(0x4D000000);
+
   static const pcb = OmniCardColors.teal;
   static const onPcb = OmniCardColors.onCard;
   static const header = Color(0xFF1B1F22);

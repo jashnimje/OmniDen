@@ -25,6 +25,8 @@ import '../simulator/sim_panels.dart';
 import '../simulator/simulator_page.dart' show SimMeter, SimSerialPanel;
 import '../tools/plotter.dart';
 import 'accessible_wiring.dart';
+import 'diagram_sheet.dart';
+import 'layers_panel.dart';
 import 'part_library.dart';
 import 'part_props.dart';
 import 'program_sheet.dart';
@@ -38,7 +40,7 @@ final workbenchSimHostProvider = Provider<SimHostFactory>(
 );
 
 /// What the panel beside or under the bench shows.
-enum BenchPanel { none, parts, tools }
+enum BenchPanel { none, parts, tools, layers }
 
 enum _Tool { serial, plotter, logic, meter }
 
@@ -133,11 +135,22 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
       Offset.zero & overlay.size,
     );
     switch (hit) {
-      case PartHit(:final id):
+      case PartHit(:final id) || EndHit(end: PinEnd(part: final id)):
+        // On a pin, the menu also starts a wire there.
+        final pin = switch (hit) {
+          EndHit(:final end) => end,
+          _ => null,
+        };
         final pick = await showMenu<String>(
           context: context,
           position: position,
           items: [
+            if (pin != null)
+              const PopupMenuItem(
+                key: ValueKey('workbench-menu-wire'),
+                value: 'wire',
+                child: Text('Start a wire here'),
+              ),
             for (final (v, label) in [
               ('rotate', 'Rotate'),
               ('flip', 'Flip'),
@@ -153,8 +166,14 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
               ),
           ],
         );
+        if (pick == 'wire' && pin != null) {
+          _c.startWire(pin);
+          _announce('Wire from ${endName(pin, _c.doc)}. Tap where it goes.');
+          return;
+        }
         await _act(pick, part: id);
-      case WireHit(:final id):
+      case WireHit(:final id, :final at):
+        final bends = _c.doc?.wire(id)?.bends ?? const <GridPoint>[];
         final pick = await showMenu<String>(
           context: context,
           position: position,
@@ -171,6 +190,18 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                   ],
                 ),
               ),
+            if (at != null)
+              const PopupMenuItem(
+                key: ValueKey('workbench-menu-bend'),
+                value: 'bend',
+                child: Text('Add a bend here'),
+              ),
+            if (bends.isNotEmpty)
+              const PopupMenuItem(
+                key: ValueKey('workbench-menu-straighten'),
+                value: 'straighten',
+                child: Text('Take out the bends'),
+              ),
             const PopupMenuItem(
               key: ValueKey('workbench-menu-delete'),
               value: 'delete',
@@ -181,6 +212,13 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         if (pick == null) return;
         if (pick.startsWith('colour:')) {
           await _c.colourWire(id, pick.substring(7));
+        } else if (pick == 'bend' && at != null) {
+          final next = _c.bendsWith(id, at);
+          if (next != null && await _c.reroute(id, bends: next)) {
+            _announce('Bend added. Drag its handle to move it.');
+          }
+        } else if (pick == 'straighten') {
+          await _c.reroute(id, bends: const []);
         } else {
           await _c.deleteSelection();
         }
@@ -209,6 +247,30 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
     }
   }
 
+  /// Undoes the last edit and says what it was, with Redo beside it.
+  Future<void> _undo() async {
+    final words = await _c.undo();
+    if (words == null || !mounted) return;
+    // The latest step's words at once, not queued behind the last ones.
+    messengerKey.currentState?.hideCurrentSnackBar();
+    showMessage(
+      'Undid $words.',
+      action: 'Redo',
+      onAction: () => unawaited(_redo()),
+    );
+  }
+
+  Future<void> _redo() async {
+    final words = await _c.redo();
+    if (words == null || !mounted) return;
+    messengerKey.currentState?.hideCurrentSnackBar();
+    showMessage(
+      'Redid $words.',
+      action: 'Undo',
+      onAction: () => unawaited(_undo()),
+    );
+  }
+
   // ---------------------------------------------------------------- keys
 
   KeyEventResult _key(FocusNode node, KeyEvent e) {
@@ -223,11 +285,16 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
     final k = e.logicalKey;
     void run(Future<void> f) => unawaited(f);
     if (mod && k == LogicalKeyboardKey.keyZ && keys.isShiftPressed) {
-      run(_c.redo());
+      run(_redo());
     } else if (mod && k == LogicalKeyboardKey.keyZ) {
-      run(_c.undo());
+      run(_undo());
     } else if (mod && k == LogicalKeyboardKey.keyY) {
-      run(_c.redo());
+      run(_redo());
+    } else if (!mod && k == LogicalKeyboardKey.keyW) {
+      _c.setTool(BenchTool.wire);
+    } else if (!mod &&
+        (k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.keyV)) {
+      _c.setTool(BenchTool.move);
     } else if (mod && k == LogicalKeyboardKey.keyC) {
       run(_c.copySelection());
     } else if (mod && k == LogicalKeyboardKey.keyV) {
@@ -242,8 +309,12 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         k == LogicalKeyboardKey.backspace) {
       run(_c.deleteSelection());
     } else if (k == LogicalKeyboardKey.escape) {
+      // One step back each time: the wire half drawn, then the Wire tool,
+      // then the selection.
       if (_c.draft != null) {
         _c.cancelWire();
+      } else if (_c.tool == BenchTool.wire) {
+        _c.setTool(BenchTool.move);
       } else {
         _c.clearSelection();
       }
@@ -300,13 +371,13 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 key: const ValueKey('workbench-undo'),
                 icon: Symbols.undo_rounded,
                 label: 'Undo',
-                onPressed: _c.canUndo ? () => unawaited(_c.undo()) : null,
+                onPressed: _c.canUndo ? () => unawaited(_undo()) : null,
               ),
               OmniIconAction(
                 key: const ValueKey('workbench-redo'),
                 icon: Symbols.redo_rounded,
                 label: 'Redo',
-                onPressed: _c.canRedo ? () => unawaited(_c.redo()) : null,
+                onPressed: _c.canRedo ? () => unawaited(_redo()) : null,
               ),
               PopupMenuButton<String>(
                 key: const ValueKey('workbench-more'),
@@ -326,7 +397,12 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                     ),
                   ),
                   'fit' => _canvas.currentState?.fit(),
+                  'layers' => _setPanel(BenchPanel.layers),
                   'paste' => unawaited(_c.paste()),
+                  importCircuitMenu => unawaited(importCircuit(context, ref)),
+                  exportDiagramMenu => unawaited(
+                    exportDiagramJson(context, ref, widget.id, _c.name),
+                  ),
                   _ => null,
                 },
                 itemBuilder: (_) => [
@@ -375,10 +451,16 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                       child: Text('Paste'),
                     ),
                   const PopupMenuItem(
+                    key: ValueKey('workbench-more-layers'),
+                    value: 'layers',
+                    child: Text('Layers'),
+                  ),
+                  const PopupMenuItem(
                     key: ValueKey('workbench-more-fit'),
                     value: 'fit',
                     child: Text('Fit to the screen'),
                   ),
+                  ...diagramMenuItems(),
                 ],
               ),
             ],
@@ -441,6 +523,11 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 controller: _c,
                 onMenu: _menu,
                 onAnnounce: _announce,
+                onMessage: (text) => showMessage(
+                  text,
+                  action: 'Undo',
+                  onAction: () => unawaited(_undo()),
+                ),
                 probing: _panel == BenchPanel.tools && _tool == _Tool.meter,
               ),
             ),
@@ -462,6 +549,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
               },
             ),
             Expanded(child: canvas),
+            _toolSwitch(context),
           ],
         );
         final panel = switch (_panel) {
@@ -471,6 +559,21 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
             onClose: () => _setPanel(BenchPanel.none),
           ),
           BenchPanel.tools => _tools(context),
+          BenchPanel.layers => LayersPanel(
+            controller: _c,
+            onClose: () => _setPanel(BenchPanel.none),
+            onAddPart: () => _setPanel(BenchPanel.parts),
+            onAddWire: () {
+              _c.setTool(BenchTool.wire);
+              _announce('Wire tool. Tap a pin or a hole to start a wire.');
+            },
+            onFrame: (id) => _canvas.currentState?.frameItem(id),
+            onDeleted: (name) => showMessage(
+              'Deleted $name.',
+              action: 'Undo',
+              onAction: () => unawaited(_undo()),
+            ),
+          ),
         };
         final code = widget.codePane?.call(context, _c);
         final top = wide
@@ -544,6 +647,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
       );
       actions = [
         _addPart(),
+        _layersToggle(),
         _barAction('delete', Symbols.delete_rounded, 'Delete'),
       ];
     } else if (parts.isNotEmpty) {
@@ -610,6 +714,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
               ),
             );
       actions = [
+        _layersToggle(),
         _toggle(
           BenchPanel.tools,
           'workbench-tools',
@@ -645,6 +750,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
           Symbols.add_circle_rounded,
           'Parts',
         ),
+        _layersToggle(),
         _toggle(
           BenchPanel.tools,
           'workbench-tools',
@@ -669,6 +775,20 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
 
   /// The first problem the run found, in one banner, with how many more.
   Widget _problemStrip(BuildContext context, SimController sim) {
+    // An edit that changed what is joined stopped the run: the one thing
+    // to do next is run the new circuit.
+    if (_c.runStale && !sim.wantsRun) {
+      return Padding(
+        padding: OmniInset.pagePadding(context)
+            .copyWith(top: OmniGap.inline, bottom: OmniGap.inline),
+        child: OmniBanner.info(
+          'The wiring changed, so the run stopped.',
+          key: const ValueKey('workbench-restart-banner'),
+          actionLabel: 'Restart with changes',
+          onAction: _c.restartWithChanges,
+        ),
+      );
+    }
     // A drawing that cannot work as wired comes before what the run finds.
     final split = _c.notes.where((n) => n.warning).firstOrNull;
     if (split != null && _hidNote != split.message) {
@@ -714,6 +834,76 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
       ),
     );
   }
+
+  /// Move or Wire: what a finger on the bench does, always in view under
+  /// it, so a drag never makes a wire by surprise.
+  Widget _toolSwitch(BuildContext context) => Padding(
+    padding: OmniInset.pagePadding(context)
+        .copyWith(top: OmniGap.inline, bottom: OmniGap.inline),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // What a finger does in the tool that is on, beside the switch
+        // rather than over the drawing. It is there in both tools, so the
+        // bench never jumps as a wire starts or a tool changes.
+        Padding(
+          padding: const EdgeInsets.only(bottom: OmniGap.inline),
+          child: Text(
+            _c.tool == BenchTool.wire
+                ? 'Tap a pin or a hole to start a wire. Drag to look around.'
+                : 'Tap to select. Drag a part to move it, or drag to look '
+                      'around.',
+            key: const ValueKey('workbench-tool-hint'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: OmniText.captionOf(context),
+          ),
+        ),
+        _toolSegments(context),
+      ],
+    ),
+  );
+
+  Widget _toolSegments(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: OmniWidth.of(context).listPaneWidth,
+      ),
+      child: OmniSegmented<BenchTool>(
+        key: const ValueKey('workbench-tool-switch'),
+        segments: const [
+          OmniSegment(
+            BenchTool.move,
+            'Move',
+            key: ValueKey('workbench-tool-move'),
+          ),
+          OmniSegment(
+            BenchTool.wire,
+            'Wire',
+            key: ValueKey('workbench-tool-wire'),
+          ),
+        ],
+        selected: _c.tool,
+        onChanged: (t) {
+          _c.setTool(t);
+          _announce(
+            t == BenchTool.wire
+                ? 'Wire tool. Tap a pin or a hole to start a wire.'
+                : 'Move tool. Tap to select, drag to move.',
+          );
+        },
+      ),
+    ),
+  );
+
+  /// Layers, in reach from every state of the bar.
+  Widget _layersToggle() => _toggle(
+    BenchPanel.layers,
+    'workbench-layers-open',
+    Symbols.layers_rounded,
+    'Layers',
+  );
 
   /// The parts library, in reach while something is selected too.
   Widget _addPart() => OmniIconAction(

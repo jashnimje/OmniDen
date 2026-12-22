@@ -22,10 +22,16 @@ import '../simulator/sim_controller.dart';
 import '../simulator/sim_core.dart';
 import '../simulator/sim_host.dart';
 import '../simulator/part_names.dart';
+import 'edit_words.dart';
 
 /// Where grid point (0, 0) is drawn in the editor, so the drawing never
 /// shifts as parts move out past its edges.
 const editorOrigin = Offset(560, 420);
+
+/// What a finger does on the bench. Move selects, moves parts and pans,
+/// and moves a selected wire by its handles. Wire starts a wire on a pin
+/// or a hole and pans with a drag. Neither ever does the other's job.
+enum BenchTool { move, wire }
 
 /// A wire being drawn: where it starts and the bends tapped so far.
 class WireDraft {
@@ -82,6 +88,17 @@ class WorkbenchController extends ChangeNotifier {
   /// Parts being dragged and how far, in grid steps, before they land.
   Set<String>? dragging;
   GridPoint dragDelta = GridPoint.zero;
+
+  /// What a finger on the bench does now.
+  BenchTool tool = BenchTool.move;
+
+  /// A wire as a drag would leave it, shown before the drag lands. Its id
+  /// is the wire it reshapes.
+  BenchWire? reshape;
+
+  /// The run stopped because an edit changed what is joined. The bench
+  /// offers Restart with changes until the run starts again.
+  bool runStale = false;
 
   /// What Copy took, for Paste.
   Json? clip;
@@ -180,7 +197,8 @@ class WorkbenchController extends ChangeNotifier {
   /// would land.
   void _rebuild() {
     final d = doc!;
-    final c = d.toCircuit();
+    // The circuit as it runs: what is turned off takes no part.
+    final c = d.toCircuit().live;
     final problems = validateCircuit(c).where((i) => i.isError).toList();
     if (problems.isNotEmpty) {
       error = 'This circuit cannot run: ${problems.first.message}';
@@ -226,12 +244,20 @@ class WorkbenchController extends ChangeNotifier {
 
   BenchDoc? _preview() {
     final moving = dragging;
-    if (moving == null || dragDelta == GridPoint.zero) return null;
+    final wire = reshape;
+    final moved = moving != null && dragDelta != GridPoint.zero;
+    if (!moved && wire == null) return null;
     final copy = doc!.copy();
-    try {
-      BenchCommands.move(copy, moving.toList(), dragDelta.x, dragDelta.y);
-    } on BenchError {
-      return null;
+    if (moved) {
+      try {
+        BenchCommands.move(copy, moving.toList(), dragDelta.x, dragDelta.y);
+      } on BenchError {
+        return null;
+      }
+    }
+    if (wire != null) {
+      final i = copy.wires.indexWhere((w) => w.id == wire.id);
+      if (i >= 0) copy.wires[i] = wire;
     }
     return copy;
   }
@@ -255,6 +281,9 @@ class WorkbenchController extends ChangeNotifier {
     final wasRunning = old?.wantsRun ?? false;
     final c = circuit;
     if (c == null) return;
+    // A change to what is joined stops the run rather than starting the
+    // new circuit from nothing behind the learner's back.
+    if (wasRunning) runStale = true;
     sim = SimController(
       SimSource(
         circuit: c.toJsonString(),
@@ -263,13 +292,22 @@ class WorkbenchController extends ChangeNotifier {
       ),
       host: host,
     );
-    if (wasRunning && sim!.canRun) sim!.run();
+    sim!.clock.addListener(_watchRun);
     simChanged.value++;
     if (old != null) {
+      old.clock.removeListener(_watchRun);
       // After the next frame, once nothing draws the old one.
       SchedulerBinding.instance
         ..addPostFrameCallback((_) => old.dispose())
         ..scheduleFrame();
+    }
+  }
+
+  /// A run started any way at all, Run included, is no longer stale.
+  void _watchRun() {
+    if (runStale && (sim?.wantsRun ?? false)) {
+      runStale = false;
+      _notify();
     }
   }
 
@@ -292,6 +330,7 @@ class WorkbenchController extends ChangeNotifier {
   }
 
   Future<void> _run(String command, Json args, Completer<bool> done) async {
+    final before = doc;
     final r = await client.call(command, {'id': id, ...args});
     if (_disposed) return done.complete(false);
     if (r['ok'] != true) {
@@ -302,6 +341,14 @@ class WorkbenchController extends ChangeNotifier {
     error = null;
     if (r['circuit'] case final Map v) {
       _applyView(v.cast<String, Object?>());
+    }
+    final stepped = '${(r['edit'] as Map?)?['command'] ?? ''}';
+    if ((command == SimCalls.undo || command == SimCalls.redo) &&
+        before != null &&
+        doc != null) {
+      // In the order the edit was made, whichever way this step went.
+      final undo = command == SimCalls.undo;
+      lastStep = editWords(stepped, undo ? doc! : before, undo ? before : doc!);
     }
     final added = [
       for (final a in ((r['edit'] as Map?)?['added'] as List? ?? const []))
@@ -326,10 +373,15 @@ class WorkbenchController extends ChangeNotifier {
 
   void select(String id, {bool add = false}) {
     if (!add) selected.clear();
+    // A part in a group brings its group's parts along.
+    final ids = [
+      for (final m in membersOf(id))
+        if (m == 'board' || doc?.part(m) != null) m,
+    ];
     if (add && selected.contains(id)) {
-      selected.remove(id);
+      selected.removeAll(ids);
     } else {
-      selected.add(id);
+      selected.addAll(ids);
     }
     selectedWire = null;
     _notify();
@@ -354,6 +406,40 @@ class WorkbenchController extends ChangeNotifier {
     selectedWire = null;
     _notify();
   }
+
+  /// [id] with the rest of its group, or just [id].
+  List<String> membersOf(String id) {
+    final group = doc?.layerOf(id)?.group;
+    if (group == null) return [id];
+    return doc!.groupMembers(group);
+  }
+
+  // ------------------------------------------------------------- layers
+
+  /// Hides, shows, locks, unlocks, turns off or on [ids], with one undo:
+  /// [command] is one of [SimCalls.hide] and its five siblings.
+  Future<bool> layer(String command, List<String> ids) =>
+      ids.isEmpty ? Future.value(false) : edit(command, {'items': ids});
+
+  /// Puts [ids] in a group of their own.
+  Future<bool> group(List<String> ids) => edit(SimCalls.group, {'items': ids});
+
+  Future<bool> ungroup(List<String> ids) =>
+      edit(SimCalls.ungroup, {'items': ids});
+
+  /// Moves [id] in the drawing order: `front`, `back`, `up`, `down` or an
+  /// index in its list.
+  Future<bool> order(String id, Object to) =>
+      edit(SimCalls.order, {'item': id, 'to': to});
+
+  /// Names a part or a wire; an empty name takes the name away.
+  Future<bool> renameItem(String id, String label) => edit(
+    SimCalls.set,
+    SimCalls.setArgs(this.id, id, 'label', label.isEmpty ? null : label),
+  );
+
+  /// Whether [id] is locked, so a drag on it pans instead.
+  bool isLocked(String id) => doc?.layerOf(id)?.locked ?? false;
 
   /// The one part selected, when only one is.
   BenchPart? get selectedPart =>
@@ -396,6 +482,20 @@ class WorkbenchController extends ChangeNotifier {
     if (!over || offBoardKinds.contains(kind)) return (at: at, rot: 90);
     final holders = d.holeUse.holders;
     final strips = {for (final h in holders.keys) bb.stripOf(h)};
+    // The ground each part's legs span, so a new part never lands across
+    // one already there (a resistor's body over an LED).
+    ({int l, int t, int r, int b}) span(Iterable<GridPoint> pins) => (
+      l: pins.map((g) => g.x).reduce(min),
+      t: pins.map((g) => g.y).reduce(min),
+      r: pins.map((g) => g.x).reduce(max),
+      b: pins.map((g) => g.y).reduce(max),
+    );
+    final taken = [
+      for (final p in d.parts)
+        if (p.pins.isNotEmpty) span(p.pins.values),
+    ];
+    bool across(({int l, int t, int r, int b}) a) =>
+        taken.any((o) => a.l <= o.r && o.l <= a.r && a.t <= o.b && o.t <= a.b);
     ({GridPoint at, int rot})? best;
     var bestD = 1 << 30;
     final rows = bb.columns;
@@ -405,7 +505,9 @@ class WorkbenchController extends ChangeNotifier {
         final holes = [for (final g in p.pins.values) bb.holeAt(g)];
         if (holes.any((h) => h == null)) continue;
         final used = {for (final h in holes) bb.stripOf(h!)};
-        if (used.length != holes.length || used.any(strips.contains)) {
+        if (used.length != holes.length ||
+            used.any(strips.contains) ||
+            across(span(p.pins.values))) {
           continue;
         }
         final dist = GridPoint(x, y).distanceSquared(at);
@@ -549,8 +651,111 @@ class WorkbenchController extends ChangeNotifier {
     await edit(SimCalls.set, SimCalls.setArgs(id, part, name, value));
   }
 
-  Future<void> undo() => edit(SimCalls.undo, const {});
-  Future<void> redo() => edit(SimCalls.redo, const {});
+  /// What the last undo or redo changed, in words ("moving Resistor 1").
+  String? lastStep;
+
+  /// Undoes the last edit. What it undid, in words, or null when nothing
+  /// was undone.
+  Future<String?> undo() async {
+    lastStep = null;
+    return await edit(SimCalls.undo, const {}) ? lastStep : null;
+  }
+
+  Future<String?> redo() async {
+    lastStep = null;
+    return await edit(SimCalls.redo, const {}) ? lastStep : null;
+  }
+
+  /// Runs the circuit as it is now, after an edit stopped the run.
+  void restartWithChanges() {
+    runStale = false;
+    final s = sim;
+    if (s != null && s.canRun) {
+      s
+        ..reset()
+        ..run();
+    }
+    _notify();
+  }
+
+  /// Picks what a finger does. Leaving Wire drops a wire half drawn, and
+  /// taking Wire lets go of the selection, so the bar shows the wiring.
+  void setTool(BenchTool next) {
+    if (tool == next) return;
+    tool = next;
+    draft = null;
+    reshape = null;
+    if (next == BenchTool.wire) {
+      selected.clear();
+      selectedWire = null;
+    }
+    _notify();
+  }
+
+  /// Shows [wire] as a drag would leave it, or the wire as it is with null.
+  void previewReshape(BenchWire? wire) {
+    if (wire == null && reshape == null) return;
+    reshape = wire;
+    _rebuild();
+    _notify();
+  }
+
+  /// Moves [wire]'s ends or bends, in one edit with one undo.
+  Future<bool> reroute(
+    String wire, {
+    WireEnd? from,
+    WireEnd? to,
+    List<GridPoint>? bends,
+  }) {
+    reshape = null;
+    _rebuild();
+    _notify();
+    return edit(
+      SimCalls.wire,
+      SimCalls.rerouteArgs(
+        id,
+        wire,
+        from: from?.text,
+        to: to?.text,
+        bends: bends == null ? null : [for (final b in bends) b.toJson()],
+      ),
+    );
+  }
+
+  /// [wire]'s bends with one more at the grid point nearest [at], in the
+  /// stretch of the wire it is on. Null when there is no such wire.
+  List<GridPoint>? bendsWith(String wire, Offset at) {
+    final w = doc?.wire(wire);
+    final l = layout;
+    if (w == null || l == null) return null;
+    final a = l.endAt(w.from), b = l.endAt(w.to);
+    if (a == null || b == null) return null;
+    final points = [a, for (final p in w.bends) l.px(p), b];
+    var best = 0;
+    var bestD = double.infinity;
+    for (var i = 1; i < points.length; i++) {
+      final d = BreadboardLayout.segmentDistance(at, points[i - 1], points[i]);
+      if (d < bestD) {
+        bestD = d;
+        best = i - 1;
+      }
+    }
+    final bend = l.snap(at);
+    if (w.bends.contains(bend)) return null;
+    return [...w.bends]..insert(best, bend);
+  }
+
+  /// What a wire from [from] to [to] would join, [replacing] the wire of
+  /// that id when it is one being moved.
+  WirePreview? previewOf(WireEnd from, WireEnd to, {String? replacing}) {
+    final d = doc;
+    if (d == null || from == to) return null;
+    try {
+      return previewWire(d, from, to, replacing: replacing);
+    } on BenchError {
+      return null;
+    }
+  }
 
   Future<void> rename(String to) async {
     final r = await client.call(SimCalls.rename, {'id': id, 'name': to});
@@ -593,6 +798,7 @@ class WorkbenchController extends ChangeNotifier {
   // ------------------------------------------------------------ wiring
 
   void startWire(WireEnd from) {
+    tool = BenchTool.wire;
     draft = WireDraft(from);
     clearSelection();
   }

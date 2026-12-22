@@ -3,6 +3,8 @@
 /// the pin levels and what is lit for a problem or the meter).
 library;
 
+import 'dart:math';
+
 import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:omniden_sim/omniden_sim.dart';
@@ -25,11 +27,31 @@ class BreadboardBackPainter extends CustomPainter {
     this.litHoles = const {},
     this.netTints,
     this.textScaler = TextScaler.noScaling,
+    this.board = true,
+    this.wires = true,
+    this.faintBoard = false,
+    this.faintBreadboard = false,
+    this.faintWires = const {},
+    this.offWires = const {},
   });
 
   final BreadboardLayout layout;
   final SimColors colors;
   final TextStyle text;
+
+  /// Hidden on the workbench: drawn faint.
+  final bool faintBoard;
+  final bool faintBreadboard;
+  final Set<String> faintWires;
+
+  /// Wires turned off on the workbench: drawn faint and dashed.
+  final Set<String> offWires;
+
+  /// Paints the board and the breadboard, and the wires. The workbench
+  /// paints its wires on a layer of their own over the parts, as jumpers
+  /// run over them on a real board.
+  final bool board;
+  final bool wires;
 
   /// The labels' text size ([simLabelScaler]).
   final TextScaler textScaler;
@@ -55,9 +77,13 @@ class BreadboardBackPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / layout.size.width);
     labels = SimLabels(textScaler, Offset.zero & layout.size);
-    _board(canvas);
-    if (layout.breadboard != null) _breadboard(canvas);
-    _wires(canvas);
+    if (board) {
+      _faint(canvas, faintBoard, () => _board(canvas));
+      if (layout.breadboard != null) {
+        _faint(canvas, faintBreadboard, () => _breadboard(canvas));
+      }
+    }
+    if (wires) _wires(canvas);
   }
 
   void _board(Canvas canvas) {
@@ -286,6 +312,13 @@ class BreadboardBackPainter extends CustomPainter {
     }
   }
 
+  void _faint(Canvas canvas, bool faint, void Function() paint) {
+    if (!faint) return paint();
+    canvas.saveLayer(null, Paint()..color = SimColors.faint);
+    paint();
+    canvas.restore();
+  }
+
   void _wires(Canvas canvas) {
     final railOf = {
       for (final MapEntry(key: rail, value: net) in layout.wiring.rails.entries)
@@ -293,16 +326,34 @@ class BreadboardBackPainter extends CustomPainter {
     };
     final signalIndex = <int, int>{};
     for (final w in layout.wires) {
+      final off = offWires.contains(w.id);
+      if (off || faintWires.contains(w.id)) {
+        canvas.saveLayer(null, Paint()..color = SimColors.faint);
+      }
+      _wire(canvas, w, railOf, signalIndex, dashed: off);
+      if (off || faintWires.contains(w.id)) canvas.restore();
+    }
+  }
+
+  void _wire(
+    Canvas canvas,
+    WireRun w,
+    Map<int, String> railOf,
+    Map<int, int> signalIndex, {
+    bool dashed = false,
+  }) {
+    {
       final rail = railOf[w.net];
       final colour = colors.wire(
         w.color,
         rail: rail,
         index: signalIndex.putIfAbsent(w.net, () => signalIndex.length),
       );
-      final path = Path()..moveTo(w.points.first.dx, w.points.first.dy);
+      var path = Path()..moveTo(w.points.first.dx, w.points.first.dy);
       for (final p in w.points.skip(1)) {
         path.lineTo(p.dx, p.dy);
       }
+      if (dashed) path = dashedPath(path);
       final lit = w.net == litNet || litNets.contains(w.net);
       final faded = litNets.isNotEmpty && !litNets.contains(w.net);
       final width = w.jumper ? 2.6 : 3.2;
@@ -355,7 +406,24 @@ class BreadboardBackPainter extends CustomPainter {
       !setEquals(old.litHoles, litHoles) ||
       !mapEquals(old.netTints, netTints) ||
       old.colors.palette != colors.palette ||
-      old.textScaler != textScaler;
+      old.textScaler != textScaler ||
+      old.board != board ||
+      old.wires != wires ||
+      old.faintBoard != faintBoard ||
+      old.faintBreadboard != faintBreadboard ||
+      !setEquals(old.faintWires, faintWires) ||
+      !setEquals(old.offWires, offWires);
+}
+
+/// [path] cut into dashes, for something turned off.
+Path dashedPath(Path path, {double dash = 5, double gap = 4}) {
+  final out = Path();
+  for (final m in path.computeMetrics()) {
+    for (var d = 0.0; d < m.length; d += dash + gap) {
+      out.addPath(m.extractPath(d, min(d + dash, m.length)), Offset.zero);
+    }
+  }
+  return out;
 }
 
 /// What a board pin is printed as: "D2", "A0", "5V".
@@ -371,7 +439,14 @@ class BreadboardFrontPainter extends CustomPainter {
     this.colors,
     this.text, {
     this.textScaler = TextScaler.noScaling,
+    this.faintParts = const {},
+    this.offParts = const {},
   }) : super(repaint: controller.drawing);
+
+  /// Parts hidden on the workbench, drawn faint, and parts turned off,
+  /// drawn faint inside a dashed outline.
+  final Set<String> faintParts;
+  final Set<String> offParts;
 
   final BreadboardLayout layout;
   final SimController controller;
@@ -431,7 +506,20 @@ class BreadboardFrontPainter extends CustomPainter {
     _small(canvas, 'ON', on + const Offset(-13, 0));
 
     for (final p in layout.parts) {
+      final off = offParts.contains(p.id);
+      final faint = off || faintParts.contains(p.id);
+      if (faint) canvas.saveLayer(null, Paint()..color = SimColors.faint);
       paintPart(canvas, p, c.parts[p.id] ?? const {}, colors, text: text);
+      if (faint) canvas.restore();
+      if (off) {
+        canvas.drawPath(
+          dashedPath(Path()..addRect(p.body.inflate(3))),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = colors.palette.muted,
+        );
+      }
       final label = p.spec.label;
       if (label != null && p.onBreadboard && p.kind.pins.length == 2) {
         labels.paint(

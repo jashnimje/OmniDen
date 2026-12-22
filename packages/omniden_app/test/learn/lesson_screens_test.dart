@@ -220,6 +220,12 @@ void main() {
                     ...(l as Map).cast<String, Object?>(),
                     if (l['id'] == 'uno-01' || l['id'] == 'uno-02')
                       'state': 'done',
+                    // Every shipped lesson simulates now; a lesson whose
+                    // part has no model still shows it.
+                    if (l['id'] == 'uno-10') ...{
+                      'needs': ['pir'],
+                      'simulates': false,
+                    },
                   },
               ],
             },

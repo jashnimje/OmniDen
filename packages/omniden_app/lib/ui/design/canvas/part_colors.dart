@@ -79,6 +79,15 @@ abstract final class PartColors {
   static const motorShaft = Color(0xFFE8ECEF);
   static const motorTurn = Color(0xFF2FB463);
 
+  // The OLED: its module board, the black glass and the lit pixels.
+  static const oledBoard = Color(0xFF16305C);
+  static const oledGlass = Color(0xFF05070A);
+  static const oledLit = Color(0xFF8FD3FF);
+
+  // The PIR's white lens and its lit centre while the output is high.
+  static const pirDome = Color(0xFFF2F2EE);
+  static const pirOn = Color(0xFFE5484D);
+
   /// White printing on a part's own board.
   static const onPart = Color(0xFFFFFFFF);
 

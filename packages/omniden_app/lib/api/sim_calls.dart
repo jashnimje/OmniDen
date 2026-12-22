@@ -31,6 +31,9 @@ abstract final class SimCalls {
   static const rotate = 'sim.rotate';
   static const flip = 'sim.flip';
   static const delete = 'sim.delete';
+
+  /// `{id, from, to, bends?, color?}`: a new wire. With `wire` instead, that
+  /// wire moves: `{id, wire, from?, to?, bends?}`.
   static const wire = 'sim.wire';
   static const unwire = 'sim.unwire';
   static const bend = 'sim.bend';
@@ -38,6 +41,24 @@ abstract final class SimCalls {
   static const set = 'sim.set';
   static const seat = 'sim.seat';
   static const paste = 'sim.paste';
+
+  /// Layers, each `{id, items}`: how parts, wires, `board` and
+  /// `breadboard` are drawn and whether they take part. A group's name
+  /// stands for its members.
+  static const hide = 'sim.hide';
+  static const unhide = 'sim.unhide';
+  static const lock = 'sim.lock';
+  static const unlock = 'sim.unlock';
+  static const disable = 'sim.disable';
+  static const enable = 'sim.enable';
+
+  /// `{id, items, name?}`: puts parts and wires in a group.
+  static const group = 'sim.group';
+  static const ungroup = 'sim.ungroup';
+
+  /// `{id, item, to}`: where a part or wire is drawn, `front`, `back`,
+  /// `up`, `down` or an index.
+  static const order = 'sim.order';
 
   /// `{id, parts}`: the clip that [paste] takes.
   static const copy = 'sim.copy';
@@ -87,6 +108,16 @@ abstract final class SimCalls {
     if (bends.isNotEmpty) 'bends': bends,
     'color': ?color,
   };
+
+  /// [wire] moved: its ends to [from] and [to] and its bends to [bends],
+  /// each kept when not given, in one edit with one undo.
+  static Json rerouteArgs(
+    String id,
+    String wire, {
+    String? from,
+    String? to,
+    List<List<int>>? bends,
+  }) => {'id': id, 'wire': wire, 'from': ?from, 'to': ?to, 'bends': ?bends};
 
   static Json setArgs(String id, String part, String name, Object? value) => {
     'id': id,

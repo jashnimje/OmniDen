@@ -210,6 +210,7 @@ void main() {
     final c = _controller(tester);
     expect(c.pins['s1.signal'], PinState.open);
 
+    await _tapKey(tester, 'workbench-tool-wire');
     await _tapAt(tester, _pin(tester, 's1', 'signal'));
     expect(c.draft?.from, const PinEnd('s1', 'signal'));
     // A tap on empty space is a bend, and a second tap there takes it away.
@@ -241,6 +242,7 @@ void main() {
     final id = await _newCircuit(b, tester);
     await _pump(tester, b, id);
     final c = _controller(tester);
+    await _tapKey(tester, 'workbench-tool-wire');
     await _tapAt(tester, _screen(tester, c.layout!.holeAt('a5')!));
     expect(c.draft?.from, const HoleEnd('a5'));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -358,7 +360,7 @@ void main() {
         )
         .map((w) => w.painter)
         .whereType<WorkbenchPainter>()
-        .first;
+        .firstWhere((p) => p.marks);
     final recorder = PictureRecorderProbe();
     painter.paint(recorder.canvas, const Size(800, 600));
     expect(
@@ -634,7 +636,7 @@ void main() {
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .map((w) => w.painter)
         .whereType<WorkbenchBackPainter>()
-        .single;
+        .firstWhere((p) => p.board);
 
     // A finger on a hole lights every hole on its net, across the wire.
     final c = _controller(tester);
@@ -703,6 +705,7 @@ void main() {
       isTrue,
       reason: 'the test needs the hole under the body',
     );
+    await _tapKey(tester, 'workbench-tool-wire');
     await _tapAt(tester, _screen(tester, b9));
     expect(c.draft?.from, const HoleEnd('b9'));
     await _tapAt(tester, _screen(tester, c.layout!.holeAt('b20')!));

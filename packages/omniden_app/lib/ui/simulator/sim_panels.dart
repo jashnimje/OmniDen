@@ -54,6 +54,26 @@ class SimControls extends StatelessWidget {
             name: name,
             def: def,
           ),
+          // Text a part takes in, as a phone sends it over Bluetooth.
+          ControlKind.text => OmniListRow(
+            key: ValueKey('sim-text-${p.id}-${def.name}'),
+            icon: Symbols.send_rounded,
+            title: 'Send text to $name',
+            subtitle: def.label,
+            chevron: true,
+            divider: false,
+            onTap: () async {
+              final text = await showPromptSheet(
+                context,
+                title: 'Send text to $name',
+                label: def.label ?? 'Text',
+                action: 'Send',
+              );
+              if (text != null && text.isNotEmpty) {
+                c.control(p.id, def.name, text);
+              }
+            },
+          ),
         });
       }
     }
