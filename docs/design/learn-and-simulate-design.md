@@ -34,20 +34,20 @@ flowchart LR
 
 Foundations and the Uno come first for everyone. After that a learner picks any board track, because each track repeats the basics on its own board briefly and then teaches what is new on that chip. The parts track and the Omni Den track work on any board the learner has.
 
-| Track | Lessons | What is new on this board |
-| --- | --- | --- |
-| Foundations | 9 | Electricity, the breadboard, Ohm's law, resistor codes, the multimeter, 3.3 V and 5 V, reading a datasheet, mains safety, building and checking a circuit well |
-| Uno and Nano | 21 | Pins, PWM, analog input, serial, buttons and debouncing, timing with millis, arrays, functions, interrupts, EEPROM, I2C, SPI, libraries, low memory, powering servos and motors safely |
-| ESP32 | 14 | Wi-Fi, a web page on the board, MQTT, Bluetooth LE, deep sleep, touch pins, the DAC, two cores and tasks, preferences in flash |
-| ESP32-S3 and ESP32-C3 | 6 | Native USB, PSRAM, the RGB LED, the C3's RISC-V core and its pin limits |
-| ESP8266 | 4 | Its single analog pin, boot pins, the ESP-01's two GPIOs, Wi-Fi on a tiny board |
-| Pico W and Pico 2 W | 10 | 3.3 V logic, PIO state machines, two cores, the Wi-Fi chip, UF2 and BOOTSEL, the Pico 2's security and RISC-V mode |
-| STM32 | 8 | Registers before libraries, clocks, timers and input capture, DMA, the debugger, the Blue Pill's USB |
-| Every part, in depth | 24 | One lesson per part in the kit and the common sensors: motion, NFC, LCD, OLED, LED strips, relays, optocouplers, the buck converter, the GSM modem, Bluetooth serial, temperature and humidity, distance, IR, servo and stepper |
-| Into Omni Den | 8 | The board firmware, adding a part, signed commands, automations from parts, wireless updates, battery boards |
-| Capstone builds | 6 | The door hub, the away alarm, the desk panel, a smart switch, a weather station, a plant waterer |
+| Track | Lessons | What is new on this board | Status |
+| --- | --- | --- | --- |
+| Foundations | 9 | Electricity, the breadboard, Ohm's law, resistor codes, the multimeter, 3.3 V and 5 V, reading a datasheet, mains safety, building and checking a circuit well | Written, every check runs in the simulator |
+| Uno and Nano | 21 | Pins, PWM, analog input, serial, buttons and debouncing, timing with millis, arrays, functions, interrupts, EEPROM, I2C, SPI, libraries, low memory, powering servos and motors safely | Written, every check runs in the simulator |
+| ESP32 | 14 | The pins to leave alone, PWM with LEDC, analog input with attenuation, touch pins, the DAC, Wi-Fi, a web page on the board, MQTT, Bluetooth LE, two cores and tasks, deep sleep, preferences in flash, wireless updates, a sensor station | Written, esp32-01 to esp32-14, every check runs on the interpreter |
+| ESP32-S3 and ESP32-C3 | 6 | Native USB, PSRAM, the RGB LED, the C3's RISC-V core and its pin limits, the S3's touch pins, choosing between the chips | Written, esp32_s3_c3-01 to esp32_s3_c3-06, every check runs on the interpreter |
+| ESP8266 | 4 | Its single analog pin, boot pins, the ESP-01's two GPIOs, Wi-Fi on a tiny board | Planned |
+| Pico W and Pico 2 W | 10 | 3.3 V logic, PIO state machines, two cores, the Wi-Fi chip, UF2 and BOOTSEL, the Pico 2's security and RISC-V mode | Planned |
+| STM32 | 8 | Registers before libraries, clocks, timers and input capture, DMA, the debugger, the Blue Pill's USB | Planned |
+| Every part, in depth | 24 | One lesson per part in the kit and the common sensors: motion, NFC, LCD, OLED, LED strips, relays, optocouplers, the buck converter, the GSM modem, Bluetooth serial, temperature and humidity, distance, IR, servo and stepper | Planned |
+| Into Omni Den | 8 | The board firmware, adding a part, signed commands, automations from parts, wireless updates, battery boards | Planned |
+| Capstone builds | 6 | The door hub, the away alarm, the desk panel, a smart switch, a weather station, a plant waterer | Planned |
 
-That is 110 lessons. The 43 in `projects/hardware/learning-plan.md` map onto the Foundations, Uno, ESP32, parts and Omni Den tracks unchanged, and keep their numbers, so lessons already done stay done.
+That is 110 lessons. The 43 in `projects/hardware/learning-plan.md` map onto the Foundations, Uno, ESP32, parts and Omni Den tracks unchanged, and keep their numbers, so lessons already done stay done. The plan's ESP32 lessons 20 to 33 keep their order: 20 and 22 to 31 are esp32-01 to esp32-13 (lesson 21, the safe pins, is part of esp32-01, which covers both, and the DAC, preferences and sensor station lessons are new), and 32 and 33 are esp32_s3_c3-01 and -02. The plan's lesson 26 sent UDP messages; esp32-07 serves a web page instead, because the simulated network has a web browser and no UDP. Each ESP track builds on the Uno track.
 
 ### The sections of a lesson
 
@@ -90,17 +90,26 @@ The courses teach the habits of real building beside the theory. A habit sits in
 | Static: touch grounded metal and keep chips in their bag | foundations-09 Good practice | Taught |
 | Power off while rewiring | foundations-02 Good practice, foundations-09 Learn | Taught |
 | Check with the meter before powering, and the rails first when something fails | foundations-09 Learn and check | Taught |
-| Lithium battery care: a protected cell, its own charger, never shorted or crushed, stored part charged | Into Omni Den, the battery boards lesson | Later track |
+| Lithium battery care: a protected cell, its own charger, never shorted or crushed, stored part charged | esp32-11 Learn, safety and Good practice, and again in Into Omni Den's battery boards lesson | Taught |
 | Pull-ups and pull-downs, and no floating input | uno-06 Learn and Good practice | Taught |
 | Debouncing every mechanical contact | uno-07 Learn and Good practice, uno-18 exercise 3 | Taught |
-| Level shifting between 3.3 V and 5 V | foundations-06, uno-15 Learn and Good practice | Taught |
+| Level shifting between 3.3 V and 5 V | foundations-06, uno-15 Learn and Good practice, esp32-01 safety, Good practice and exercise 1, esp32_s3_c3-03 Good practice | Taught |
 | Short I2C wires, and pull-ups on SDA and SCL | uno-13 Good practice | Taught |
 | Pin names as constants | every sketch, uno-01 Good practice | Taught |
 | millis instead of delay for anything that must respond | uno-08 Learn and Good practice | Taught |
 | No growing text objects on a small board: fixed arrays and text kept in flash | uno-05 and uno-19 Good practice | Taught |
 | The same serial speed and line ending on both sides | uno-01 and uno-05 Good practice, uno-15 Learn | Taught |
 | Checking the answer of a call that can fail | uno-13 Good practice | Taught |
-| A watchdog where a sketch must never hang | named in uno-16 Good practice, taught in the ESP32 track | Later track |
+| A watchdog where a sketch must never hang | named in uno-16 Good practice, taught in esp32-10 Learn, Good practice and Build (the simulator does not model the watchdog, so its lines run on the real board) | Taught |
+| 3.3 V logic on every ESP pin, with no 5 V signal on one | esp32-01 safety and Good practice, esp32_s3_c3-01, -04 and -06 Good practice | Taught |
+| Boot strapping pins left free, and the flash pins never used | esp32-01 Good practice and quiz, esp32-02 and esp32-04 Good practice, esp32_s3_c3-01, -04 and -05 Good practice | Taught |
+| What resets a board: print the reset reason at start-up | esp32-01 Good practice and sketch | Taught |
+| Wi-Fi and broker passwords kept out of the sketch | esp32-06 Learn and Good practice (the setup page), esp32-08 and esp32-12 Good practice (kept in Preferences) | Taught |
+| Rejoining Wi-Fi and the broker by itself, with a growing wait | esp32-06 Learn, Good practice and check, esp32-08 and esp32-14 Good practice | Taught |
+| A bulk capacitor for the radio's current bursts, and brown-out restarts | esp32-06 Good practice and The deeper idea, esp32-01 The deeper idea | Taught |
+| A power budget for a battery board | esp32-11 Learn, Good practice and exercise 3, esp32-14 Good practice (the 3.3 V supply budget) | Taught |
+| A board on the network stays on the home Wi-Fi, with no port forwarded to it | esp32-06, esp32-07 and esp32-13 Good practice | Taught |
+| A password on every wireless update, and signed images away from home | esp32-13 Learn and Good practice | Taught |
 | One change at a time | foundations-09 Learn and quiz | Taught |
 | Print what you think is happening | uno-01 Good practice, foundations-09 sketch | Taught |
 | A meter on every power rail first | foundations-09 Learn and Good practice | Taught |
@@ -112,7 +121,7 @@ The courses teach the habits of real building beside the theory. A habit sits in
 
 The later tracks pick up the practices that belong to their hardware:
 
-- **ESP32 family:** the watchdog and what resets a board, the 3.3 V logic on every pin, a bulk capacitor for the current peaks of Wi-Fi, and the boot strapping pins left free.
+- **ESP32 family:** the watchdog and what resets a board, the 3.3 V logic on every pin, a bulk capacitor for the current peaks of Wi-Fi, and the boot strapping pins left free. All taught now, with lithium battery care and the power budget, as the table shows.
 - **Pico W and Pico 2 W:** 3.3 V only on every pin, with no 5 V input anywhere, and the same bulk capacitor for the radio.
 - **Every part, in depth:** a soldering lesson (a tinned tip, tinned wires, heat-shrink over every joint, strain relief where a wire leaves a board), crimped connectors for anything that is unplugged often, and pull-up sizing on a longer I2C bus.
 - **Into Omni Den:** lithium battery care on the battery boards (a protected cell, its own charger, a fuse, storage part charged), and an enclosure that keeps mains wiring apart.
@@ -204,24 +213,49 @@ The schematic view stays drawn from the document. Tapping a symbol selects the s
 
 Every edit is a command with an exact undo, behind one core API that the app and the `omni sim` CLI both call. A circuit can be built, run, checked and flashed from the CLI as well as the screen. The document saves itself after every edit, so a crash or a back press loses nothing.
 
+A circuit also comes in from, and goes out to, the diagram.json format online simulators use (`sim.import`, `sim.export`, `omni sim import FILE`, `omni sim export ID --format diagram`, and Import a circuit and Export as diagram.json in the workbench menu). The import says in one sheet what it could not carry over before the circuit opens, a part with no model yet stays on the bench as a placeholder that is written back as it came, and what the learner has not changed exports exactly as it was imported. The mapping and what is approximate are in `packages/omniden_sim/FORMAT.md` under diagram.json.
+
 ### Editing by touch and by mouse
 
-The most common complaint about every circuit editor is wiring that fights the finger, followed by connections that look made but are not. The gestures are chosen against both:
+The most common complaint about every circuit editor is wiring that fights the finger, followed by connections that look made but are not. One rule answers both: every change to the circuit is something the person meant, and they can see it before it lands. A drag that was meant as a pan never moves a wire end, a tap that was meant to let go never starts a wire, and a wire end only moves from its own handle.
 
+A walk through the bench on a phone, by touch, found where the old gestures broke that rule. A tap on any free hole started a wire, so letting go of a selection on the breadboard started one instead. The next tap on empty space, meant to let go again, then added a bend, and a tap on a pin landed a wire nobody asked for. A tap on a wire where it crossed the breadboard started a new wire from the hole under it rather than selecting it. A drag that began within a finger's reach of a pin moved that pin's part, so panning near a part moved it across the board. A wire end could not be moved at all, a two-finger twist turned the selected part while the person was only zooming, an undo said nothing about what it took away, and a wiring change while the circuit ran restarted it from the beginning without a word.
+
+- **Two tools, Move and Wire:** a two-part switch sits under the bench, above its bar, always in view and always saying which tool is on. Move is the default. In Move a tap selects a part, a wire or the board, a drag on a part moves it, and a drag anywhere else pans. In Wire a tap on a pin or a free hole starts a wire and every drag pans, so a finger never moves a part while wiring. The bar says what a tap does in the tool that is on. Two plainly named tools were chosen over one mode that guesses from where the finger lands, because a guess is what went wrong: on a breadboard almost every point is within reach of a hole or a pin, so a single mode cannot tell "start a wire" from "let go" or "pan". A switch also tests well on touch, since each gesture has one meaning per tool and nothing depends on timing.
 - **Place:** tap a part in the library sheet to drop it in the middle of the view, already selected, or drag it out of the sheet. The library is searchable and grouped by kind.
-- **Move:** drag a part, the board included. A drag starts only after a small dead zone, so a tap is never a move. Pins snap to the nearest free hole within half a hole pitch.
-- **Wire:** tap a pin or hole to start a wire and tap the target to finish it. Taps in between add bends. Tapping the last bend again removes it, and back cancels. The finger never has to stay down.
-- **Hit areas:** every pin and hole answers within at least 48 dp. When the zoom makes holes closer than that, the hole nearest the finger wins, and a magnifier above the finger shows which one is lit.
+- **Move a part:** in Move, drag a part, the board included. A drag starts only after a small dead zone, so a tap is never a move. Pins snap to the nearest free hole within half a hole pitch, and the strips its legs would land in light up during the drag. Wires on its pins stay on them and follow it. A wire whose end sits in a breadboard hole stays in that hole, as a jumper does on a real board.
+- **New wires:** a wire starts only from an explicit action, either the Wire tool or Start a wire here in a pin's long-press menu, which turns the Wire tool on. Never from a drag on empty space or a part. Tap the target to finish it. Taps in between add bends, tapping the last bend again removes it, and back or Escape cancels. The finger never has to stay down. While a finger is down on a pin or a hole, it is ringed and a line at the top of the bench says what lifting there would do: where the wire would start, or what its end would join. A finger held still as long as it likes still lands as a tap, and a finger that moves past the dead zone pans instead, and nothing is made.
+- **Move a wire end:** in Move, tap a wire to select it. A large handle, 48 dp to the finger, appears on each end and a smaller one on each bend. Dragging an end handle draws the wire to the pin or free hole it would land on, rings it, and says what it would join. The change lands on lift onto a free hole or a pin. Lifted over nothing, or back on its own hole, the end goes back where it was. A bend handle drags the bend on the grid. Dragging along the selected wire moves the whole wire by whole holes: its ends in holes and its bends move, its ends on pins stay, and where an end has no free hole it says so and lifting puts the wire back. An unselected wire never moves, so a drag across one pans.
+- **Feedback while dragging:** the pin or hole a drag or a press would land on is ringed, and a line at the top of the bench names the pins already joined there. Before a wire lands where it would join a supply to ground, or two supplies, the ring turns red and the line says it makes a short. It warns as well when the wire would join two board pins, or two nets that were apart. A short still lands when lifted, as it was shown and meant, and the message that follows offers Undo. The checks come from the bench document, the same place as the wiring notes.
+- **Hit areas:** every pin, hole and handle answers within at least 48 dp. When the zoom makes holes closer than that, the hole nearest the finger wins, and a magnifier above the finger shows which one is lit. A wire right under the finger wins over the part it runs past, so a tap on a wire selects the wire and not the part.
 - **Seated or open:** a seated pin shows a green ring and an open one a red ring. A near miss stays open, never "almost connected".
 - **What is joined:** each five-hole strip is drawn as one group and each rail as one long strip under its red + or blue - stripe, and the centre channel as a gap. A full board's rails are split in the middle or run end to end, as the learner's own board does (`rails` in the circuit file, split by default), and a split shows as a gap in the rail and its stripe. Touching or pointing at a hole, a pin or a wire end lights every hole joined to it across the whole net, a part being placed lights the strips its legs land in, and Show connections tints each net in a colour of its own, the supplies in the colours of their wires.
 - **Wiring notes:** habits that work but invite a mistake get a gentle note with its one-line reason and the lesson that teaches it: the supply on a blue rail or ground on a red one, both sides' rails used without being joined, 5 V and 3.3 V on one pair of rails, a red wire on ground or a black one on the supply, and a powered part with no ground. A part that relies on power crossing an unbridged split is a warning, as it does not work as wired.
 - **Leads:** each part's legs land as the real part's do: a resistor or diode 0.4 inch apart, an LED's one hole apart with the long leg marked +, a tactile button's 0.2 inch, a 12 mm buzzer's 0.3 inch, and module headers at 0.1 inch.
 - **Wire colours:** a new wire is black for ground, red for the supply, and otherwise the next colour of a fixed set. A colour strip on the selection bar changes it.
-- **Select:** long-press opens rotate, flip, duplicate, delete, colour and properties, and the selection bar shows the same actions. A long-press and drag on empty space selects a box of parts. Copy and paste carry the wires between the copied parts.
-- **View:** two fingers pan, pinch zooms, and a two-finger twist rotates the selection.
+- **Select and the menu:** a long press opens the menu of what it is on. A part's has rotate, flip, duplicate, copy, properties and delete, and on a pin also Start a wire here. A wire's has its colours, Add a bend here, Take out the bends and delete. The selection bar shows the same actions. A long press and drag on empty space selects a box of parts. Copy and paste carry the wires between the copied parts.
+- **View:** two fingers pan and pinch zooms, and never edit. A second finger put down mid-drag puts the part, the wire end or the held button back as it was, then pans and zooms. Turning a part is the Rotate button or the R key, not a twist.
+- **Undo:** each edit is one step, a moved wire end included. Undo and redo say what they took away or put back ("Undid moving Resistor 1", "Undid moving the wire from board pin D9 to hole a10"), with the other one beside it as the message's action.
+- **While it runs:** a new value applies live and the run goes on, and so does a move that keeps every pin on the same net. An edit that changes what is joined (a wire, a moved end, a part added, removed or moved to other strips, an undo of any of those) stops the run, and a line over the bench says the wiring changed, with Restart with changes, which runs the new circuit from the start. Run does the same. The new circuit never starts on its own behind the learner's back.
 - **Values:** typed with SI prefixes (4k7, 100n), with a slider and times-ten and divide-by-ten buttons, and changeable while the circuit runs.
-- **Keyboard:** rotate, delete, arrows, undo and redo, copy and paste, and zoom.
-- **Screen reader:** pick a pin, then pick the target from a list of free pins and holes, and hear the result in the circuit description the simulator already speaks.
+- **Mouse and keyboard:** the same two tools. W picks Wire, M or V picks Move, and Escape steps back one thing at a time: the wire half drawn, then the Wire tool, then the selection. In Wire, the pointer over a pin or hole rings it and says what a click there would do before the click. A drag on a handle moves a wire end as a finger does, a right click opens the menu, the wheel pans and with Ctrl or Command zooms. Rotate, flip, duplicate, delete, arrows, undo and redo, copy and paste, and zoom have keys too.
+- **Screen reader:** pick a pin, then pick the target from a list of free pins and holes, and hear the result in the circuit description the simulator already speaks. The description says which tool is on, and each tool change, wire and moved end is announced.
+
+### Layers
+
+Layers lists everything on the bench so a learner can try things without taking the circuit apart: the board, the breadboard, each part, and each wire under the net it is on, named by what that net joins ("5V", "GND", "D9 to LED 1"). It opens from the bench bar or its More menu, as a panel beside the bench on a wide screen and under it on a phone, the way the parts library does. A list of more than eight items gets a search box.
+
+- **Select:** tapping a row selects the item and brings it into view, and selecting on the bench lights its row.
+- **Hide:** a hidden item is drawn faint and does not answer a tap on the bench, so the rest is easier to work on. It is still in the circuit and still simulated. Faint was chosen over not drawing it at all, so nothing invisible ever holds a hole.
+- **Lock:** a locked item cannot be moved, turned, flipped, seated or rewired. A drag on it looks around instead and says it is locked. Deleting still works, as it is explicit and has Undo.
+- **Turn off:** a part or wire turned off stays in the document, drawn faint and dashed, but joins nothing. It is out of the worked-out nets and out of the run, so the learner sees what the circuit does without it, then turns it back on. Turning something off changes what is joined, so it follows the running rule above: the run stops and offers Restart with changes. The board and the breadboard hide and lock but are never turned off.
+- **Rename, duplicate and delete:** from a row's menu. A wire can carry a name of its own. Delete shows Undo.
+- **Drawing order:** a drag on a row's handle moves it in the drawing order, top of the list in front, with Bring to front and Send to back in the menu as the visible way to do the same.
+- **Groups:** items selected together go in a group from a row's menu, such as a sensor and its resistor. Tapping one selects the group, a drag moves it as one, and the group's own row hides, locks, turns off or ungroups all of it.
+- **For all:** Show all, Hide wires, Unlock all and Turn all on.
+- **Add:** Add a part opens the library, and Add a wire turns the Wire tool on.
+
+These are document state, kept in the circuit file as the `hidden`, `locked`, `disabled` and `group` keys (FORMAT.md, Layers), so they survive saving, opening the file again, a backup and a copy. Every change is an edit with one undo, and each has an `omni sim` verb: hide, unhide, lock, unlock, disable, enable, group, ungroup and order. Showing a hidden item again is `unhide`, because `omni sim show` already prints a circuit.
 
 ### Code beside the circuit
 
@@ -257,6 +291,8 @@ The workbench runs the wiring checks first. It then shows the wiring as a short 
 ### ESP32 on the bench
 
 An MIT-licensed open ESP32 emulator now runs real ESP32-S3 firmware with Wi-Fi, and its classic ESP32 support is early. Before the planned simulator board for the ESP family is built, this emulator is tried behind a native bridge on the desktop and the hub, then measured on a phone. Whichever runs real firmware well enough becomes tier 1 for the ESP32. Until then, ESP code runs on the interpreter.
+
+That interpreter path is built. The ESP32 DevKit, ESP32-S3, ESP32-C3, ESP8266 boards and the Pico W and Pico 2 W run the sketch's source with each board call answered by the simulator, behind the same runner controls and streams as the Uno: 3.3 V pins with their output resistance, each chip's ADC with its attenuation ranges and the ESP32's ADC2 lost to Wi-Fi, the DAC, touch, LEDC PWM, deep sleep that restarts the sketch with its RTC memory, Preferences kept across a reset, and FreeRTOS tasks taking turns on one interpreter. The circuit's `network` key gives the board Wi-Fi with DHCP and mDNS, an MQTT broker, web servers, a browser that fetches the board's own pages, and a phone over Bluetooth LE. Lessons check a fetched page, an MQTT message and an OLED's text with the `web`, `mqtt` and `display` checks.
 
 ### Later
 
