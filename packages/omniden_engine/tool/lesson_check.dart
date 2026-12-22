@@ -5,11 +5,14 @@ import 'package:omniden_engine/src/learn/lesson.dart';
 import 'package:omniden_engine/src/learn/lesson_check.dart';
 import 'package:omniden_engine/src/learn/lesson_files.dart';
 import 'package:omniden_engine/src/learn/lesson_validate.dart';
+import 'package:omniden_sim/omniden_sim.dart' show boardById;
 
 /// Validates the lessons in the repo's `lessons/` folder and runs every
 /// check in the simulator: each lesson's check against its sketch, and each
-/// exercise's check against its answer. For writing lessons; the tests run
-/// the same over the built-in copy.
+/// exercise's check against its answer. On a board that runs on the
+/// interpreter it also runs each exercise's check against the lesson's
+/// own sketch, which must fail it. For writing lessons; the tests run the
+/// same over the built-in copy.
 ///
 /// Run from `packages/omniden_engine`:
 ///
@@ -31,19 +34,27 @@ void main(List<String> args) {
   }
   for (final l in set.lessons) {
     if (only != null && !l.folder.contains(only)) continue;
-    void report(String name, LessonCheck check, String circuit, String? hex) {
+    void report(
+      String name,
+      LessonCheck check,
+      String circuit,
+      String? hex,
+      String source,
+    ) {
       if (!l.simulates) {
         stdout.writeln('SKIP    $name: needs ${l.needs.join(', ')}');
         return;
       }
-      if (hex == null) {
+      // A board with no chip model runs the sketch on the interpreter.
+      final compiles = boardById(l.board)?.hasChipModel ?? true;
+      if (hex == null && compiles) {
         stdout.writeln('NOHEX   $name');
         bad++;
         return;
       }
       final CheckResult r;
       try {
-        r = runCheckInSimulator(check, circuit: circuit, hex: hex);
+        r = runLessonCheck(check, circuit: circuit, hex: hex, source: source);
       } on Object catch (e) {
         stdout.writeln('ERROR   $name: $e');
         bad++;
@@ -76,14 +87,31 @@ void main(List<String> args) {
       }
     }
 
-    report(l.id, l.check, l.circuit, l.hex);
+    report(l.id, l.check, l.circuit, l.hex, l.sketch);
     for (final e in l.exercises) {
       report(
         '${l.id} exercise ${e.number}',
         e.check,
         e.circuit ?? l.circuit,
         e.answerHex,
+        e.answer,
       );
+      // On the interpreter the lesson's own sketch must fail each
+      // exercise, or the exercise passes without the learner's change.
+      final interpreted = !(boardById(l.board)?.hasChipModel ?? true);
+      if (interpreted && l.simulates && e.check.kind != 'manual') {
+        final r = runLessonCheck(
+          e.check,
+          circuit: e.circuit ?? l.circuit,
+          source: l.sketch,
+        );
+        if (r.passed == true) {
+          stdout.writeln(
+            'LEAK    ${l.id} exercise ${e.number}: the lesson sketch passes it',
+          );
+          bad++;
+        }
+      }
     }
   }
   stdout.writeln(

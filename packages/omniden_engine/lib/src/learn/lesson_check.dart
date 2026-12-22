@@ -8,7 +8,6 @@ import 'package:omniden_sim/omniden_sim.dart';
 
 import '../devices/serial_lines.dart';
 import 'lesson.dart';
-import 'sim_hal.dart';
 
 /// One expectation of a check and whether it held.
 class CheckLine {
@@ -129,10 +128,9 @@ CheckResult runCheckOnInterpreter(
       todo: [check.prompt ?? 'Tick it when it is done.'],
     );
   }
-  final Sketch sketch;
-  try {
-    sketch = Sketch.compile(source, board: Board.byId(board) ?? Board.uno);
-  } on SketchError catch (e) {
+  final sim = Simulation.load(circuit, sketch: source)..historyLimit = 1 << 20;
+  if (sim.chip == null) {
+    final e = sim.sketchError!;
     return CheckResult(
       kind: check.kind,
       passed: false,
@@ -141,9 +139,20 @@ CheckResult runCheckOnInterpreter(
       sketchError: sketchErrorJson(e),
     );
   }
-  final sim = Simulation.load(circuit)..historyLimit = 1 << 20;
-  return _judge(_SimRun(sim, check, sketch: sketch)..go());
+  return _judge(_SimRun(sim, check)..go());
 }
+
+/// Runs [check] the way a shipped lesson runs: on the chip model with the
+/// compiled [hex] where the board has one, else [source] on the
+/// interpreter, as every ESP32-family lesson does.
+CheckResult runLessonCheck(
+  LessonCheck check, {
+  required String circuit,
+  String? hex,
+  required String source,
+}) => hex != null
+    ? runCheckInSimulator(check, circuit: circuit, hex: hex)
+    : runCheckOnInterpreter(check, circuit: circuit, source: source);
 
 CheckResult _judge(_SimRun run) {
   final check = run.check;
@@ -152,6 +161,9 @@ CheckResult _judge(_SimRun run) {
     'serial' => _serialLines(check, run.serial),
     'plot' => _plotLines(check, run.serial),
     'meter' => [_meterLine(check, run.meterValue, name: _namer(sim.circuit))],
+    'web' => run.webLines(),
+    'mqtt' => run.mqttLines(),
+    'display' => run.displayLines(),
     _ => run.pinLines(),
   };
   final dangers = [
@@ -346,26 +358,13 @@ String _fmt(num v) => v == v.roundToDouble() && v.abs() < 1e6
 
 /// One run of a check in the simulator, across any resets it makes.
 class _SimRun {
-  _SimRun(this.sim, this.check, {this.sketch}) {
-    _startSketch();
-  }
+  _SimRun(this.sim, this.check);
 
   final Simulation sim;
   final LessonCheck check;
-
-  /// The sketch run on the interpreter, when there is no compiled program.
-  final Sketch? sketch;
-  final _eeprom = List.filled(1024, 0xff);
-  SimHal? _hal;
-  SketchRun? _run;
   SketchError? sketchError;
-
-  void _startSketch() {
-    final sketch = this.sketch;
-    if (sketch == null) return;
-    _hal = SimHal(sim, _eeprom);
-    _run = sketch.start(_hal!);
-  }
+  BrowserRequest? _fetch;
+  List<String>? _shown;
 
   final _serial = StringBuffer();
   final _problems = <String, Problem>{};
@@ -396,6 +395,9 @@ class _SimRun {
       for (final s in check.steps) (s.atMs, () => _apply(s)),
       if (check.kind == 'meter' && check.atMs != null)
         (check.atMs!, _readMeter),
+      if (check.kind == 'web') (check.atMs!, _fetchPage),
+      if (check.kind == 'display' && check.atMs != null)
+        (check.atMs!, _readDisplay),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     for (final (atMs, act) in events) {
       _runTo(atMs);
@@ -403,20 +405,35 @@ class _SimRun {
     }
     _runTo(check.runMs);
     if (check.kind == 'meter' && check.atMs == null) _readMeter();
+    if (check.kind == 'display' && check.atMs == null) _readDisplay();
     _keep();
   }
 
   void _runTo(int atMs) {
     final target = atMs * nsPerMs - _base;
-    final run = _run;
-    if (run != null && target > sim.timeNs && run.state == RunState.running) {
-      run.runForMicros((target - sim.timeNs) ~/ nsPerUs);
-      sketchError ??= run.error;
-    }
-    // A sketch that stopped leaves the circuit running on its own.
-    if (target > sim.timeNs && sim.chip?.halted == null) {
+    // A stopped sketch leaves the circuit running on its own; a halted
+    // chip model stops the run.
+    if (target > sim.timeNs && (sim.interpreted || sim.chip?.halted == null)) {
       sim.runUntilNs(target);
     }
+    sketchError ??= sim.sketchError;
+  }
+
+  void _fetchPage() => _fetch = sim.network.browser.fetch(
+    check.url!,
+    nowMs: sim.timeNs ~/ nsPerMs,
+  );
+
+  void _readDisplay() {
+    final p = sim.wiring.parts[check.part];
+    _shown = switch (p) {
+      Ssd1306Model() => [
+        for (final t in check.contains)
+          if (p.shows(t)) t,
+      ],
+      LcdI2cModel() => [...(p.state['lines'] as List).cast<String>()],
+      _ => const [],
+    };
   }
 
   void _apply(CheckStep s) {
@@ -426,29 +443,33 @@ class _SimRun {
       case 'release':
         sim.control(s.part!, 'pressed', false);
       case 'send':
-        if (_hal case final hal?) {
-          hal.rx.addAll(s.text!.codeUnits);
-        } else {
-          sim.writeSerial(s.text!);
-        }
+        sim.writeSerial(s.text!);
+      case 'fetch':
+        sim.network.browser.fetch(s.text!, nowMs: sim.timeNs ~/ nsPerMs);
+      case 'publish':
+        sim.network.broker?.publish(
+          s.part!,
+          s.text!,
+          timeMs: sim.timeNs ~/ nsPerMs,
+        );
       case 'set':
         sim.control(s.part!, s.control!, s.value);
       case 'reset':
         _keep();
         _base += sim.timeNs;
         sim.reset();
-        _startSketch();
     }
   }
 
   /// Keeps what this power-on printed, changed and found, before a reset
   /// clears it.
+  final _published = <BrokerMessage>[];
+
   void _keep() {
-    if (_hal case final hal?) {
-      _serial.write(hal.serial);
-      hal.serial.clear();
-    } else {
-      _serial.write(sim.serialText);
+    _serial.write(sim.serialText);
+    final topic = check.topic;
+    if (topic != null) {
+      _published.addAll(sim.network.broker?.fromBoardOn(topic) ?? const []);
     }
     for (final p in sim.problems) {
       _problems.putIfAbsent(p.key, () => p);
@@ -482,6 +503,76 @@ class _SimRun {
   }
 
   List<CheckLine> pinLines() => [for (final p in check.pins) _pinLine(p)];
+
+  List<CheckLine> webLines() {
+    final r = _fetch;
+    final want = 'the page at ${check.url} answers ${check.status}';
+    if (r == null || !r.done) {
+      return [CheckLine(want, false, 'the board never answered')];
+    }
+    return [
+      CheckLine(
+        want,
+        r.status == check.status,
+        r.status == -1 ? r.error ?? 'refused' : 'answered ${r.status}',
+      ),
+      for (final t in check.contains)
+        CheckLine(
+          'the page holds "$t"',
+          _textHas(r.responseBody, t),
+          r.responseBody.length > 80
+              ? '${r.responseBody.substring(0, 80)}...'
+              : r.responseBody,
+        ),
+    ];
+  }
+
+  List<CheckLine> mqttLines() {
+    final got = [for (final m in _published) m.text];
+    final topic = check.topic!;
+    final out = <CheckLine>[
+      CheckLine(
+        'publishes ${check.samples} or more messages on $topic',
+        got.length >= check.samples,
+        '${got.length} arrived',
+      ),
+    ];
+    var at = 0;
+    for (final want in check.contains) {
+      final i = got.indexWhere((g) => serialLineMatches(want, g), at);
+      out.add(
+        CheckLine(
+          'publishes "$want" on $topic',
+          i >= 0,
+          i >= 0
+              ? got[i]
+              : (got.isEmpty ? 'nothing' : 'last was "${got.last}"'),
+        ),
+      );
+      if (i >= 0) at = i + 1;
+    }
+    return out;
+  }
+
+  List<CheckLine> displayLines() {
+    final shown = _shown ?? const [];
+    final isLcd = sim.wiring.parts[check.part] is LcdI2cModel;
+    return [
+      for (final t in check.contains)
+        CheckLine(
+          '${check.part} shows "$t"',
+          isLcd ? shown.any((l) => _textHas(l, t)) : shown.contains(t),
+          isLcd
+              ? shown.map((l) => l.trimRight()).join(' / ')
+              : (shown.contains(t) ? 'shown' : 'not found'),
+        ),
+    ];
+  }
+
+  static bool _textHas(String text, String want) =>
+      want.length >= 2 && want.startsWith('/') && want.endsWith('/')
+      ? RegExp(want.substring(1, want.length - 1)).hasMatch(text)
+      : text.contains(want);
 
   CheckLine _pinLine(PinExpect p) {
     final g = _gpios[p.pin]!;

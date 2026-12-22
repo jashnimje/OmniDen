@@ -237,8 +237,11 @@ void main() {
       serviceWith(stuck).invoke('pico_usb', 'led', {'value': true}),
       throwsA(isA<TransportTimeoutException>()),
     );
-    // 800 ms per attempt, one retry, in omniden_mcu_serial.
-    expect(clock.elapsed, lessThan(const Duration(seconds: 4)));
+    // 800 ms per attempt, one retry, in omniden_mcu_serial: about 1.6 s.
+    // The bound proves it fails rather than hangs. It is loose because the
+    // wall clock also counts time the machine spends on other tests, which
+    // under a full parallel run has passed 4 s.
+    expect(clock.elapsed, lessThan(const Duration(seconds: 15)));
     expect(sinks, hasLength(2), reason: 'the stuck port is opened again');
     expect(sinks.map((s) => s.writes), everyElement(1));
     await Future<void>.delayed(const Duration(milliseconds: 50));

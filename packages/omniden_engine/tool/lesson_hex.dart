@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:omniden_sim/omniden_sim.dart' show boardById;
+
 /// Compiles every lesson sketch and exercise answer under `lessons/` with
 /// arduino-cli, to the Intel HEX the simulator runs and the flasher writes,
 /// stored beside each sketch as `sketch.hex` or `answer.hex`.
@@ -60,6 +62,13 @@ Future<void> main(List<String> args) async {
       multiLine: true,
     ).firstMatch(lesson.readAsStringSync())?.group(1);
     final fqbn = _fqbn[board];
+    // A board with no chip model runs its lessons on the interpreter, from
+    // the source, so there is nothing to compile.
+    if (fqbn == null &&
+        board != null &&
+        boardById(board)?.hasChipModel == false) {
+      continue;
+    }
     if (fqbn == null) {
       stderr.writeln('$dir: no compiler set up for board "$board"');
       exitCode = 1;

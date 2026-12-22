@@ -78,6 +78,20 @@ void main() {
     ]) {
       expect(verbs['sim $v'], {'sim.$v'}, reason: v);
     }
+    expect(verbs['sim rewire'], {'sim.wire'});
+    for (final v in [
+      'hide',
+      'unhide',
+      'lock',
+      'unlock',
+      'disable',
+      'enable',
+      'group',
+      'ungroup',
+      'order',
+    ]) {
+      expect(verbs['sim $v'], {'sim.$v'}, reason: v);
+    }
   });
 
   test(
@@ -167,6 +181,16 @@ void main() {
       await ok(['wire', id, 'board.D3', 'a20', '--color', 'blue']);
       await ok(['bend', id, 'w1', '--at', '-2,19']);
       await ok(['colour', id, 'w1', 'yellow']);
+      // One end moved, its colour and bend kept, as one edit.
+      await ok(['rewire', id, 'w1', '--to', 'a22']);
+      final moved =
+          (((await ok(['show', id]))['circuit'] as Map)['doc'] as Map)['wires']
+              as List;
+      expect((moved.single as Map)['to'], 'a22');
+      expect((moved.single as Map)['color'], 'yellow');
+      expect((moved.single as Map)['bends'], [
+        [-2, 19],
+      ]);
       final copied = await omni(['copy', id, 'led1']);
       final clip = File('${home.path}/clip.json')..writeAsStringSync(copied.$2);
       final pasted = await ok([
@@ -217,4 +241,72 @@ void main() {
     final nets = await ok(['nets', id]);
     expect(nets['nets'], hasLength(4));
   });
+
+  test(
+    'layers from the CLI: hide, lock, turn off, group and order, each '
+    'undone, kept through a reopen, a saved file and a copy of a lesson',
+    () async {
+      final made = await ok(['new', '--lesson', 'uno-06']);
+      final id = (made['circuit'] as Map)['id'] as String;
+      Future<Map> show() async =>
+          ((await ok(['show', id]))['circuit'] as Map)['doc'] as Map;
+      final parts = [
+        for (final p in (await show())['parts'] as List) (p as Map)['id'],
+      ];
+      final wires = [
+        for (final w in (await show())['wires'] as List) (w as Map)['id'],
+      ];
+      final a = '${parts[0]}', b = '${parts[1]}', w = '${wires[0]}';
+      await ok(['hide', id, w, 'breadboard']);
+      await ok(['lock', id, 'board']);
+      await ok(['disable', id, a]);
+      await ok(['group', id, a, b, '--name', 'pair']);
+      await ok(['order', id, a, '--to', 'front']);
+      final (locked, why) = await omni(['move', id, 'board', '--by', '1,0']);
+      expect(locked, 1);
+      expect(why, contains('locked'));
+
+      // Each run is a fresh engine on the same home: a reopen.
+      var d = await show();
+      Map part(String x) =>
+          (d['parts'] as List).cast<Map>().firstWhere((p) => p['id'] == x);
+      expect(part(a)['disabled'], isTrue);
+      expect(part(a)['group'], 'pair');
+      expect((d['parts'] as List).cast<Map>().last['id'], a);
+      expect(d['boardLayer'], {'locked': true});
+      expect(d['breadboardLayer'], {'hidden': true});
+
+      // A saved file, read back as a new circuit, keeps every key.
+      final saved = await ok(['save', id]);
+      final file = File('${home.path}/layers.json')
+        ..writeAsStringSync('${saved['text'] ?? jsonEncode(saved)}');
+      final copy = await ok(['new', '--file', file.path]);
+      final copyId = (copy['circuit'] as Map)['id'] as String;
+      final copied =
+          ((await ok(['show', copyId]))['circuit'] as Map)['doc'] as Map;
+      expect(copied['parts'], d['parts']);
+      expect(copied['wires'], d['wires']);
+      expect(copied['boardLayer'], d['boardLayer']);
+
+      // And the turned-off part is out of the nets the run uses.
+      final nets = await ok(['nets', id]);
+      expect('${nets['nets']}', isNot(contains('$a.')));
+
+      for (final v in ['ungroup', 'enable', 'unlock', 'unhide']) {
+        await ok([
+          v,
+          id,
+          if (v == 'ungroup') 'pair' else a,
+          if (v == 'unlock') 'board',
+          if (v == 'unhide') w,
+        ]);
+      }
+      for (var i = 0; i < 9; i++) {
+        await ok(['undo', id]);
+      }
+      d = await show();
+      expect(part(a)['disabled'], isNull);
+      expect(d['boardLayer'], isNull);
+    },
+  );
 }

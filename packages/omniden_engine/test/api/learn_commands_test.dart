@@ -109,13 +109,18 @@ void main() {
     test('list the tracks in order, with each lesson new', () async {
       final r = await call('learn.list');
       final tracks = (r['tracks'] as List).cast<Map>();
-      expect(tracks.map((t) => t['id']), ['foundations', 'uno']);
-      expect(tracks.map((t) => t['of']), [9, 21]);
+      expect(tracks.map((t) => t['id']), [
+        'foundations',
+        'uno',
+        'esp32',
+        'esp32_s3_c3',
+      ]);
+      expect(tracks.map((t) => t['of']), [9, 21, 14, 6]);
       expect(tracks.first['done'], 0);
       final uno = (tracks[1]['lessons'] as List).cast<Map>();
       expect(uno.first['id'], 'uno-01');
       expect(uno.first['state'], 'new');
-      expect(uno.firstWhere((l) => l['id'] == 'uno-10')['needs'], ['pir']);
+      expect(uno.firstWhere((l) => l['id'] == 'uno-10')['needs'], isNull);
       expect(r['next'], 'foundations-01');
       final only = await call('learn.list', {'track': 'uno'});
       expect((only['tracks'] as List).single['id'], 'uno');
@@ -364,8 +369,8 @@ void main() {
       expect((r['result'] as Map)['passed'], isTrue, reason: '$r');
     });
 
-    test('says which exercises change the code and names a missing part as '
-        'the lesson does', () async {
+    test('says which exercises change the code, and runs a lesson whose '
+        'part the simulator now has', () async {
       final shown = await call('learn.show', {'id': 'foundations-04'});
       final exercises = ((shown['lesson'] as Map)['exercises'] as List)
           .cast<Map>();
@@ -374,12 +379,9 @@ void main() {
         [false, false, true],
       );
       final pir = await call('learn.show', {'id': 'uno-10'});
-      expect((pir['lesson'] as Map)['lacks'], ['HC-SR501 motion sensor']);
-      final r = await call('learn.verify', {'id': 'uno-10'});
-      expect(
-        (r['result'] as Map)['skipped'],
-        startsWith('The simulator has no HC-SR501 motion sensor yet'),
-      );
+      expect((pir['lesson'] as Map)['lacks'], isNull);
+      final r = await call('learn.verify', {'id': 'uno-12'});
+      expect((r['result'] as Map)['passed'], isTrue, reason: '$r');
     });
 
     test('says where an edited sketch does not compile', () async {
@@ -395,15 +397,12 @@ void main() {
       expect(e['describe'], startsWith('Line '));
     });
 
-    test(
-      'says a lesson that needs a missing part runs on the board only',
-      () async {
-        final r = await call('learn.verify', {'id': 'uno-10'});
-        final result = r['result']! as Map;
-        expect(result['passed'], isNull);
-        expect(result['skipped'], contains('no HC-SR501 motion sensor'));
-      },
-    );
+    test('runs the relay module lesson in the simulator', () async {
+      final r = await call('learn.verify', {'id': 'uno-14'});
+      final result = r['result']! as Map;
+      expect(result['passed'], isTrue, reason: '$r');
+      expect(result['skipped'], isNull);
+    });
 
     test('a manual check waits for the learner', () async {
       final r = await call('learn.verify', {'id': 'foundations-08'});
@@ -484,8 +483,11 @@ void main() {
       // A done lesson after it is passed over.
       await call('learn.done', {'id': 'uno-08'});
       expect((await call('learn.show', {'id': 'uno-07'}))['after'], 'uno-09');
+      // The Uno track's last lesson goes on to the next track.
+      final unoLast = await call('learn.done', {'id': 'uno-21'});
+      expect(unoLast['next'], 'esp32-01');
       // The last lesson goes back to the first one not done.
-      final last = await call('learn.done', {'id': 'uno-21'});
+      final last = await call('learn.done', {'id': 'esp32_s3_c3-06'});
       expect(last['next'], 'foundations-01');
     });
 
@@ -584,7 +586,7 @@ void main() {
       expect(checks.firstWhere((c) => c['name'] == 'lessons')['ok'], isTrue);
       expect(
         checks.firstWhere((c) => c['name'] == 'simulator')['detail'],
-        contains('uno-10 (pir)'),
+        'every lesson runs in the simulator',
       );
       expect(r['ok'], isTrue);
     });

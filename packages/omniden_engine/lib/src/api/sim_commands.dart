@@ -3,12 +3,10 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
-import 'package:omniden_interp/omniden_interp.dart' as interp;
 import 'package:omniden_sim/omniden_sim.dart';
 
 import '../learn/lesson.dart';
 import '../learn/lesson_files.dart';
-import '../learn/sim_hal.dart';
 import '../learn/wire_steps.dart' show boardPinWords;
 import '../storage/database.dart';
 import 'api_error.dart';
@@ -44,6 +42,16 @@ const simEditCommands = {
   'sim.set': 'set',
   'sim.seat': 'seat',
   'sim.paste': 'paste',
+  // Layers: how each item is drawn and whether it takes part.
+  'sim.hide': 'hide',
+  'sim.unhide': 'unhide',
+  'sim.lock': 'lock',
+  'sim.unlock': 'unlock',
+  'sim.disable': 'disable',
+  'sim.enable': 'enable',
+  'sim.group': 'group',
+  'sim.ungroup': 'ungroup',
+  'sim.order': 'order',
 };
 
 /// One open circuit: its row and its document with the edit history.
@@ -90,6 +98,8 @@ class SimCommands {
     'sim.nets': nets,
     'sim.program': program,
     'sim.run': run,
+    'sim.import': importCircuit,
+    'sim.export': exportCircuit,
   };
 
   Future<T> _locked<T>(String id, Future<T> Function() body) async {
@@ -457,6 +467,69 @@ class SimCommands {
     'circuit': _view(await _load(_id(args)), programText: true),
   };
 
+  /// `{text, format?, name?}`: a new circuit from a file another tool
+  /// wrote: `diagram` for diagram.json, `circuit` for our own. The format
+  /// is told from the text when not given. Says in plain words what the
+  /// import could not carry over exactly.
+  Future<Map<String, Object?>> importCircuit(Map<String, Object?> args) async {
+    final text = stringArg(args, 'text');
+    final format = optStringArg(args, 'format') ?? circuitTextFormat(text);
+    final List<DiagramWarning> warnings;
+    final BenchDoc doc;
+    switch (format) {
+      case 'diagram':
+        try {
+          final i = importDiagramText(text);
+          doc = i.doc;
+          warnings = i.warnings;
+        } on BenchError catch (e) {
+          throw ApiError('invalid', e.message);
+        }
+      case 'circuit':
+        doc = _docFromText(text);
+        warnings = const [];
+      case null:
+        throw ApiError(
+          'invalid',
+          'this is neither diagram.json nor a circuit file',
+        );
+      default:
+        throw ApiError('invalid', 'format is diagram or circuit');
+    }
+    final name = optStringArg(args, 'name') ?? doc.title ?? await _nextName();
+    doc.title = name;
+    final row = await _insert(name: name, doc: doc, from: 'import $format');
+    return {
+      'circuit': _view(await _load(row.id)),
+      'format': format,
+      'warnings': [for (final w in warnings) w.toJson()],
+    };
+  }
+
+  /// `{id, format}`: the circuit written as `diagram` (diagram.json) or
+  /// `circuit` (our own file), with what the format could not carry.
+  Future<Map<String, Object?>> exportCircuit(Map<String, Object?> args) async {
+    final o = await _load(_id(args));
+    final format = optStringArg(args, 'format') ?? 'diagram';
+    final doc = o.session.doc;
+    return switch (format) {
+      'diagram' => () {
+        final out = exportDiagram(doc);
+        return {
+          'format': format,
+          'text': out.text,
+          'warnings': [for (final w in out.warnings) w.toJson()],
+        };
+      }(),
+      'circuit' => {
+        'format': format,
+        'text': doc.toCircuit().toJsonString(),
+        'warnings': const <Object?>[],
+      },
+      _ => throw ApiError('invalid', 'format is diagram or circuit'),
+    };
+  }
+
   /// `{id}`: the circuit as a file, JSON text, ready to write.
   Future<Map<String, Object?>> save(Map<String, Object?> args) async {
     final o = await _load(_id(args));
@@ -596,7 +669,8 @@ class SimCommands {
   Future<Map<String, Object?>> check(Map<String, Object?> args) async {
     final o = await _load(_id(args));
     final doc = o.session.doc;
-    final sim = Simulation(doc.toCircuit());
+    // What is turned off on the bench takes no part in the run.
+    final sim = Simulation(doc.toCircuit().live);
     final problems = [for (final p in sim.problems) p.toJson()];
     await sim.dispose();
     return {'problems': problems, 'wiring': wiringChecks(doc)};
@@ -732,7 +806,7 @@ class SimCommands {
       hex = stored?['hex'] as String?;
       sketch = stored?['sketch'] as String?;
     }
-    final circuit = o.session.doc.toCircuit();
+    final circuit = o.session.doc.toCircuit().live;
     // A minute of simulated time can be minutes of work for a busy loop,
     // so it runs on an isolate of its own, and the engine keeps answering
     // meanwhile. It stops after a budget of real time: an agent's, which it
@@ -849,7 +923,7 @@ Future<Map<String, Object?>> runCircuit(
 }) async {
   final Simulation sim;
   try {
-    sim = Simulation(circuit, hex: hex);
+    sim = Simulation(circuit, hex: hex, sketch: hex == null ? sketch : null);
   } on UnsupportedError catch (e) {
     throw ApiError('invalid', '${e.message}');
   } on FormatException catch (e) {
@@ -858,25 +932,9 @@ Future<Map<String, Object?>> runCircuit(
   sim.historyLimit = 1 << 22;
   final end = sim.timeNs + ms * nsPerMs;
   final serial = StringBuffer();
-  String? halted;
-  if (hex == null && sketch != null) {
-    try {
-      final s = interp.Sketch.compile(
-        sketch,
-        board: interp.Board.byId(circuit.board) ?? interp.Board.uno,
-      );
-      final hal = SimHal(sim, List.filled(1024, 0xff));
-      final r = s.start(hal);
-      r.runForMicros(ms * 1000);
-      if (r.error case final e?) halted = e.describe;
-      serial.write(hal.serial);
-    } on interp.SketchError catch (e) {
-      halted = e.describe;
-    }
-  }
   if (sim.timeNs < end) sim.runUntilNs(end);
   serial.write(sim.serialText);
-  halted ??= sim.chip?.halted;
+  final halted = sim.sketchError?.describe ?? sim.chip?.halted;
   final board = sim.board;
   final gpios = <int>{
     for (final n in circuit.nets)
@@ -900,6 +958,8 @@ Future<Map<String, Object?>> runCircuit(
     },
     'parts': {for (final p in sim.wiring.parts.values) p.id: p.state},
     'halted': ?halted,
+    'runs_on': sim.simulatorNote,
+    if (sim.circuit.network != null) 'network': sim.network.state,
   };
   await sim.dispose();
   return jsonDecode(jsonEncode(result)) as Map<String, Object?>;

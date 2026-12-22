@@ -43,7 +43,7 @@ String interpreterSerial(LessonCheck check, String source, String circuit) {
       case 'set':
         sim.control(s.part!, s.control!, s.value);
       case 'send':
-        hal.rx.addAll(s.text!.codeUnits);
+        hal.send(s.text!);
       case 'reset':
         printed.write(hal.serial);
         base += hal.micros;
@@ -119,7 +119,9 @@ void main() {
 
   group('the interpreter prints what the compiled program prints', () {
     for (final l in builtInLessons.lessons) {
-      if (!l.simulates) continue;
+      // Only a lesson with a compiled program has one to compare with: the
+      // ESP lessons run on the interpreter alone.
+      if (!l.simulates || l.hex == null) continue;
       compare(l.id, l.check, l.sketch, l.circuit, l.hex!);
       for (final e in l.exercises) {
         compare(

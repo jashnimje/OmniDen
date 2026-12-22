@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
-import 'package:omniden_sim/omniden_sim.dart' show parseSi;
+import 'package:omniden_sim/omniden_sim.dart' show circuitTextFormat, parseSi;
 
 import 'api_verb.dart';
 import 'omni_command_runner.dart';
@@ -117,6 +117,13 @@ List<String> _words(ArgResults a, int count, String what) {
   return a.rest;
 }
 
+/// The positional words of [a], [count] or more, or a usage error naming
+/// [what].
+List<String> _atLeast(ArgResults a, int count, String what) {
+  if (a.rest.length < count) throw UsageException('needs $what', '');
+  return a.rest;
+}
+
 /// `X,Y` as `[x, y]`.
 List<int> _point(String text, String flag) {
   final parts = text.split(',');
@@ -219,6 +226,71 @@ Command<int> simCommand() => _Group(
         if (out == null) return text;
         await File(out).writeAsString('$text\n', flush: true);
         return {'ok': true, 'written': File(out).absolute.path};
+      },
+    ),
+    _Verb(
+      'import',
+      'A new circuit from a file: diagram.json, the format online '
+          'simulators use, or a circuit file. The format is told from the '
+          'file. Prints what could not be carried over exactly: omni sim '
+          'import diagram.json.',
+      'sim.import',
+      (a) async {
+        final path = _words(a, 1, 'a file')[0];
+        final text = await _file(path, 'circuit');
+        final format = a.option('format') ?? circuitTextFormat(text);
+        if (format == null) {
+          throw UsageException(
+            '$path is neither diagram.json nor a circuit file',
+            '',
+          );
+        }
+        return {'text': text, 'format': format, 'name': ?a.option('name')};
+      },
+      brief: true,
+      usageLine: 'FILE [--name N] [--format diagram|circuit]',
+      options: (p) => p
+        ..addOption('name', help: 'What to call it.')
+        ..addOption(
+          'format',
+          allowed: ['diagram', 'circuit'],
+          help: 'The file\'s format, told from the file when not given.',
+        ),
+    ),
+    _Verb(
+      'export',
+      'The circuit written as diagram.json (the default) or as a circuit '
+          'file: printed, or written to --out, with what the format could '
+          'not carry: omni sim export c1 --format diagram --out diagram.json.',
+      'sim.export',
+      (a) async => {
+        'id': _words(a, 1, 'a circuit id')[0],
+        'format': a.option('format') ?? 'diagram',
+      },
+      usageLine: 'ID [--format diagram|circuit] [--out FILE]',
+      options: (p) => p
+        ..addOption(
+          'format',
+          allowed: ['diagram', 'circuit'],
+          help: 'diagram for diagram.json, or circuit.',
+        )
+        ..addOption('out', help: 'Write the file here.'),
+      after: (a, r) async {
+        final text = '${r['text']}';
+        final warnings = [
+          for (final w in (r['warnings'] as List? ?? const []))
+            '${(w as Map)['message']}',
+        ];
+        final out = a.option('out');
+        if (out == null) {
+          return [text, ...warnings.map((w) => '# $w')].join('\n');
+        }
+        await File(out).writeAsString('$text\n', flush: true);
+        return {
+          'ok': true,
+          'written': File(out).absolute.path,
+          'warnings': warnings,
+        };
       },
     ),
     _Verb(
@@ -401,6 +473,138 @@ Command<int> simCommand() => _Group(
           help: 'A bend at grid point X,Y, in order.',
         )
         ..addOption('color', help: 'Its colour, chosen for you otherwise.'),
+    ),
+    _Verb(
+      'hide',
+      'Draw parts, wires, the board or the breadboard faint: omni sim hide c1 w2 r1. A group name stands for its members.',
+      'sim.hide',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'unhide',
+      'Draw hidden items as usual again: omni sim unhide c1 w2.',
+      'sim.unhide',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'lock',
+      'Lock items so they cannot be moved or rewired by accident: omni sim lock c1 board.',
+      'sim.lock',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'unlock',
+      'Unlock items: omni sim unlock c1 board.',
+      'sim.unlock',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'disable',
+      'Turn parts or wires off: they stay drawn but join nothing and take no part in the run: omni sim disable c1 r1.',
+      'sim.disable',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'enable',
+      'Turn parts or wires back on: omni sim enable c1 r1.',
+      'sim.enable',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'ungroup',
+      'Take items, or a whole group, out of their group: omni sim ungroup c1 group1.',
+      'sim.ungroup',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'items': w.sublist(1)};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ...',
+    ),
+    _Verb(
+      'group',
+      'Group parts and wires so they move, hide, lock and turn off together: omni sim group c1 dht1 r2 --name sensor.',
+      'sim.group',
+      (a) async {
+        final w = _atLeast(a, 2, 'a circuit id and the items');
+        return {'id': w[0], 'items': w.sublist(1), 'name': ?a.option('name')};
+      },
+      brief: true,
+      usageLine: 'ID ITEM ... [--name NAME]',
+      options: (p) =>
+          p.addOption('name', help: 'The group, a new one when not given.'),
+    ),
+    _Verb(
+      'order',
+      'Change where a part or a wire is in the drawing order: omni sim order c1 r1 --to front.',
+      'sim.order',
+      (a) async {
+        final w = _words(a, 2, 'a circuit id and an item');
+        return {'id': w[0], 'item': w[1], 'to': a.option('to') ?? 'front'};
+      },
+      brief: true,
+      usageLine: 'ID ITEM [--to front|back|up|down|N]',
+      options: (p) => p.addOption(
+        'to',
+        help: 'front (drawn on top), back, up, down or a place from 0.',
+      ),
+    ),
+    _Verb(
+      'rewire',
+      'Move a wire\'s end, or the whole wire, in one edit: omni sim rewire '
+          'c1 w2 --to a20.',
+      'sim.wire',
+      (a) async {
+        final w = _words(a, 2, 'a circuit id and a wire');
+        return {
+          'id': w[0],
+          'wire': w[1],
+          'from': ?a.option('from'),
+          'to': ?a.option('to'),
+          if (a.multiOption('bend').isNotEmpty)
+            'bends': [for (final b in a.multiOption('bend')) _point(b, 'bend')],
+        };
+      },
+      brief: true,
+      usageLine: 'ID WIRE [--from END] [--to END] [--bend X,Y ...]',
+      options: (p) => p
+        ..addOption('from', help: 'Where its first end goes.')
+        ..addOption('to', help: 'Where its second end goes.')
+        ..addMultiOption(
+          'bend',
+          splitCommas: false,
+          help: 'Its bends at grid points X,Y, in order, in place of the old.',
+        ),
     ),
     _Verb(
       'unwire',

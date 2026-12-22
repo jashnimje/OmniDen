@@ -103,6 +103,8 @@ const _readCommands = {
   'sim.check',
   'sim.copy',
   'sim.run',
+  // A circuit written as diagram.json or as a circuit file, to read.
+  'sim.export',
   'serial.ports',
   // What answers on a board's I2C bus.
   'board.scan',
@@ -199,6 +201,8 @@ const _setupCommands = {
   'learn.sketch',
   // Making and editing the workbench's circuits, and the program each runs.
   'sim.new',
+  // A new circuit from a diagram.json or circuit file.
+  'sim.import',
   'sim.open',
   'sim.rename',
   'sim.remove',
@@ -215,6 +219,15 @@ const _setupCommands = {
   'sim.set',
   'sim.seat',
   'sim.paste',
+  'sim.hide',
+  'sim.unhide',
+  'sim.lock',
+  'sim.unlock',
+  'sim.disable',
+  'sim.enable',
+  'sim.group',
+  'sim.ungroup',
+  'sim.order',
   'sim.undo',
   'sim.redo',
   // A TV's remote keys, text, apps, inputs and power, as a person with the

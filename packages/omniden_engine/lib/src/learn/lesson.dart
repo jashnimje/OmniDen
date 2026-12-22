@@ -16,7 +16,16 @@ const lessonSections = [
 ];
 
 /// The kinds of check a lesson or an exercise can have.
-const checkKinds = ['serial', 'plot', 'meter', 'pin', 'manual'];
+const checkKinds = [
+  'serial',
+  'plot',
+  'meter',
+  'pin',
+  'web',
+  'mqtt',
+  'display',
+  'manual',
+];
 
 /// One problem found while reading or validating lessons.
 class LessonIssue {
@@ -114,7 +123,9 @@ class CheckStep {
 
   final int atMs;
 
-  /// `press`, `release`, `send`, `set` or `reset`.
+  /// `press`, `release`, `send`, `set`, `reset`, `fetch` (the browser
+  /// fetches [text] from the board) or `publish` (the lesson publishes
+  /// [text] on topic [part] to the MQTT broker).
   final String action;
   final String? part;
   final String? control;
@@ -127,6 +138,8 @@ class CheckStep {
     'release' => 'let go of $part',
     'send' => 'type ${_quoted(text ?? '')} in the serial monitor',
     'set' => 'set $part $control to $value',
+    'fetch' => 'open ${text ?? '/'} in a browser',
+    'publish' => 'publish ${_quoted(text ?? '')} to $part',
     _ => 'press the reset button',
   };
 
@@ -199,9 +212,32 @@ class LessonCheck {
     this.pins = const [],
     this.prompt,
     this.allowProblems = const [],
+    this.url,
+    this.status = 200,
+    this.contains = const [],
+    this.topic,
+    this.part,
   });
 
   final String kind;
+
+  /// web: the address the browser fetches from the board at [atMs], such
+  /// as `/` or `http://garden.local/api`.
+  final String? url;
+
+  /// web: the HTTP status the board must answer with.
+  final int status;
+
+  /// web: text the page must hold. mqtt: the payloads the board must
+  /// publish, in order. display: text the display must show. Each is plain
+  /// text or a `/pattern/`.
+  final List<String> contains;
+
+  /// mqtt: the topic the board publishes on, `+` and `#` allowed.
+  final String? topic;
+
+  /// display: the OLED or LCD that must show [contains].
+  final String? part;
 
   /// How long the simulator runs, in simulated milliseconds.
   final int runMs;
@@ -265,6 +301,11 @@ class LessonCheck {
     if (pins.isNotEmpty) 'expect': [for (final p in pins) p.toJson()],
     'prompt': ?prompt,
     if (allowProblems.isNotEmpty) 'allow_problems': allowProblems,
+    'url': ?url,
+    if (kind == 'web') 'status': status,
+    if (contains.isNotEmpty) 'contains': contains,
+    'topic': ?topic,
+    'part': ?part,
   };
 }
 
@@ -669,6 +710,11 @@ const _checkKeys = {
   'expect',
   'prompt',
   'allow_problems',
+  'url',
+  'status',
+  'contains',
+  'topic',
+  'part',
 };
 
 /// Reads a check map; the result is null when it is not well formed.
@@ -682,7 +728,9 @@ LessonCheck? readCheck(Object? raw, String at, List<LessonIssue> issues) {
     r.problem('kind', 'Must be one of ${checkKinds.join(', ')}.');
   }
   final runMs = r.integer('run_ms', required: false, min: 1) ?? 3000;
-  if (runMs > 30000) r.problem('run_ms', 'Keep a check to 30000 ms or less.');
+  if (runMs > maxRunMs) {
+    r.problem('run_ms', 'Keep a check to $maxRunMs ms or less.');
+  }
   final baud = r.integer('baud', required: false, min: 300) ?? 9600;
   final steps = <CheckStep>[];
   final rawSteps = r.raw('steps');
@@ -712,7 +760,37 @@ LessonCheck? readCheck(Object? raw, String at, List<LessonIssue> issues) {
   List<String>? between;
   int? atMs;
   final pins = <PinExpect>[];
+  String? url, topic, part;
+  var status = 200;
+  var contains = const <String>[];
+  void readContains({required bool required}) {
+    contains = r.strings('contains', required: required);
+    for (final (i, l) in contains.indexed) {
+      if (_isPattern(l)) {
+        try {
+          RegExp(l.substring(1, l.length - 1));
+        } on FormatException catch (e) {
+          r.problem('contains[$i]', 'Not a pattern: ${e.message}.');
+        }
+      }
+    }
+  }
+
   switch (kind) {
+    case 'web':
+      url = r.string('url');
+      status = r.integer('status', required: false, min: 100) ?? 200;
+      atMs = r.integer('at_ms', required: false) ?? runMs ~/ 2;
+      if (atMs >= runMs) r.problem('at_ms', 'Is after run_ms.');
+      readContains(required: false);
+    case 'mqtt':
+      topic = r.string('topic');
+      samples = r.integer('samples', required: false, min: 1) ?? 1;
+      readContains(required: false);
+    case 'display':
+      part = r.string('part');
+      atMs = r.integer('at_ms', required: false);
+      readContains(required: true);
     case 'serial':
       lines = r.strings('lines');
       if (r.has('lines') && lines.isEmpty) {
@@ -786,8 +864,17 @@ LessonCheck? readCheck(Object? raw, String at, List<LessonIssue> issues) {
     pins: pins,
     prompt: prompt,
     allowProblems: allow,
+    url: url,
+    status: status,
+    contains: contains,
+    topic: topic,
+    part: part,
   );
 }
+
+/// The longest a check may run, in simulated milliseconds: a minute and a
+/// half, so a motion sensor's warm-up of a minute fits.
+const maxRunMs = 90000;
 
 bool _isPattern(String line) =>
     line.length >= 2 && line.startsWith('/') && line.endsWith('/');
@@ -802,7 +889,15 @@ bool serialLineMatches(String want, String line) {
   return got == want.trim();
 }
 
-const _stepActions = {'press', 'release', 'send', 'set', 'reset'};
+const _stepActions = {
+  'press',
+  'release',
+  'send',
+  'set',
+  'reset',
+  'fetch',
+  'publish',
+};
 
 CheckStep? _readStep(Object? raw, String at, List<LessonIssue> issues) {
   final before = issues.length;
@@ -837,8 +932,18 @@ CheckStep? _readStep(Object? raw, String at, List<LessonIssue> issues) {
       part = r.string('set');
       control = r.string('control');
       value = r.raw('value');
-      if (value is! num && value is! bool) {
-        r.problem('value', 'Must be a number or true or false.');
+      if (value is! num && value is! bool && value is! String) {
+        r.problem('value', 'Must be a number, true or false, or text.');
+      }
+    case 'fetch':
+      text = r.string('fetch');
+    case 'publish':
+      part = r.string('publish');
+      final v = r.raw('value');
+      if (v is String) {
+        text = v;
+      } else {
+        r.problem('value', 'Must be the text to publish.');
       }
     case 'reset':
       if (r.raw('reset') != true) r.problem('reset', 'Must be true.');

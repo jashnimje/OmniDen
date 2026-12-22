@@ -81,7 +81,10 @@ List<LessonIssue> validateLesson(
   }
   final circuit = _circuit(l.circuit, l.board, 'circuit.yaml', issue);
   _checkRefs(l.check, circuit, l.simulates, 'lesson.md: check', issue);
-  if (requireHex && l.hex == null) {
+  // Boards with no chip model run their sketch on the interpreter, so
+  // their lessons have no compiled program.
+  final compiles = boardById(l.board)?.hasChipModel ?? true;
+  if (requireHex && compiles && l.hex == null) {
     issue('sketch', 'There is no sketch.hex. Run tool/lesson_hex.dart.');
   }
   if (l.hex != null) _hexLoads(l.hex!, 'sketch/sketch.hex', issue);
@@ -100,7 +103,7 @@ List<LessonIssue> validateLesson(
             openOnPurpose: e.check.allowProblems.contains(openPinProblem),
           );
     _checkRefs(e.check, c, l.simulates, '$dir/exercise.yaml: check', issue);
-    if (requireHex && e.answerHex == null) {
+    if (requireHex && compiles && e.answerHex == null) {
       issue('$dir/answer', 'There is no answer.hex. Run tool/lesson_hex.dart.');
     }
     if (e.answerHex != null) {
@@ -168,7 +171,7 @@ void _checkRefs(
 
   for (final (i, s) in check.steps.indexed) {
     final at = '$where.steps[$i]';
-    if (s.part == null) continue;
+    if (s.part == null || s.action == 'publish') continue;
     final kind = kindOf(s.part!);
     if (kind == null) {
       issue(where, '$at: no part is called ${s.part}.');
@@ -202,6 +205,23 @@ void _checkRefs(
       _ => kindOf(ref.owner)?.pin(ref.pin) != null,
     };
     if (!ok) issue(where, '$where.between: $pin is not a pin in the circuit.');
+  }
+  if (check.part case final id?) {
+    final kind = kindOf(id)?.id;
+    if (kind == null) {
+      issue(where, '$where.part: no part is called $id.');
+    } else if (kind != 'ssd1306' && kind != 'lcd1602_i2c') {
+      issue(where, '$where.part: $id is not a display.');
+    }
+  }
+  if ((check.kind == 'web' || check.kind == 'mqtt') && board.hasChipModel) {
+    issue(
+      where,
+      '$where: a ${check.kind} check needs a board with Wi-Fi, which runs on the interpreter.',
+    );
+  }
+  if (check.kind == 'mqtt' && c.network?.mqtt == null) {
+    issue(where, '$where: an mqtt check needs network.mqtt in the circuit.');
   }
   for (final p in check.pins) {
     if (board.resolve(p.pin)?.gpio == null) {

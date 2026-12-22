@@ -5,7 +5,7 @@ import 'package:omniden_engine/src/learn/lesson.dart';
 import 'package:omniden_engine/src/learn/lesson_check.dart';
 import 'package:omniden_engine/src/learn/lesson_files.dart';
 import 'package:omniden_engine/src/learn/lesson_validate.dart';
-import 'package:omniden_sim/omniden_sim.dart' show partKindById;
+import 'package:omniden_sim/omniden_sim.dart' show boardById, partKindById;
 import 'package:test/test.dart';
 
 /// The shipped lessons: each one valid, each check passing in the
@@ -31,16 +31,56 @@ void main() {
       expect(validateLessons(set), isEmpty);
     });
 
-    test('are the Foundations track of 9 and the Uno track of 21', () {
-      expect(set.tracks.map((t) => t.id), ['foundations', 'uno']);
+    test('are Foundations, the Uno, the ESP32, and the S3 and C3', () {
+      expect(set.tracks.map((t) => t.id), [
+        'foundations',
+        'uno',
+        'esp32',
+        'esp32_s3_c3',
+      ]);
       expect(set.track('uno')!.after, ['foundations']);
-      final foundations = set.lessons.where((l) => l.track == 'foundations');
-      final uno = set.lessons.where((l) => l.track == 'uno');
-      expect(foundations.map((l) => l.number), List.generate(9, (i) => i + 1));
-      expect(uno.map((l) => l.number), List.generate(21, (i) => i + 1));
+      // Both ESP tracks build on the Uno, not on each other.
+      expect(set.track('esp32')!.after, ['uno']);
+      expect(set.track('esp32_s3_c3')!.after, ['uno']);
+      expect(set.track('esp32_s3_c3')!.boards, ['esp32s3', 'esp32c3']);
+      for (final (track, count) in [
+        ('foundations', 9),
+        ('uno', 21),
+        ('esp32', 14),
+        ('esp32_s3_c3', 6),
+      ]) {
+        final lessons = set.lessons.where((l) => l.track == track);
+        expect(
+          lessons.map((l) => l.number),
+          List.generate(count, (i) => i + 1),
+          reason: track,
+        );
+      }
       expect(set.lessons.first.id, 'foundations-01');
-      expect(set.lessons.last.id, 'uno-21');
+      expect(set.lessons.last.id, 'esp32_s3_c3-06');
     });
+
+    test(
+      'run every ESP lesson on the interpreter, with no compiled program',
+      () {
+        final esp = [
+          for (final l in set.lessons)
+            if (l.track.startsWith('esp32')) l,
+        ];
+        expect(esp, hasLength(20));
+        for (final l in esp) {
+          expect(boardById(l.board)!.hasChipModel, isFalse, reason: l.id);
+          expect(l.hex, isNull, reason: l.id);
+          expect(l.simulates, isTrue, reason: l.id);
+          for (final e in l.exercises) {
+            expect(e.answerHex, isNull, reason: '${l.id} ${e.number}');
+          }
+        }
+        // The C3's own lesson is on the C3; the rest of that track on the S3.
+        expect(set.find('esp32_s3_c3-04')!.board, 'esp32c3');
+        expect(set.find('esp32_s3_c3-01')!.board, 'esp32s3');
+      },
+    );
 
     test('keep the learning plan numbers, so lessons done stay done', () {
       // The learner's plan lessons 01 to 16 are the Uno track's 01 to 16.
@@ -55,6 +95,36 @@ void main() {
       // A bare number is in both tracks, so it names neither.
       expect(set.find('5'), isNull);
       expect(set.find('17')!.id, 'uno-17');
+      // The plan's ESP32 lessons 20 to 33 keep their numbers and order.
+      const esp = {
+        20: 'esp32-01',
+        22: 'esp32-02',
+        23: 'esp32-03',
+        24: 'esp32-04',
+        25: 'esp32-06',
+        26: 'esp32-07',
+        27: 'esp32-08',
+        28: 'esp32-09',
+        29: 'esp32-10',
+        30: 'esp32-11',
+        31: 'esp32-13',
+        32: 'esp32_s3_c3-01',
+        33: 'esp32_s3_c3-02',
+      };
+      for (final e in esp.entries) {
+        expect(
+          set.lessons.where((l) => l.plan == e.key).single.id,
+          e.value,
+          reason: 'plan ${e.key}',
+        );
+      }
+      final planned = [
+        for (final l in set.lessons)
+          if (l.plan != null) l.plan!,
+      ];
+      expect(planned, orderedEquals([...planned]..sort()));
+      expect(set.find('esp32 7')!.id, 'esp32-07');
+      expect(set.find('esp32_s3_c3/3')!.id, 'esp32_s3_c3-03');
     });
 
     test('list under needs only parts the simulator lacks', () {
@@ -62,14 +132,8 @@ void main() {
         for (final l in set.lessons)
           if (l.needs.isNotEmpty) l.id: l.needs,
       };
-      expect(needing, {
-        'uno-10': ['pir'],
-        'uno-12': ['npn_transistor'],
-        'uno-14': ['relay_module'],
-        'uno-15': ['hc05'],
-        'uno-16': ['pir'],
-        'uno-20': ['shift_register_74hc595'],
-      });
+      // Every Uno lesson runs in the simulator now.
+      expect(needing, isEmpty);
       for (final kinds in needing.values) {
         for (final k in kinds) {
           expect(partKindById.containsKey(k), isFalse, reason: k);
@@ -116,6 +180,8 @@ void main() {
         'uno-08',
         'uno-13',
         'uno-21',
+        for (var n = 1; n <= 14; n++) 'esp32-${n.toString().padLeft(2, '0')}',
+        for (var n = 1; n <= 6; n++) 'esp32_s3_c3-0$n',
       ]) {
         expect(withBlock, contains(id));
       }
@@ -143,11 +209,18 @@ void main() {
     });
   });
 
+  // The Uno and Nano lessons run their compiled program on the chip model;
+  // every ESP lesson runs its sketch's source on the interpreter.
   group('each check passes in the simulator', () {
     for (final l in set.lessons) {
       if (!l.simulates || l.check.kind == 'manual') continue;
       test('${l.id} ${l.title}', () {
-        final r = runCheckInSimulator(l.check, circuit: l.circuit, hex: l.hex!);
+        final r = runLessonCheck(
+          l.check,
+          circuit: l.circuit,
+          hex: l.hex,
+          source: l.sketch,
+        );
         expect(r.passed, isTrue, reason: _why(r));
       });
     }
@@ -159,12 +232,33 @@ void main() {
       for (final e in l.exercises) {
         if (e.check.kind == 'manual') continue;
         test('${l.id} exercise ${e.number}, ${e.title}', () {
-          final r = runCheckInSimulator(
+          final r = runLessonCheck(
             e.check,
             circuit: e.circuit ?? l.circuit,
-            hex: e.answerHex!,
+            hex: e.answerHex,
+            source: e.answer,
           );
           expect(r.passed, isTrue, reason: _why(r));
+        });
+      }
+    }
+  });
+
+  group('the lesson sketch, unchanged, fails each ESP exercise', () {
+    for (final l in set.lessons) {
+      if (!l.track.startsWith('esp32')) continue;
+      for (final e in l.exercises) {
+        test('${l.id} exercise ${e.number}, ${e.title}', () {
+          final r = runLessonCheck(
+            e.check,
+            circuit: e.circuit ?? l.circuit,
+            source: l.sketch,
+          );
+          expect(
+            r.passed,
+            isFalse,
+            reason: 'the exercise passes without the learner\'s change',
+          );
         });
       }
     }
@@ -278,9 +372,9 @@ void main() {
       expect(
         issuesWith(
           'uno/06-button-led/circuit.yaml',
-          (t) => t.replaceFirst('kind: button', 'kind: pir'),
+          (t) => t.replaceFirst('kind: button', 'kind: nfc_reader'),
         ).join('\n'),
-        contains('Unknown kind "pir"'),
+        contains('Unknown kind "nfc_reader"'),
       );
       expect(
         issuesWith(
@@ -298,7 +392,11 @@ void main() {
     test('wants a well formed check that names real parts and pins', () {
       expect(
         issuesWith(md, (t) => t.replaceFirst('kind: pin', 'kind: lcd')),
-        anyElement(contains('Must be one of serial, plot, meter, pin, manual')),
+        anyElement(
+          contains(
+            'Must be one of serial, plot, meter, pin, web, mqtt, display, manual',
+          ),
+        ),
       );
       expect(
         issuesWith(md, (t) => t.replaceFirst('press: btn', 'press: knob1')),
