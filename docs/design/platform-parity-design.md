@@ -134,6 +134,10 @@ Each cell of the matrix is one of five paths:
 | Editing code and running it offline | Native. Dart interpreter | Native. Dart interpreter | Native. Dart interpreter | Native. Dart interpreter | Native. Dart interpreter |
 | Compiling edited code exactly | Gap. The interpreter runs it | Gap. The interpreter runs it | Native. arduino-cli | Native. arduino-cli | Native. arduino-cli |
 | A lesson's build step on the real board | Native. USB host | Hub. The board on the hub | Native. Native serial | Hub. The board on a hub. No COM ports in the app yet | Native. Native serial |
+| Projects: plan, parts, code versions, tasks, log, export | Native. Engine projects and My parts | Native. Engine projects and My parts | Native. Engine projects and My parts | Native. Engine projects and My parts | Native. Engine projects and My parts |
+| Photos in a project's build log | Native. The photo picker. HEIC turned into JPEG by the system decoder | Native. The photo picker. HEIC turned into JPEG by the system decoder | Native. Pick a file. HEIC turned into JPEG by sips | Native. Pick a file. HEIC is refused with a message: no HEIC decoder | Native. Pick a file. HEIC is refused with a message: no HEIC decoder |
+| A project's tests on the real board | Native. USB host | Hub. The board on the hub | Native. Native serial | Hub. The board on a hub. No COM ports in the app yet | Native. Native serial |
+| Sharing a project as a zip | Native. Share sheet or save | Native. Share sheet or Files | Native. Save | Native. Save | Native. Save |
 
 ### Backup
 
@@ -243,6 +247,8 @@ Each cell of the matrix is one of five paths:
 | Compiling edited code exactly | iOS | Gap | Plan: A compile command on the hub that runs arduino-cli there and returns the image, phase 6 of the learn design. Shows: The interpreter runs it |
 | A lesson's build step on the real board | iOS | Hub | The board on the hub |
 | A lesson's build step on the real board | Windows | Hub | The board on a hub. No COM ports in the app yet. Native plan: Open COM ports through the Win32 serial calls over FFI, the way the native serial layer does on macOS and Linux, and list them with SetupAPI. |
+| A project's tests on the real board | iOS | Hub | The board on the hub |
+| A project's tests on the real board | Windows | Hub | The board on a hub. No COM ports in the app yet. Native plan: Open COM ports through the Win32 serial calls over FFI, the way the native serial layer does on macOS and Linux, and list them with SetupAPI. |
 | Being the hub | Android | Blocked | Rule: A phone never listens for other devices (the hub design rejects phone-to-phone links). Shows: Runs its own home instead |
 | Being the hub | iOS | Blocked | Rule: iOS suspends an app soon after it leaves the screen and has no long-running background service an app may start. Shows: Uses a hub instead |
 | Being the hub | Windows | Gap | Plan: Run the Linux hub inside the Linux subsystem for Windows. The Windows build cannot serve the hub itself: Dart has no Unix domain sockets on Windows, and the hub opens no network port. Shows: Use a hub on another computer |

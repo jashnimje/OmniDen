@@ -41,7 +41,7 @@ tracks:
 
 ## lesson.md
 
-The file starts with YAML front matter between two `---` lines, then the seven sections as `##` headings, in this order and each once: `Learn`, `Wire`, `Code`, `Simulate`, `Build`, `Try it`, `Done`. Use `###` and below inside a section. No text comes before `## Learn`.
+The file starts with YAML front matter between two `---` lines, then the seven sections as `##` headings, in this order and each once: `Learn`, `Wire`, `Code`, `Simulate`, `Build`, `Try it`, `Done`. Use `###` and below inside a section. No text comes before `## Learn`. A `### Scene:` line places a drawing, below.
 
 ### Front matter
 
@@ -71,6 +71,67 @@ The file starts with YAML front matter between two `---` lines, then the seven s
 5. **Build:** wiring and flashing the real board, and what to do when it does not work.
 6. **Try it:** one or two sentences introducing the exercises. The app lists the exercises from `exercises/` below it.
 7. **Done:** what was learned, in two or three sentences, and what comes next. The app shows the quiz below it.
+
+## Scenes
+
+A scene is a small drawing the app makes in a section, from the same models the simulator uses: the DC solver for a circuit idea, the board maps for pins, the simulator's own button for bounce, and the part models' timings for a protocol. A lesson ships no picture of a circuit. A scene is one line on its own, in any section, where the drawing goes:
+
+```text
+### Scene: divider (r1: 10k, r2: 4k7)
+```
+
+The kind comes first, then the values in brackets, `name: value` with commas between, each name once. A value is a number with an SI prefix where it helps (`4k7`, `100u`, `25%`), a word from a list, `yes` or `no`, a board pin (`D9`, `IO25`), board pins with spaces between (`D9 A0`), or text with no commas (`den/temp`). A value left out takes its default. `board` draws the scene for another board than the lesson's, such as `board: esp32` in a lesson that compares the two. Write the paragraph that explains the drawing right after it, so the words and the picture sit together.
+
+Each scene has controls for the values marked live below, so the learner can change them and watch the labels follow: a slider for a number, a switch for yes or no, a choice for a word. It has a sentence for a screen reader that says what it shows with its values, and on a device set to reduce motion it draws a still in place of the animation.
+
+| Kind | Shows | Values (default), live ones marked * |
+| --- | --- | --- |
+| `loop` | A supply, a switch, a resistor and an LED in one loop, current flowing only while it is closed | `volts`* (5), `ohms`* (470), `color` (red), `closed`* (yes) |
+| `ohms-law` | One resistor on a supply, with I = V / R worked out | `volts`* (5), `ohms`* (1k) |
+| `divider` | Two resistors sharing the supply | `volts`* (5), `r1`* (10k), `r2`* (10k) |
+| `pull` | A button on an input pin with a pull-up, a pull-down or nothing | `mode`* (up, down or none), `ohms` (10k), `pressed`* (no), `board` |
+| `led-resistor` | A board pin lighting an LED through its resistor, with the pin's rating | `ohms`* (220), `color` (red), `board` |
+| `pwm-brightness` | PWM duty and how bright the LED looks | `duty`* (50 %), `hz` (490), `ohms` (220), `board` |
+| `adc` | A voltage becoming a reading, with the board's converter and attenuation | `volts`* (2.5), `atten`* (0db, 2.5db, 6db or 11db), `board` |
+| `transistor` | A pin switching a load through an NPN transistor | `volts`* (5), `base` (1k), `load` (100), `on`* (yes), `board` |
+| `relay` | A coil pulling a contact, and the flyback diode | `volts`* (5), `coil` (70), `on`* (yes), `diode`* (yes) |
+| `capacitor` | A capacitor charging through a resistor, with R x C marked | `volts`* (5), `ohms`* (10k), `farads`* (100u) |
+| `breadboard` | The joined strips and rails, split rails on a full board | `size` (mini, half or full), `rails`* (split or continuous), `hole`* (a5) |
+| `level-shift` | A 5 V signal into a 3.3 V pin: direct, a divider or a shifter | `mode`* (divider), `r1` (1k), `r2` (2k) |
+| `pwm` | Three periods of PWM with the period and the high time marked | `duty`* (25 %), `hz` (490), `board` |
+| `serial` | One serial frame: start, eight data bits lowest first, stop | `byte` (A, or a number such as 0x41), `baud` (9600) |
+| `i2c` | SDA and SCL for a start, a 7-bit address, read or write, and the ack | `address` (0x27), `rw` (write or read), `ack`* (yes), `data` |
+| `onewire` | The reset and presence pulses, then a byte as write slots | `byte` (0xCC), `presence`* (yes) |
+| `ultrasonic` | The trigger, the bursts and the echo, with its width as a distance | `cm`* (20), `celsius` (20) |
+| `bounce` | The simulator's button chattering, and the debounced line | `bounce_ms` (10), `debounce_ms`* (20) |
+| `timing` | The lesson's own pins, from the simulator's pin history of a run of the lesson with its check's steps | `pins` (required), `from_ms` (0), `to_ms` (2000) |
+| `wifi-join` | The board scanning, joining, getting an address from the router and giving its name | `ssid` (Home), `name` (den), `mdns` (yes: the last step, its name on the network). The signal comes from the circuit's `network.wifi` |
+| `web-request` | A browser asking the board for a page | `path` (/), `host` (den.local) |
+| `mqtt` | Subscribers at the broker, and a publish handed to each | `topic` (den/temp), `payload` (21.5) |
+| `ble` | The board advertising, a phone connecting, writing and being notified | `name` (Den lamp), `value` (on) |
+| `deep-sleep` | Current over time awake and asleep, the average and the battery life | `awake_ms`* (500), `sleep_s`* (60), `awake_ma` (80), `sleep_ua` (10), `battery_mah` (2000) |
+| `cores` | Core 0 and core 1 taking turns between their tasks, or one core taking turns between all of them | `tasks` (blink sensor), `cores` (2, or 1 for the C3) |
+| `pinout` | Every header pin from the board map, the lesson's pins lit and the pins to leave alone marked | `pins` (the circuit's board pins), `board` |
+| `resistor-bands` | A resistor's colour bands, picked from its value: the digits, the multiplier and the tolerance | `ohms`* (10k), `bands`* (4 or 5), `tolerance` (5, or 0.05 to 10) |
+| `meter` | Where the probes go: across a part on volts, in a gap in the loop on current, on a lifted leg with the power off on ohms, read from the solver | `measure`* (volts, amps or ohms), `volts`* (5), `ohms` (220), `color` (red) |
+| `build-order` | A safe build in order, with the board unplugged for every change and the rails measured first | `step`* (1 to 7) |
+| `mains-safety` | The mains rules as things never to do. It has no live values and shows no mains voltage | none |
+| `memory-map` | Flash, SRAM and EEPROM on the Uno, and flash, SRAM, PSRAM and the settings pages on the ESP32, readable or to scale | `scale`* (readable or to-scale), `globals` (0 bytes), `board` |
+| `psram-map` | The S3's internal SRAM and its PSRAM, and which one a buffer lands in | `buffer`* (153600 bytes), `psram`* (yes) |
+| `supply-budget` | What every part on a supply can draw at once, against what the supply gives | `supply` (USB), `limit_ma` (500), `loads` (`Uno=50 servo=250`: each part and its mA), `count`* (1, how many of the last part) |
+| `input-thresholds` | A voltage on an input against the levels the chip reads as LOW and HIGH, from the simulator's pin family | `volts`* (2.5), `board` |
+| `touch` | The touch reading over time as a finger lands and lifts, against a threshold made from the start-up reading | `touched`* (yes), `threshold`* (67 %), `board` |
+| `dac` | DAC values played out in time: a steady level, a triangle or a sine, as a staircase | `shape`* (steady, triangle or sine), `value`* (128, for steady), `points` (32), `step_ms` (0.5), `board` |
+| `rssi` | The Wi-Fi signal against distance, 6 dB less each time the distance doubles, from the circuit's `network.wifi` reading | `metres`* (10), `at_m` (2, where that reading was taken) |
+| `nvs` | Writes to Preferences filling the five 4 KB settings pages in turn, and how often each is erased | `writes`* (630) |
+| `ota` | The two program slots as an update arrives, the boot note changes, and the new program is kept or rolled back | `step`* (1 to 5), `confirms`* (yes) |
+| `gatt` | The board's Bluetooth LE services and characteristics, with what a phone may do with each, from a run of the lesson | none |
+| `spi` | One byte of the lesson's run on SCK, MOSI, MISO and CS, from the simulator's pin history | `byte` (1), `from_ms` (0), `to_ms` (2000), `cs` (the board's CS pin) |
+| `ws2812` | One LED's 24 bits from a frame of the lesson's run, green, red and blue, with the frame's colours | `frame` (1), `led` (1), `pin` (the strip's data pin), `from_ms` (0), `to_ms` (2000) |
+
+A `timing` scene's pins must be board pins the lesson's circuit wires, or the board's own LED pin. A `timing`, `spi`, `ws2812` or `gatt` scene draws from a run of the lesson, so it needs a lesson that runs in the simulator. The simulator records the SPI hardware's clock and data lines in its pin history a bit at a time, and every frame of LED colours a sketch sends, so an `spi` scene draws the byte it names with the chip select round it, and a `ws2812` scene the frame it names. Every number a scene shows comes from the simulator or from a datasheet value the lesson cites: write the figure in the text beside the scene. `lesson_check` and the tests check every scene line: its kind, each name and value, its pins on the lesson's board, and that it draws. `omni learn scene` lists the kinds, `omni learn scene --lesson uno-06` shows what a lesson's scenes draw, and `omni learn trace uno-02 --pins D9` prints the pin history a timing scene draws. `--from-us` and `--to-us` give a window under a millisecond, `--spi 2` zooms on the second SPI byte, `--frames` lists the LED frames and `--ble` gives the GATT table. `tool/lesson_scenes.dart` prints every scene the lessons place with what it draws, running the lesson for the ones drawn from a run.
+
+Beside the scenes, the app draws from the lesson on its own: the breadboard and schematic in Wire, a numbered picture for each wiring step that draws only the wires of steps 1 to n, the circuit as built so far, and in Code a tap on an explained block lights the pins it uses on the lesson's circuit.
 
 ## Checks
 
@@ -168,6 +229,7 @@ Two to five choices each, and exactly three questions.
 - A safety note wherever a step can hurt a person or a part: mains, a 5 V signal into a 3.3 V pin, a motor or relay coil on a bare pin, a battery shorted.
 - No product, shop, app or website names. Omni Den is the only one.
 - The circuit uses only parts the simulator models. When a lesson needs one it lacks, list it under `needs` and keep the rest of the circuit.
+- A DIP chip, such as the 74HC595, straddles the centre channel: one row of pins in row e and the other in row f, so no two of its pins share a strip. `lesson_check` fails any that does not, in a lesson's circuit or an exercise's. A chip's 100 nF capacitor sits right beside its power pins.
 - The sketch compiles for the lesson's board, and its check passes in the simulator.
 
 ## Checking your work

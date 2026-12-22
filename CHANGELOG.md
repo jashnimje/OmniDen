@@ -6,10 +6,13 @@ To release, set the version in `packages/omniden_app/pubspec.yaml`, `packages/om
 
 ## 1.1.0 - 22 Dec 2026
 
-- Learn: lessons for Foundations, Arduino Uno, ESP32, ESP32-S3 and ESP32-C3, each with a circuit to build, a sketch to run, exercises and a quiz, and good building habits from the first lesson.
+- Projects: plan a build from its goal and requirements, track the parts you have and need, keep every version of the code, test it in the simulator and then on the board, and keep tasks and a build log with photos. A finished project joins your home, with its requirements offered as automations.
+- My parts: one list of the parts you own, which lessons and projects both read.
+- Learn: lessons for Foundations, Uno, ESP32, ESP32-S3 and ESP32-C3, each with a circuit to build, a sketch to run, exercises and a quiz, drawn scenes you can play with, and good building habits from the first lesson.
 - A simulator in every lesson: the breadboard, parts and wires behave like the real ones, and Uno, Nano, ESP32 and Pico W sketches run with no board plugged in.
 - ESP32 sketches join a simulated Wi-Fi with a browser, MQTT, web requests and a phone over Bluetooth.
-- The Workbench: build your own circuit with wires you place on purpose, Layers to hide, lock and group parts, and diagram.json import and export to move a circuit to and from online simulators.
+- The Workbench: build your own circuit with wires you place on purpose, write and run its code, Layers to hide, lock and group parts, and diagram.json import and export to move a circuit to and from online simulators.
+- Every sample runs in the simulator on every board it lists, with IR, 433 MHz, RFID and radar parts, and circuits drawn safely for 3.3 V boards.
 - One design across every screen, home screen widgets, and a full TV remote.
 - Presence nodes and Bluetooth beacons tell the home who is in, and intruder alerts tell you when someone should not be.
 - Steadier across houses, networks and backups, and a light that lost power answers again without restarting the app.
