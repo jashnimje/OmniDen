@@ -127,8 +127,9 @@ class ReleaseInfo {
   /// The `SHA256SUMS` file that covers every download.
   final Uri? sums;
 
-  /// `1.0.0 (build 45)`.
-  String get label => build == null ? version : '$version (build $build)';
+  /// The version, such as `1.1.0`. The build stays internal: it only
+  /// orders two releases of the same version.
+  String get label => version;
 
   ReleaseAsset? assetFor(UpdateTarget target) => switch (target) {
     UpdateTarget.app => app,
@@ -236,11 +237,7 @@ class UpdateCheck {
         (throw ApiError('invalid', 'target is app or firmware'));
     final version = optStringArg(args, 'version') ?? omnidenEngineVersion;
     final build = optIntArg(args, 'build') ?? omnidenBuild;
-    final current = {
-      'version': version,
-      'build': build,
-      'label': build > 0 ? '$version (build $build)' : version,
-    };
+    final current = {'version': version, 'build': build, 'label': version};
     final json = await _fetch();
     if (json == null) {
       return {

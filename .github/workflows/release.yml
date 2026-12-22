@@ -1,16 +1,20 @@
 name: Release
 
-# Push a version tag to publish every build:
-#   git tag v1.0.0-build.45 && git push origin v1.0.0-build.45
-# The version in the file names is the one in packages/omniden_app/
-# pubspec.yaml, so the tag only has to start with v and be new. Run it by
-# hand (Actions, Release, Run workflow) to build everything without
-# publishing, with "dev" as the version.
+# Every release has its own version, in order (CHANGELOG.md says how).
+# Set the version in packages/omniden_app/pubspec.yaml, the engine's
+# version.dart and the app's What is new list, add its CHANGELOG.md
+# section, then push the tag:
+#   git tag v1.1.0 && git push origin v1.1.0
+# The meta job refuses a tag that is not v<version>, an engine version
+# that differs, and a version with no CHANGELOG.md section. Run it by hand
+# (Actions, Release, Run workflow) to build everything without publishing,
+# with "dev" as the version.
 #
-# The build number is the commit count of the built commit. It rises with
-# every release while the version stays the same, and the app's update
-# check compares it. Every build job stamps it into the engine's
-# version.dart, and the Flutter builds also pass it as --build-number.
+# The build number is the commit count of the built commit. It is never
+# shown. It makes the Android version code rise with every release, and
+# orders two builds of one version, which only the 1.0.0 builds have.
+# Every build job stamps it into the engine's version.dart, and the
+# Flutter builds also pass it as --build-number.
 #
 # A release has eight downloads plus SHA256SUMS:
 #   omniden-<v>-android.apk          arm64, what almost every phone needs.
@@ -75,7 +79,14 @@ jobs:
         run: |
           version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' packages/omniden_app/pubspec.yaml)
           [ -n "$version" ] || { echo "No version in pubspec.yaml"; exit 1; }
-          [ "$GITHUB_REF_TYPE" = "tag" ] || version="dev"
+          engine=$(sed -n "s/^const String omnidenEngineVersion = '\(.*\)';/\1/p" packages/omniden_engine/lib/src/version.dart)
+          [ "$engine" = "$version" ] || { echo "The engine says $engine and pubspec.yaml says $version"; exit 1; }
+          grep -q "^## $version - " CHANGELOG.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "The tag $GITHUB_REF_NAME is not v$version"; exit 1; }
+          else
+            version="dev"
+          fi
           build=$(git rev-list --count HEAD)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -483,6 +494,11 @@ jobs:
       V: ${{ needs.meta.outputs.version }}
       BUILD: ${{ needs.meta.outputs.build }}
     steps:
+      # Only the changelog, for the notes.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8
         with: { path: artifacts }
       - name: Collect
@@ -500,13 +516,15 @@ jobs:
           tar -C hub -czf "dist/omniden-$V-hub-macos.tar.gz" arm64 x64
           (cd dist && sha256sum -- * > SHA256SUMS)
           ls -l dist
-      # The app's update check reads the omniden-release line, so its
-      # version and build stay in this form.
+      # What is new comes from the version's CHANGELOG.md section. The app's
+      # update check reads the omniden-release line, so its version and
+      # build stay in this form.
       - name: Release notes
         run: |
-          cat > notes.md <<'EOF'
-          Omni Den @V@, build @BUILD@.
-
+          awk -v v="$V" '$0 ~ "^## " v " - " { f = 1; next } /^## / { f = 0 } f' CHANGELOG.md > changes.md
+          grep -q '^- ' changes.md || { echo "CHANGELOG.md has no notes for $V"; exit 1; }
+          { echo "Omni Den $V."; echo; echo "## What is new"; cat changes.md; } > notes.md
+          cat >> notes.md <<'EOF'
           ## Which file do I need?
 
           | Your device | Download | Install |
@@ -527,11 +545,11 @@ jobs:
           EOF
           sed -i -e "s/@V@/$V/g" -e "s/@BUILD@/$BUILD/g" notes.md
           cat notes.md
-      # The generated notes, the changes since the last tag, follow the
-      # body.
+      # GitHub's generated notes, the link to every change since the last
+      # tag, follow the body.
       - uses: softprops/action-gh-release@v3
         with:
-          name: Omni Den ${{ needs.meta.outputs.version }} (build ${{ needs.meta.outputs.build }})
+          name: Omni Den ${{ needs.meta.outputs.version }}
           body_path: notes.md
           files: dist/*
           generate_release_notes: true

@@ -106,6 +106,15 @@ class _Installer implements AppInstaller {
   }
 }
 
+/// The release of the version this app is, as the update states see it
+/// next to the installed app.
+Map<String, Object?> _current({int? build = 45}) => _release(
+  tag: 'v$appVersion',
+  version: appVersion,
+  build: build,
+  apkName: 'omniden-$appVersion-android.apk',
+);
+
 void main() {
   late Directory tmp;
 
@@ -117,7 +126,7 @@ void main() {
       final r = ReleaseInfo.fromGitHub(_release());
       expect(r.version, '1.0.0');
       expect(r.build, 45);
-      expect(r.label, '1.0.0 (build 45)');
+      expect(r.label, '1.0.0');
       expect(r.apkName, 'omniden-1.0.0-android.apk');
       expect(r.apk.toString(), '$_download/v1.0.0-build.45/${r.apkName}');
       expect(r.sums.toString(), '$_download/v1.0.0-build.45/SHA256SUMS');
@@ -336,13 +345,15 @@ void main() {
               selfInstall: true,
               fetch: () async {
                 if (fetchError != null) throw fetchError;
-                return noRelease ? null : json ?? _release();
+                return noRelease ? null : json ?? _current();
               },
               open:
                   open ??
                   (url) async => Stream.value(
                     url.path.endsWith('SHA256SUMS')
-                        ? utf8.encode('$_apkSum  omniden-1.0.0-android.apk\n')
+                        ? utf8.encode(
+                            '$_apkSum  omniden-$appVersion-android.apk\n',
+                          )
                         : _apkBytes,
                   ),
               installer: i,
@@ -363,7 +374,7 @@ void main() {
       expect(s.c.read(appUpdateProvider), isA<UpdateAvailable>());
       expect(s.prefs.saved.lastCheck, DateTime(2026, 11, 20, 9));
 
-      s = make(json: _release(build: 12));
+      s = make(json: _current(build: 12));
       await s.c.read(appUpdateProvider.notifier).check();
       final up = s.c.read(appUpdateProvider) as UpdateUpToDate;
       expect(up.app.build, 12);
@@ -394,7 +405,7 @@ void main() {
         await s.c.read(appUpdateProvider.notifier).maybeAutoCheck();
         expect(s.c.read(appUpdateProvider), isA<UpdateIdle>());
 
-        s = make(json: _release(build: 12));
+        s = make(json: _current(build: 12));
         await s.c.read(appUpdateProvider.notifier).maybeAutoCheck();
         expect(s.c.read(appUpdateProvider), isA<UpdateIdle>());
 
@@ -408,7 +419,7 @@ void main() {
       // The daily check runs at start, so the app can close (or a test
       // end) while GitHub has not answered yet.
       for (final answer in <Object?>[
-        _release(),
+        _current(),
         const UpdateFailure('No internet connection'),
       ]) {
         final reply = Completer<Map<String, Object?>?>();
@@ -495,7 +506,7 @@ void main() {
       final s = make(
         open: (url) async => Stream.value(
           url.path.endsWith('SHA256SUMS')
-              ? utf8.encode('${'0' * 64}  omniden-1.0.0-android.apk\n')
+              ? utf8.encode('${'0' * 64}  omniden-$appVersion-android.apk\n')
               : _apkBytes,
         ),
       );
@@ -539,19 +550,16 @@ void main() {
         const UpdateUpToDate(InstalledApp(version: '1.0.0', build: 12)),
         'Up to date',
       ),
-      'available': (available, 'Update available: 1.0.0 (build 45)'),
+      'available': (available, 'Update available: 1.0.0'),
       'downloading': (
         UpdateDownloading(available.release, 0.5),
-        'Downloading 1.0.0 (build 45)',
+        'Downloading 1.0.0',
       ),
       'needs permission': (
         UpdateNeedsPermission(available.release),
         'Allow Omni Den to install updates',
       ),
-      'installing': (
-        UpdateInstalling(available.release),
-        'Installing 1.0.0 (build 45)',
-      ),
+      'installing': (UpdateInstalling(available.release), 'Installing 1.0.0'),
       'failed': (const UpdateFailed('No internet connection'), 'Update failed'),
     };
 
@@ -596,7 +604,7 @@ void main() {
         ),
         overrides: [appUpdateProvider.overrideWith(() => _Fixed(available))],
       );
-      expect(find.text('Update available: 1.0.0 (build 45)'), findsOneWidget);
+      expect(find.text('Update available: 1.0.0'), findsOneWidget);
     });
 
     testWidgets('off Android it is a link to the release page', (tester) async {

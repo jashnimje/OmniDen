@@ -121,8 +121,9 @@ class ReleaseInfo {
   final int? apkSize;
   final Uri? sums;
 
-  /// `1.0.0 (build 45)`.
-  String get label => build == null ? version : '$version (build $build)';
+  /// The version, such as `1.1.0`. The build stays internal: it only
+  /// orders two releases of the same version.
+  String get label => version;
 
   /// Whether this release is newer than [app]: a higher version, or the
   /// same version with a higher build. Without both builds only the

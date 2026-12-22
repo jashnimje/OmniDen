@@ -14,13 +14,14 @@ void main() {
     expect(out.toString(), contains(omnidenEngineVersion));
   });
 
-  test('the version label carries the build only in a release build', () {
-    expect(
-      omnidenVersionLabel,
-      omnidenBuild > 0
-          ? '$omnidenEngineVersion (build $omnidenBuild)'
-          : omnidenEngineVersion,
-    );
+  test('the version label is the version alone, in any build', () {
+    expect(omnidenVersionLabel, omnidenEngineVersion);
+    expect(omnidenVersionLabel, isNot(contains('build')));
+  });
+
+  test('the engine version is the app version', () {
+    final pubspec = File('../omniden_app/pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('\nversion: $omnidenEngineVersion\n'));
   });
 
   test('an unknown command is a usage error', () {

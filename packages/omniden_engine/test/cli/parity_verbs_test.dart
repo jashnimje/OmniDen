@@ -356,7 +356,7 @@ void main() {
     test('reads the newest release for the app and the firmware', () async {
       final app = await ok(['update', 'check']);
       expect(app['target'], 'app');
-      expect((app['latest'] as Map)['label'], '1.2.0 (build 60)');
+      expect((app['latest'] as Map)['label'], '1.2.0');
       expect(
         ((app['latest'] as Map)['asset'] as Map)['name'],
         'omniden-1.2.0-android.apk',

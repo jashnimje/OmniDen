@@ -101,7 +101,7 @@ class _UpdateCheckRowState extends ConsumerState<UpdateCheckRow> {
     title: noRelease ? 'You have the latest version' : 'Up to date',
     subtitle: noRelease
         ? 'Tap to check again'
-        : 'Omni Den ${app.build > 0 ? '${app.version} (build ${app.build})' : app.version} '
+        : 'Omni Den ${app.version} '
               'is the newest. Tap to check again',
   ),
   UpdateAvailable(:final release) => (

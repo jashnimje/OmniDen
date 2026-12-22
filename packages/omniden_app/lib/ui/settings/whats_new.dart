@@ -11,11 +11,37 @@ import '../design/design.dart';
 import 'update_rows.dart';
 
 /// The version in pubspec.yaml.
-const appVersion = '1.0.0';
+const appVersion = '1.1.0';
 
 /// What each version brought, newest first. It ships in the app so it
-/// reads the same with no network.
+/// reads the same with no network. CHANGELOG.md at the repository root is
+/// the same text, and a test keeps the two equal.
 const releaseNotes = <({String version, String date, List<String> notes})>[
+  (
+    version: '1.1.0',
+    date: '22 Dec 2026',
+    notes: [
+      'Learn: lessons for Foundations, Arduino Uno, ESP32, ESP32-S3 and '
+          'ESP32-C3, each with a circuit to build, a sketch to run, '
+          'exercises and a quiz, and good building habits from the first '
+          'lesson.',
+      'A simulator in every lesson: the breadboard, parts and wires behave '
+          'like the real ones, and Uno, Nano, ESP32 and Pico W sketches run '
+          'with no board plugged in.',
+      'ESP32 sketches join a simulated Wi-Fi with a browser, MQTT, web '
+          'requests and a phone over Bluetooth.',
+      'The Workbench: build your own circuit with wires you place on '
+          'purpose, Layers to hide, lock and group parts, and diagram.json '
+          'import and export to move a circuit to and from online '
+          'simulators.',
+      'One design across every screen, home screen widgets, and a full TV '
+          'remote.',
+      'Presence nodes and Bluetooth beacons tell the home who is in, and '
+          'intruder alerts tell you when someone should not be.',
+      'Steadier across houses, networks and backups, and a light that lost '
+          'power answers again without restarting the app.',
+    ],
+  ),
   (
     version: '1.0.0',
     date: '19 Nov 2026',

@@ -43,7 +43,7 @@ void main() {
   group('reading a release', () {
     test('takes the version and build from the body line', () {
       final r = ReleaseInfo.fromGitHub(_release());
-      expect((r.version, r.build, r.label), ('1.2.0', 60, '1.2.0 (build 60)'));
+      expect((r.version, r.build, r.label), ('1.2.0', 60, '1.2.0'));
       expect(r.app?.name, 'omniden-1.2.0-android.apk');
       expect(r.app?.size, 1000);
       expect(r.firmware?.name, 'omniden-1.2.0-firmware.zip');
@@ -118,7 +118,7 @@ void main() {
       expect((r['current'] as Map)['version'], omnidenEngineVersion);
       expect((r['current'] as Map)['build'], omnidenBuild);
       final latest = r['latest'] as Map;
-      expect(latest['label'], '1.2.0 (build 60)');
+      expect(latest['label'], '1.2.0');
       expect(latest['asset'], {
         'name': 'omniden-1.2.0-android.apk',
         'url': '$_download/v1/omniden-1.2.0-android.apk',
