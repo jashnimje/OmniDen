@@ -99,6 +99,73 @@ const rp2Pins = PinFamily(
   maxInputVolts: 3.6,
 );
 
+/// A board's analog converter: the reading's bits, and for each
+/// attenuation the voltage that reads 0 and the voltage that reads full
+/// scale. Between them the reading is linear, as each chip's calibrated
+/// curve is in its usable range.
+class AdcSpec {
+  const AdcSpec({
+    required this.bits,
+    required this.ranges,
+    this.defaultAttenuation = 3,
+  }) : _fixedFull = null;
+
+  /// One range whatever the setting, for boards with no attenuation.
+  const AdcSpec.fixed({required this.bits, required double fullScale})
+    : ranges = const [],
+      _fixedFull = fullScale,
+      defaultAttenuation = 0;
+
+  final int bits;
+
+  /// (volts that read 0, volts that read full scale) for attenuation codes
+  /// 0 to 3: 0, 2.5, 6 and 11 dB (12 dB on the S3 and C3).
+  final List<(double, double)> ranges;
+  final int defaultAttenuation;
+  final double? _fixedFull;
+
+  (double, double) range(int attenuation) {
+    if (ranges.isEmpty) return (0, _fixedFull ?? 3.3);
+    return ranges[attenuation.clamp(0, ranges.length - 1)];
+  }
+
+  /// The raw reading of [volts] with [readBits] of resolution.
+  int read(double volts, int attenuation, int readBits) {
+    final (lo, hi) = range(attenuation);
+    final top = (1 << readBits) - 1;
+    if (volts <= lo) return 0;
+    if (volts >= hi) return top;
+    return ((volts - lo) / (hi - lo) * (top + 1)).floor().clamp(0, top);
+  }
+
+  /// What the calibrated `analogReadMilliVolts` gives for [volts]: the
+  /// voltage itself inside the range, held at its ends outside it.
+  int millivolts(double volts, int attenuation) {
+    final (lo, hi) = range(attenuation);
+    return (volts.clamp(lo, hi) * 1000).round();
+  }
+}
+
+/// The ESP32's ADC1 and ADC2: about 0.1 V reads 0, and full scale is
+/// 1.1, 1.5, 2.2 and 3.1 V at 0, 2.5, 6 and 11 dB.
+const esp32Adc = AdcSpec(
+  bits: 12,
+  ranges: [(0.1, 1.1), (0.1, 1.5), (0.15, 2.2), (0.15, 3.1)],
+);
+
+/// The ESP32-S3's ADC: 0 V reads 0, and full scale is 0.95, 1.25, 1.75
+/// and 3.1 V.
+const esp32s3Adc = AdcSpec(
+  bits: 12,
+  ranges: [(0, 0.95), (0, 1.25), (0, 1.75), (0, 3.1)],
+);
+
+/// The ESP32-C3's ADC: full scale 0.75, 1.05, 1.3 and 2.5 V.
+const esp32c3Adc = AdcSpec(
+  bits: 12,
+  ranges: [(0, 0.75), (0, 1.05), (0, 1.3), (0, 2.5)],
+);
+
 /// What a header pin carries.
 enum BoardPinKind { gpio, ground, fiveVolt, threeVolt, vin, other }
 
@@ -156,6 +223,11 @@ class BoardSpec {
     this.vinVolts = 4.6,
     this.chip,
     this.aliases = const {},
+    this.adc = const AdcSpec.fixed(bits: 10, fullScale: 5),
+    this.dacPins = const [],
+    this.touchPins = const [],
+    this.adc2Pins = const [],
+    this.touchRisesWithFinger = false,
   });
 
   final String id;
@@ -185,6 +257,32 @@ class BoardSpec {
 
   /// Extra names for GPIOs, upper case: `D9`, `A0` on the Uno and Nano.
   final Map<String, int> aliases;
+
+  /// The analog converter: its bits and its input range at each
+  /// attenuation.
+  final AdcSpec adc;
+
+  /// The pins with an 8-bit DAC behind them (GPIO 25 and 26 on the ESP32).
+  final List<int> dacPins;
+
+  /// The pins with a capacitive touch channel.
+  final List<int> touchPins;
+
+  /// The ESP32's second ADC, which cannot read while Wi-Fi is on.
+  final List<int> adc2Pins;
+
+  /// True on the S3, where a finger raises the touch reading; on the ESP32
+  /// it lowers it.
+  final bool touchRisesWithFinger;
+
+  /// Whether a program runs on a full model of this board's chip.
+  bool get hasChipModel => chip != null;
+
+  /// How the simulator runs code on this board, in a line the app shows
+  /// beside the simulator.
+  String get simulatorNote => hasChipModel
+      ? 'Runs the compiled program on a model of the chip.'
+      : 'Runs your code, not the real chip. Timing and Wi-Fi are simulated.';
 
   double get logicVolts => family.volts;
   bool get is3v3 => family.volts < 5;
@@ -420,6 +518,7 @@ BoardSpec _pico(String id, String name) => BoardSpec(
   i2c: (4, 5),
   spi: (19, 16, 18, 17),
   serialPins: (0, 1),
+  adc: const AdcSpec.fixed(bits: 12, fullScale: 3.3),
 );
 
 final _esp32 = BoardSpec(
@@ -462,6 +561,10 @@ final _esp32 = BoardSpec(
   i2c: (21, 22),
   spi: (23, 19, 18, 5),
   serialPins: (1, 3),
+  adc: esp32Adc,
+  dacPins: const [25, 26],
+  touchPins: const [4, 0, 2, 15, 13, 12, 14, 27, 33, 32],
+  adc2Pins: const [0, 2, 4, 12, 13, 14, 15, 25, 26, 27],
 );
 
 HeaderPin _s3(int n) => HeaderPin('$n', gpio: n);
@@ -496,6 +599,9 @@ final _esp32s3 = BoardSpec(
   i2c: (8, 9),
   spi: (11, 13, 12, 10),
   serialPins: (43, 44),
+  adc: esp32s3Adc,
+  touchPins: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  touchRisesWithFinger: true,
 );
 
 final _esp32c3 = BoardSpec(
@@ -528,6 +634,7 @@ final _esp32c3 = BoardSpec(
   i2c: (8, 9),
   spi: (6, 5, 4, 7),
   serialPins: (21, 20),
+  adc: esp32c3Adc,
 );
 
 final _esp8266Uses = _merge([
@@ -574,6 +681,7 @@ final _nodeMcu = BoardSpec(
   i2c: (4, 5),
   spi: (13, 12, 14, 15),
   serialPins: (1, 3),
+  adc: const AdcSpec.fixed(bits: 10, fullScale: 3.2),
 );
 
 final _d1Mini = BoardSpec(
@@ -603,6 +711,7 @@ final _d1Mini = BoardSpec(
   i2c: (4, 5),
   spi: (13, 12, 14, 15),
   serialPins: (1, 3),
+  adc: const AdcSpec.fixed(bits: 10, fullScale: 3.2),
 );
 
 /// Every board a circuit can name, by id.

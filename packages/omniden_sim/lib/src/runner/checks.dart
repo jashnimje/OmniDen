@@ -140,6 +140,7 @@ class Checks {
   }
 
   void _overVoltage(Net n) {
+    _partOverVoltage(n);
     if (!board.is3v3) return;
     final limit = board.family.inputLimit;
     if (n.voltage <= limit) return;
@@ -150,6 +151,27 @@ class Checks {
         Severity.danger,
         '${board.labelOf(t.gpio!)} sees ${formatVolts(n.voltage)}, but the ${board.name}\'s pins take at most ${formatVolts(limit)}.',
         'A 3.3 V chip\'s pins have protection diodes to its 3.3 V supply; above it they conduct and the pin burns out.',
+        'logic-levels',
+        [t.label],
+      );
+    }
+  }
+
+  /// A part pin that takes less than its part's supply, such as the
+  /// HC-05's 3.3 V RXD on a 5 V module, with more than that on it.
+  void _partOverVoltage(Net n) {
+    for (final t in w.terminalsOf(n)) {
+      final limit = t.pin?.maxVolts;
+      if (limit == null) continue;
+      final part = t.part!;
+      final gnd = part.kind.pin('gnd') == null ? 0.0 : part.net('gnd').voltage;
+      final v = n.voltage - gnd;
+      if (v <= limit) continue;
+      _raise(
+        'part_overvoltage',
+        Severity.danger,
+        '${part.displayName}\'s ${t.pin!.name.toUpperCase()} pin sees ${formatVolts(v)}, but it takes at most ${formatVolts(limit)}.',
+        'This pin is a 3.3 V input: above its limit its protection diode conducts and the pin burns out. Bring a 5 V signal down with a divider or a level shifter.',
         'logic-levels',
         [t.label],
       );
@@ -262,6 +284,8 @@ class Checks {
             p.prop('pullup') != true) {
           continue;
         }
+        // A 5 V module whose output comes from its own 3.3 V regulator.
+        if ((d.highVolts ?? 99) <= board.family.inputLimit) continue;
         for (final t in w.terminalsOf(w.netOf(p.id, d.name))) {
           if (t.gpio == null) continue;
           _raise(

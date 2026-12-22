@@ -45,6 +45,8 @@ BenchDoc benchFromCircuit(Circuit c, {List<CircuitIssue>? issues}) {
     points.add(p);
   }
   final first = points.first, last = points.last;
+  // A part with one pin (a touch pad) sits wherever its pin is.
+  if (points.length == 1) return (at: first, rot: 0, span: null);
   final d = last - first;
   if (d == GridPoint.zero || (d.x != 0 && d.y != 0)) {
     throw BenchError(
@@ -103,6 +105,9 @@ BenchDoc _fromBench(Circuit c, List<CircuitIssue> issues) {
       (final x, final y) => GridPoint(x, y),
       null => null,
     },
+    boardLayer: layout?.boardLayering ?? Layering.none,
+    breadboardLayer: layout?.breadboardLayering ?? Layering.none,
+    network: c.network,
   );
   final bb = doc.bb;
   final unplaced = <PartSpec>[];
@@ -131,6 +136,7 @@ BenchDoc _fromBench(Circuit c, List<CircuitIssue> issues) {
             kind: spec.kind,
             props: {...spec.props},
             label: spec.label,
+            layer: spec.layering,
             at: place.at,
             rot: place.rot,
             flip: flip,
@@ -147,6 +153,7 @@ BenchDoc _fromBench(Circuit c, List<CircuitIssue> issues) {
           kind: spec.kind,
           props: {...spec.props},
           label: spec.label,
+          layer: spec.layering,
           at: GridPoint(x, y),
           rot: rot,
           flip: flip,
@@ -161,6 +168,7 @@ BenchDoc _fromBench(Circuit c, List<CircuitIssue> issues) {
           kind: spec.kind,
           props: {...spec.props},
           label: spec.label,
+          layer: spec.layering,
         ),
       );
     }
@@ -210,6 +218,8 @@ BenchDoc _fromBench(Circuit c, List<CircuitIssue> issues) {
         to: ends[1],
         bends: [for (final (x, y) in w.bends) GridPoint(x, y)],
         color: w.color ?? 'green',
+        label: w.label,
+        layer: w.layering,
       ),
     );
   }
@@ -370,6 +380,28 @@ class _Placer {
       span: span == null || span == defaultSpan(kind.id) ? null : span,
       clearSpan: span == null || span == defaultSpan(kind.id),
     );
+    // A part with one pin (a touch pad) has no way round, so it is never
+    // turned: its seat gives no turn back, and the document stays the same
+    // when it is saved and read again.
+    if (kind.pins.length == 1) {
+      final hole = hint?.hole;
+      final holes = [
+        if (hole != null && bb.has(hole)) hole,
+        for (var col = _cursor; col <= bb.columns; col++)
+          for (final row in ['e', 'f', 'd', 'g']) '$row$col',
+      ];
+      for (final h in holes) {
+        final at = bb.point(h);
+        if (at == null) continue;
+        final p = base.copyWith(at: at, rot: 0, flip: false);
+        if (_fits(p)) {
+          _claim(p);
+          if (h != hole) _cursor = max(_cursor, at.y + 3);
+          return p;
+        }
+      }
+      return _off(base).copyWith(rot: 0);
+    }
     final hole = hint?.hole;
     if (hole != null && bb.has(hole)) {
       final at = bb.point(hole)!;
@@ -470,6 +502,7 @@ BenchDoc layoutFromNets(Circuit c) {
     breadboard: size,
     rails: c.layout?.rails,
     boardSide: c.layout?.board ?? 'left',
+    network: c.network,
   );
   final groupOfPin = <String, String>{};
   for (final p in c.parts) {

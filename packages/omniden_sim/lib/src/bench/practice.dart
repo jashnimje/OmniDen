@@ -282,3 +282,102 @@ List<BenchNote> wiringNotes(BenchDoc doc) {
   // with them.
   return [...out.where((n) => n.warning), ...out.where((n) => !n.warning)];
 }
+
+/// What a wire from one end to another would join, worked out before it
+/// lands, so the bench can show it while the finger is still down.
+class WirePreview {
+  const WirePreview({
+    required this.joins,
+    this.there = const [],
+    this.warning,
+    this.short = false,
+  });
+
+  /// Every part pin and board pin the wire's net would hold.
+  final List<PinRef> joins;
+
+  /// The pins already joined where the wire's second end lands.
+  final List<PinRef> there;
+
+  /// What the wire would do that is likely a mistake, in a line: a short,
+  /// two board pins joined, or two nets that were apart joined.
+  final String? warning;
+
+  /// The wire joins a supply to ground, or two supplies: a short.
+  final bool short;
+}
+
+/// What a wire from [from] to [to] would join. With [replacing], the wire
+/// of that id is taken out first, as moving its end or the whole of it
+/// does.
+WirePreview previewWire(
+  BenchDoc doc,
+  WireEnd from,
+  WireEnd to, {
+  String? replacing,
+}) {
+  final base = doc.copy();
+  if (replacing != null) base.wires.removeWhere((w) => w.id == replacing);
+  final board = base.boardSpec;
+  // A pin no wire reaches yet is still on its own side.
+  List<PinRef> side(WireEnd e) {
+    final pins = base.pinsJoinedTo(e);
+    final own = switch (e) {
+      PinEnd(:final part, :final pin) => PinRef(part, pin),
+      BoardEnd(:final pin) => PinRef('board', pin),
+      HoleEnd() => null,
+    };
+    return own == null || pins.isNotEmpty ? pins : [own];
+  }
+
+  final a = side(from), b = side(to);
+  final joins = [
+    ...a,
+    for (final p in b)
+      if (!a.contains(p)) p,
+  ];
+  Set<Rail> rails(List<PinRef> pins) => {
+    for (final p in pins)
+      if (p.isBoard) ?board.resolve(p.pin)?.rail,
+  };
+  String nameOf(List<PinRef> pins, Rail rail) => pins
+      .where((p) => p.isBoard && board.resolve(p.pin)?.rail == rail)
+      .map((p) => p.pin)
+      .first;
+  bool shorted(Set<Rail> r) =>
+      (r.contains(Rail.ground) && r.length > 1) ||
+      r.where((x) => x != Rail.ground).length > 1;
+  final all = rails(joins);
+  if (shorted(all) && !shorted(rails(a)) && !shorted(rails(b))) {
+    final supplies = all.where((r) => r != Rail.ground).toList();
+    final first = nameOf(joins, supplies.first);
+    final other = all.contains(Rail.ground)
+        ? nameOf(joins, Rail.ground)
+        : nameOf(joins, supplies.last);
+    return WirePreview(
+      joins: joins,
+      there: b,
+      short: true,
+      warning: 'This joins $first to $other, a short.',
+    );
+  }
+  Set<String> keys(List<PinRef> pins) => {
+    for (final p in pins)
+      if (p.isBoard && board.resolve(p.pin) != null) boardKey(board, p.pin),
+  };
+  final ka = keys(a), kb = keys(b);
+  if (ka.isNotEmpty && kb.isNotEmpty && ka.intersection(kb).isEmpty) {
+    String first(List<PinRef> pins) => pins.firstWhere((p) => p.isBoard).pin;
+    return WirePreview(
+      joins: joins,
+      there: b,
+      warning: 'This joins ${first(a)} and ${first(b)}, two board pins.',
+    );
+  }
+  final apart = a.length > 1 && b.length > 1 && !a.any(b.contains);
+  return WirePreview(
+    joins: joins,
+    there: b,
+    warning: apart ? 'This joins two nets that were apart.' : null,
+  );
+}

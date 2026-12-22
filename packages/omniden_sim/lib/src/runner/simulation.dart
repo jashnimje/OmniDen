@@ -6,6 +6,8 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:omniden_interp/omniden_interp.dart';
+
 import '../avr/atmega328p.dart';
 import '../boards/boards.dart';
 import '../bus/uart.dart';
@@ -16,8 +18,11 @@ import '../core/hex.dart';
 import '../core/pins.dart';
 import '../core/problems.dart';
 import '../core/time.dart';
+import '../network/network_world.dart';
 import '../parts/part.dart';
+import 'board_hal.dart';
 import 'checks.dart';
+import 'interpreted_chip.dart';
 import 'wiring.dart';
 
 /// One part's state for the app to draw.
@@ -39,18 +44,56 @@ class _Monitor implements UartEndpoint {
   void uartReceive(int byte) => sim._serialByte(byte);
 }
 
+class _MonitorPort implements MonitorPort {
+  _MonitorPort(this.bus);
+  final UartBus bus;
+
+  @override
+  void send(int byte) => bus.send(byte);
+
+  @override
+  set onByte(bool Function(int byte)? take) => bus.toChip = take;
+}
+
 class Simulation {
   /// Builds [circuit] and, when given, loads [hex] (Intel HEX from
   /// arduino-cli) onto the board's chip. [eeprom] seeds the chip's EEPROM.
-  Simulation(this.circuit, {String? hex, Uint8List? flash, List<int>? eeprom})
-    : _flash = flash ?? (hex == null ? null : parseIntelHex(hex)),
-      _eepromSeed = eeprom {
+  ///
+  /// With [sketch] (sketch source) and no program, the sketch runs on the
+  /// interpreter with the board's calls answered by the simulator: the way
+  /// every board with no chip model runs, the ESP32 family among them, and
+  /// the way edited code runs on a device with no compiler. A sketch that
+  /// does not compile leaves the circuit running alone, with
+  /// [sketchError] saying why.
+  Simulation(
+    this.circuit, {
+    String? hex,
+    Uint8List? flash,
+    List<int>? eeprom,
+    this.sketch,
+  }) : _flash = flash ?? (hex == null ? null : parseIntelHex(hex)),
+       _eepromSeed = eeprom {
     final board = boardById(circuit.board);
     if (board == null) throw ArgumentError('Unknown board "${circuit.board}".');
     if (_flash != null && board.chip == null) {
       throw UnsupportedError(
-        'There is no chip model for the ${board.name} yet, so it cannot run a program.',
+        'There is no chip model for the ${board.name} yet, so it cannot run a program. Give its sketch source to run it on the interpreter.',
       );
+    }
+    if (_flash == null && sketch != null) {
+      final b = Board.byId(circuit.board);
+      if (b == null) {
+        throw UnsupportedError('The interpreter has no ${board.name} board.');
+      }
+      try {
+        _sketch = Sketch.compile(sketch!, board: b);
+      } on SketchError catch (e) {
+        _compileError = e;
+      }
+      _store = List.filled(b.eepromSize, 0xff);
+      for (final (i, v) in (eeprom ?? const <int>[]).indexed) {
+        if (i < _store.length) _store[i] = v & 0xff;
+      }
     }
     _build();
   }
@@ -60,7 +103,41 @@ class Simulation {
     String circuitText, {
     String? hex,
     List<int>? eeprom,
-  }) => Simulation(loadCircuit(circuitText).orThrow, hex: hex, eeprom: eeprom);
+    String? sketch,
+  }) => Simulation(
+    loadCircuit(circuitText).orThrow,
+    hex: hex,
+    eeprom: eeprom,
+    sketch: hex == null ? sketch : null,
+  );
+
+  /// The sketch source run on the interpreter, when there is no program.
+  final String? sketch;
+  Sketch? _sketch;
+  SketchError? _compileError;
+  List<int> _store = const [];
+
+  /// The flash key-value store behind Preferences, kept across resets.
+  final NvStore nvs = NvStore();
+
+  /// The circuit's simulated network: Wi-Fi, the MQTT broker, the web
+  /// servers, the browser and the Bluetooth phone.
+  late NetworkWorld network;
+
+  /// Whether the program runs on the interpreter rather than a chip model.
+  bool get interpreted => chip is InterpretedChip;
+
+  /// How the code runs here, in a line for the app to show: the chip model,
+  /// or "Runs your code, not the real chip. Timing and Wi-Fi are
+  /// simulated."
+  String get simulatorNote => interpreted || sketch != null
+      ? 'Runs your code, not the real chip. Timing and Wi-Fi are simulated.'
+      : board.simulatorNote;
+
+  /// Why the sketch could not run, or why it stopped: null while it runs.
+  SketchError? get sketchError =>
+      _compileError ??
+      (chip is InterpretedChip ? (chip as InterpretedChip).run.error : null);
 
   final Circuit circuit;
   final Uint8List? _flash;
@@ -292,11 +369,13 @@ class Simulation {
       for (final p in wiring.parts.values) p.id: p.controlValues,
     };
     final eeprom = chip == null ? null : List<int>.of(chip!.eeprom);
+    final savedWifi = network.savedNetwork;
     _serialText.clear();
     _serialChunk.clear();
     _history.clear();
     _dirtyParts.clear();
     _rebuild(eeprom);
+    network.remember(savedWifi);
     for (final MapEntry(key: id, value: values) in controls.entries) {
       for (final MapEntry(key: name, value: v) in values.entries) {
         if (name == 'pressed') continue;
@@ -320,6 +399,7 @@ class Simulation {
     }
     _checks = Checks(wiring)..runStatic();
     serial = UartBus()..attach(_Monitor(this));
+    network = NetworkWorld(circuit.network, nowMs: () => clock.now ~/ nsPerMs);
     final flash = _flash;
     if (flash != null && board.chip == 'atmega328p') {
       chip = Atmega328p(
@@ -332,6 +412,22 @@ class Simulation {
           serial: serial,
         ),
         eeprom: eeprom ?? _eepromSeed,
+      );
+    }
+    final compiled = _sketch;
+    if (flash == null && compiled != null) {
+      if (eeprom != null) _store = eeprom;
+      chip = InterpretedChip(
+        compiled,
+        SimBoardHal(
+          wiring: wiring,
+          board: compiled.board,
+          eeprom: _store,
+          nvs: nvs,
+          network: network,
+          monitor: _MonitorPort(serial),
+        ),
+        clock: clock,
       );
     }
   }

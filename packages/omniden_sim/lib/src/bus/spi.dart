@@ -11,6 +11,10 @@ abstract class SpiDevice {
   int spiTransfer(int mosi);
 }
 
+/// A device with no chip select, such as a shift register: it shifts in
+/// every byte on the bus, whichever device is selected.
+abstract interface class SpiListener implements SpiDevice {}
+
 class SpiBus {
   final List<SpiDevice> _devices = [];
 
@@ -20,16 +24,19 @@ class SpiBus {
 
   void attach(SpiDevice device) => _devices.add(device);
 
-  /// Shifts [mosi] out. With no device selected MISO floats high, so the
-  /// controller reads 0xff.
+  /// Shifts [mosi] out. The selected device answers on MISO; a device with
+  /// no chip select hears every byte too. With nothing selected MISO floats
+  /// high, so the controller reads 0xff.
   int transfer(int mosi) {
-    var miso = 0xff;
+    int? miso;
     for (final d in _devices) {
-      if (d.spiSelected) {
+      if (d.spiSelected && miso == null) {
         miso = d.spiTransfer(mosi & 0xff) & 0xff;
-        break;
+      } else if (d is SpiListener) {
+        d.spiTransfer(mosi & 0xff);
       }
     }
+    miso ??= 0xff;
     log.add((mosi & 0xff, miso));
     if (log.length > logLimit) log.removeAt(0);
     return miso;

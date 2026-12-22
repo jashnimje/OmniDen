@@ -164,6 +164,30 @@ void main() {
       }
     });
 
+    test('a one-pin part is never turned, so it reads back the same', () {
+      final load = loadCircuit('''
+format: 1
+board: esp32
+parts:
+  - {id: pad, kind: touch_pad, place: {hole: a5}}
+  - {id: pad2, kind: touch_pad}
+nets:
+  - [pad.pad, board.IO4]
+  - [pad2.pad, board.IO27]
+''');
+      expect(load.ok, isTrue, reason: '${load.errors}');
+      final doc = benchFromCircuit(load.circuit!);
+      final pad = doc.parts.firstWhere((p) => p.id == 'pad');
+      final pad2 = doc.parts.firstWhere((p) => p.id == 'pad2');
+      // Where its hint says, and the other in the next free strip.
+      expect(pad.pins['pad'], doc.bb.point('a5'));
+      expect([pad.rot, pad2.rot], [0, 0]);
+      final again = benchFromCircuit(
+        loadCircuit(doc.toCircuit().toJsonString()).circuit!,
+      );
+      expect(jsonEncode(again.toState()), jsonEncode(doc.toState()));
+    });
+
     test('a workbench file says format 1 and keeps the new keys', () {
       final doc = empty();
       BenchSession(doc)

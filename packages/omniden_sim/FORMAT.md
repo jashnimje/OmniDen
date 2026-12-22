@@ -43,6 +43,7 @@ nets:
 | `parts` | no | A list of parts. Empty when the circuit is the board alone. |
 | `nets` | no | A list of nets. |
 | `layout` | no | Drawing hints for the whole circuit. |
+| `network` | no | The simulated Wi-Fi, MQTT broker and web servers a board on the interpreter sees (see Network). |
 
 An unknown key is a warning and is ignored, so a newer file still loads in an older app.
 
@@ -83,7 +84,21 @@ A board pin is named the way the board prints it, case does not matter:
 - **ESP8266 boards:** `D0` to `D8`, `A0`, `TX`, `RX`. These are the NodeMCU and D1 mini names, so `D1` is GPIO 5.
 - **On every board:** `GPIO<n>` or a bare `<n>` for GPIO n.
 
-Pins the simulator does not model (`RESET`, `AREF`, `EN`, `RUN`) are accepted with a warning and do nothing.
+Pins the simulator does not model (`RESET`, `AREF`, `EN`, `RUN`) are accepted with a warning and do nothing. The one exception is an ESP8266's `RST` joined to `D0` (GPIO 16): its deep sleep timer can only wake it through that wire, so without it the board sleeps for good.
+
+### How each board runs
+
+The Uno and the Nano run the compiled program on a model of their chip. Every other board runs the sketch's source on the interpreter, with each call to the board answered by the simulator: pins, buses, serial, time and the network. The runner says which in `Simulation.simulatorNote`, for the app to show: "Runs your code, not the real chip. Timing and Wi-Fi are simulated."
+
+| Board | Pins | Analog in | Also |
+| --- | --- | --- | --- |
+| `esp32` | 3.3 V, 33 Ohm behind each output, 20 mA rated and 40 mA at most | 12 bits. 0.1 V reads 0, and full scale is 1.1, 1.5, 2.2 and 3.1 V at 0, 2.5, 6 and 11 dB (the default). GPIO 0, 2, 4, 12 to 15 and 25 to 27 are on ADC2, which reads nothing while Wi-Fi is on | DAC on GPIO 25 and 26 (8 bits); touch on T0 to T9 (GPIO 4, 0, 2, 15, 13, 12, 14, 27, 33, 32), lower when touched; GPIO 34 to 39 input only; 6 to 11 the flash; 0, 2, 5, 12 and 15 strapping |
+| `esp32s3` | as the ESP32 | 12 bits, 0 V reads 0, full scale 0.95, 1.25, 1.75 and 3.1 V | touch on GPIO 1 to 14, higher when touched; 19 and 20 USB; 35 to 37 the flash |
+| `esp32c3` | as the ESP32 | 12 bits, full scale 0.75, 1.05, 1.3 and 2.5 V | no DAC or touch; 2, 8 and 9 strapping |
+| `esp8266`, `d1_mini` | 3.3 V, 40 Ohm, 12 mA rated | `A0` only, 10 bits, 0 to 3.2 V through the board's divider | deep sleep wakes only with `D0` wired to `RST` |
+| `pico_w`, `pico2_w` | 3.3 V, 50 Ohm, 12 mA rated | GPIO 26 to 28, 12 bits, 0 to 3.3 V | |
+
+LEDC PWM on the ESP32 family drives the pin at the frequency and resolution the sketch sets. `analogReadMilliVolts` gives the voltage itself inside the attenuation's range. A sketch that uses a pin the board lacks, drives an input-only pin, or touches a flash pin is flagged while it runs. Deep sleep releases every pin and starts the sketch again from `setup()` when its timer, wake pin or touch pad fires, with `RTC_DATA_ATTR` variables kept and `esp_sleep_get_wakeup_cause()` saying why. Preferences, and the EEPROM emulation, keep what they hold across a reset and a deep sleep.
 
 ## Part kinds
 
@@ -214,6 +229,134 @@ A bare relay. Pins `coil1` (`coil+`), `coil2` (`coil-`), `com`, `no`, `nc`.
 
 State: `energized`, `coil_ma`.
 
+### pir
+
+An HC-SR501 PIR motion sensor. Pins `vcc` (`+`, `vin`), `out` (`signal`, `sig`), `gnd` (`-`). Needs 4.5 to 20 V. The output goes high at 3.3 V, from the module's own regulator, so it suits a 3.3 V board too.
+
+- `trigger`: `repeat` (default) is the jumper on H: each movement starts the time again, so the output stays high while someone keeps moving. `single` is L: the output falls after the time whatever happens.
+- `delay_s`: the time pot, how long the output stays high after the last movement. 3 by default, 0.5 to 300.
+- `block_s`: after the output falls the sensor ignores movement this long, 2.5 by default.
+- `warmup_s`: for this long after power-on it holds the output low while it learns the room, 60 by default.
+
+Control: `motion` (toggle: someone moving in view). State: `motion`, `out`, `warming`, `warm_left_s`, `blocked`, `powered`.
+
+### npn_transistor
+
+An NPN transistor such as the PN2222A or the 2N2222, in a TO-92 case. Pins in the case's order with the flat face forward: `emitter` (`e`), `base` (`b`), `collector` (`c`). The base-emitter junction is a diode; above it the collector takes `beta` times the base current, or as much as the load lets through when that is less, with `vce_sat` left across it (saturated).
+
+- `beta`: the current gain, 200 by default.
+- `vbe`: the base-emitter drop, 0.65 V by default.
+- `vce_sat`: the collector-emitter voltage when saturated, 0.2 V by default.
+- `max_ma`: the rated collector current, 600 by default. Above it the transistor is flagged.
+
+State: `mode` (`cutoff`, `active` or `saturated`), `ib_ma`, `ic_ma`, `vce`, `vbe`.
+
+### relay_module
+
+A one-channel 5 V relay module: the relay with its transistor, flyback diode and optocoupler on the board, so the pin carries only the optocoupler's few milliamps and no coil check applies. Pins `vcc` (`+`, `dc+`), `gnd` (`-`, `dc-`), `in` (`in1`, `signal`, `s`), `com`, `no`, `nc`. Needs 4 to 5.5 V; on 3.3 V the coil never pulls in.
+
+- `trigger`: `low` (default) switches on while IN is low, as most modules do; `high` while it is high.
+- `coil_ohms`: 70 by default. `coil_volts`: 5 by default.
+
+The contact moves 10 ms after the coil gets its current and 5 ms after it loses it. State: `energized`, `led` (the module's own LED), `coil_ma`, `in_ma`.
+
+### hc05
+
+An HC-05 Bluetooth serial module on its usual breakout board, with a simulated phone at the other end. Pins `state`, `rxd` (`rx`), `txd` (`tx`), `gnd`, `vcc` (`+5v`), `en` (`key`). Needs 3.6 to 6 V. TXD, RXD and STATE are 3.3 V logic: more than 3.6 V on RXD is a danger, so a 5 V board feeds it through a divider.
+
+- `mode`: `data` (default) passes bytes between its pins and the phone at `baud`. `at` is as if its button was held at power-on (EN wired high does the same): it answers AT commands at 38400 baud, each line ending in CR LF: `AT`, `AT+NAME?`, `AT+NAME=`, `AT+UART?`, `AT+UART=`, `AT+PSWD?`, `AT+VERSION?`, `AT+ROLE?`, `AT+ROLE=`, `AT+ADDR?` and `AT+RESET`, with `OK` or `ERROR:(0)`.
+- `baud`: the data-mode speed, 9600 by default.
+- `name`: `HC-05` by default. `pin`: `1234` by default.
+
+Controls: `connected` (toggle: the phone connects), `send` (text: the phone sends it, and a phone that sends is connected first). State: `connected`, `mode`, `baud`, `name`, `received` (what the phone got), `sent`, `powered`. STATE is high while the phone is connected.
+
+### shift_register_74hc595
+
+A 74HC595 8-bit shift register with output latches. Pins in its DIP order, 1 to 16: `q1` to `q7` (`qb` to `qh`), `gnd`, `q7s` (`q7'`, `qh'`), `srclr` (`mr`), `srclk` (`shcp`), `rclk` (`stcp`, `latch`), `oe`, `ser` (`ds`, `data`), `q0` (`qa`), `vcc`. Needs 2 to 6 V.
+
+Each rising edge on SRCLK shifts SER in, a rising edge on RCLK copies the eight bits to Q0 to Q7, OE high lets the outputs float, and SRCLR low clears the shift stages. With SER on the board's MOSI pin and SRCLK on its SCK pin it takes whole bytes from `SPI.transfer`, most significant bit first. The outputs drive from VCC behind 50 Ohm. More than 35 mA on one output, or 70 mA through VCC or GND, is a danger; OE or SRCLR left unwired is a warning.
+
+State: `shift`, `latch`, `pattern` (Q7 first, as `10100101`), `outputs` (Q0 first), `enabled`, `on_spi`, `powered`.
+
+### ds18b20
+
+A DS18B20 one-wire temperature sensor in a TO-92 case. Pins in the case's order, flat face forward: `gnd` (`-`), `dq` (`data`, `out`), `vcc` (`vdd`, `+`). Needs 3 to 5.5 V, or VDD tied to GND for parasite power from the data line. A bare sensor needs a 4.7 kOhm pull-up from DQ to VDD. Sensors on one wire share it, each with its own 64-bit address (family 0x28 and a CRC).
+
+- `temperature`: -55 to 125 C, default 21.5.
+- `resolution`: 9 to 12 bits, 12 by default. A conversion takes 93.75 ms at 9 bits and 750 ms at 12.
+- `pullup`: `true` for a module board with its own 4.7 kOhm pull-up. `false` by default.
+
+It answers READ ROM, MATCH ROM, SKIP ROM, SEARCH ROM and ALARM SEARCH, then CONVERT T, READ and WRITE SCRATCHPAD, COPY SCRATCHPAD, RECALL and READ POWER SUPPLY. Until its first conversion it reads 85 C, as the real sensor does. Control: `temperature`. State: `temperature`, `reading`, `resolution`, `conversions`, `address`, `powered`.
+
+### bme280
+
+A BME280 temperature, humidity and pressure sensor on a breakout board with its own regulator and 10 kOhm pull-ups to 3.3 V. Pins `vcc` (`vin`), `gnd`, `scl` (`sck`), `sda` (`sdi`). Needs 3 to 5.5 V. SDA and SCL go to the board's I2C pins.
+
+- `address`: 0x76 (default) or 0x77.
+- `temperature`: -40 to 85 C, default 21.5. `humidity`: 0 to 100 %, default 45. `pressure`: 30000 to 110000 Pa, default 101325.
+
+It has the real register map, calibration included, and its raw readings are the ones the datasheet's compensation turns into the set values. Controls: `temperature`, `humidity`, `pressure`. State: `temperature`, `humidity`, `pressure`, `mode` (`sleep`, `forced` or `normal`), `measurements`, `powered`.
+
+### ssd1306
+
+A 0.96 inch OLED display with an SSD1306 controller on I2C. Pins `gnd`, `vcc` (`vdd`), `scl` (`sck`), `sda`. Needs 3 to 5.5 V. SDA and SCL go to the board's I2C pins.
+
+- `address`: 0x3C (default) or 0x3D.
+- `height`: 64 (default) for a 128x64 panel, 32 for a 128x32 one.
+
+It decodes the controller's commands and data, and the panel shows its display RAM. State: `panel` (the pixels as seen, one byte per 8 rows of a column, a page at a time), `ram` (the controller's 1024 bytes), `width`, `height`, `on`, `inverted`, `contrast`, `flip_x`, `flip_y`, `powered`.
+
+### led_strip
+
+A strip of WS2812 addressable LEDs. Pins `vcc` (`vin`, `5v`, `+`), `din` (`data`), `gnd` (`-`). Needs 3.5 to 5.5 V. Each LED draws up to 60 mA at full white from VCC. A strip on 5 V fed 3.3 V data is a warning: it reads a high only above 3.5 V.
+
+- `count`: how many LEDs, 1 to 300, 8 by default.
+
+State: `colors` (one `#rrggbb` per LED), `count`, `frames`, `current_ma`, `powered`.
+
+### touch_pad
+
+A touch pad on one of the board's touch pins: a bare copper pad or a wire end. Pin `pad` (`a`, `touch`).
+
+- `strength`: how firmly a finger presses, 0 to 1, default 1.
+
+Controls: `touched` (toggle), `strength` (range). State: `touched`, `strength`, `touch` (the strength while touched, else 0).
+
+## Network
+
+A board on the interpreter joins a simulated network. The circuit says what is on it:
+
+```yaml
+network:
+  wifi:                          # the access points a scan finds
+    - {ssid: Home, password: password1, rssi: -55}
+    - {ssid: Cafe}               # open, no password
+  saved: Home                    # the network the board already remembers
+  mqtt: {host: broker.local, port: 1883, user: den, password: secret}
+  http:                          # what web servers answer
+    - {url: "http://weather.local/now", body: "21.5", content_type: text/plain}
+    - {url: "http://api.local/log", method: POST, status: 201, body: ok}
+  join_ms: 1500                  # how long joining takes
+```
+
+| Key | What it is |
+| --- | --- |
+| `wifi` | Each access point: `ssid`, `password` (8 characters or more, or none for an open network) and `rssi` (-100 to 0 dBm, -55 by default). |
+| `saved` | One of the `wifi` names. `WiFi.begin()` with no name joins it, and so does the portal library's `autoConnect`. A network the board joins becomes the saved one, and stays saved across a reset. |
+| `mqtt` | The broker: `host` (`broker.local` by default, also reached at 192.168.1.2), `port` (1883), and `user` and `password` when it wants them. |
+| `http` | The answers of the web servers on the network: `url`, `method` (`GET`), `status` (200), `body` and `content_type` (`text/plain`). A request for anything else is refused. |
+| `join_ms` | 0 to 60000, 1500 by default. |
+
+What the board sees:
+
+- **Joining** takes `join_ms`, then the status is connected (3), no such network (1) or a wrong password (4). DHCP gives the first board 192.168.1.100, with the gateway at 192.168.1.1.
+- **Its own access point** (`WiFi.softAP`) is at 192.168.4.1. The simulated browser joins it when it fetches that address.
+- **mDNS** (`MDNS.begin("garden")`) makes the board answer `garden.local`.
+- **Its web server** gets requests from the simulated browser, by address, by mDNS name or on its access point. Each is answered when the sketch's `handleClient()` runs its route.
+- **HTTPClient and WiFiClient** reach the `http` answers. TCP gets a full HTTP reply and then closes.
+- **MQTT**: the board connects, publishes and subscribes, with `+` and `#` in topics and retained messages. A lesson or the app watches every message and publishes to the board.
+- **Bluetooth LE** has a simulated phone: it sees the board's advert, connects, reads and writes characteristics and receives notifications.
+
 ## Layout hints
 
 Hints tell the drawing where things go. The simulator ignores them, and the drawing may move a part when a hint does not fit.
@@ -282,6 +425,26 @@ A part with neither `seat` nor `at` is placed as Layout hints place it.
 
 `wires` is a list of wires. Each has an `id`, two ends `from` and `to`, optional `bends` (a list of `[x, y]` grid points between the ends) and a `color`: `black`, `red`, `yellow`, `green`, `blue`, `orange`, `purple`, `white`, `brown` or `grey`. An end is a part pin (`led1.anode`), a board pin (`board.D9`) or a breadboard hole (`e12`).
 
+### Layers
+
+Each part and wire can carry four more keys, written only when set, and `layout.board_layer` and `layout.breadboard_layer` carry the first two for the board and the breadboard:
+
+- `hidden: true`: drawn faint, so the rest stands out. It is still in the circuit and still simulated.
+- `locked: true`: it cannot be moved, turned, flipped, seated or rewired until it is unlocked. Deleting it still works.
+- `disabled: true`: turned off. It stays in the file and is drawn dashed, but it joins nothing: its pins and ends are in no net, a wire on one of its pins joins nothing either, and the simulator runs the circuit without it. The board and the breadboard are never turned off.
+- `group: <name>`: the group it moves, hides, locks and turns off with, such as a sensor and its resistor.
+
+A wire can also have a `label`, what the learner calls it.
+
+```yaml
+layout: {breadboard: half, board: left, board_layer: {locked: true}}
+parts:
+  - {id: r1, kind: resistor, seat: {a: e12, b: e16}, disabled: true, group: indicator}
+  - {id: led1, kind: led, seat: {anode: f16, cathode: f17}, group: indicator}
+wires:
+  - {id: w2, from: d16, to: g16, color: green, hidden: true, label: to the LED}
+```
+
 ### The nets come from the drawing
 
 In a file with `wires`, seats or places, the nets are worked out and the file's own `nets` are not read for joining. Two pins are joined when a wire runs between them, when they sit in one strip, or through any chain of those:
@@ -294,7 +457,62 @@ The workbench writes the worked-out `nets` too, with their names, so a reader th
 
 ### Laid out from nets
 
-A file with only nets and layout hints opens in the workbench laid out: the board beside the breadboard, each part seated where its `place` hint says when that keeps every strip to one net, or in the next free strips when it does not, and the parts in `offBoardKinds` (servo, LCD, motor, relay) hung below on wires. Wires are then added, supply nets on the rails and the others as a chain from the board pin through each strip, until the drawing joins exactly what the nets join.
+A file with only nets and layout hints opens in the workbench laid out: the board beside the breadboard, each part seated where its `place` hint says when that keeps every strip to one net, or in the next free strips when it does not, and the parts in `offBoardKinds` (servo, LCD, motor, relay, relay module, LED strip) hung below on wires. Wires are then added, supply nets on the rails and the others as a chain from the board pin through each strip, until the drawing joins exactly what the nets join.
+
+## diagram.json
+
+The workbench reads and writes the diagram.json format online microcontroller simulators use (`diagram_json.dart`): a `parts` list, each with a `type`, an `id`, `left` and `top` in pixels, `rotate`, `hide` and `attrs`, and a `connections` list, each `[from, to, colour, route]` with ends written `id:pin`. The mapping of types, pins and attributes is one table, `diagram_json_types.dart`, which is the only place the format's own type ids appear.
+
+### What maps
+
+| Format type | Here | Pins | Attributes |
+| --- | --- | --- | --- |
+| Uno, Nano boards | `uno`, `nano` | `13`, `A0`, `GND.1`, `5V`, `3.3V`, `VIN` | none |
+| Pico, Pico W | `pico_w` | `GP0` to `GP28`, `GND.n`, `VBUS`, `VSYS`, `3V3` | none |
+| Pico 2, Pico 2 W | `pico2_w` | as the Pico | none |
+| ESP32 DevKitC v4 | `esp32` | GPIO numbers, `TX`, `RX`, `5V`, `3V3`, `GND.n` | none |
+| ESP32 DevKit v1 | `esp32` | `D2`, `D13` (GPIO numbers), `TX0`, `RX0`, `TX2`, `RX2`, `VIN` | none |
+| ESP32-S3 DevKitC-1, ESP32-C3 DevKitM-1 | `esp32s3`, `esp32c3` | GPIO numbers, `5V`, `3V3.n`, `GND.n` | none |
+| Half, full and mini breadboards | the breadboard | `12t.c`, `12b.h`, rails `tp`, `tn`, `bp`, `bn` with a hole number | none |
+| resistor | `resistor` | `1`, `2` | `value` to `ohms` |
+| LED | `led` | `A`, `C` | `color`, `label` |
+| RGB LED | `rgb_led` | `R`, `G`, `B`, `COM` | `common` |
+| pushbutton, 6 mm pushbutton | `button` | `1.l`, `1.r` to `a`, `2.l`, `2.r` to `b` | `label` |
+| potentiometer, slide potentiometer | `knob` | `GND`, `SIG`, `VCC` | `value` 0 to 1023 to `position` 0 to 1 |
+| photoresistor module | `light_sensor` and a 10 kOhm `resistor` | `AO`, `GND`, `VCC` | `lux`, `rl10` (kOhm) to `r10`, `gamma` |
+| buzzer | `buzzer` | `2` to `pos`, `1` to `neg` | none |
+| servo | `servo` | `PWM`, `V+`, `GND` | none |
+| 16x2 LCD with `pins: i2c` | `lcd1602_i2c` | `GND`, `VCC`, `SDA`, `SCL` | `i2cAddress` to `address` |
+| DHT22 | `dht22` | `VCC`, `SDA` to `data`, `GND` | `temperature`, `humidity` |
+| HC-SR04 | `hcsr04` | `VCC`, `TRIG`, `ECHO`, `GND` | `distance` to `distance_cm` |
+| PIR motion sensor | `pir` | `VCC`, `OUT`, `GND` | `delayTime`, `inhibitTime`, `retrigger` |
+| relay module | `relay_module` | `VCC`, `GND`, `IN`, `COM`, `NO`, `NC` | `transistor` npn or pnp to `trigger` high or low |
+| 74HC595 | `shift_register_74hc595` | `DS`, `SHCP`, `STCP`, `OE`, `MR`, `Q0` to `Q7`, `Q7S`, `GND`, `VCC` | none |
+| DS18B20 | `ds18b20`, with its pull-up on | `VCC`, `DQ`, `GND` | `temperature` |
+| SSD1306 (both types) | `ssd1306` | `GND`, `VCC` or `VIN`, `SCL` or `CLK`, `SDA` or `DATA` | `i2cAddress` |
+| LED strip, NeoPixel, LED ring | `led_strip` | `VDD`, `DIN`, `VSS` (`VCC`, `GND` on the ring) | `pixels` to `count` |
+
+Where the format's default differs from ours, an import sets the property to the format's: a potentiometer starts at 0, an RGB LED's common pin is the anode, a relay module switches on high, and so on. Mega, ATtiny85, the other ESP32 chips and the STM32 boards have no board model here. The slide switch, 7-segment display, TM1637 display, keypad, rotary encoder, IR receiver and remote, parallel 16x2 LCD and 20x4 LCD have no part model yet. Each is a row in the table with its pins listed, ready for its kind. The BME280, NPN transistor, HC-05, diode, motor, bare relay and touch pad have no type in the format's reference, so an export leaves them out.
+
+### Import
+
+- **Positions:** pixels become grid steps of 9.6 pixels (96 to the inch). With a breadboard, the format draws it across and the workbench upright, so the two axes swap and each part keeps its side of it. A part that is not seated is moved right of the breadboard, so none of its pins lands in a hole by chance.
+- **Seats:** a connection from a part pin to a breadboard hole with an empty colour or the `$bb` route step is a seat. A part whose every pin has one is seated in those holes. A part whose holes do not fit (a DIP chip across the channel) sits beside the breadboard with a wire from each pin to its hole. A pushbutton's second leg on each contact is a wire to its hole.
+- **Holes:** a hole here holds one lead, so a second lead in a hole goes in the next free hole of the same strip, which joins the same. A full breadboard's rails are one strip end to end.
+- **Wires:** each other connection is a wire. Its colour maps to ours (gold to yellow, violet and magenta to purple, gray to grey, cyan to blue), and an empty colour makes it hidden. Its route steps become bends: those before `*` from the first pin, those after it from the second pin in reverse, and a corner where they meet.
+- **Unknown parts:** a type with no model becomes a placeholder part that keeps its JSON, shows "No model yet for TYPE", joins nothing, and is written back unchanged. A connection to one, to a pin with no match here, or to `$serialMonitor` is kept as it came and not drawn.
+- **No board:** a diagram with no board, or one with no model, opens on an Uno, and the board part is kept for export.
+- **Warnings:** the import lists each thing it could not carry over exactly, in plain words: an unknown part or board, a pin or attribute with no match, an approximate part, route or colour, a part that did not fit its holes, a moved hole, and a bad part or connection.
+
+### Export
+
+An export writes `version: 1`, the `author` and `editor` the file came with (`editor` is the format's own value for a new one), the parts, then the connections. A part or wire the learner has not changed since the import is written exactly as it came, with its attributes, pin names and route. A changed one is written anew: a moved part by the same steps from its own pixels, its mapped attributes from its properties, a wire's colour and its bends as `h` and `v` steps from its first pin. A seated part writes a `$bb` connection for each pin. The file's other top-level keys (`serialMonitor`, `dependencies` and any others) are written back as they came, in their order. Ids stay the same both ways.
+
+The simulated network has no place in diagram.json, so it is left out, and the circuit file keeps it. A split rail cannot be said there, and a mini breadboard whose rails are used is written as a half breadboard. A bare light sensor is written as the photoresistor module, which adds its own resistor. Each of these is an export warning.
+
+### Round trips
+
+Exact: every part, wire, attribute and unknown key a learner has not changed, placeholders and kept connections included, so import, export, import gives the same parts, wires and nets. Approximate: positions next to a part a different shape here, routes, wire colours with no match here, rails split in the middle, the photoresistor module's DO output and the parts and boards with no model. Each shows as a warning when it happens.
 
 ## Checks on the file
 
@@ -307,6 +525,7 @@ A file with only nets and layout hints opens in the workbench laid out: the boar
 - a pin written wrongly, naming a part that does not exist, or a pin the part or board does not have
 - a hole that is not a hole, or past the breadboard's columns
 - a seat whose holes do not fit the part, or a wire end that is not a pin or a hole on the bench
+- a `network` with a Wi-Fi password under 8 characters, a `saved` name that is not one of its networks, a port, status or `join_ms` out of range, or a web answer with no url
 
 Warnings load but are listed: unknown keys and properties, pins left unconnected, a pin in two nets, a net with one pin, board pins the simulator does not model, and nets that disagree with a workbench file's wires.
 

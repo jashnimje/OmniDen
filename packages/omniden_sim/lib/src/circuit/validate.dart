@@ -227,7 +227,7 @@ List<CircuitIssue> validateCircuit(Circuit c) {
     if (kind == null) continue;
     final open = [
       for (final d in kind.pins)
-        if (!seen.containsKey(PinRef(p.id, d.name))) d.name,
+        if (!seen.containsKey(PinRef(p.id, d.name)) && !d.optional) d.name,
     ];
     if (open.isNotEmpty && open.length < kind.pins.length) {
       warn(

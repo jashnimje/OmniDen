@@ -3,7 +3,8 @@
 ///
 /// Chips drive one-wire by toggling a GPIO in software, so this bus watches
 /// the wire's level and turns the controller's low pulses into resets and
-/// bits for the devices: low for 480 us or more is a reset, under 15 us a 1
+/// bits for the devices: low for 300 us or more is a reset (the controller
+/// holds it 480 us, give or take a microsecond of its loop), under 15 us a 1
 /// (or a read slot), 15 to 120 us a 0. A device answers by pulling the wire
 /// low itself: 120 us after a reset for presence, and for 30 us from the
 /// start of a read slot to send a 0.
@@ -74,6 +75,10 @@ mixin OneWireBytes on OneWireDevice {
 }
 
 class OneWireBus {
+  /// The shortest low a device takes as a reset. Every write slot is
+  /// under 120 us.
+  static const resetNs = 300 * nsPerUs;
+
   /// Watches [net]. [pull] is the devices' shared open-drain output on it.
   OneWireBus(this.clock, this.net, this.pull) {
     net.listen(_onLevel);
@@ -93,6 +98,9 @@ class OneWireBus {
 
   void attach(OneWireDevice device) => _devices.add(device);
 
+  /// The devices on the bus, in the order they were attached.
+  List<OneWireDevice> get devices => List.unmodifiable(_devices);
+
   void _hold(int ns) {
     _self = true;
     pull.set(0, 30, strong: false);
@@ -109,10 +117,16 @@ class OneWireBus {
     final level = n.level;
     if (level == false) {
       _fallAt = clock.now;
-      final sender = _devices.where((d) => d.oneWireSending).firstOrNull;
-      _readSlot = sender != null;
-      if (sender != null) {
-        final bit = sender.oneWireReadBit();
+      // Every device with a bit to send drives the slot at once, and any
+      // one sending 0 pulls the wire low: a wired AND, which is how the
+      // search finds a bit where devices differ.
+      final senders = _devices.where((d) => d.oneWireSending).toList();
+      _readSlot = senders.isNotEmpty;
+      if (senders.isNotEmpty) {
+        var bit = 1;
+        for (final d in senders) {
+          bit &= d.oneWireReadBit();
+        }
         log.add('read $bit');
         if (bit == 0) _hold(30 * nsPerUs);
       }
@@ -121,7 +135,7 @@ class OneWireBus {
     if (level != true || _fallAt == null) return;
     final low = clock.now - _fallAt!;
     _fallAt = null;
-    if (low >= 480 * nsPerUs) {
+    if (low >= resetNs) {
       log.add('reset');
       var present = false;
       for (final d in _devices) {

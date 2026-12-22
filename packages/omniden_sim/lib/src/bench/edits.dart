@@ -163,8 +163,8 @@ class _Recorder {
     _do(BenchChange('part', id, i, doc.parts[i].toState(), null));
   }
 
-  void addWire(BenchWire w) =>
-      _do(BenchChange('wire', w.id, doc.wires.length, null, w.toState()));
+  void addWire(BenchWire w, {int? at}) =>
+      _do(BenchChange('wire', w.id, at ?? doc.wires.length, null, w.toState()));
 
   void setWire(BenchWire next) {
     final i = doc.wires.indexWhere((w) => w.id == next.id);
@@ -375,6 +375,160 @@ abstract final class BenchCommands {
     }
   }
 
+  /// Refuses an edit that would move or rewire [id] while it is locked.
+  static void _unlocked(BenchDoc doc, String id) {
+    if (doc.layerOf(id)?.locked != true) return;
+    final what = switch (id) {
+      'board' => 'The board',
+      'breadboard' => 'The breadboard',
+      _ when doc.wire(id) != null => 'Wire $id',
+      _ => id,
+    };
+    throw BenchError('$what is locked. Unlock it to change it.');
+  }
+
+  /// [ids] with every group named in it given as its members, each once.
+  /// An id that is neither an item nor a group is an error.
+  static List<String> _items(BenchDoc doc, List<String> ids) {
+    if (ids.isEmpty) throw BenchError('Name a part, a wire or a group.');
+    final out = <String>[];
+    for (final id in ids) {
+      if (doc.layerOf(id) != null) {
+        if (!out.contains(id)) out.add(id);
+        continue;
+      }
+      final members = doc.groupMembers(id);
+      if (members.isEmpty) {
+        throw BenchError('There is no part, wire or group called "$id".');
+      }
+      for (final m in members) {
+        if (!out.contains(m)) out.add(m);
+      }
+    }
+    return out;
+  }
+
+  /// Sets how [ids] are drawn and whether they take part: [hidden],
+  /// [locked] and [disabled], each left as it is when null. A group's name
+  /// stands for its members. The board and the breadboard hide and lock
+  /// but are never turned off.
+  static BenchEdit layer(
+    BenchDoc doc,
+    String command,
+    List<String> ids, {
+    bool? hidden,
+    bool? locked,
+    bool? disabled,
+  }) => _edit(doc, command, {'items': ids}, (r) {
+    final items = _items(doc, ids);
+    for (final id in items) {
+      if (disabled != null && (id == 'board' || id == 'breadboard')) {
+        throw BenchError('The $id stays on; hide or lock it instead.');
+      }
+    }
+    for (final id in items) {
+      Layering next(Layering l) =>
+          l.copyWith(hidden: hidden, locked: locked, disabled: disabled);
+      switch (id) {
+        case 'board':
+          r.setMeta((m) => m.boardLayer = next(m.boardLayer));
+        case 'breadboard':
+          r.setMeta((m) => m.breadboardLayer = next(m.breadboardLayer));
+        case _ when doc.part(id) != null:
+          final p = doc.part(id)!;
+          r.setPart(p.copyWith(layer: next(p.layer)));
+        case _:
+          final w = doc.wireOrThrow(id);
+          r.setWire(w.copyWith(layer: next(w.layer)));
+      }
+    }
+  });
+
+  /// The name the next group takes: `group1`, then `group2`.
+  static String nextGroup(BenchDoc doc) {
+    final used = {
+      for (final p in doc.parts) ?p.layer.group,
+      for (final w in doc.wires) ?w.layer.group,
+    };
+    var n = 1;
+    while (used.contains('group$n')) {
+      n++;
+    }
+    return 'group$n';
+  }
+
+  /// Puts [ids] (parts and wires) in group [name], or a new group, so
+  /// they move, hide, lock and turn off together.
+  static BenchEdit group(BenchDoc doc, List<String> ids, {String? name}) =>
+      _edit(doc, 'group', {'items': ids, 'name': ?name}, (r) {
+        final items = _items(doc, ids);
+        if (items.any((i) => i == 'board' || i == 'breadboard')) {
+          throw BenchError('Only parts and wires go in a group.');
+        }
+        if (items.length < 2 && name == null) {
+          throw BenchError('A group is two or more parts or wires.');
+        }
+        final to = name ?? nextGroup(doc);
+        if (doc.part(to) != null || doc.wire(to) != null) {
+          throw BenchError('"$to" is already a part or a wire.');
+        }
+        for (final id in items) {
+          if (doc.part(id) case final p?) {
+            r.setPart(p.copyWith(layer: p.layer.copyWith(group: to)));
+          } else {
+            final w = doc.wireOrThrow(id);
+            r.setWire(w.copyWith(layer: w.layer.copyWith(group: to)));
+          }
+        }
+      });
+
+  /// Takes [ids], or every member of a group named in it, out of their
+  /// group.
+  static BenchEdit ungroup(BenchDoc doc, List<String> ids) =>
+      _edit(doc, 'ungroup', {'items': ids}, (r) {
+        for (final id in _items(doc, ids)) {
+          if (doc.part(id) case final p?) {
+            r.setPart(p.copyWith(layer: p.layer.copyWith(clearGroup: true)));
+          } else if (doc.wire(id) case final w?) {
+            r.setWire(w.copyWith(layer: w.layer.copyWith(clearGroup: true)));
+          }
+        }
+      });
+
+  /// Moves [id] in the drawing order of its list, parts or wires: `front`
+  /// (drawn last, on top), `back`, `up` or `down` one, or to index [to].
+  static BenchEdit order(BenchDoc doc, String id, Object to) =>
+      _edit(doc, 'order', {'item': id, 'to': to}, (r) {
+        final isPart = doc.part(id) != null;
+        if (!isPart) doc.wireOrThrow(id);
+        final ids = isPart
+            ? [for (final p in doc.parts) p.id]
+            : [for (final w in doc.wires) w.id];
+        final from = ids.indexOf(id);
+        final last = ids.length - 1;
+        final at = switch (to) {
+          'front' => last,
+          'back' => 0,
+          'up' => min(last, from + 1),
+          'down' => max(0, from - 1),
+          final int i when i >= 0 && i <= last => i,
+          _ => throw BenchError(
+            'to is front, back, up, down or a place from 0 to $last.',
+          ),
+        };
+        if (at == from) return;
+        // Taken out and put back, so undo restores the exact place.
+        if (isPart) {
+          final p = doc.part(id)!;
+          r.removePart(id);
+          r.addPart(p, at: at);
+        } else {
+          final w = doc.wire(id)!;
+          r.removeWire(id);
+          r.addWire(w, at: at);
+        }
+      });
+
   /// Moves [ids] by ([dx], [dy]) grid steps. `board` moves the board.
   /// Wires whose two ends are both on moved parts take their bends along.
   static BenchEdit move(BenchDoc doc, List<String> ids, int dx, int dy) =>
@@ -382,6 +536,9 @@ abstract final class BenchCommands {
         if (ids.isEmpty) throw BenchError('Name a part to move.');
         final d = GridPoint(dx, dy);
         final moved = <String>{};
+        for (final id in ids) {
+          _unlocked(doc, id);
+        }
         for (final id in ids) {
           if (id == 'board') {
             r.setMeta((m) => m.boardAt = m.boardAt + d);
@@ -413,6 +570,7 @@ abstract final class BenchCommands {
       _edit(doc, 'rotate', {'id': id, 'by': by}, (r) {
         if (by % 90 != 0) throw BenchError('A part turns in steps of 90.');
         final p = doc.partOrThrow(id);
+        _unlocked(doc, id);
         final first = p.pins.values.first;
         final turned = p.copyWith(rot: (p.rot + by) % 360);
         // Keep the first pin where it was.
@@ -425,6 +583,7 @@ abstract final class BenchCommands {
   static BenchEdit flip(BenchDoc doc, String id) =>
       _edit(doc, 'flip', {'id': id}, (r) {
         final p = doc.partOrThrow(id);
+        _unlocked(doc, id);
         r.setPart(p.copyWith(flip: !p.flip));
       });
 
@@ -557,6 +716,41 @@ abstract final class BenchCommands {
     return signalWireColours[(i + 1) % signalWireColours.length];
   }
 
+  /// Moves wire [id]'s ends to [from] and [to], and its bends to [bends],
+  /// each left as it is when not given. The wire keeps its id and colour,
+  /// so one undo puts it back. An end may stay in its own hole; any other
+  /// hole must be free.
+  static BenchEdit reroute(
+    BenchDoc doc,
+    String id, {
+    WireEnd? from,
+    WireEnd? to,
+    List<GridPoint>? bends,
+  }) => _edit(
+    doc,
+    'reroute',
+    {
+      'wire': id,
+      'from': ?from?.text,
+      'to': ?to?.text,
+      if (bends != null) 'bends': [for (final b in bends) b.toJson()],
+    },
+    (r) {
+      final w = doc.wireOrThrow(id);
+      _unlocked(doc, id);
+      WireEnd check(WireEnd? next, WireEnd now) {
+        if (next == null || next == now) return now;
+        // Its own hole is free for it: the hole it holds is not taken.
+        if (next is HoleEnd && w.ends.contains(next)) return next;
+        return _checkEnd(doc, next);
+      }
+
+      final a = check(from, w.from), b = check(to, w.to);
+      if (a == b) throw BenchError('A wire needs two different ends.');
+      r.setWire(w.copyWith(from: a, to: b, bends: bends ?? w.bends));
+    },
+  );
+
   /// Removes the wire [id].
   static BenchEdit unwire(BenchDoc doc, String id) =>
       _edit(doc, 'unwire', {'id': id}, (r) {
@@ -566,10 +760,19 @@ abstract final class BenchCommands {
 
   /// Sets the bends of wire [id].
   static BenchEdit bend(BenchDoc doc, String id, List<GridPoint> bends) =>
-      _edit(doc, 'bend', {
-        'id': id,
-        'bends': [for (final b in bends) b.toJson()],
-      }, (r) => r.setWire(doc.wireOrThrow(id).copyWith(bends: bends)));
+      _edit(
+        doc,
+        'bend',
+        {
+          'id': id,
+          'bends': [for (final b in bends) b.toJson()],
+        },
+        (r) {
+          final w = doc.wireOrThrow(id);
+          _unlocked(doc, id);
+          r.setWire(w.copyWith(bends: bends));
+        },
+      );
 
   /// Colours wire [id].
   static BenchEdit colour(BenchDoc doc, String id, String color) =>
@@ -635,6 +838,20 @@ abstract final class BenchCommands {
           r.setMeta((m) => m.board = to.id);
           return;
         }
+        if (doc.wire(id) case final w?) {
+          if (name != 'label') {
+            throw BenchError(
+              'A wire has a label; its colour is set by colour.',
+            );
+          }
+          final text = value?.toString().trim();
+          r.setWire(
+            text == null || text.isEmpty
+                ? w.copyWith(clearLabel: true)
+                : w.copyWith(label: text),
+          );
+          return;
+        }
         final p = doc.partOrThrow(id);
         if (name == 'label') {
           r.setPart(
@@ -680,6 +897,7 @@ abstract final class BenchCommands {
   static BenchEdit seat(BenchDoc doc, String id, Map<String, String> pins) =>
       _edit(doc, 'seat', {'id': id, 'pins': pins}, (r) {
         final p = doc.partOrThrow(id);
+        _unlocked(doc, id);
         final named = {
           for (final MapEntry(:key, :value) in pins.entries)
             doc.pinName(id, key): value.toLowerCase(),
@@ -821,6 +1039,14 @@ abstract final class BenchCommands {
       'rotate' => rotate(doc, str('part'), by: integer('by') ?? 90),
       'flip' => flip(doc, str('part')),
       'delete' => delete(doc, parts: strs('parts'), wires: strs('wires')),
+      // With `wire`, the wire of that id goes to the ends given.
+      'wire' || 'reroute' when args['wire'] != null => reroute(
+        doc,
+        str('wire'),
+        from: args['from'] == null ? null : WireEnd.parse(str('from')),
+        to: args['to'] == null ? null : WireEnd.parse(str('to')),
+        bends: args['bends'] == null ? null : points('bends'),
+      ),
       'wire' => wire(
         doc,
         WireEnd.parse(str('from')),
@@ -829,6 +1055,20 @@ abstract final class BenchCommands {
         color: args['color'] as String?,
       ),
       'unwire' => unwire(doc, str('wire')),
+      'hide' => layer(doc, name, strs('items'), hidden: true),
+      'unhide' => layer(doc, name, strs('items'), hidden: false),
+      'lock' => layer(doc, name, strs('items'), locked: true),
+      'unlock' => layer(doc, name, strs('items'), locked: false),
+      'disable' => layer(doc, name, strs('items'), disabled: true),
+      'enable' => layer(doc, name, strs('items'), disabled: false),
+      'group' => group(doc, strs('items'), name: args['name'] as String?),
+      'ungroup' => ungroup(doc, strs('items')),
+      'order' => order(doc, str('item'), switch (args['to']) {
+        final int i => i,
+        final String t when int.tryParse(t) != null => int.parse(t),
+        final String t => t,
+        _ => throw BenchError('to is front, back, up, down or a place.'),
+      }),
       'bend' => bend(doc, str('wire'), points('bends')),
       'colour' || 'color' => colour(doc, str('wire'), str('color')),
       'set' => set(doc, str('part'), str('name'), args['value']),

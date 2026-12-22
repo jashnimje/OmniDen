@@ -230,7 +230,14 @@ int defaultSpan(String kind) => switch (kind) {
 };
 
 /// Parts too big to sit on a breadboard: they hang off it on wires.
-const offBoardKinds = {'servo', 'lcd1602_i2c', 'motor', 'relay'};
+const offBoardKinds = {
+  'servo',
+  'lcd1602_i2c',
+  'motor',
+  'relay',
+  'relay_module',
+  'led_strip',
+};
 
 /// The footprint of [kind], with a two-pin part's legs [span] holes apart.
 Footprint footprintOf(PartKind kind, {int? span}) {
@@ -255,6 +262,20 @@ Footprint footprintOf(PartKind kind, {int? span}) {
     'hcsr04' => (5, 4),
     'dht22' => (3, 3),
     'knob' => (3, 3),
+    // A TO-92 case: three legs one hole apart, flat face forward.
+    'npn_transistor' || 'ds18b20' => (3, 2),
+    // Modules on a 0.1 inch header, with their boards beside it.
+    'pir' => (4, 9),
+    'relay_module' => (10, 10),
+    'hc05' => (6, 15),
+    'bme280' => (4, 5),
+    'ssd1306' => (11, 10),
+    'led_strip' => (3, 4),
+    'touch_pad' => (2, 2),
+    // A part with no model yet: a box with no pins, big enough to name it.
+    'placeholder' => (6, 4),
+    // A 16-pin chip, its pins in order along one row.
+    'shift_register_74hc595' => (16, 3),
     _ => (n, 3),
   };
   return Footprint(offsets, along: max(along, n), across: across);

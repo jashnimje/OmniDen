@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "author": "Uri Shaked",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-mega", "id": "mega", "top": 0, "left": 0, "attrs": {} }
+  ],
+  "connections": [
+    [ "mega:17", "$serialMonitor:TX", "" ],
+    [ "mega:16", "$serialMonitor:RX", "" ]
+  ]
+}

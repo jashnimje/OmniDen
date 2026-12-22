@@ -9,6 +9,10 @@ import 'dart:convert';
 
 import 'package:yaml/yaml.dart';
 
+import 'network_spec.dart';
+
+export 'network_spec.dart';
+
 /// The format version this code reads and writes.
 const int circuitFormatVersion = 1;
 
@@ -67,6 +71,88 @@ class Placement {
   };
 }
 
+/// How a workbench item is drawn and whether it takes part: hidden
+/// (drawn faint), locked (no move or rewire), disabled (joins nothing and
+/// is left out of the nets and the simulation), and the group it moves,
+/// hides, locks and turns off with. Written into a part, a wire or the
+/// board's layout as `hidden`, `locked`, `disabled` and `group`, and only
+/// when set.
+class Layering {
+  const Layering({
+    this.hidden = false,
+    this.locked = false,
+    this.disabled = false,
+    this.group,
+  });
+
+  static const none = Layering();
+
+  final bool hidden;
+  final bool locked;
+  final bool disabled;
+  final String? group;
+
+  bool get isNone => !hidden && !locked && !disabled && group == null;
+
+  Layering copyWith({
+    bool? hidden,
+    bool? locked,
+    bool? disabled,
+    String? group,
+    bool clearGroup = false,
+  }) => Layering(
+    hidden: hidden ?? this.hidden,
+    locked: locked ?? this.locked,
+    disabled: disabled ?? this.disabled,
+    group: clearGroup ? null : group ?? this.group,
+  );
+
+  Map<String, Object?> toJson() => {
+    if (hidden) 'hidden': true,
+    if (locked) 'locked': true,
+    if (disabled) 'disabled': true,
+    'group': ?group,
+  };
+
+  /// The keys [toJson] writes, read back from [raw]; anything else is
+  /// left to the caller.
+  factory Layering.read(Map<Object?, Object?> raw) => Layering(
+    hidden: raw['hidden'] == true,
+    locked: raw['locked'] == true,
+    disabled: raw['disabled'] == true,
+    group: raw['group'] is String ? raw['group'] as String : null,
+  );
+
+  static const keys = {'hidden', 'locked', 'disabled', 'group'};
+
+  @override
+  bool operator ==(Object other) =>
+      other is Layering &&
+      other.hidden == hidden &&
+      other.locked == locked &&
+      other.disabled == disabled &&
+      other.group == group;
+
+  @override
+  int get hashCode => Object.hash(hidden, locked, disabled, group);
+}
+
+/// Problems with the [Layering] keys of the map at [path].
+void _checkLayering(Map raw, String path, List<CircuitIssue> issues) {
+  for (final k in const ['hidden', 'locked', 'disabled']) {
+    if (raw[k] != null && raw[k] is! bool) {
+      issues.add(
+        CircuitIssue(IssueLevel.error, '$path.$k', '$k is true or false.'),
+      );
+    }
+  }
+  if (raw['group'] != null && raw['group'] is! String) {
+    issues.add(
+      CircuitIssue(IssueLevel.error, '$path.group', 'group is a name.'),
+    );
+  }
+}
+
 class PartSpec {
   PartSpec({
     required this.id,
@@ -79,7 +165,11 @@ class PartSpec {
     this.rot,
     this.flip,
     this.span,
+    this.layering = Layering.none,
   }) : props = props ?? {};
+
+  /// Hidden, locked, disabled and its group, on the workbench.
+  final Layering layering;
 
   final String id;
   final String kind;
@@ -114,6 +204,7 @@ class PartSpec {
     if (rot != null && rot != 0) 'rot': rot,
     if (flip == true) 'flip': true,
     'span': ?span,
+    ...layering.toJson(),
   };
 }
 
@@ -127,7 +218,15 @@ class WireSpec {
     required this.to,
     List<(int, int)>? bends,
     this.color,
+    this.label,
+    this.layering = Layering.none,
   }) : bends = bends ?? [];
+
+  /// What the learner calls the wire, when they named it.
+  final String? label;
+
+  /// Hidden, locked, disabled and its group, on the workbench.
+  final Layering layering;
 
   final String id;
   final String from;
@@ -146,6 +245,8 @@ class WireSpec {
         for (final (x, y) in bends) [x, y],
       ],
     if (color != null) 'color': color,
+    'label': ?label,
+    ...layering.toJson(),
   };
 }
 
@@ -177,7 +278,14 @@ class Layout {
     this.board = 'left',
     this.boardAt,
     this.rails,
+    this.boardLayering = Layering.none,
+    this.breadboardLayering = Layering.none,
   });
+
+  /// Whether the board and the breadboard are hidden or locked on the
+  /// workbench.
+  final Layering boardLayering;
+  final Layering breadboardLayering;
 
   /// none, mini, half or full.
   final String breadboard;
@@ -198,6 +306,9 @@ class Layout {
     'rails': ?rails,
     'board': board,
     if (boardAt case (final x, final y)) 'board_at': {'x': x, 'y': y},
+    if (!boardLayering.isNone) 'board_layer': boardLayering.toJson(),
+    if (!breadboardLayering.isNone)
+      'breadboard_layer': breadboardLayering.toJson(),
   };
 }
 
@@ -210,6 +321,7 @@ class Circuit {
     this.layout,
     this.format = circuitFormatVersion,
     this.wires,
+    this.network,
   }) : parts = parts ?? [],
        nets = nets ?? [];
 
@@ -223,6 +335,9 @@ class Circuit {
   /// The workbench's wires, or null for a circuit that gives only its nets.
   final List<WireSpec>? wires;
 
+  /// The simulated network a board on the interpreter sees, or null.
+  final NetworkSpec? network;
+
   /// Whether the file is a workbench document: it has wires, seats or
   /// places. Its nets are then worked out from the drawing.
   bool get isBench =>
@@ -232,6 +347,42 @@ class Circuit {
 
   PartSpec? part(String id) => parts.where((p) => p.id == id).firstOrNull;
 
+  /// The circuit as it runs: without the parts and wires turned off on the
+  /// workbench, a wire on a part turned off, or a turned-off part's pins
+  /// in a net. The same circuit when nothing is off.
+  Circuit get live {
+    final off = {
+      for (final p in parts)
+        if (p.layering.disabled) p.id,
+    };
+    final wiresOff = wires?.any((w) => w.layering.disabled) ?? false;
+    if (off.isEmpty && !wiresOff) return this;
+    bool onOff(String end) => off.contains(PinRef.tryParse(end)?.owner ?? '');
+    return Circuit(
+      board: board,
+      title: title,
+      layout: layout,
+      format: format,
+      network: network,
+      parts: [
+        for (final p in parts)
+          if (!off.contains(p.id)) p,
+      ],
+      nets: [
+        for (final n in nets)
+          if (n.pins.where((p) => !off.contains(p.owner)).toList()
+              case final pins when pins.length > 1)
+            NetSpec(pins, name: n.name, color: n.color),
+      ],
+      wires: wires == null
+          ? null
+          : [
+              for (final w in wires!)
+                if (!w.layering.disabled && !onOff(w.from) && !onOff(w.to)) w,
+            ],
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'format': format,
     if (title != null) 'title': title,
@@ -240,6 +391,7 @@ class Circuit {
     'nets': [for (final n in nets) n.toJson()],
     if (layout != null) 'layout': layout!.toJson(),
     if (wires != null) 'wires': [for (final w in wires!) w.toJson()],
+    if (network != null) 'network': network!.toJson(),
   };
 
   String toJsonString() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -322,6 +474,7 @@ Circuit? circuitFromJson(Object? doc, List<CircuitIssue> issues) {
     'nets',
     'layout',
     'wires',
+    'network',
   };
   for (final k in doc.keys) {
     if (!known.contains(k)) {
@@ -394,11 +547,24 @@ Circuit? circuitFromJson(Object? doc, List<CircuitIssue> issues) {
       if (rawAt != null && boardAt == null) {
         err('layout.board_at', 'board_at is {x, y} in whole 0.1 inch steps.');
       }
+      Layering layering(String key) {
+        final raw = rawLayout[key];
+        if (raw == null) return Layering.none;
+        if (raw is! Map) {
+          err('layout.$key', '$key is a map of hidden and locked.');
+          return Layering.none;
+        }
+        _checkLayering(raw, 'layout.$key', issues);
+        return Layering.read(raw);
+      }
+
       layout = Layout(
         breadboard: '$bb',
         board: '$at',
         boardAt: boardAt,
         rails: rails is String && railKinds.contains(rails) ? rails : null,
+        boardLayering: layering('board_layer'),
+        breadboardLayering: layering('breadboard_layer'),
       );
     }
   }
@@ -426,6 +592,7 @@ Circuit? circuitFromJson(Object? doc, List<CircuitIssue> issues) {
     layout: layout,
     format: format is int ? format : circuitFormatVersion,
     wires: wires,
+    network: readNetworkSpec(doc['network'], issues),
   );
 }
 
@@ -447,7 +614,15 @@ WireSpec? _readWire(Object? raw, String path, List<CircuitIssue> issues) {
     err(path, 'A wire is a map with id, from and to.');
     return null;
   }
-  const known = {'id', 'from', 'to', 'bends', 'color'};
+  const known = {
+    'id',
+    'from',
+    'to',
+    'bends',
+    'color',
+    'label',
+    ...Layering.keys,
+  };
   for (final k in raw.keys) {
     if (!known.contains(k)) {
       issues.add(
@@ -493,12 +668,16 @@ WireSpec? _readWire(Object? raw, String path, List<CircuitIssue> issues) {
   if (color != null && color is! String) {
     err('$path.color', 'color is a colour name, such as red.');
   }
+  _checkLayering(raw, path, issues);
+  final label = raw['label'];
   return WireSpec(
     id: id,
     from: from,
     to: to,
     bends: bends,
     color: color is String ? color : null,
+    label: label is String ? label : null,
+    layering: Layering.read(raw),
   );
 }
 
@@ -520,6 +699,7 @@ PartSpec? _readPart(Object? raw, String path, List<CircuitIssue> issues) {
     'rot',
     'flip',
     'span',
+    ...Layering.keys,
   };
   for (final k in raw.keys) {
     if (!known.contains(k)) {
@@ -610,6 +790,7 @@ PartSpec? _readPart(Object? raw, String path, List<CircuitIssue> issues) {
   if (seat != null && at != null) {
     err(path, 'A part has a seat in holes or a place off the board, not both.');
   }
+  _checkLayering(raw, path, issues);
   return PartSpec(
     id: id,
     kind: kind,
@@ -623,6 +804,7 @@ PartSpec? _readPart(Object? raw, String path, List<CircuitIssue> issues) {
     rot: rot is int ? rot : null,
     flip: flip is bool ? flip : null,
     span: span is int ? span : null,
+    layering: Layering.read(raw),
   );
 }
 

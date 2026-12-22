@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "author": "Test Learner",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-nano", "id": "nano", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": -80,
+      "left": 20,
+      "attrs": { "color": "green", "key": "Q", "bounce": "0" }
+    },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": -90, "left": 120, "attrs": { "value": "512" } },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "top": 120,
+      "left": 20,
+      "attrs": { "lux": "200", "rl10": "50" }
+    },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 120, "left": 160, "attrs": {} },
+    { "type": "wokwi-rgb-led", "id": "rgb1", "top": -90, "left": 220, "attrs": { "common": "cathode" } }
+  ],
+  "connections": [
+    ["btn1:1.l", "nano:2", "green", []],
+    ["btn1:2.r", "nano:GND.2", "black", []],
+    ["pot1:SIG", "nano:A0", "orange", ["h-20"]],
+    ["pot1:GND", "nano:GND.1", "black", []],
+    ["pot1:VCC", "nano:5V", "red", []],
+    ["ldr1:AO", "nano:A1", "violet", []],
+    ["ldr1:VCC", "nano:5V", "red", []],
+    ["ldr1:GND", "nano:GND.1", "black", []],
+    ["ldr1:DO", "nano:7", "green", []],
+    ["bz1:2", "nano:8", "blue", []],
+    ["bz1:1", "nano:GND.1", "black", []],
+    ["rgb1:R", "nano:9", "red", []],
+    ["rgb1:COM", "nano:GND.1", "black", []]
+  ]
+}

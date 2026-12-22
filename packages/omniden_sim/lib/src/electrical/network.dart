@@ -174,6 +174,27 @@ class Stamp {
     rhs[i] += g * volts;
   }
 
+  /// A current [gm] times the voltage from [cp] to [cn], flowing out of
+  /// [from] and into [to]: a transistor's collector current controlled by
+  /// its base.
+  void transconductance(Net from, Net to, Net cp, Net cn, double gm) {
+    void add(Net row, double sign) {
+      final i = _of(row);
+      if (i < 0) return;
+      for (final (col, k) in [(cp, gm), (cn, -gm)]) {
+        final j = _of(col);
+        if (j >= 0) {
+          matrix[i][j] += sign * k;
+        } else {
+          rhs[i] -= sign * k * _known(col);
+        }
+      }
+    }
+
+    add(from, 1);
+    add(to, -1);
+  }
+
   double _known(Net n) => n.isRail ? n.railVolts : 0;
 
   int get size => _size;
@@ -209,9 +230,10 @@ abstract class Element {
   /// What changes this element's equations, for reusing a solve.
   void signature(StringBuffer out);
 
-  /// The nonlinear state, saved with a reused solve.
-  bool get state => false;
-  set state(bool value) {}
+  /// The nonlinear state, saved with a reused solve: a diode's on or off,
+  /// a transistor's mode.
+  Object? get state => null;
+  set state(Object? value) {}
 
   void changed() => _network?._touchElement(this);
 }
@@ -343,16 +365,197 @@ class Diode extends Element {
   void signature(StringBuffer out) {}
 
   @override
-  bool get state => on;
+  Object? get state => on;
 
   @override
-  set state(bool value) => on = value;
+  set state(Object? value) => on = value == true;
+}
+
+/// A part's own draw from its supply, such as an LED strip's: a resistance
+/// between two nets that the short check leaves alone, because a large
+/// current through it is the part working, not a wire across the supply.
+class Load extends Element {
+  Load(super.owner, this.a, this.b, double ohms) : _ohms = ohms;
+
+  final Net a, b;
+  double _ohms;
+
+  double get ohms => _ohms;
+  set ohms(double v) {
+    if (v == _ohms) return;
+    _ohms = v;
+    changed();
+  }
+
+  @override
+  List<Net> get nets => [a, b];
+
+  @override
+  void stamp(Stamp s) => s.conductance(a, b, 1 / _ohms);
+
+  @override
+  void measure() => current = (a.voltage - b.voltage) / _ohms;
+
+  @override
+  double pathConductance(Net x, Net y) => 1 / _ohms;
+
+  @override
+  void signature(StringBuffer out) => out
+    ..write(_ohms)
+    ..write(',');
+}
+
+/// What an NPN transistor is doing.
+enum BjtMode { cutoff, active, saturated }
+
+/// An NPN bipolar transistor, piecewise linear like [Diode]:
+///
+/// - **cutoff:** the base-emitter junction is below [vbe], so no base or
+///   collector current flows.
+/// - **active:** the base-emitter junction is a diode of [vbe] plus
+///   [baseOhms], and the collector takes [beta] times the base current,
+///   whatever the collector voltage.
+/// - **saturated:** the collector would need more than the load lets
+///   through, so it sits [vceSat] above the emitter behind [satOhms], and
+///   the collector current is what the load gives.
+///
+/// [current] is the collector current; [baseCurrent] the base current.
+class Bjt extends Element {
+  Bjt(
+    super.owner,
+    this.collector,
+    this.base,
+    this.emitter, {
+    this.beta = 200,
+    this.vbe = 0.65,
+    this.baseOhms = 5,
+    this.vceSat = 0.2,
+    this.satOhms = 1,
+  });
+
+  final Net collector, base, emitter;
+  final double beta;
+  final double vbe;
+  final double baseOhms;
+  final double vceSat;
+  final double satOhms;
+
+  static const double _off = 1e-9;
+
+  BjtMode mode = BjtMode.cutoff;
+
+  /// Amps into the base, after the last solve.
+  double baseCurrent = 0;
+
+  double get _gb => 1 / baseOhms;
+
+  @override
+  List<Net> get nets => [collector, base, emitter];
+
+  @override
+  void stamp(Stamp s) {
+    s.conductance(collector, emitter, _off);
+    if (mode == BjtMode.cutoff) {
+      s.conductance(base, emitter, _off);
+      return;
+    }
+    final g = _gb;
+    s.conductance(base, emitter, g);
+    s.inject(base, g * vbe);
+    s.inject(emitter, -g * vbe);
+    if (mode == BjtMode.active) {
+      // Ic = beta * g * (Vb - Ve - vbe), out of the collector into the
+      // emitter.
+      final gm = beta * g;
+      s.transconductance(collector, emitter, base, emitter, gm);
+      s.inject(collector, gm * vbe);
+      s.inject(emitter, -gm * vbe);
+    } else {
+      final gs = 1 / satOhms;
+      s.conductance(collector, emitter, gs);
+      s.inject(collector, gs * vceSat);
+      s.inject(emitter, -gs * vceSat);
+    }
+  }
+
+  double get _ib => (base.voltage - emitter.voltage - vbe) * _gb;
+  double get _vce => collector.voltage - emitter.voltage;
+
+  @override
+  bool settle() {
+    final ib = _ib;
+    final vbeNow = base.voltage - emitter.voltage;
+    switch (mode) {
+      case BjtMode.cutoff:
+        if (vbeNow > vbe + 1e-9) {
+          mode = BjtMode.active;
+          return true;
+        }
+      case BjtMode.active:
+        if (ib < 0) {
+          mode = BjtMode.cutoff;
+          return true;
+        }
+        if (_vce < vceSat) {
+          mode = BjtMode.saturated;
+          return true;
+        }
+      case BjtMode.saturated:
+        if (ib < 0) {
+          mode = BjtMode.cutoff;
+          return true;
+        }
+        final ic = (_vce - vceSat) / satOhms;
+        if (ic > beta * ib) {
+          mode = BjtMode.active;
+          return true;
+        }
+    }
+    return false;
+  }
+
+  @override
+  void measure() {
+    switch (mode) {
+      case BjtMode.cutoff:
+        baseCurrent = 0;
+        current = 0;
+      case BjtMode.active:
+        baseCurrent = math.max(0, _ib);
+        current = beta * baseCurrent;
+      case BjtMode.saturated:
+        baseCurrent = math.max(0, _ib);
+        current = (_vce - vceSat) / satOhms;
+    }
+  }
+
+  @override
+  double pathConductance(Net a, Net b) {
+    final pair = {a, b};
+    if (mode == BjtMode.cutoff) return 0;
+    if (pair.contains(base) && pair.contains(emitter)) return _gb;
+    if (mode == BjtMode.saturated &&
+        pair.contains(collector) &&
+        pair.contains(emitter)) {
+      return 1 / satOhms;
+    }
+    return 0;
+  }
+
+  @override
+  void signature(StringBuffer out) {}
+
+  @override
+  Object? get state => mode;
+
+  @override
+  set state(Object? value) => mode = value as BjtMode;
 }
 
 class _Solved {
   _Solved(this.voltages, this.states);
   final List<double> voltages;
-  final List<bool> states;
+  final List<Object?> states;
 }
 
 /// A set of nets joined by elements, solved together.

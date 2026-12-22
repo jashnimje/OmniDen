@@ -12,6 +12,7 @@ import '../core/time.dart';
 import '../electrical/network.dart';
 import '../parts/catalog.dart';
 import '../parts/part.dart';
+import '../parts/shift_register.dart';
 
 /// One pin on a net: the board's or a part's.
 class Terminal {
@@ -209,6 +210,7 @@ class Wiring {
   }
 
   void _attachBuses() {
+    _attachSpi();
     final pinsI2c = board.i2c;
     for (final p in parts.values) {
       final sda = p.kind.pins
@@ -254,6 +256,24 @@ class Wiring {
           ),
         );
       }
+    }
+  }
+
+  /// A shift register whose SER is on the board's MOSI and SRCLK on its
+  /// SCK hears every byte the SPI hardware sends.
+  void _attachSpi() {
+    final pinsSpi = board.spi;
+    if (pinsSpi == null) return;
+    final (mosi, _, sck, _) = pinsSpi;
+    for (final p in parts.values) {
+      if (p is! ShiftRegisterModel) continue;
+      if (netOf(p.id, 'ser') != pins[mosi]!.net ||
+          netOf(p.id, 'srclk') != pins[sck]!.net) {
+        continue;
+      }
+      p.ctx.spi = spi;
+      p.onSpi = true;
+      spi.attach(p);
     }
   }
 

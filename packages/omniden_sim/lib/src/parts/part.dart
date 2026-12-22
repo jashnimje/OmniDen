@@ -33,10 +33,31 @@ enum PinRole {
 }
 
 class PinDef {
-  const PinDef(this.name, this.role, {this.aliases = const [], this.help});
+  const PinDef(
+    this.name,
+    this.role, {
+    this.aliases = const [],
+    this.help,
+    this.maxVolts,
+    this.highVolts,
+    this.optional = false,
+  });
+
+  /// A pin a circuit often leaves unwired, such as a relay contact it does
+  /// not use or a module's status output, so an open one is not a warning.
+  final bool optional;
 
   final String name;
   final PinRole role;
+
+  /// The highest voltage the pin takes, for a 3.3 V input on a part that
+  /// runs from 5 V. Null when it takes the part's own supply.
+  final double? maxVolts;
+
+  /// The level an output drives high to when it is not the part's own
+  /// supply: 3.3 V from a module's regulator on a 5 V module. Null when it
+  /// is the supply.
+  final double? highVolts;
 
   /// Other names the circuit may use: `+` for anode, `sig` for signal.
   final List<String> aliases;
@@ -106,6 +127,9 @@ enum ControlKind {
 
   /// A value in a range: a knob, a light level, a distance.
   range,
+
+  /// Text to send, such as what a phone sends over Bluetooth.
+  text,
 }
 
 /// An input the app shows on a part, and [PartModel.control] accepts.

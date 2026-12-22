@@ -3,11 +3,13 @@
 library;
 
 import 'actuators.dart';
+import 'catalog_modules.dart';
 import 'inputs.dart';
 import 'lcd.dart';
 import 'leds.dart';
 import 'part.dart';
 import 'passives.dart';
+import 'placeholder.dart';
 import 'sensors.dart';
 
 const _p = PinRole.passive;
@@ -431,8 +433,8 @@ final List<PartKind> partKinds = [
       PinDef('coil1', _p, aliases: ['coil+']),
       PinDef('coil2', _p, aliases: ['coil-']),
       PinDef('com', _p),
-      PinDef('no', _p),
-      PinDef('nc', _p),
+      PinDef('no', _p, optional: true),
+      PinDef('nc', _p, optional: true),
     ],
     props: const [
       PropDef(
@@ -454,10 +456,14 @@ final List<PartKind> partKinds = [
     ],
     create: RelayModel.new,
   ),
+  ...moduleKinds,
 ];
 
-/// The kinds by id.
-final Map<String, PartKind> partKindById = {for (final k in partKinds) k.id: k};
+/// The kinds by id, with the placeholder an import holds for a part with no
+/// model yet, which is not in [partKinds] and so not in the library.
+final Map<String, PartKind> partKindById = {
+  for (final k in [...partKinds, placeholderKind]) k.id: k,
+};
 
 /// What a person calls a part: its own [label] when it has one, else its
 /// kind and its number ("LED 1", "Push button 2", "Knob 1"), never the

@@ -114,10 +114,12 @@ class BenchPart {
     this.rot = 0,
     this.flip = false,
     this.span,
+    this.layer = Layering.none,
   });
 
   /// Reads the exact form [toState] writes.
   factory BenchPart.fromState(Map<String, Object?> j) => BenchPart(
+    layer: Layering.read(j),
     id: j['id'] as String,
     kind: j['kind'] as String,
     props: {...(j['props'] as Map? ?? const {}).cast<String, Object?>()},
@@ -141,6 +143,9 @@ class BenchPart {
   /// How many holes a two-pin part's legs reach across; its kind's default
   /// when null.
   final int? span;
+
+  /// Hidden, locked, turned off, and its group.
+  final Layering layer;
 
   PartKind get partKind => partKindById[kind]!;
 
@@ -170,7 +175,9 @@ class BenchPart {
     int? span,
     bool clearSpan = false,
     String? id,
+    Layering? layer,
   }) => BenchPart(
+    layer: layer ?? this.layer,
     id: id ?? this.id,
     kind: kind,
     props: props ?? this.props,
@@ -191,6 +198,7 @@ class BenchPart {
     if (rot != 0) 'rot': rot,
     if (flip) 'flip': true,
     'span': ?span,
+    ...layer.toJson(),
   };
 }
 
@@ -202,9 +210,13 @@ class BenchWire {
     required this.to,
     this.bends = const [],
     required this.color,
+    this.label,
+    this.layer = Layering.none,
   });
 
   factory BenchWire.fromState(Map<String, Object?> j) => BenchWire(
+    label: j['label'] as String?,
+    layer: Layering.read(j),
     id: j['id'] as String,
     from: WireEnd.parse(j['from'] as String),
     to: WireEnd.parse(j['to'] as String),
@@ -220,6 +232,12 @@ class BenchWire {
   final List<GridPoint> bends;
   final String color;
 
+  /// What the learner calls it, when they named it.
+  final String? label;
+
+  /// Hidden, locked, turned off, and its group.
+  final Layering layer;
+
   List<WireEnd> get ends => [from, to];
 
   BenchWire copyWith({
@@ -228,7 +246,12 @@ class BenchWire {
     List<GridPoint>? bends,
     String? color,
     String? id,
+    String? label,
+    bool clearLabel = false,
+    Layering? layer,
   }) => BenchWire(
+    label: clearLabel ? null : label ?? this.label,
+    layer: layer ?? this.layer,
     id: id ?? this.id,
     from: from ?? this.from,
     to: to ?? this.to,
@@ -242,6 +265,8 @@ class BenchWire {
     'to': to.text,
     if (bends.isNotEmpty) 'bends': [for (final b in bends) b.toJson()],
     'color': color,
+    'label': ?label,
+    ...layer.toJson(),
   };
 }
 
@@ -304,6 +329,10 @@ class BenchDoc {
     List<BenchPart>? parts,
     List<BenchWire>? wires,
     Map<String, String>? netNames,
+    this.boardLayer = Layering.none,
+    this.breadboardLayer = Layering.none,
+    this.network,
+    this.diagram,
   }) : boardAt = boardAt ?? defaultBoardAt(board, breadboard, boardSide),
        parts = parts ?? [],
        wires = wires ?? [],
@@ -322,6 +351,33 @@ class BenchDoc {
 
   /// The board's top left corner.
   GridPoint boardAt;
+
+  /// Whether the board and the breadboard are hidden or locked.
+  Layering boardLayer;
+  Layering breadboardLayer;
+
+  /// The circuit's simulated network, kept as it is through every edit.
+  NetworkSpec? network;
+
+  /// What a `diagram.json` import brought that this document has no field
+  /// for, kept so an export writes it back (`diagram_json.dart`). Null for
+  /// a document made here.
+  Map<String, Object?>? diagram;
+
+  /// The layering of item [id]: a part, a wire, `board` or `breadboard`.
+  Layering? layerOf(String id) => switch (id) {
+    'board' => boardLayer,
+    'breadboard' => breadboardLayer,
+    _ => part(id)?.layer ?? wire(id)?.layer,
+  };
+
+  /// The parts and wires in group [name], parts first.
+  List<String> groupMembers(String name) => [
+    for (final p in parts)
+      if (p.layer.group == name) p.id,
+    for (final w in wires)
+      if (w.layer.group == name) w.id,
+  ];
   final List<BenchPart> parts;
   final List<BenchWire> wires;
 
@@ -552,10 +608,19 @@ class BenchDoc {
 
     final boardNames = <String, String>{};
     final use = holeUse;
+    // A part or a wire turned off joins nothing, though its legs and ends
+    // still fill their holes.
+    final off = {
+      for (final p in parts)
+        if (p.layer.disabled) p.id,
+    };
     for (final MapEntry(key: who, value: hole) in use.seated.entries) {
+      if (off.contains(who.split('.').first)) continue;
       join('p:$who', 'h:$hole');
     }
     for (final w in wires) {
+      if (w.layer.disabled) continue;
+      if (w.ends.any((e) => e is PinEnd && off.contains(e.part))) continue;
       final keys = <String>[];
       for (final (i, e) in w.ends.indexed) {
         // A wire end that is not really in its hole joins nothing there.
@@ -570,14 +635,17 @@ class BenchDoc {
       }
       if (keys.length == 2) join(keys[0], keys[1]);
     }
-    for (final hole in use.holders.keys) {
+    for (final MapEntry(key: hole, value: who) in use.holders.entries) {
+      final owner = who.split('.').first;
+      if (off.contains(owner) || wire(owner)?.layer.disabled == true) continue;
       join('h:$hole', 's:${b.stripOf(hole)}');
     }
     final groups = <String, List<String>>{};
     final order = <String>[
       for (final k in boardNames.keys) k,
       for (final p in parts)
-        for (final pin in p.partKind.pins) 'p:${p.id}.${pin.name}',
+        if (!off.contains(p.id))
+          for (final pin in p.partKind.pins) 'p:${p.id}.${pin.name}',
     ];
     for (final k in order) {
       groups.putIfAbsent(find(k), () => []).add(k);
@@ -619,6 +687,8 @@ class BenchDoc {
         rails: rails,
         board: boardSide,
         boardAt: (boardAt.x, boardAt.y),
+        boardLayering: boardLayer,
+        breadboardLayering: breadboardLayer,
       ),
       parts: [
         for (final p in parts)
@@ -638,6 +708,7 @@ class BenchDoc {
               rot: allSeated ? null : p.rot,
               flip: p.flip ? true : null,
               span: allSeated ? null : p.span,
+              layering: p.layer,
             );
           }(),
       ],
@@ -650,8 +721,11 @@ class BenchDoc {
             to: w.to.text,
             bends: [for (final b in w.bends) (b.x, b.y)],
             color: w.color,
+            label: w.label,
+            layering: w.layer,
           ),
       ],
+      network: network,
     );
   }
 
@@ -663,12 +737,16 @@ class BenchDoc {
     'rails': ?rails,
     'boardSide': boardSide,
     'boardAt': boardAt.toJson(),
+    if (!boardLayer.isNone) 'boardLayer': boardLayer.toJson(),
+    if (!breadboardLayer.isNone) 'breadboardLayer': breadboardLayer.toJson(),
     'parts': [for (final p in parts) p.toState()],
     'wires': [for (final w in wires) w.toState()],
     if (netNames.isNotEmpty)
       'netNames': {
         for (final k in netNames.keys.toList()..sort()) k: netNames[k],
       },
+    if (network != null) 'network': network!.toJson(),
+    'diagram': ?diagram,
   };
 
   factory BenchDoc.fromState(Map<String, Object?> j) => BenchDoc(
@@ -678,6 +756,10 @@ class BenchDoc {
     rails: j['rails'] as String?,
     boardSide: (j['boardSide'] as String?) ?? 'left',
     boardAt: GridPoint.tryParse(j['boardAt']),
+    boardLayer: Layering.read(j['boardLayer'] as Map? ?? const {}),
+    breadboardLayer: Layering.read(j['breadboardLayer'] as Map? ?? const {}),
+    network: readNetworkSpec(j['network'], []),
+    diagram: (j['diagram'] as Map?)?.cast<String, Object?>(),
     parts: [
       for (final p in (j['parts'] as List? ?? const []))
         BenchPart.fromState((p as Map).cast<String, Object?>()),
@@ -703,6 +785,8 @@ class BenchDoc {
     'rails': ?rails,
     'boardSide': boardSide,
     'boardAt': boardAt.toJson(),
+    if (!boardLayer.isNone) 'boardLayer': boardLayer.toJson(),
+    if (!breadboardLayer.isNone) 'breadboardLayer': breadboardLayer.toJson(),
   };
 
   void setMeta(Map<String, Object?> m) {
@@ -712,6 +796,8 @@ class BenchDoc {
     rails = m['rails'] as String?;
     boardSide = (m['boardSide'] as String?) ?? 'left';
     boardAt = GridPoint.tryParse(m['boardAt'])!;
+    boardLayer = Layering.read(m['boardLayer'] as Map? ?? const {});
+    breadboardLayer = Layering.read(m['breadboardLayer'] as Map? ?? const {});
   }
 }
 

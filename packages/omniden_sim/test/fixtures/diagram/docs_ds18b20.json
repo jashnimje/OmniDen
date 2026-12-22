@@ -1,0 +1,7 @@
+{
+  "parts": [
+    { "type": "wokwi-ds18b20", "id": "temp1", "attrs": { "deviceID": "111111111111" } },
+    { "type": "wokwi-ds18b20", "id": "temp2", "attrs": { "deviceID": "222222222222" } },
+    { "type": "wokwi-ds18b20", "id": "temp3", "attrs": { "deviceID": "333333333333" } }
+  ]
+}
