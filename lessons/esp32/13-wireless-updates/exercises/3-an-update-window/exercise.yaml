@@ -1,0 +1,22 @@
+title: Updates only after a button press
+task: >-
+  A board that always listens for updates can be updated by anyone who
+  learns the password. The circuit adds a button from IO33 to GND. Keep
+  updates off at start, and open them for 10 seconds after a press: print
+  "Updates open for 10 s" when they open and "Updates closed" when the time
+  is up. A real board might give five minutes.
+hint: >-
+  Call ArduinoOTA.begin() on the press and ArduinoOTA.end() when the time
+  is up, and note the time with millis() as lesson 8 of the Uno track did.
+  The button uses the pin's own pull-up and reads LOW while pressed.
+check:
+  kind: serial
+  run_ms: 15000
+  steps:
+    - {at_ms: 3000, press: btn}
+    - {at_ms: 3200, release: btn}
+  lines: ["Updates closed", "Updates open for 10 s", "Updates closed"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Press the button and start an
+    upload from the computer within 10 seconds. A minute later, an upload
+    without a press finds no board.

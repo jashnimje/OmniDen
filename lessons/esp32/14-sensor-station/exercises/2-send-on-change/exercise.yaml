@@ -1,0 +1,21 @@
+title: Send when it changes
+task: >-
+  Every 10 seconds is often when nothing changes and slow when the room
+  warms up. Look at the temperature once a second, and publish when it has
+  moved by 0.2 C or more since the last value sent, or a minute has gone
+  by, whichever comes first.
+hint: >-
+  Keep the last temperature sent in a variable. fabs() gives the size of a
+  difference whichever way it went. Keep the minute's publish, so a
+  listener can tell a quiet room from a station that has stopped.
+check:
+  kind: mqtt
+  run_ms: 6000
+  steps:
+    - {at_ms: 3500, set: bme, control: temperature, value: 24.0}
+  topic: den/station/temperature
+  samples: 2
+  contains: ["23.4", "24.0"]
+  prompt: >-
+    Watch den/station/temperature on the broker, and breathe on the BME280.
+    A new value arrives within a second or two of the reading moving.

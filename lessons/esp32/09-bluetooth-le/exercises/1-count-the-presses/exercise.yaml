@@ -1,0 +1,22 @@
+title: Count the presses
+task: >-
+  Send the number of presses instead of down and up. Each press adds one,
+  sets the button characteristic to the count as text, notifies the phone
+  and prints "Sent press 1", "Sent press 2" and so on. A release sends
+  nothing.
+hint: >-
+  buttonChange() gives LOW for a press and HIGH for a release, so act only
+  on LOW. snprintf() turns the count into text for setValue().
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 800, press: btn}
+    - {at_ms: 1000, release: btn}
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+  lines: ["Sent press 1", "Sent press 2"]
+  prompt: >-
+    Connect from a phone, switch on notifications on the button
+    characteristic and press the button twice. The phone shows 1, then 2,
+    and the serial monitor at 115200 baud says each one was sent.

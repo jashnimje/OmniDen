@@ -1,7 +1,104 @@
-# The 74HC595 is not modelled yet, and every LED hangs off one of its
-# outputs, so the circuit is the board alone for now.
+# The 74HC595 sits in row a, each output's 1 kOhm resistor crosses the
+# centre channel in the output's own column, and its LED runs from row j
+# to the ground rail.
 format: 1
 title: SPI drives eight LEDs through a 74HC595
 board: uno
-parts: []
-nets: []
+layout:
+  breadboard: full
+  board: left
+parts:
+  - id: sr
+    kind: shift_register_74hc595
+    label: 74HC595
+    seat: {q1: a1, q2: a2, q3: a3, q4: a4, q5: a5, q6: a6, q7: a7, gnd: a8, q7s: a9, srclr: a10, srclk: a11, rclk: a12, oe: a13, ser: a14, q0: a15, vcc: a16}
+  - id: r0
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e15, b: f15}
+  - id: led0
+    kind: led
+    label: LED on Q0
+    props: {color: red}
+    seat: {anode: j15, cathode: y15}
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e1, b: f1}
+  - id: led1
+    kind: led
+    label: LED on Q1
+    props: {color: red}
+    seat: {anode: j1, cathode: y1}
+  - id: r2
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e2, b: f2}
+  - id: led2
+    kind: led
+    label: LED on Q2
+    props: {color: red}
+    seat: {anode: j2, cathode: y2}
+  - id: r3
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e3, b: f3}
+  - id: led3
+    kind: led
+    label: LED on Q3
+    props: {color: red}
+    seat: {anode: j3, cathode: y3}
+  - id: r4
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e4, b: f4}
+  - id: led4
+    kind: led
+    label: LED on Q4
+    props: {color: red}
+    seat: {anode: j4, cathode: y4}
+  - id: r5
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e5, b: f5}
+  - id: led5
+    kind: led
+    label: LED on Q5
+    props: {color: red}
+    seat: {anode: j5, cathode: y5}
+  - id: r6
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e6, b: f6}
+  - id: led6
+    kind: led
+    label: LED on Q6
+    props: {color: red}
+    seat: {anode: j6, cathode: y6}
+  - id: r7
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e7, b: f7}
+  - id: led7
+    kind: led
+    label: LED on Q7
+    props: {color: red}
+    seat: {anode: j7, cathode: y7}
+wires:
+  - {id: w1, from: board.5V, to: w20, color: red}
+  - {id: w2, from: board.GND, to: y20, color: black}
+  - {id: w3, from: b16, to: w16, color: red}
+  - {id: w4, from: b10, to: w10, color: red}
+  - {id: w5, from: b8, to: y8, color: black}
+  - {id: w6, from: b13, to: y13, color: black}
+  - {id: w7, from: board.D11, to: b14, color: yellow}
+  - {id: w8, from: board.D13, to: b11, color: green}
+  - {id: w9, from: board.D10, to: b12, color: blue}

@@ -1,0 +1,19 @@
+title: Touch code for both chips
+task: >-
+  Make the sketch work on the ESP32 as well as the S3. Put the test for a
+  touch in one function, isTouched(), that compares the other way round on
+  the ESP32, and print "Touch rises when touched on this chip" on the S3 or
+  "Touch falls when touched on this chip" on the ESP32 at start-up.
+hint: >-
+  The board package defines CONFIG_IDF_TARGET_ESP32S3 when it compiles for
+  the S3, so #if defined(CONFIG_IDF_TARGET_ESP32S3) picks the code for it.
+  On the ESP32 a touch is a reading below two thirds of the baseline.
+check:
+  kind: serial
+  run_ms: 1000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+  lines: [Touch rises when touched on this chip, LED on]
+  prompt: >-
+    Open the serial monitor at 115200 baud and touch the pad. It says which
+    way touch goes on this chip, and the LED comes on.

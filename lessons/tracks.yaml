@@ -15,3 +15,21 @@ tracks:
       and working in 2 KB of memory.
     boards: [uno, nano]
     after: [foundations]
+  - id: esp32
+    title: ESP32
+    summary: >-
+      The 3.3 V pins and the ones to leave alone, PWM with LEDC, analog
+      input with attenuation, touch pins, the DAC, Wi-Fi done well, a web
+      page on the board, MQTT, Bluetooth LE, two cores and tasks, deep
+      sleep on a battery, preferences in flash, safe wireless updates and a
+      sensor station.
+    boards: [esp32]
+    after: [uno]
+  - id: esp32_s3_c3
+    title: ESP32-S3 and ESP32-C3
+    summary: >-
+      Native USB and its serial port, PSRAM, the RGB LED on the board, the
+      C3's RISC-V core and its pin limits, the S3's touch pins, and choosing
+      between the two.
+    boards: [esp32s3, esp32c3]
+    after: [uno]

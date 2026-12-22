@@ -1,0 +1,22 @@
+title: What Wi-Fi does to ADC2
+task: >-
+  The circuit has two knobs, both in the middle: one on IO4, on ADC2, and
+  one on IO32, on ADC1. Print both in millivolts as "Before Wi-Fi: IO4
+  1650 mV, IO32 1650 mV". Then join the board's saved network with
+  WiFi.begin(), print "Joined Wi-Fi", and print both again as "With Wi-Fi:
+  IO4 0 mV, IO32 1650 mV".
+hint: >-
+  Add #include <WiFi.h>. WiFi.begin() with nothing in its brackets joins
+  the network the board remembers, and lesson 6 explains how it came to
+  remember one. Wait in a loop until WiFi.status() is WL_CONNECTED.
+check:
+  kind: serial
+  run_ms: 3000
+  lines:
+    - "/Before Wi-Fi: IO4 1[67]\\d\\d mV, IO32 1[67]\\d\\d mV/"
+    - Joined Wi-Fi
+    - "/With Wi-Fi: IO4 \\d+ mV, IO32 1[67]\\d\\d mV/"
+  prompt: >-
+    Put both knobs in the middle and open the serial monitor at 115200
+    baud. Before Wi-Fi both read about 1650 mV. Once it joins, IO32 still
+    reads 1650 and IO4 reads 0 or a number that does not follow its knob.

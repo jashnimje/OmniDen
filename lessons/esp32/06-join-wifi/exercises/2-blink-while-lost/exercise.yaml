@@ -1,0 +1,23 @@
+title: Blink while Wi-Fi is lost
+task: >-
+  Make the LED say more. Keep it on while the board is joined, and blink
+  it, a quarter of a second on and a quarter off, while Wi-Fi is lost and
+  the sketch is waiting to rejoin.
+hint: >-
+  millis() / 250 counts quarter seconds, and whether that count is even
+  flips four times a second. Light the LED when the board is joined or the
+  count is even.
+check:
+  kind: pin
+  run_ms: 14000
+  steps:
+    - {at_ms: 1000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+    - {at_ms: 6000, send: "drop\n"}
+  expect:
+    - {pin: IO23, at_ms: 4000, level: high}
+    - {pin: IO23, from_ms: 6200, to_ms: 10800, edges: {min: 6, max: 12}}
+    - {pin: IO23, at_ms: 13500, level: high}
+  prompt: >-
+    Switch the router off for half a minute. The LED blinks while the board
+    has no Wi-Fi, and stays on again once the router is back and the board
+    has rejoined.

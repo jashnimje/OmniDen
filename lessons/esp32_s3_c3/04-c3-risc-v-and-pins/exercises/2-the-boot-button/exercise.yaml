@@ -1,0 +1,26 @@
+title: Use the BOOT button
+task: >-
+  The C3 board's BOOT button joins GPIO 9 to GND, and once the board has
+  started it is a button like any other; the circuit shows it as a button
+  on IO9. Stop the blink, and make each press of BOOT turn the LED on IO10
+  on or off.
+hint: >-
+  Take out the blink task. Read IO9 with its pull-up on, and act only when
+  the reading goes from HIGH to LOW, as the Uno's toggle lesson did.
+check:
+  kind: pin
+  run_ms: 1800
+  steps:
+    - {at_ms: 500, press: boot}
+    - {at_ms: 700, release: boot}
+    - {at_ms: 1100, press: boot}
+    - {at_ms: 1300, release: boot}
+  expect:
+    - {pin: IO10, at_ms: 400, level: low}
+    - {pin: IO10, at_ms: 900, level: high}
+    - {pin: IO10, at_ms: 1000, level: high}
+    - {pin: IO10, at_ms: 1600, level: low}
+  prompt: >-
+    Press the BOOT button once and the LED comes on, press it again and it
+    goes off. Do not hold BOOT while the board starts: that makes it wait
+    for a new program.

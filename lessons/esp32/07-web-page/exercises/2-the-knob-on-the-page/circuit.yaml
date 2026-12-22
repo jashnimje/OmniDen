@@ -1,0 +1,41 @@
+format: 1
+title: The knob on the page
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED, the light
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e22, orient: right}
+nets:
+  - name: light
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: knob
+    pins: [knob.wiper, board.IO34]
+    color: blue
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: ground
+    pins: [led1.cathode, knob.a, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+  saved: Home
+  join_ms: 1500

@@ -1,0 +1,38 @@
+format: 1
+title: A second serial port
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bt
+    kind: hc05
+    label: HC-05
+    place: {hole: a20, orient: right}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: module power
+    pins: [board.5V, bt.vcc]
+    color: red
+  - name: module to board
+    pins: [bt.txd, board.18]
+    color: green
+  - name: board to module
+    pins: [board.17, bt.rxd]
+    color: blue
+  - name: led
+    pins: [board.4, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [bt.gnd, led1.cathode, board.GND]
+    color: black

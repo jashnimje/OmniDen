@@ -1,0 +1,15 @@
+title: A second task on the same core
+task: >-
+  Keep the blink and the knob, and add a second task that prints
+  "Tick 1 on core 0", "Tick 2 on core 0" and so on, once a second.
+hint: >-
+  Write tickTask the way blinkTask is written, with its own count, and
+  start it with xTaskCreate in setup(). vTaskDelay lets the other tasks run
+  while it waits.
+check:
+  kind: serial
+  run_ms: 3600
+  lines: [Tick 1 on core 0, Tick 2 on core 0, Tick 3 on core 0]
+  prompt: >-
+    Open the serial monitor at 115200 baud. A tick comes every second, the
+    knob readings come between them, and the LED keeps blinking.

@@ -7,5 +7,11 @@ hint: >-
   while the output is high. Lesson 07 found the same kind of edge on a button.
 check:
   kind: serial
+  run_ms: 75000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 61500, set: pir, control: motion, value: false}
+    - {at_ms: 68000, set: pir, control: motion, value: true}
+    - {at_ms: 68500, set: pir, control: motion, value: false}
   lines: [Ready, Motion 1, Motion 2]
   prompt: After Ready, walk past the sensor, wait for the LED to go out, then walk past again.

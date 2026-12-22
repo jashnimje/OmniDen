@@ -1,5 +1,3 @@
-# The HC-05 is not modelled yet. The circuit keeps the LED and the divider
-# that feeds the HC-05's RXD pin; the divider's middle is where RXD goes.
 format: 1
 title: A phone controls the LED over Bluetooth
 board: uno
@@ -7,6 +5,9 @@ layout:
   breadboard: half
   board: left
 parts:
+  - id: bt
+    kind: hc05
+    label: HC-05 Bluetooth module
   - id: r_top
     kind: resistor
     label: 1 kOhm
@@ -32,12 +33,18 @@ nets:
     pins: [board.D11, r_top.a]
     color: orange
   - name: hc05 rxd
-    pins: [r_top.b, r_bottom.a]
+    pins: [r_top.b, r_bottom.a, bt.rxd]
     color: yellow
+  - name: hc05 txd
+    pins: [bt.txd, board.D10]
+    color: blue
+  - name: hc05 power
+    pins: [board.5V, bt.vcc]
+    color: red
   - name: led
     pins: [board.D9, r_led.a]
     color: green
   - [r_led.b, led1.anode]
   - name: ground
-    pins: [r_bottom.b, led1.cathode, board.GND]
+    pins: [r_bottom.b, led1.cathode, bt.gnd, board.GND]
     color: black

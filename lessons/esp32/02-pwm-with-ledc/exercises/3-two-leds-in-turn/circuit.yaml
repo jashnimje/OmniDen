@@ -1,0 +1,39 @@
+format: 1
+title: Two LEDs in turn
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: r2
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e20, orient: right, span: 4}
+  - id: led2
+    kind: led
+    label: Green LED
+    props: {color: green}
+    place: {hole: f24, orient: down}
+nets:
+  - name: red pwm
+    pins: [board.IO18, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: green pwm
+    pins: [board.IO21, r2.a]
+    color: green
+  - [r2.b, led2.anode]
+  - name: ground
+    pins: [led1.cathode, led2.cathode, board.GND]
+    color: black

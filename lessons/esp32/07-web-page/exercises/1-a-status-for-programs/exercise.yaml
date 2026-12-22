@@ -1,0 +1,20 @@
+title: A status page for programs
+task: >-
+  A person reads the page, but a program, such as an Omni Den automation,
+  wants plain data. Add a page at /api/status that answers
+  {"light":"on"} or {"light":"off"}, with the type application/json.
+hint: >-
+  It is one more server.on() before server.begin(). Build the text from
+  lightOn the way showPage() does, and write a quote inside a C string as
+  a backslash and a quote.
+check:
+  kind: web
+  run_ms: 4000
+  steps:
+    - {at_ms: 2500, fetch: /on}
+  url: /api/status
+  at_ms: 3000
+  contains: ['{"light":"on"}']
+  prompt: >-
+    Open http://den-light.local/on, then http://den-light.local/api/status.
+    The browser shows {"light":"on"}.

@@ -1,0 +1,21 @@
+title: Count the starts
+task: >-
+  Every update ends in a restart, so a count of starts shows each update
+  and each crash. Keep the count in Preferences under the key "starts", add
+  one in setup(), and show "Started 2 times" (with the real count) on the
+  main page.
+hint: >-
+  Lesson 12 kept a number in flash: begin a namespace, getInt with a
+  default of 0, then putInt the new value. Read it once in setup() and keep
+  it in a variable for the page.
+check:
+  kind: web
+  run_ms: 7000
+  steps:
+    - {at_ms: 3000, reset: true}
+  url: http://den-light.local/
+  at_ms: 6000
+  contains: ["Firmware 1.0.0", "Started 2 times"]
+  prompt: >-
+    Flash it, open http://den-light.local/ and note the count. Press EN,
+    wait for the board to join again and reload: the count is one higher.

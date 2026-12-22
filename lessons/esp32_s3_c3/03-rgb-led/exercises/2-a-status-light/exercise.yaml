@@ -1,0 +1,23 @@
+title: A status light
+task: >-
+  Turn the LED into a status light. It starts amber, with red at LEVEL and
+  green at 16, for joining. Typing online in the serial monitor makes it
+  green and typing error makes it red. Print each change as
+  "Status: online #002800".
+hint: >-
+  Keep the colour cycle out of loop(). Read a line with
+  Serial.readStringUntil('\n'), trim it, and call one function that sets
+  the colour and prints the line for each word you know.
+check:
+  kind: serial
+  run_ms: 1500
+  steps:
+    - {at_ms: 500, send: "online\n"}
+    - {at_ms: 1000, send: "error\n"}
+  lines:
+    - "Status: joining #281000"
+    - "Status: online #002800"
+    - "Status: error #280000"
+  prompt: >-
+    Open the serial monitor at 115200 baud, set the line ending to newline,
+    and type online, then error. The LED goes from amber to green to red.

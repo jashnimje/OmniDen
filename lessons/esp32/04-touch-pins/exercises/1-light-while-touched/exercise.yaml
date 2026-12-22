@@ -1,0 +1,22 @@
+title: Light it while touched
+task: >-
+  Change the toggle into a hold: the LED is on while a finger is on the
+  pad and off the moment it lifts.
+hint: >-
+  The edge is not needed any more. The LED follows the touched reading
+  itself, the way Uno lesson 6's LED followed its button.
+check:
+  kind: pin
+  run_ms: 2000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 800, set: pad, control: touched, value: false}
+    - {at_ms: 1300, set: pad, control: touched, value: true}
+    - {at_ms: 1600, set: pad, control: touched, value: false}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 700, level: high}
+    - {pin: IO23, at_ms: 1000, level: low}
+    - {pin: IO23, at_ms: 1450, level: high}
+    - {pin: IO23, at_ms: 1800, level: low}
+  prompt: The LED is on while your finger is on the pad, and off as soon as you lift it.

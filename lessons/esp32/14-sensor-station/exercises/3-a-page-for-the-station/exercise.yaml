@@ -1,0 +1,16 @@
+title: A page for the station
+task: >-
+  Not everything in the house speaks MQTT. Give the station a web page at
+  http://den-station.local/ that shows the temperature as "23.4 C", the
+  humidity as "51 %" and the pressure, read fresh for each visit.
+hint: >-
+  Lesson 7 has the pieces: a WebServer on port 80, a handler for "/",
+  server.handleClient() in loop(), and MDNS.begin() for the name, called
+  once the board has joined Wi-Fi.
+check:
+  kind: web
+  run_ms: 4000
+  url: http://den-station.local/
+  at_ms: 3000
+  contains: ["23.4 C", "51 %"]
+  prompt: Open http://den-station.local/ on the home Wi-Fi. It shows the three readings.

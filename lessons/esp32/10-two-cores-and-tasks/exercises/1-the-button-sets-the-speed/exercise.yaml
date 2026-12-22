@@ -1,0 +1,18 @@
+title: The button sets the speed
+task: >-
+  Make each press swap the blink between slow (250 ms on, 250 ms off) and
+  fast (100 ms on, 100 ms off). Keep printing "Press 1", "Press 2" as now.
+hint: >-
+  loop() already hears every press. Give the blink task a variable for its
+  delay that lives outside both, and let loop() change it. A variable two
+  tasks share is marked volatile, so each one reads it fresh.
+check:
+  kind: pin
+  run_ms: 2400
+  steps:
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 1200, release: btn}
+  expect:
+    - {pin: IO23, from_ms: 100, to_ms: 950, edges: {min: 1, max: 2}}
+    - {pin: IO23, from_ms: 1350, to_ms: 2350, edges: {min: 4, max: 6}}
+  prompt: The LED blinks twice a second. Press the button and it blinks five times a second, press again and it slows down.

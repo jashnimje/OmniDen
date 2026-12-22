@@ -1,0 +1,15 @@
+title: Show the pressure too
+task: >-
+  The OLED shows the temperature and the humidity. Add the air pressure in
+  hectopascals on a third line, at text size 1 at the bottom of the screen,
+  as "1008.5 hPa".
+hint: >-
+  show() needs the pressure passed in. Size 1 letters are 8 pixels tall, so
+  a line at y = 48 sits below the two big lines. readPressure() gives
+  pascals, and 100 pascals are one hectopascal.
+check:
+  kind: display
+  run_ms: 4000
+  part: oled
+  contains: ["23.4 C", "1008.5 hPa"]
+  prompt: The OLED shows the temperature, the humidity and, below them in small letters, the pressure in hPa.

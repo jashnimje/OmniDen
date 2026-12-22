@@ -1,0 +1,38 @@
+format: 1
+title: The distance sensor on the C3
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: sonar
+    kind: hcsr04
+    label: HC-SR04
+    props: {distance_cm: 50}
+    place: {hole: a20, orient: right}
+  - id: r_top
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e12, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 2 kOhm
+    props: {ohms: 2000}
+    place: {hole: g16, orient: right, span: 4}
+nets:
+  - name: sensor power
+    pins: [board.5V, sonar.vcc]
+    color: red
+  - name: trigger
+    pins: [board.IO6, sonar.trig]
+    color: green
+  - name: echo at 5 V
+    pins: [sonar.echo, r_top.a]
+    color: orange
+  - name: echo at 3.3 V
+    pins: [r_top.b, r_bottom.a, board.IO7]
+    color: yellow
+  - name: ground
+    pins: [r_bottom.b, sonar.gnd, board.GND]
+    color: black

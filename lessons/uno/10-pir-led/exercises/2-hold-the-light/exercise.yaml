@@ -9,5 +9,9 @@ hint: >-
   the roll-over.
 check:
   kind: serial
+  run_ms: 80000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 61500, set: pir, control: motion, value: false}
   lines: [Ready, Light on, Light off]
   prompt: After Ready, wave at the sensor, then keep still. The LED stays on for about 10 s after your last movement.

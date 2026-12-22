@@ -1,0 +1,18 @@
+title: A note on the buzzer
+task: >-
+  The circuit adds a passive buzzer on IO19. Keep the LED fading, and play
+  the note A on the buzzer: 440 Hz for half a second, then 880 Hz, an
+  octave up, for half a second, over and over.
+hint: >-
+  A passive buzzer sounds at the frequency its pin switches at, so a tone
+  is PWM at half duty. Attach IO19 too, and ledcWriteTone(pin, hz) sets
+  its frequency with the duty at half. Use millis(), as in Uno lesson 8,
+  so the fade keeps going while the note changes.
+check:
+  kind: pin
+  run_ms: 1100
+  expect:
+    - {pin: IO19, from_ms: 150, to_ms: 450, hz: {min: 430, max: 450}}
+    - {pin: IO19, from_ms: 650, to_ms: 950, hz: {min: 870, max: 890}}
+    - {pin: IO18, from_ms: 800, to_ms: 1050, duty: {min: 0.7, max: 1}}
+  prompt: The buzzer plays two notes an octave apart, half a second each, while the LED keeps fading.

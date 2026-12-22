@@ -1,0 +1,21 @@
+format: 1
+title: A strip of eight
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: strip
+    kind: led_strip
+    label: 8 WS2812 LEDs
+    props: {count: 8}
+nets:
+  - name: strip power
+    pins: [board.5V, strip.vcc]
+    color: red
+  - name: data
+    pins: [board.GPIO5, strip.din]
+    color: green
+  - name: ground
+    pins: [strip.gnd, board.GND]
+    color: black

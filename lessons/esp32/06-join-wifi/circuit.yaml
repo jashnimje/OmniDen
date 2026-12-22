@@ -1,0 +1,32 @@
+format: 1
+title: Join Wi-Fi, with the password kept out of the sketch
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Green LED, on while joined
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: status led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+# The home network and a neighbour's. Nothing is saved yet, so the board
+# opens its setup network the first time.
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+    - {ssid: Neighbour, password: secret123, rssi: -80}
+  join_ms: 1500

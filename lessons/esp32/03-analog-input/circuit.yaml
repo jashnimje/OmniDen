@@ -1,0 +1,22 @@
+format: 1
+title: Analog input with attenuation
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e12, orient: right}
+nets:
+  - name: ground
+    pins: [knob.a, board.GND]
+    color: black
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: wiper
+    pins: [knob.wiper, board.VP]
+    color: yellow

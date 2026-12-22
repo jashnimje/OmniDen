@@ -1,0 +1,19 @@
+title: Count the starts
+task: >-
+  Keep a count of how many times the board has started, under its own key
+  in the same namespace, and print it as "Start number 1", "Start number 2"
+  after the saved level each time it starts.
+hint: >-
+  getUInt gives back a default the first time. Add one to what it gives
+  and put it back, once, in setup().
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 1000, reset: true}
+    - {at_ms: 2000, reset: true}
+  lines: ["Start number 1", "Start number 2", "Start number 3"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press EN three times, then
+    unplug the board and plug it in again. The count goes on from where it
+    was.

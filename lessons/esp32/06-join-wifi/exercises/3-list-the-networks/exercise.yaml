@@ -1,0 +1,18 @@
+title: List the networks in reach
+task: >-
+  Before joining, scan for networks and print how many there are, then one
+  line each with its name, its signal and whether it has a password, as in
+  "Home: -58 dBm, locked".
+hint: >-
+  WiFi.scanNetworks() returns how many it found. WiFi.SSID(i), WiFi.RSSI(i)
+  and WiFi.encryptionType(i) describe network i, and an open network's
+  type is WIFI_AUTH_OPEN.
+check:
+  kind: serial
+  run_ms: 5000
+  steps:
+    - {at_ms: 2000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+  lines: ["/Found \\d+ networks/", "/.+: -\\d+ dBm, (open|locked)/", "/Joined .+/"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press EN. The board lists the
+    networks it can hear, then joins yours.

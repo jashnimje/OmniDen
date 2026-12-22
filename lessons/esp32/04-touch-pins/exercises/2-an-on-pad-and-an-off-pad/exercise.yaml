@@ -1,0 +1,20 @@
+title: An on pad and an off pad
+task: >-
+  The circuit adds a second pad on IO27 (T7). Make the first pad turn the
+  LED on and the second turn it off, whatever it was before.
+hint: >-
+  Each pad needs its own baseline and threshold, taken the same way. Then
+  there is no toggle: one pad writes HIGH and the other LOW.
+check:
+  kind: pin
+  run_ms: 2000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 700, set: pad, control: touched, value: false}
+    - {at_ms: 1100, set: pad_off, control: touched, value: true}
+    - {at_ms: 1300, set: pad_off, control: touched, value: false}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 900, level: high}
+    - {pin: IO23, at_ms: 1600, level: low}
+  prompt: Touch the pad on IO4 and the LED comes on. Touch the one on IO27 and it goes off. Touching the same pad twice changes nothing.

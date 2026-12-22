@@ -1,0 +1,21 @@
+title: A second serial port on any pins
+task: >-
+  With Serial on the USB, the S3's UARTs are free for parts. The circuit
+  adds an HC-05 with its TXD on GPIO 18 and its RXD on GPIO 17. Start
+  Serial1 at 9600 baud on those pins, and print each line the phone sends
+  as "Phone: " and the line on the USB serial port.
+hint: >-
+  Serial1.begin() takes the speed, the frame (SERIAL_8N1), then the RX pin
+  and the TX pin. The board's RX listens to the module's TXD. Read Serial1
+  the way you read Serial.
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 300, set: bt, control: connected, value: true}
+    - {at_ms: 800, set: bt, control: send, value: "on\n"}
+  lines: ["Phone: on"]
+  prompt: >-
+    Pair the phone with the HC-05, connect from the Omni Den app's
+    Bluetooth terminal and send on. The serial monitor at 115200 baud shows
+    Phone: on.

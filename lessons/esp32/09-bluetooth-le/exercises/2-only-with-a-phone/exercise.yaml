@@ -1,0 +1,19 @@
+title: Notify only while a phone is connected
+task: >-
+  A notification with nobody connected goes nowhere. Notify only while a
+  phone is connected, and otherwise print "No phone, button down not sent"
+  (or up), so you can see the board saving the radio its trouble.
+hint: >-
+  ServerEvents already keeps phoneConnected up to date. Wrap the notify()
+  and its line in an if, with the other line in the else.
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 800, press: btn}
+    - {at_ms: 1100, release: btn}
+  lines: ["Advertising as Den Button", "No phone, button down not sent", "No phone, button up not sent"]
+  prompt: >-
+    With no phone connected, open the serial monitor at 115200 baud and
+    press the button. It says each change was not sent. Connect a phone and
+    press again: now it sends them.

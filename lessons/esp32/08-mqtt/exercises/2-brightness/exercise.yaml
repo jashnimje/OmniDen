@@ -1,0 +1,24 @@
+title: Brightness over MQTT
+task: >-
+  Let the home set the brightness too. Listen on den/light/brightness/set
+  for a number from 0 to 255, drive the LED at that level with LEDC while
+  the light is on, and publish the level, retained, on den/light/brightness.
+hint: >-
+  Swap pinMode and digitalWrite for ledcAttach and ledcWrite from lesson 2.
+  Subscribe to the second topic when the board connects, and tell the two
+  topics apart in onMessage with strcmp(topic, ...) == 0.
+check:
+  kind: mqtt
+  run_ms: 5000
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3000, publish: den/light/set, value: "on"}
+    - {at_ms: 3500, publish: den/light/brightness/set, value: "128"}
+    - {at_ms: 4000, publish: den/light/brightness/set, value: "40"}
+  topic: den/light/brightness
+  samples: 2
+  contains: ["128", "40"]
+  prompt: >-
+    Publish on to den/light/set, then 128 and 40 to
+    den/light/brightness/set. The LED dims each time, and
+    den/light/brightness says 128, then 40.

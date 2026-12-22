@@ -9,6 +9,8 @@ hint: >-
   waiting for a whole line.
 check:
   kind: serial
+  steps:
+    - {at_ms: 500, send: "AT\r\n"}
   lines: ["AT bridge ready.", "OK"]
   prompt: >-
     Put the HC-05 in AT mode, open the serial monitor at 9600 baud with the

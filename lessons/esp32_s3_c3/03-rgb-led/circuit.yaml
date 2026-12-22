@@ -1,0 +1,6 @@
+format: 1
+title: The RGB LED on the board
+board: esp32s3
+layout:
+  breadboard: none
+  board: left

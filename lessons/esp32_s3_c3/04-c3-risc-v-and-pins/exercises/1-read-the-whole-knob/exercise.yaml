@@ -1,0 +1,20 @@
+title: Read the whole knob
+task: >-
+  The C3 reads only up to about 2.5 V, so the top of a 3.3 V knob reads
+  flat. The circuit puts a 3.3 kOhm resistor between 3V3 and the knob,
+  which keeps its top at 2.48 V. Print where the knob is as "percent: 50",
+  from 0 to 100, twice a second.
+hint: >-
+  The knob now runs from 0 to 2480 mV. Scale the millivolts to 0 to 100
+  with that top, and keep the answer at 100 at most.
+check:
+  kind: plot
+  run_ms: 1800
+  value: percent
+  min: 98
+  max: 100
+  samples: 3
+  prompt: >-
+    Turn the knob all the way up and open the serial monitor at 115200
+    baud. It prints about percent: 100, and turning it down counts down to
+    0.

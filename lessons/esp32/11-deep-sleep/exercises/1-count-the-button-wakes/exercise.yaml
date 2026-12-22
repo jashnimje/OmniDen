@@ -1,0 +1,21 @@
+title: Count the button wakes
+task: >-
+  Keep a second count, of the wakes the button caused only, and print it
+  as "Button wakes: 1", "Button wakes: 2" after the boot line each time the
+  button wakes the board.
+hint: >-
+  A plain variable starts again at 0 on every wake. Mark the new count the
+  way bootCount is marked, and look at the wake cause before adding to it.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 1300, release: btn}
+    - {at_ms: 3000, press: btn}
+    - {at_ms: 3300, release: btn}
+  lines: ["Boot 2: woke by the button", "Button wakes: 1", "Boot 3: woke by the button", "Button wakes: 2"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press the button twice, a
+    few seconds apart. Each press wakes the board and the count goes up by
+    one, while the timer wakes leave it alone.

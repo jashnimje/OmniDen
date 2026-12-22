@@ -1,0 +1,13 @@
+title: A task that keeps time
+task: >-
+  Add a third task that prints "Uptime: 1 s", "Uptime: 2 s" and so on, once
+  a second, through say() so its lines never mix with the others.
+hint: >-
+  Copy the shape of blinkTask: a for loop that never ends. vTaskDelayUntil
+  waits until a second after the last wake, rather than a second after
+  the printing finished, so the count does not drift.
+check:
+  kind: serial
+  run_ms: 3600
+  lines: ["Uptime: 1 s", "Uptime: 2 s", "Uptime: 3 s"]
+  prompt: Open the serial monitor at 115200 baud. A line counts the seconds, and presses still print between them.

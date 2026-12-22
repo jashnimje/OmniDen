@@ -1,10 +1,19 @@
 format: 1
-title: A buzzer through a transistor (the transistor is not modelled)
+title: A buzzer through a transistor
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  - id: rb
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e16, orient: down, span: 4}
+  - id: q1
+    kind: npn_transistor
+    label: PN2222A
+    place: {hole: h15, orient: right}
   - id: bz
     kind: buzzer
     label: Magnetic buzzer
@@ -19,6 +28,15 @@ nets:
   - name: supply
     pins: [board.5V, bz.pos, d1.cathode]
     color: red
+  - name: base drive
+    pins: [board.D8, rb.a]
+    color: yellow
+  - name: base
+    pins: [rb.b, q1.base]
+    color: green
   - name: collector
-    pins: [bz.neg, d1.anode]
+    pins: [bz.neg, d1.anode, q1.collector]
     color: blue
+  - name: emitter
+    pins: [q1.emitter, board.GND]
+    color: black

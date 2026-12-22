@@ -1,0 +1,16 @@
+title: Echo what you type
+task: >-
+  The native port carries text both ways, as the Uno's did. Read each line
+  typed in the serial monitor and answer "You typed: " and the line, with
+  the seconds still counting.
+hint: >-
+  Serial.available() says when text has arrived, and readStringUntil('\n')
+  reads up to the end of the line. trim() takes off the line ending the
+  monitor sends.
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 1500, send: "hello\n"}
+  lines: ["Seconds: 1", "You typed: hello", "Seconds: 2"]
+  prompt: Open the serial monitor at 115200 baud with the line ending on newline, type hello and press enter.

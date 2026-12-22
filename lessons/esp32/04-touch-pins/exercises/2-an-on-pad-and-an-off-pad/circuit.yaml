@@ -1,0 +1,39 @@
+format: 1
+title: An on pad and an off pad
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: pad
+    kind: touch_pad
+    label: On pad
+    place: {hole: a5}
+  - id: pad_off
+    kind: touch_pad
+    label: Off pad
+    place: {hole: a8}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: on touch
+    pins: [pad.pad, board.IO4]
+    color: blue
+  - name: off touch
+    pins: [pad_off.pad, board.IO27]
+    color: orange
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black

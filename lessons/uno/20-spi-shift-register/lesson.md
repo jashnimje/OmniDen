@@ -10,7 +10,6 @@ parts:
   - {name: LED, kind: led, count: 8}
   - {name: 1 kOhm resistor, kind: resistor, count: 8}
   - {name: 100 nF capacitor}
-needs: [shift_register_74hc595]
 safety: >-
   Use 1 kOhm resistors on the LEDs, not 220 Ohm. Eight LEDs at 13.6 mA would
   push 109 mA through the 74HC595's VCC pin, over its 70 mA maximum. Put the
@@ -131,9 +130,9 @@ While pin 10 is an input, a LOW on it switches the Uno's SPI hardware from sendi
 
 ## Simulate
 
-The simulator has no 74HC595 yet, so this lesson's check does not run there, and the circuit is the board alone: every LED hangs off one of the chip's outputs. The sketch still runs. Open the simulator's serial monitor to see each pattern printed as it goes out, and watch pins 10, 11 and 13 pulse at each step.
+Run it and watch the row of LEDs: each pattern lights as it prints. The chip's state shows the byte in its shift register and the byte latched on its outputs, so you can see that `SPI.transfer` changes only the shift register, and the outputs change at once when pin 10 rises. Swap the 1 kOhm resistors for 220 Ohm ones with every LED lit and the simulator flags the current through the chip's VCC pin, over its 70 mA limit.
 
-The check is written for the real board. It reads the serial port for `Shift register ready.` and the six patterns in order. It cannot see the LEDs, so check by eye that the row matches each pattern as it prints.
+The check reads the serial port for `Shift register ready.` and the six patterns in order. On the real board, check by eye that the row matches each pattern as it prints.
 
 ## Build
 

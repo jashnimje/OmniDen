@@ -11,10 +11,17 @@ parts:
   - {name: Push button, kind: button}
   - {name: Passive piezo buzzer, kind: buzzer}
   - {name: 16x2 LCD with I2C backpack, kind: lcd1602_i2c}
-needs: [pir]
 datasheet: HC-SR501 datasheet, the parts on the trigger jumper (H and L) and the time delay pot.
 check:
   kind: serial
+  run_ms: 5000
+  steps:
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+    - {at_ms: 2500, set: pir, control: motion, value: true}
+    - {at_ms: 3000, set: pir, control: motion, value: false}
+    - {at_ms: 4000, press: btn}
+    - {at_ms: 4200, release: btn}
   lines: ["State: idle", "State: armed", "State: triggered", "State: idle"]
   prompt: >-
     Open the serial monitor at 9600 baud and wait a minute for the PIR to
@@ -125,9 +132,9 @@ if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
 
 ## Simulate
 
-The simulator has no PIR sensor yet, so this lesson's check does not run there. The circuit holds the parts it does have: the button, the buzzer and the LCD. Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed", then "MOTION!" almost at once. Pin 2 has nothing on it in the simulator, so it floats, and the simulator reads a floating pin as noise, which soon comes up HIGH: the alarm goes off with nobody in the room, which is lesson 06's floating input at work. Press again for "Alarm off". On the real board the PIR holds pin 2 LOW until it sees movement.
+Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed". Turn on Motion on the PIR and it shows "MOTION!" and the buzzer plays its two-note siren. Press again for "Alarm off". The simulated sensor warms up in a second here so the run stays short; the real one takes about a minute, and its output can go HIGH on its own while it does. Unwire the PIR's OUT and pin 2 floats: the simulator reads it as noise and the alarm goes off with nobody in the room, which is lesson 06's floating input at work.
 
-The check is written for the real board. It reads the serial port and expects `State: idle`, `State: armed`, `State: triggered` and `State: idle`, in that order, while you arm the alarm, set it off and stop it.
+The check arms the alarm, moves in front of the sensor, and stops the siren with the button, and reads the serial port for `State: idle`, `State: armed`, `State: triggered` and `State: idle`, in that order.
 
 ## Build
 

@@ -1,0 +1,27 @@
+format: 1
+title: The 5V pin through a divider
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r_top
+    kind: resistor
+    label: 10 kOhm
+    props: {ohms: 10000}
+    place: {hole: e12, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 10 kOhm
+    props: {ohms: 10000}
+    place: {hole: e16, orient: right, span: 4}
+nets:
+  - name: 5 V
+    pins: [board.5V, r_top.a]
+    color: red
+  - name: half
+    pins: [r_top.b, r_bottom.a, board.VN]
+    color: yellow
+  - name: ground
+    pins: [r_bottom.b, board.GND]
+    color: black

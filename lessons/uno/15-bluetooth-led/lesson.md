@@ -12,7 +12,6 @@ parts:
   - {name: 2 kOhm resistor, kind: resistor}
   - {name: LED, kind: led}
   - {name: 220 Ohm resistor, kind: resistor}
-needs: [hc05]
 safety: >-
   The HC-05's RXD pin is a 3.3 V input, and the Uno's pins give 5 V. Never
   wire pin 11 straight to RXD: always go through the 1 kOhm and 2 kOhm
@@ -22,6 +21,10 @@ safety: >-
 datasheet: HC-05 datasheet, the pin table (the 3.3 V levels on TXD and RXD) and the AT command list.
 check:
   kind: serial
+  steps:
+    - {at_ms: 200, set: bt, control: connected, value: true}
+    - {at_ms: 500, set: bt, control: send, value: "on\n"}
+    - {at_ms: 1500, set: bt, control: send, value: "off\n"}
   lines: ["Bluetooth LED ready.", "LED on", "LED off"]
   prompt: >-
     Pair the phone with the HC-05 (the PIN is 1234 on most modules), connect
@@ -112,9 +115,9 @@ if (command == "on") {
 
 ## Simulate
 
-The simulator has no HC-05 yet, so this lesson's check does not run there. The circuit keeps the parts it does have: the LED and the divider, whose middle is where RXD would go. The sketch also takes commands from the USB serial monitor, so type `on` and `off` in the simulator's serial monitor and the LED follows. Put the meter's probes on the divider's middle and GND: it reads 3.31 V, a little under 3.33 V because the pin's own 25 Ohm sits on top of the 1 kOhm.
+The HC-05 sits on the bench with a simulated phone behind it. Run the simulation, turn on Connected on the module, and send `on` from its phone box: the module passes the bytes out of its TXD pin at 9600 baud, SoftwareSerial on pin 10 reads them, and the LED lights. The module's received text shows `LED on`, the answer that came back over pin 11 and the divider. The sketch takes commands from the USB serial monitor too, so typing `on` and `off` there works as well. Put the meter's probes on the divider's middle and GND: it reads 3.31 V, a little under 3.33 V because the pin's own 25 Ohm sits on top of the 1 kOhm. Wire pin 11 straight to RXD instead and the simulator flags the 5 V on the module's 3.3 V input.
 
-The check is written for the real board. It reads the serial port and expects `Bluetooth LED ready.`, then `LED on` and `LED off` as you send them from the phone.
+The check connects the phone, sends `on` and then `off`, and reads the serial port for `Bluetooth LED ready.`, `LED on` and `LED off`. On the real board you send them from the phone.
 
 ## Build
 

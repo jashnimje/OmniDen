@@ -9,6 +9,10 @@ hint: >-
   number.
 check:
   kind: serial
+  steps:
+    - {at_ms: 200, set: bt, control: connected, value: true}
+    - {at_ms: 500, set: bt, control: send, value: "level 128\n"}
+    - {at_ms: 1500, set: bt, control: send, value: "level 10\n"}
   lines: ["Bluetooth LED ready.", "LED at 128", "LED at 10"]
   prompt: >-
     Connect from the Omni Den app's Bluetooth terminal and send level 128,

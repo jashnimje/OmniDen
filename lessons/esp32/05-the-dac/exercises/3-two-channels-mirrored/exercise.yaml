@@ -1,0 +1,19 @@
+title: Two channels, mirrored
+task: >-
+  The circuit adds a second jumper, from IO26, the other DAC channel, to
+  IO35. Keep IO25 stepping as it does, and make IO26 the mirror of it: when
+  IO25 is low, IO26 is high, so the two always add up to the top.
+hint: >-
+  The mirror of a value is 255 minus it. Write both channels each time the
+  level changes, and read both back if you like.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [board.IO26, board.GND]
+  at_ms: 750
+  min: 2.35
+  max: 2.55
+  prompt: >-
+    Put the meter between IO26 and GND. It steps the other way to IO25:
+    3.29 V while IO25 is at 0, and about 2.47 V while IO25 is at 0.83 V.

@@ -3,6 +3,10172 @@
 /// The built-in lesson files, keyed by their path under
 /// `lessons/`.
 const builtInLessonFiles = <String, String>{
+  'esp32/01-board-and-pins/circuit.yaml': r'''
+format: 1
+title: The ESP32 board and its pins
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/01-board-and-pins/exercises/1-a-five-volt-sensor/answer/answer.ino':
+      r'''
+// ESP32 lesson 01, exercise 1: read a 5 V sensor safely.
+//
+// Wiring:
+//   HC-SR04 VCC -> 5V, GND -> GND, TRIG -> IO19
+//   HC-SR04 ECHO -> 1 kOhm -> IO35, and IO35 -> 2 kOhm -> GND
+//   The divider turns the echo's 5 V into 5 x 2 / 3 = 3.33 V.
+
+const int TRIG_PIN = 19;
+const int ECHO_PIN = 35;
+const unsigned long ECHO_TIMEOUT_US = 30000;
+const unsigned long US_PER_CM = 58;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+}
+
+void loop() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  unsigned long echoUs = pulseIn(ECHO_PIN, HIGH, ECHO_TIMEOUT_US);
+  Serial.printf("cm: %lu\n", echoUs / US_PER_CM);
+  delay(200);
+}
+''',
+  'esp32/01-board-and-pins/exercises/1-a-five-volt-sensor/circuit.yaml': r'''
+format: 1
+title: A 5 V sensor through a divider
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: sonar
+    kind: hcsr04
+    label: HC-SR04
+    props: {distance_cm: 50}
+    place: {hole: a20, orient: right}
+  - id: r_top
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e12, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 2 kOhm
+    props: {ohms: 2000}
+    place: {hole: g16, orient: right, span: 4}
+nets:
+  - name: sensor power
+    pins: [board.5V, sonar.vcc]
+    color: red
+  - name: trigger
+    pins: [board.IO19, sonar.trig]
+    color: green
+  - name: echo at 5 V
+    pins: [sonar.echo, r_top.a]
+    color: orange
+  - name: echo at 3.3 V
+    pins: [r_top.b, r_bottom.a, board.IO35]
+    color: yellow
+  - name: ground
+    pins: [r_bottom.b, sonar.gnd, board.GND]
+    color: black
+''',
+  'esp32/01-board-and-pins/exercises/1-a-five-volt-sensor/exercise.yaml': r'''
+title: Read a 5 V sensor safely
+task: >-
+  An HC-SR04 distance sensor runs on 5 V, so its echo pin gives 5 V. The
+  circuit brings it to IO35 through a 1 kOhm and 2 kOhm divider. Send a
+  10 microsecond pulse on IO19 (the trigger), time the echo on IO35 with
+  pulseIn, and print the distance as "cm: 50" five times a second.
+hint: >-
+  Sound goes out and back, so each centimetre of distance is about 58
+  microseconds of echo. IO35 is input only, which is fine: it only reads
+  the echo.
+check:
+  kind: plot
+  run_ms: 1500
+  value: cm
+  min: 48
+  max: 52
+  samples: 5
+  prompt: >-
+    Hold a book 50 cm in front of the sensor and open the serial monitor at
+    115200 baud. It prints about cm: 50 five times a second.
+''',
+  'esp32/01-board-and-pins/exercises/2-a-button-on-an-input-pin/answer/answer.ino':
+      r'''
+// ESP32 lesson 01, exercise 2: a button on an input-only pin.
+//
+// Wiring:
+//   IO34 -> button -> GND, and IO34 -> 10 kOhm -> 3V3
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// GPIO 34 to 39 have no pull-up inside, so the 10 kOhm on the board holds
+// the pin at 3.3 V while the button is open.
+
+const int BUTTON_PIN = 34;
+const int LED_PIN = 23;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  bool pressed = digitalRead(BUTTON_PIN) == LOW;
+  digitalWrite(LED_PIN, pressed ? HIGH : LOW);
+}
+''',
+  'esp32/01-board-and-pins/exercises/2-a-button-on-an-input-pin/circuit.yaml':
+      r'''
+format: 1
+title: A button on an input-only pin
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r_pull
+    kind: resistor
+    label: 10 kOhm pull-up
+    props: {ohms: 10000}
+    place: {hole: a5, orient: up, span: 4}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO34, btn.a, r_pull.a]
+    color: blue
+  - name: 3.3 V
+    pins: [r_pull.b, board.3V3]
+    color: red
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/01-board-and-pins/exercises/2-a-button-on-an-input-pin/exercise.yaml':
+      r'''
+title: A button on an input-only pin
+task: >-
+  The circuit adds a button from IO34 to GND, with a 10 kOhm pull-up from
+  IO34 to 3V3. Light the LED on IO23 while the button is held, and keep it
+  off otherwise.
+hint: >-
+  GPIO 34 to 39 have no pull-up inside, which is why the circuit has its
+  own. Set the pin to plain INPUT, and remember the button reads LOW while
+  it is pressed.
+check:
+  kind: pin
+  run_ms: 1500
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 1000, release: btn}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 700, level: high}
+    - {pin: IO23, at_ms: 1300, level: low}
+  prompt: Hold the button. The LED lights while you hold it and goes out when you let go.
+''',
+  'esp32/01-board-and-pins/lesson.md': r'''
+---
+id: esp32-01
+track: esp32
+number: 1
+title: The ESP32 board and its pins
+plan: 20
+board: esp32
+goal: Blink an LED on a safe ESP32 pin, and say which pins carry 3.3 V logic, which are read at boot, which belong to the flash chip and which can only read.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: >-
+  Every ESP32 pin works at 3.3 V and takes 3.6 V at most. Never wire a 5 V
+  signal straight to one, such as a 5 V sensor's output or an Uno's pin:
+  bring it down with a divider or a level shifter first. Never wire
+  anything to GPIO 6 to 11, which belong to the flash chip.
+datasheet: ESP32 datasheet, the pin list in "Pin Definitions" (the strapping pins table) and "Absolute Maximum Ratings".
+check:
+  kind: pin
+  run_ms: 2600
+  expect:
+    - {pin: IO23, at_ms: 250, level: high}
+    - {pin: IO23, at_ms: 750, level: low}
+    - {pin: IO23, from_ms: 200, to_ms: 2600, edges: {min: 2, max: 2}}
+  prompt: The LED on IO23 blinks, half a second on and half a second off, and the serial monitor at 115200 baud shows the chip and why it started.
+quiz:
+  - question: A 5 V sensor's output goes HIGH. What should sit between it and an ESP32 pin?
+    choices:
+      - Nothing, the pin is rated for it
+      - A divider or a level shifter that brings it to about 3.3 V
+      - A 220 Ohm resistor in series
+    answer: 1
+    why: An ESP32 pin takes 3.6 V at most. A 1 kOhm and 2 kOhm divider gives 5 x 2 / 3 = 3.33 V, and a series resistor alone still lets 5 V reach the pin.
+  - question: Which pins must you never wire anything to on an ESP32 DevKitC?
+    choices: [GPIO 34 to 39, GPIO 6 to 11, GPIO 21 and 22]
+    answer: 1
+    why: GPIO 6 to 11 run the flash chip the program lives in. Anything on them stops the board. 34 to 39 are fine as inputs, and 21 and 22 are the I2C pins.
+  - question: Why is GPIO 12 a poor choice for a button with a pull-up?
+    choices:
+      - It cannot read a button
+      - It is read at power-on to pick the flash voltage, and a high there stops the board starting
+      - It is input only
+    answer: 1
+    why: GPIO 12 is a strapping pin. Held high at reset it picks 1.8 V for the flash, and the 3.3 V flash on the DevKitC will not start.
+---
+
+## Learn
+
+The ESP32 is a different kind of board from the Uno. It has two processor cores at 240 MHz where the Uno has one at 16 MHz, 520 KB of RAM where the Uno has 2 KB, and Wi-Fi and Bluetooth built in. The program lives in a 4 MB flash chip beside it. The board in this track is the DevKitC: the ESP32 module, a USB socket with a USB-to-serial chip, a 3.3 V regulator and two buttons.
+
+The big change for the pins is the voltage. The ESP32 runs at **3.3 V**, so a pin set HIGH gives 3.3 V, not 5 V, and a pin reads HIGH above about 2.5 V (0.75 x 3.3 V). Its pins take 3.6 V at most. 5 V on a pin, from a 5 V sensor or an Uno, can damage it in one go. Foundations lesson 6 showed the two ways down: a divider of two resistors for a signal that only goes into the ESP32, or a level shifter chip for a signal that goes both ways.
+
+Not every pin is free to use:
+
+- **Flash pins, GPIO 6 to 11.** They run the flash chip the program lives in. Using one stops the board. The DevKitC brings them out on its header anyway, labelled CLK, D0 to D3 and CMD.
+- **Strapping pins, GPIO 0, 2, 5, 12 and 15.** The chip reads them for an instant at power-on to decide how to start. GPIO 0 held low starts the chip waiting for a new program (the BOOT button does exactly that), and GPIO 12 held high picks the wrong voltage for the flash. Something wired to one of these can stop the board starting. They work as outputs after start-up, but leave them free while you can.
+- **Input-only pins, GPIO 34 to 39.** They can read, but cannot drive anything, and they have no pull-up or pull-down inside.
+- **The serial pins, GPIO 1 and 3.** TX and RX carry the USB serial link, as pins 0 and 1 do on the Uno.
+
+That leaves plenty of free pins: 4, 13, 14, 16 to 19, 21 to 23, 25 to 27, 32 and 33. This lesson uses IO23.
+
+The two buttons do jobs you do not get on the Uno. **EN** is reset. **BOOT** is GPIO 0: hold it while pressing EN and the chip waits for a new program. During an upload the USB chip on the DevKitC presses both for you, so you only need them when an upload will not start.
+
+### Good practice
+
+- Every pin works at 3.3 V. Put a divider or a level shifter between any 5 V signal and the ESP32, every time.
+- Never wire anything to GPIO 6 to 11.
+- Leave the strapping pins 0, 2, 5, 12 and 15 free. Use them last, and never for a button or a part that holds them at a level when the board starts.
+- Use GPIO 34 to 39 only as inputs, each with a pull-up or pull-down resistor of its own.
+- Print why the board started, at the top of every sketch. A board that restarts by itself prints a reason, such as a crash, a watchdog or a brown-out, and that reason is the first clue.
+
+### The deeper idea
+
+Every start-up has a reason, and `esp_reset_reason()` gives it: power on (which pressing EN also gives), a restart from the sketch, waking from deep sleep, a crash, a **watchdog** or a **brown-out**. A watchdog is a timer that restarts the chip when the program stops coming round, as lesson 10 shows. A brown-out is the supply dipping too low for the chip to run safely: the chip restarts itself rather than run wrong. The usual cause is the Wi-Fi radio drawing a burst of current from a weak USB cable or supply, which lesson 6 deals with.
+
+The pin's output resistance matters more at 3.3 V. The ESP32's pin has about 33 Ohm inside it, so the LED here takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, less than half what the same resistor gave on the Uno. For a brighter LED a 100 Ohm resistor gives about 11 mA, still inside the pin's 20 mA rating.
+
+## Wire
+
+- IO23 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
+
+The DevKitC is wide: on most breadboards it covers all five holes on one side, so let one row of its pins hang over the edge, or use two breadboards side by side. IO23 is on the right-hand header, near the top. It is not a strapping pin, not a flash pin and not input only, so it is safe for an output.
+
+The LED takes about 5.7 mA in the simulator and about 6 mA on a real board, well inside the pin's 20 mA.
+
+## Code
+
+```cpp
+Serial.begin(115200);
+```
+
+The ESP32's sketches use 115200 baud, twelve times faster than the Uno lessons. Set the serial monitor to match.
+
+```cpp
+Serial.printf("Chip: %s, %d cores, %lu MHz\n", ESP.getChipModel(),
+              ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());
+```
+
+`Serial.printf` prints text with values filled in: `%s` takes text, `%d` a whole number and `%lu` an unsigned long. The `ESP` object answers questions about the chip itself.
+
+```cpp
+const char *resetWords(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON:
+      return "power on";
+```
+
+`esp_reset_reason()` says why the chip started, and `resetWords()` turns the code into words. Every sketch in this track prints it first.
+
+```cpp
+digitalWrite(LED_PIN, HIGH);
+delay(BLINK_MS);
+```
+
+The blink is the Uno's, unchanged: `pinMode`, `digitalWrite` and `delay` work the same on the ESP32.
+
+## Simulate
+
+Run it. The LED on IO23 blinks, and the serial monitor shows the chip, its cores and speed, the flash size, and `Started by: power on`. Then try what the simulator warns about: change `LED_PIN` to 34 and run it again, and it flags IO34 as input only. Change it to 12 and it warns that IO12 is a boot pin.
+
+The simulator runs your code, not the real chip, and its timing is approximate. The check reads IO23 for half a second high, half a second low, and two more rising edges in the next two seconds.
+
+## Build
+
+Install the ESP32 boards package in the board manager, pick ESP32 Dev Module as the board, and plug the DevKitC in with a USB cable that carries data, not only power. Wire the LED, flash the lesson and open the serial monitor at 115200 baud.
+
+- If the upload stops at "Connecting...", hold BOOT, press and let go of EN, then let go of BOOT, and upload again.
+- If the serial monitor shows nonsense, it is at the wrong speed: set it to 115200.
+- If the board keeps restarting and prints `brownout`, the USB port or cable cannot give enough current. Try a shorter cable or a powered hub.
+
+## Try it
+
+Two pins with rules of their own. The first reads a 5 V sensor safely and the second reads a button on an input-only pin. Each has its own circuit.
+
+## Done
+
+You blinked an LED at 3.3 V, and learned which pins to leave alone: the flash pins always, the strapping pins at start-up, and the input-only pins for outputs. You print why the board started, the first clue when it restarts by itself. Next, the ESP32's PWM, which picks its own frequency and resolution.
+''',
+  'esp32/01-board-and-pins/sketch/sketch.ino': r'''
+// ESP32 lesson 01: the board and its pins.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// IO23 is a safe pin: not read at boot, not the flash, not input only.
+
+const int LED_PIN = 23;
+const unsigned long BLINK_MS = 500;
+
+// Why the chip started, in words. A board that restarts by itself says
+// why here: a crash, a watchdog or a brown-out.
+const char *resetWords(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON:
+      return "power on";
+    case ESP_RST_SW:
+      return "a restart from the sketch";
+    case ESP_RST_PANIC:
+      return "a crash";
+    case ESP_RST_DEEPSLEEP:
+      return "waking from deep sleep";
+    default:
+      return "something else, such as a watchdog or a brown-out";
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  Serial.printf("Chip: %s, %d cores, %lu MHz\n", ESP.getChipModel(),
+                ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());
+  Serial.printf("Flash: %lu MB\n",
+                (unsigned long)(ESP.getFlashChipSize() / (1024 * 1024)));
+  Serial.printf("Started by: %s\n", resetWords(esp_reset_reason()));
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_PIN, HIGH);
+  delay(BLINK_MS);
+  digitalWrite(LED_PIN, LOW);
+  delay(BLINK_MS);
+}
+''',
+  'esp32/02-pwm-with-ledc/circuit.yaml': r'''
+format: 1
+title: PWM with LEDC
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: pwm
+    pins: [board.IO18, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/02-pwm-with-ledc/exercises/1-steady-and-silent/answer/answer.ino': r'''
+// ESP32 lesson 02, exercise 1: steady, at a quarter, above hearing.
+//
+// Wiring:
+//   IO18 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// 80 MHz / 20 kHz = 4000 ticks a period, so 11 bits (2048) fit and 10
+// bits (1024 steps) do. A quarter of 1024 is 256.
+
+const int LED_PIN = 18;
+const uint32_t PWM_HZ = 20000;
+const uint8_t PWM_BITS = 10;
+const int QUARTER_DUTY = (1 << PWM_BITS) / 4;
+
+void setup() {
+  Serial.begin(115200);
+  if (!ledcAttach(LED_PIN, PWM_HZ, PWM_BITS)) {
+    Serial.println("That frequency and resolution do not fit.");
+    return;
+  }
+  ledcWrite(LED_PIN, QUARTER_DUTY);
+  Serial.printf("IO%d at %d of %d\n", LED_PIN, QUARTER_DUTY, 1 << PWM_BITS);
+}
+
+void loop() {}
+''',
+  'esp32/02-pwm-with-ledc/exercises/1-steady-and-silent/exercise.yaml': r'''
+title: Steady, at a quarter, above hearing
+task: >-
+  Stop the fade. Run the PWM at 20 kHz with 10 bits of resolution, and hold
+  the LED at a quarter: high for 25 % of each period.
+hint: >-
+  Work out first whether 10 bits fit at 20 kHz: 80 MHz / 20 kHz ticks in a
+  period. Then a quarter of the steps 10 bits give is the duty.
+check:
+  kind: pin
+  run_ms: 1000
+  expect:
+    - {pin: IO18, from_ms: 200, to_ms: 900, hz: {min: 19500, max: 20500}}
+    - {pin: IO18, from_ms: 200, to_ms: 900, duty: {min: 0.22, max: 0.28}}
+  prompt: The LED glows steadily at a low brightness. With a phone camera pointed at it there is no flicker or banding.
+''',
+  'esp32/02-pwm-with-ledc/exercises/2-a-note-on-the-buzzer/answer/answer.ino':
+      r'''
+// ESP32 lesson 02, exercise 2: a note on the buzzer.
+//
+// Wiring:
+//   IO18 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   IO19 -> passive buzzer + ; buzzer - -> GND
+
+const int LED_PIN = 18;
+const int BUZZER_PIN = 19;
+const uint32_t PWM_HZ = 5000;
+const uint8_t PWM_BITS = 8;
+const int MAX_DUTY = (1 << PWM_BITS) - 1;
+const unsigned long STEP_MS = 4;
+const uint32_t LOW_A_HZ = 440;
+const uint32_t HIGH_A_HZ = 880;
+const unsigned long NOTE_MS = 500;
+
+int duty = 0;
+int direction = 1;
+unsigned long stepAt = 0;
+bool highNote = false;
+unsigned long noteAt = 0;
+
+void setup() {
+  Serial.begin(115200);
+  if (!ledcAttach(LED_PIN, PWM_HZ, PWM_BITS) ||
+      !ledcAttach(BUZZER_PIN, LOW_A_HZ, PWM_BITS)) {
+    Serial.println("That frequency and resolution do not fit.");
+    return;
+  }
+  ledcWriteTone(BUZZER_PIN, LOW_A_HZ);
+}
+
+void loop() {
+  unsigned long now = millis();
+  if (now - stepAt >= STEP_MS) {
+    stepAt = now;
+    ledcWrite(LED_PIN, duty);
+    if (duty + direction > MAX_DUTY || duty + direction < 0) {
+      direction = -direction;
+    }
+    duty += direction;
+  }
+  if (now - noteAt >= NOTE_MS) {
+    noteAt = now;
+    highNote = !highNote;
+    ledcWriteTone(BUZZER_PIN, highNote ? HIGH_A_HZ : LOW_A_HZ);
+  }
+}
+''',
+  'esp32/02-pwm-with-ledc/exercises/2-a-note-on-the-buzzer/circuit.yaml': r'''
+format: 1
+title: PWM on an LED and a buzzer
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: buzzer
+    kind: buzzer
+    label: Passive buzzer
+    props: {type: passive}
+    place: {hole: e22, orient: right, span: 2}
+nets:
+  - name: pwm
+    pins: [board.IO18, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: tone
+    pins: [board.IO19, buzzer.pos]
+    color: green
+  - name: ground
+    pins: [led1.cathode, buzzer.neg, board.GND]
+    color: black
+''',
+  'esp32/02-pwm-with-ledc/exercises/2-a-note-on-the-buzzer/exercise.yaml': r'''
+title: A note on the buzzer
+task: >-
+  The circuit adds a passive buzzer on IO19. Keep the LED fading, and play
+  the note A on the buzzer: 440 Hz for half a second, then 880 Hz, an
+  octave up, for half a second, over and over.
+hint: >-
+  A passive buzzer sounds at the frequency its pin switches at, so a tone
+  is PWM at half duty. Attach IO19 too, and ledcWriteTone(pin, hz) sets
+  its frequency with the duty at half. Use millis(), as in Uno lesson 8,
+  so the fade keeps going while the note changes.
+check:
+  kind: pin
+  run_ms: 1100
+  expect:
+    - {pin: IO19, from_ms: 150, to_ms: 450, hz: {min: 430, max: 450}}
+    - {pin: IO19, from_ms: 650, to_ms: 950, hz: {min: 870, max: 890}}
+    - {pin: IO18, from_ms: 800, to_ms: 1050, duty: {min: 0.7, max: 1}}
+  prompt: The buzzer plays two notes an octave apart, half a second each, while the LED keeps fading.
+''',
+  'esp32/02-pwm-with-ledc/exercises/3-two-leds-in-turn/answer/answer.ino': r'''
+// ESP32 lesson 02, exercise 3: two LEDs in turn.
+//
+// Wiring:
+//   IO18 -> 220 Ohm resistor -> red LED long leg; short leg -> GND
+//   IO21 -> 220 Ohm resistor -> green LED long leg; short leg -> GND
+
+const int RED_PIN = 18;
+const int GREEN_PIN = 21;
+const uint32_t PWM_HZ = 5000;
+const uint8_t PWM_BITS = 8;
+const int MAX_DUTY = (1 << PWM_BITS) - 1;
+const unsigned long STEP_MS = 4;
+
+void show(int duty) {
+  ledcWrite(RED_PIN, duty);
+  ledcWrite(GREEN_PIN, MAX_DUTY - duty);
+  delay(STEP_MS);
+}
+
+void setup() {
+  Serial.begin(115200);
+  if (!ledcAttach(RED_PIN, PWM_HZ, PWM_BITS) ||
+      !ledcAttach(GREEN_PIN, PWM_HZ, PWM_BITS)) {
+    Serial.println("That frequency and resolution do not fit.");
+  }
+}
+
+void loop() {
+  for (int duty = 0; duty <= MAX_DUTY; duty++) {
+    show(duty);
+  }
+  for (int duty = MAX_DUTY; duty >= 0; duty--) {
+    show(duty);
+  }
+}
+''',
+  'esp32/02-pwm-with-ledc/exercises/3-two-leds-in-turn/circuit.yaml': r'''
+format: 1
+title: Two LEDs in turn
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: r2
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e20, orient: right, span: 4}
+  - id: led2
+    kind: led
+    label: Green LED
+    props: {color: green}
+    place: {hole: f24, orient: down}
+nets:
+  - name: red pwm
+    pins: [board.IO18, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: green pwm
+    pins: [board.IO21, r2.a]
+    color: green
+  - [r2.b, led2.anode]
+  - name: ground
+    pins: [led1.cathode, led2.cathode, board.GND]
+    color: black
+''',
+  'esp32/02-pwm-with-ledc/exercises/3-two-leds-in-turn/exercise.yaml': r'''
+title: Two LEDs in turn
+task: >-
+  The circuit adds a green LED on IO21. Fade it the other way round: bright
+  while the red LED is dim, and dim while the red one is bright, so the
+  light seems to pass between them.
+hint: >-
+  Attach IO21 the same way as IO18. Each LED gets its own channel, and the
+  green one's duty is what is left of the red one's: MAX_DUTY minus it.
+check:
+  kind: pin
+  run_ms: 1300
+  expect:
+    - {pin: IO21, from_ms: 100, to_ms: 300, duty: {min: 0.65, max: 1}}
+    - {pin: IO21, from_ms: 800, to_ms: 1200, duty: {min: 0, max: 0.3}}
+    - {pin: IO18, from_ms: 800, to_ms: 1200, duty: {min: 0.7, max: 1}}
+  prompt: The two LEDs swap brightness smoothly, one fading up as the other fades down.
+''',
+  'esp32/02-pwm-with-ledc/lesson.md': r'''
+---
+id: esp32-02
+track: esp32
+number: 2
+title: PWM with LEDC, at the frequency you pick
+plan: 22
+board: esp32
+goal: Fade an LED with the ESP32's LEDC PWM, choosing its frequency and resolution, and work out which pairs of the two fit.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: Keep the 220 Ohm resistor in series with the LED. A 3.3 V pin with no resistor still drives far more current than the LED or the pin is rated for.
+datasheet: ESP32 Technical Reference Manual, the "LED PWM Controller (LEDC)" chapter, the parts on timers, the duty cycle and the clock sources.
+check:
+  kind: pin
+  run_ms: 1300
+  expect:
+    - {pin: IO18, from_ms: 100, to_ms: 300, duty: {min: 0.05, max: 0.35}}
+    - {pin: IO18, from_ms: 800, to_ms: 1200, duty: {min: 0.7, max: 1}}
+    - {pin: IO18, from_ms: 400, to_ms: 600, hz: {min: 4900, max: 5100}}
+  prompt: The LED on IO18 fades up over about a second and back down over the next, over and over, with no flicker you can see.
+quiz:
+  - question: The LEDC clock is 80 MHz and you want 5 kHz. What is the most resolution you can have?
+    choices: [8 bits, 13 bits, 16 bits]
+    answer: 1
+    why: 80 MHz / 5 kHz = 16000 clock ticks in each period. 2 to the 13 is 8192, which fits, and 2 to the 14 is 16384, which does not.
+  - question: With 8 bits of resolution, which duty gives a quarter of the time high?
+    choices: [25, 64, 192]
+    answer: 1
+    why: 8 bits count 0 to 255, so one period is 256 steps. A quarter of 256 is 64.
+  - question: Why run a small motor's PWM at 20 kHz rather than 1 kHz?
+    choices:
+      - The motor turns faster
+      - 20 kHz is above hearing, so the motor does not whine
+      - The pin gives more current
+    answer: 1
+    why: A motor's coil hums at its PWM frequency. People hear up to about 20 kHz, so 20 kHz and above is silent, and the average voltage, which sets the speed, is the same.
+---
+
+## Learn
+
+On the Uno, `analogWrite` gives PWM at a fixed 490 or 980 Hz with 8 bits of resolution: the pin switches on and off that many times a second, and the duty, 0 to 255, says how much of each period it stays on. Lesson 2 of the Uno track faded an LED that way.
+
+The ESP32 has a PWM block of its own, **LEDC** (named for LED control, though it drives anything). It has 16 **channels**, each an output with its own duty, and 8 **timers** that set the frequency. Two things are yours to choose:
+
+- The **frequency**: how many periods a second. Above about 100 Hz an LED looks steady to the eye, 1 kHz or more keeps it steady on a phone camera too, and 20 kHz or more is above hearing, which matters for a motor or a coil that hums.
+- The **resolution**: how many steps the duty has. 8 bits give 256 steps, 10 bits give 1024, and 13 bits give 8192 for the smoothest fade.
+
+The two pull against each other. The timer counts an 80 MHz clock, and each period needs a full count of the steps. At 5 kHz there are 80,000,000 / 5,000 = 16,000 ticks in a period, so the steps must fit in 16,000: 13 bits (8192) do and 14 bits (16,384) do not. In general the most bits is the largest whole number of bits whose steps fit in 80 MHz divided by the frequency. 1 kHz fits 16 bits, 20 kHz fits 11.
+
+In the ESP32 boards package from version 3, one call sets it all up: `ledcAttach(pin, frequency, bits)` picks a free channel, sets its timer and joins it to the pin. It returns false when the pair does not fit. `ledcWrite(pin, duty)` then sets the duty, from 0 to 2 to the power of bits. `analogWrite` still works too, at 1 kHz and 8 bits, for sketches carried over from the Uno.
+
+### Good practice
+
+- Keep the pin, the frequency and the resolution as named constants at the top, so the duty sums and the comments always match the settings.
+- Check what `ledcAttach` answers. False means the frequency and resolution do not fit, and the pin stays dark with no other sign.
+- Pick the frequency for the load: 1 kHz or more for an LED, 20 kHz or more for a motor or anything that whines, and 50 Hz for a servo.
+- Keep PWM outputs off the strapping pins 0, 2, 5, 12 and 15. The free pins from lesson 1 all do PWM.
+
+### The deeper idea
+
+The eye does not see brightness in a straight line: going from duty 10 to 20 looks like a big jump, and 200 to 210 looks like nothing. That is why a fade with even steps seems to rush through the dim end and hang at the bright end. A smoother fade squares the step: `duty = step * step / 255` with `step` going 0 to 255. More resolution helps at the dim end most, where 8 bits have only a few steps to show and 13 bits have many.
+
+Channels share timers in pairs, so two channels on one timer have one frequency. `ledcAttach` looks after that for you and picks a timer with the frequency you asked for or a free one. Running out only happens with more than eight different frequencies at once.
+
+## Wire
+
+- IO18 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
+
+IO18 is one of the free pins from lesson 1. At full duty the LED takes about 5.7 mA in the simulator, (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA on paper, and at half duty its average current is half that.
+
+## Code
+
+```cpp
+const int LED_PIN = 18;
+const uint32_t PWM_HZ = 5000;
+const uint8_t PWM_BITS = 8;
+const int MAX_DUTY = (1 << PWM_BITS) - 1;
+```
+
+`1 << PWM_BITS` is 2 to the power of 8, 256, so `MAX_DUTY` is 255. Change `PWM_BITS` and the fade still runs end to end.
+
+```cpp
+if (!ledcAttach(LED_PIN, PWM_HZ, PWM_BITS)) {
+  Serial.println("That frequency and resolution do not fit.");
+}
+```
+
+One call joins the pin to a channel at 5 kHz with 8 bits, and the sketch says so plainly when it fails.
+
+```cpp
+for (int duty = 0; duty <= MAX_DUTY; duty++) {
+  ledcWrite(LED_PIN, duty);
+  delay(STEP_MS);
+}
+```
+
+256 steps of 4 ms take 1024 ms, so the fade up lasts about a second, and the loop down mirrors it.
+
+## Simulate
+
+Run it and the LED fades up and down. Open the logic view on IO18 and zoom in: the pin switches 5000 times a second, and the share of each period it spends high grows and shrinks. Then set `PWM_BITS` to 14 and run it again: `ledcAttach` says no, as the sum above says, and the LED stays dark.
+
+The check reads IO18 three times: dim (high less than a third of the time) in the first fifth of a second, bright (more than 70 %) near the top of the fade, and 5000 Hz in between.
+
+## Build
+
+Wire the LED and resistor, flash the lesson and open the serial monitor at 115200 baud. It prints the frequency and resolution, then the LED breathes. If it stays dark, check the LED's long leg goes to the resistor, and that the serial monitor does not say the settings do not fit.
+
+## Try it
+
+Three changes to what the PWM drives and how. The second adds a buzzer and the third a second LED, so each has a circuit of its own.
+
+## Done
+
+You set up PWM with a frequency and a resolution of your choosing, worked out which pairs fit the 80 MHz clock, and checked the answer of the call that can fail. Next, the ESP32's analog input, which reads 12 bits over a range you set.
+''',
+  'esp32/02-pwm-with-ledc/sketch/sketch.ino': r'''
+// ESP32 lesson 02: PWM with LEDC.
+//
+// Wiring:
+//   IO18 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// LEDC counts an 80 MHz clock. At 5 kHz a period is 16000 ticks, so up
+// to 13 bits fit; this sketch uses 8.
+
+const int LED_PIN = 18;
+const uint32_t PWM_HZ = 5000;
+const uint8_t PWM_BITS = 8;
+const int MAX_DUTY = (1 << PWM_BITS) - 1;
+const unsigned long STEP_MS = 4;
+
+void setup() {
+  Serial.begin(115200);
+  if (!ledcAttach(LED_PIN, PWM_HZ, PWM_BITS)) {
+    Serial.println("That frequency and resolution do not fit.");
+    return;
+  }
+  Serial.printf("PWM on IO%d: %lu Hz, %d bits\n", LED_PIN,
+                (unsigned long)PWM_HZ, PWM_BITS);
+}
+
+void loop() {
+  for (int duty = 0; duty <= MAX_DUTY; duty++) {
+    ledcWrite(LED_PIN, duty);
+    delay(STEP_MS);
+  }
+  for (int duty = MAX_DUTY; duty >= 0; duty--) {
+    ledcWrite(LED_PIN, duty);
+    delay(STEP_MS);
+  }
+}
+''',
+  'esp32/03-analog-input/circuit.yaml': r'''
+format: 1
+title: Analog input with attenuation
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e12, orient: right}
+nets:
+  - name: ground
+    pins: [knob.a, board.GND]
+    color: black
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: wiper
+    pins: [knob.wiper, board.VP]
+    color: yellow
+''',
+  'esp32/03-analog-input/exercises/1-the-5v-pin/answer/answer.ino': r'''
+// ESP32 lesson 03, exercise 1: measure the 5V pin.
+//
+// Wiring:
+//   5V -> 10 kOhm -> VN (GPIO 39) -> 10 kOhm -> GND
+//
+// The divider halves 5 V to 2.5 V, inside the 11 dB range of 0.15 to
+// 3.1 V. Even at 5.5 V it gives 2.75 V, still in range.
+
+const int SENSE_PIN = 39;
+const float DIVIDER_RATIO = 2.0;
+const int SAMPLES = 16;
+const unsigned long PRINT_MS = 200;
+
+void setup() {
+  Serial.begin(115200);
+  analogSetPinAttenuation(SENSE_PIN, ADC_11db);
+}
+
+void loop() {
+  long mvSum = 0;
+  for (int i = 0; i < SAMPLES; i++) {
+    mvSum += analogReadMilliVolts(SENSE_PIN);
+  }
+  float volts = mvSum / SAMPLES * DIVIDER_RATIO / 1000.0;
+  Serial.printf("volts: %.2f\n", volts);
+  delay(PRINT_MS);
+}
+''',
+  'esp32/03-analog-input/exercises/1-the-5v-pin/circuit.yaml': r'''
+format: 1
+title: The 5V pin through a divider
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r_top
+    kind: resistor
+    label: 10 kOhm
+    props: {ohms: 10000}
+    place: {hole: e12, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 10 kOhm
+    props: {ohms: 10000}
+    place: {hole: e16, orient: right, span: 4}
+nets:
+  - name: 5 V
+    pins: [board.5V, r_top.a]
+    color: red
+  - name: half
+    pins: [r_top.b, r_bottom.a, board.VN]
+    color: yellow
+  - name: ground
+    pins: [r_bottom.b, board.GND]
+    color: black
+''',
+  'esp32/03-analog-input/exercises/1-the-5v-pin/exercise.yaml': r'''
+title: Measure the 5V pin
+task: >-
+  The circuit puts two 10 kOhm resistors in series from 5V to GND, with
+  the point between them on VN (GPIO 39). Read it and print the voltage of
+  the 5V pin itself, as "volts: 5.00", five times a second.
+hint: >-
+  Two equal resistors halve the voltage, so the pin sees about 2.5 V,
+  inside the 11 dB range. Read millivolts, double them, and divide by 1000
+  as a float, not a whole number.
+check:
+  kind: plot
+  run_ms: 1200
+  value: volts
+  min: 4.9
+  max: 5.1
+  samples: 5
+  prompt: >-
+    Open the serial monitor at 115200 baud. volts shows what the USB port
+    gives the board, usually between 4.7 and 5.2.
+''',
+  'esp32/03-analog-input/exercises/2-percent-of-the-way/answer/answer.ino': r'''
+// ESP32 lesson 03, exercise 2: percent of the way round.
+//
+// Wiring:
+//   knob left leg -> GND, right leg -> 3V3, middle leg -> VP (GPIO 36)
+
+const int KNOB_PIN = 36;
+const int SAMPLES = 16;
+// Where the 11 dB range ends: the reading flattens outside these.
+const int BOTTOM_MV = 150;
+const int TOP_MV = 3100;
+
+int lastPercent = -1;
+
+void setup() {
+  Serial.begin(115200);
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+}
+
+void loop() {
+  long mvSum = 0;
+  for (int i = 0; i < SAMPLES; i++) {
+    mvSum += analogReadMilliVolts(KNOB_PIN);
+  }
+  int mv = mvSum / SAMPLES;
+  int percent = constrain(map(mv, BOTTOM_MV, TOP_MV, 0, 100), 0, 100);
+  if (percent != lastPercent) {
+    lastPercent = percent;
+    Serial.printf("Knob: %d %%\n", percent);
+  }
+  delay(50);
+}
+''',
+  'esp32/03-analog-input/exercises/2-percent-of-the-way/exercise.yaml': r'''
+title: Percent of the way round
+task: >-
+  Print how far round the knob is, as "Knob: 50 %", and print it only
+  when the number changes. All the way down is 0 % and all the way up is
+  100 %, even though the reading stops short of both ends of the supply.
+hint: >-
+  At 11 dB millivolts stop at about 150 at the bottom and 3100 at the top.
+  Map that range onto 0 to 100 with map(), and use constrain() so a reading
+  past either end still gives 0 or 100.
+check:
+  kind: serial
+  run_ms: 1800
+  steps:
+    - {at_ms: 500, set: knob, control: position, value: 0}
+    - {at_ms: 1000, set: knob, control: position, value: 1}
+    - {at_ms: 1400, set: knob, control: position, value: 0.5}
+  lines: ["Knob: 50 %", "Knob: 0 %", "Knob: 100 %", "Knob: 50 %"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Turn the knob all the way down,
+    then all the way up, then back to the middle. It prints 0 %, 100 % and
+    about 50 %, and nothing while the knob is still.
+''',
+  'esp32/03-analog-input/exercises/3-adc2-and-wifi/answer/answer.ino': r'''
+// ESP32 lesson 03, exercise 3: what Wi-Fi does to ADC2.
+//
+// Wiring:
+//   two knobs, each with its left leg on GND and right leg on 3V3
+//   one wiper -> IO4 (ADC2), the other wiper -> IO32 (ADC1)
+
+#include <WiFi.h>
+
+const int ADC2_PIN = 4;
+const int ADC1_PIN = 32;
+
+void printBoth(const char *when) {
+  Serial.printf("%s: IO4 %d mV, IO32 %d mV\n", when,
+                analogReadMilliVolts(ADC2_PIN), analogReadMilliVolts(ADC1_PIN));
+}
+
+void setup() {
+  Serial.begin(115200);
+  analogSetPinAttenuation(ADC2_PIN, ADC_11db);
+  analogSetPinAttenuation(ADC1_PIN, ADC_11db);
+  printBoth("Before Wi-Fi");
+  WiFi.begin();
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(100);
+  }
+  Serial.println("Joined Wi-Fi");
+  printBoth("With Wi-Fi");
+}
+
+void loop() {}
+''',
+  'esp32/03-analog-input/exercises/3-adc2-and-wifi/circuit.yaml': r'''
+format: 1
+title: ADC2 and Wi-Fi
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: knob_adc2
+    kind: knob
+    label: Knob on IO4, ADC2
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e10, orient: right}
+  - id: knob_adc1
+    kind: knob
+    label: Knob on IO32, ADC1
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e18, orient: right}
+nets:
+  - name: ground
+    pins: [knob_adc2.a, knob_adc1.a, board.GND]
+    color: black
+  - name: 3.3 V
+    pins: [knob_adc2.b, knob_adc1.b, board.3V3]
+    color: red
+  - name: adc2
+    pins: [knob_adc2.wiper, board.IO4]
+    color: orange
+  - name: adc1
+    pins: [knob_adc1.wiper, board.IO32]
+    color: yellow
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -55}
+  saved: Home
+''',
+  'esp32/03-analog-input/exercises/3-adc2-and-wifi/exercise.yaml': r'''
+title: What Wi-Fi does to ADC2
+task: >-
+  The circuit has two knobs, both in the middle: one on IO4, on ADC2, and
+  one on IO32, on ADC1. Print both in millivolts as "Before Wi-Fi: IO4
+  1650 mV, IO32 1650 mV". Then join the board's saved network with
+  WiFi.begin(), print "Joined Wi-Fi", and print both again as "With Wi-Fi:
+  IO4 0 mV, IO32 1650 mV".
+hint: >-
+  Add #include <WiFi.h>. WiFi.begin() with nothing in its brackets joins
+  the network the board remembers, and lesson 6 explains how it came to
+  remember one. Wait in a loop until WiFi.status() is WL_CONNECTED.
+check:
+  kind: serial
+  run_ms: 3000
+  lines:
+    - "/Before Wi-Fi: IO4 1[67]\\d\\d mV, IO32 1[67]\\d\\d mV/"
+    - Joined Wi-Fi
+    - "/With Wi-Fi: IO4 \\d+ mV, IO32 1[67]\\d\\d mV/"
+  prompt: >-
+    Put both knobs in the middle and open the serial monitor at 115200
+    baud. Before Wi-Fi both read about 1650 mV. Once it joins, IO32 still
+    reads 1650 and IO4 reads 0 or a number that does not follow its knob.
+''',
+  'esp32/03-analog-input/lesson.md': r'''
+---
+id: esp32-03
+track: esp32
+number: 3
+title: Analog input, with a range you set
+plan: 23
+board: esp32
+goal: Read a knob with the ESP32's 12-bit ADC, set the attenuation for the range you need, turn the reading into millivolts, and keep analog inputs on pins that still read once Wi-Fi is on.
+parts:
+  - {name: 10 kOhm knob, kind: knob}
+safety: >-
+  The analog pins take 3.3 V at most, like every ESP32 pin, and read only
+  up to about 3.1 V. Bring anything higher, such as the 5V pin or a
+  battery, down with a divider first, and work the divider out at the
+  highest voltage it will ever see.
+datasheet: ESP32 datasheet, "Analog-to-Digital Converter (ADC)", the table of attenuations and their ranges, and the note on ADC2 and Wi-Fi.
+check:
+  kind: plot
+  run_ms: 1200
+  value: mV
+  min: 1600
+  max: 1700
+  samples: 5
+  prompt: >-
+    Turn the knob to the middle and open the serial monitor at 115200 baud.
+    mV reads about 1650, and turning the knob moves it from near 0 to about
+    3100.
+quiz:
+  - question: Wi-Fi is on. Which pin can still read a knob?
+    choices: [IO4, IO32, IO25]
+    answer: 1
+    why: IO32 is on ADC1, which works with Wi-Fi. IO4 and IO25 are on ADC2, which the Wi-Fi radio takes over while it runs.
+  - question: Why use analogReadMilliVolts rather than raw x 3.3 / 4095?
+    choices:
+      - It reads faster
+      - It uses the chip's own calibration and the attenuation's real range, and the raw count does not run 0 to 3.3 V
+      - It reads 5 V
+    answer: 1
+    why: At 11 dB the raw count runs from about 0.15 V to 3.1 V, not 0 to 3.3 V, and each chip is a little different. analogReadMilliVolts allows for both.
+  - question: A 12 V battery goes through 10 kOhm and then 3.3 kOhm to GND. What does the pin see between them?
+    choices: [About 3.0 V, About 3.6 V, About 9 V]
+    answer: 0
+    why: 12 x 3.3 / (10 + 3.3) = 2.98 V, inside the 3.1 V range at 11 dB. The pin's reading times 13.3 / 3.3 gives the battery back.
+---
+
+## Learn
+
+The Uno's `analogRead` gives 10 bits, 0 to 1023, for 0 to 5 V. The ESP32's converter, its **ADC**, gives 12 bits: 0 to 4095. It does not run to 3.3 V on its own, though. Inside, it compares against a reference of about 1.1 V, so to read more it first scales the input down. That scaling is the **attenuation**, given in decibels (dB), and it sets the range:
+
+| Attenuation | Reads 0 below | Reads 4095 above |
+| --- | --- | --- |
+| 0 dB | 0.1 V | 1.1 V |
+| 2.5 dB | 0.1 V | 1.5 V |
+| 6 dB | 0.15 V | 2.2 V |
+| 11 dB, the default | 0.15 V | 3.1 V |
+
+Between the two ends the reading climbs in a nearly straight line. Near the ends it flattens: anything under about 0.15 V reads 0, and anything from about 3.1 V to 3.3 V reads 4095. A knob turned all the way does not reach the last few millivolts.
+
+A smaller range spreads the 4096 steps over fewer volts. At 11 dB one step is (3.1 - 0.15) / 4096 = 0.72 mV. At 0 dB it is 1.0 / 4096 = 0.24 mV, three times finer for a signal under 1.1 V.
+
+`analogSetPinAttenuation(pin, ADC_11db)` sets the range for one pin. `analogRead(pin)` gives the raw count, and `analogReadMilliVolts(pin)` gives millivolts, using the range and the calibration written into each chip at the factory. Use millivolts whenever the voltage itself matters.
+
+The ESP32 has two converters. **ADC1** is on GPIO 32 to 39. **ADC2** is on GPIO 0, 2, 4, 12 to 15 and 25 to 27, and the Wi-Fi radio uses it, so it reads nothing while Wi-Fi is on.
+
+### Good practice
+
+- Put analog inputs on ADC1, GPIO 32 to 39, so they still read once the sketch joins Wi-Fi.
+- Set the attenuation for the range you need, and keep the signal away from both ends of it.
+- Read volts with `analogReadMilliVolts`, which allows for each chip's calibration.
+- Bring any voltage above 3.1 V into range with a divider, worked out at the highest voltage it can reach.
+- Average a few readings. A real ESP32 reading wanders by a few counts from one read to the next.
+
+### The deeper idea
+
+The attenuation is a divider inside the chip in front of the converter: 11 dB is about a quarter of the voltage in, which turns 3.1 V into about the 1.1 V the converter compares against. Decibels compare two voltages on a log scale, 20 x log10(V1 / V2), and 20 x log10(3.1 / 1.1) = 9 dB. So the names are labels for the chip's four settings, not exact measurements.
+
+## Wire
+
+- Knob's left leg -> GND.
+- Knob's right leg -> 3V3.
+- Knob's middle leg (the wiper) -> VP.
+
+VP is GPIO 36, on ADC1 and input only, so it is made for this. The knob is a 10 kOhm divider across 3.3 V: in the middle the wiper sits at 3.3 / 2 = 1.65 V, and only 3.3 V / 10000 Ohm = 0.33 mA flows through it.
+
+## Code
+
+```cpp
+const int KNOB_PIN = 36;
+analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+```
+
+The widest range, 0.15 to 3.1 V, for a knob that swings across the whole supply. 11 dB is the default, and saying so keeps it clear.
+
+```cpp
+for (int i = 0; i < SAMPLES; i++) {
+  rawSum += analogRead(KNOB_PIN);
+  mvSum += analogReadMilliVolts(KNOB_PIN);
+}
+```
+
+Sixteen readings are summed and divided by sixteen, which smooths the wander a real chip has.
+
+```cpp
+Serial.printf("raw: %d, mV: %d\n", raw, mv);
+```
+
+Both numbers, named, so the serial plotter draws them as two lines.
+
+## Simulate
+
+Run it with the knob in the middle: it prints `raw: 2082, mV: 1650`. That is (1.65 - 0.15) / (3.1 - 0.15) x 4096 = 2082 on the raw count, and 1650 mV. Turn the knob all the way down and mV stops at 150, the bottom of the range. Turn it all the way up and it stops at 3100 with raw at 4095, though the wiper is at 3.3 V. Change `ADC_11db` to `ADC_0db` and the middle of the knob reads 4095: 1.65 V is above the 1.1 V that range ends at.
+
+The check reads mV in the plotter and wants five or more values from 1600 to 1700. The simulator runs your code, not the real chip: its converter is the straight line in the table, and a real one wanders a little and bends near the ends.
+
+## Build
+
+Wire the knob, flash the lesson and open the serial plotter at 115200 baud. Turn the knob slowly from end to end and watch both lines. If the reading jumps about with nothing touched, check the knob's middle leg is in VP, not VN beside it. If it never goes above 0, check the right leg is on 3V3.
+
+## Try it
+
+Three readings: a voltage above the range, a reading in percent, and what Wi-Fi does to ADC2. The first and third have circuits of their own.
+
+## Done
+
+You read the ESP32's 12-bit ADC, set its range with the attenuation, read millivolts with the chip's calibration, and kept the input on ADC1 so Wi-Fi leaves it alone. Next, the touch pins, which read a finger with no button at all.
+''',
+  'esp32/03-analog-input/sketch/sketch.ino': r'''
+// ESP32 lesson 03: analog input, with a range you set.
+//
+// Wiring:
+//   knob left leg -> GND, right leg -> 3V3, middle leg -> VP (GPIO 36)
+//
+// VP is on ADC1, which still reads once Wi-Fi is on.
+
+const int KNOB_PIN = 36;
+const int SAMPLES = 16;
+const unsigned long PRINT_MS = 200;
+
+void setup() {
+  Serial.begin(115200);
+  // 11 dB reads about 0.15 V to 3.1 V, the widest range.
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+}
+
+void loop() {
+  long rawSum = 0;
+  long mvSum = 0;
+  for (int i = 0; i < SAMPLES; i++) {
+    rawSum += analogRead(KNOB_PIN);
+    mvSum += analogReadMilliVolts(KNOB_PIN);
+  }
+  int raw = rawSum / SAMPLES;
+  int mv = mvSum / SAMPLES;
+  Serial.printf("raw: %d, mV: %d\n", raw, mv);
+  delay(PRINT_MS);
+}
+''',
+  'esp32/04-touch-pins/circuit.yaml': r'''
+format: 1
+title: A touch pin as a button
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: pad
+    kind: touch_pad
+    label: Touch pad
+    place: {hole: a5}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: touch
+    pins: [pad.pad, board.IO4]
+    color: blue
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/04-touch-pins/exercises/1-light-while-touched/answer/answer.ino': r'''
+// ESP32 lesson 04, exercise 1: light it while touched.
+//
+// Wiring:
+//   touch pad -> IO4 (T0)
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int PAD_PIN = 4;
+const int LED_PIN = 23;
+const int BASELINE_READS = 8;
+const unsigned long POLL_MS = 20;
+
+int threshold = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  long sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(PAD_PIN);
+    delay(10);
+  }
+  int baseline = sum / BASELINE_READS;
+  threshold = baseline * 2 / 3;
+  Serial.printf("Baseline: %d, threshold: %d\n", baseline, threshold);
+}
+
+void loop() {
+  bool touched = touchRead(PAD_PIN) < threshold;
+  digitalWrite(LED_PIN, touched ? HIGH : LOW);
+  delay(POLL_MS);
+}
+''',
+  'esp32/04-touch-pins/exercises/1-light-while-touched/exercise.yaml': r'''
+title: Light it while touched
+task: >-
+  Change the toggle into a hold: the LED is on while a finger is on the
+  pad and off the moment it lifts.
+hint: >-
+  The edge is not needed any more. The LED follows the touched reading
+  itself, the way Uno lesson 6's LED followed its button.
+check:
+  kind: pin
+  run_ms: 2000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 800, set: pad, control: touched, value: false}
+    - {at_ms: 1300, set: pad, control: touched, value: true}
+    - {at_ms: 1600, set: pad, control: touched, value: false}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 700, level: high}
+    - {pin: IO23, at_ms: 1000, level: low}
+    - {pin: IO23, at_ms: 1450, level: high}
+    - {pin: IO23, at_ms: 1800, level: low}
+  prompt: The LED is on while your finger is on the pad, and off as soon as you lift it.
+''',
+  'esp32/04-touch-pins/exercises/2-an-on-pad-and-an-off-pad/answer/answer.ino':
+      r'''
+// ESP32 lesson 04, exercise 2: an on pad and an off pad.
+//
+// Wiring:
+//   on pad -> IO4 (T0), off pad -> IO27 (T7)
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int ON_PAD_PIN = 4;
+const int OFF_PAD_PIN = 27;
+const int LED_PIN = 23;
+const int BASELINE_READS = 8;
+const unsigned long POLL_MS = 20;
+
+int onThreshold = 0;
+int offThreshold = 0;
+
+// Two thirds of the pad's reading with nothing touching it.
+int thresholdFor(int pin) {
+  long sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(pin);
+    delay(10);
+  }
+  return sum / BASELINE_READS * 2 / 3;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  onThreshold = thresholdFor(ON_PAD_PIN);
+  offThreshold = thresholdFor(OFF_PAD_PIN);
+  Serial.printf("Thresholds: on %d, off %d\n", onThreshold, offThreshold);
+}
+
+void loop() {
+  if (touchRead(ON_PAD_PIN) < onThreshold) {
+    digitalWrite(LED_PIN, HIGH);
+  }
+  if (touchRead(OFF_PAD_PIN) < offThreshold) {
+    digitalWrite(LED_PIN, LOW);
+  }
+  delay(POLL_MS);
+}
+''',
+  'esp32/04-touch-pins/exercises/2-an-on-pad-and-an-off-pad/circuit.yaml': r'''
+format: 1
+title: An on pad and an off pad
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: pad
+    kind: touch_pad
+    label: On pad
+    place: {hole: a5}
+  - id: pad_off
+    kind: touch_pad
+    label: Off pad
+    place: {hole: a8}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: on touch
+    pins: [pad.pad, board.IO4]
+    color: blue
+  - name: off touch
+    pins: [pad_off.pad, board.IO27]
+    color: orange
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/04-touch-pins/exercises/2-an-on-pad-and-an-off-pad/exercise.yaml': r'''
+title: An on pad and an off pad
+task: >-
+  The circuit adds a second pad on IO27 (T7). Make the first pad turn the
+  LED on and the second turn it off, whatever it was before.
+hint: >-
+  Each pad needs its own baseline and threshold, taken the same way. Then
+  there is no toggle: one pad writes HIGH and the other LOW.
+check:
+  kind: pin
+  run_ms: 2000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 700, set: pad, control: touched, value: false}
+    - {at_ms: 1100, set: pad_off, control: touched, value: true}
+    - {at_ms: 1300, set: pad_off, control: touched, value: false}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 900, level: high}
+    - {pin: IO23, at_ms: 1600, level: low}
+  prompt: Touch the pad on IO4 and the LED comes on. Touch the one on IO27 and it goes off. Touching the same pad twice changes nothing.
+''',
+  'esp32/04-touch-pins/exercises/3-count-the-touches/answer/answer.ino': r'''
+// ESP32 lesson 04, exercise 3: count the touches.
+//
+// Wiring:
+//   touch pad -> IO4 (T0)
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int PAD_PIN = 4;
+const int LED_PIN = 23;
+const int BASELINE_READS = 8;
+const unsigned long POLL_MS = 20;
+
+int threshold = 0;
+bool wasTouched = false;
+bool ledOn = false;
+unsigned long touches = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  long sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(PAD_PIN);
+    delay(10);
+  }
+  int baseline = sum / BASELINE_READS;
+  threshold = baseline * 2 / 3;
+  Serial.printf("Baseline: %d, threshold: %d\n", baseline, threshold);
+}
+
+void loop() {
+  bool touched = touchRead(PAD_PIN) < threshold;
+  if (touched && !wasTouched) {
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    touches++;
+    Serial.printf("Touches: %lu\n", touches);
+  }
+  wasTouched = touched;
+  delay(POLL_MS);
+}
+''',
+  'esp32/04-touch-pins/exercises/3-count-the-touches/exercise.yaml': r'''
+title: Count the touches
+task: >-
+  Keep the toggle, and also count the touches since the board started.
+  Print the count as "Touches: 1" at the start of each touch.
+hint: >-
+  The count goes up in the same place the LED toggles, the moment a touch
+  starts, so one long touch counts once.
+check:
+  kind: serial
+  run_ms: 2200
+  steps:
+    - {at_ms: 400, set: pad, control: touched, value: true}
+    - {at_ms: 600, set: pad, control: touched, value: false}
+    - {at_ms: 900, set: pad, control: touched, value: true}
+    - {at_ms: 1400, set: pad, control: touched, value: false}
+    - {at_ms: 1700, set: pad, control: touched, value: true}
+    - {at_ms: 1900, set: pad, control: touched, value: false}
+  lines: ["Touches: 1", "Touches: 2", "Touches: 3"]
+  prompt: Open the serial monitor at 115200 baud and touch the pad three times, holding the second touch a little longer. It counts 1, 2 and 3.
+''',
+  'esp32/04-touch-pins/lesson.md': r'''
+---
+id: esp32-04
+track: esp32
+number: 4
+title: A touch pin as a button
+plan: 24
+board: esp32
+goal: Read a finger on a touch pin with touchRead, set a threshold from a reading taken at start-up, and toggle an LED with each touch.
+parts:
+  - {name: Touch pad (a wire end or a coin on a wire), kind: touch_pad}
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+datasheet: ESP32 Technical Reference Manual, the "Touch Sensor" section of the "On-Chip Sensors and Analog Signal Processing" chapter.
+check:
+  kind: pin
+  run_ms: 2000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 800, set: pad, control: touched, value: false}
+    - {at_ms: 1300, set: pad, control: touched, value: true}
+    - {at_ms: 1600, set: pad, control: touched, value: false}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 1000, level: high}
+    - {pin: IO23, at_ms: 1200, level: high}
+    - {pin: IO23, at_ms: 1800, level: low}
+  prompt: Keep your hand away while the board starts. Touch the pad and let go, and the LED comes on. Touch it again and it goes off.
+quiz:
+  - question: On the ESP32, what does touchRead do when a finger touches the pad?
+    choices: [It goes up, It goes down, It stays the same]
+    answer: 1
+    why: A finger adds capacitance, so each charge and discharge of the pad takes longer, and fewer fit in the chip's measuring time. The count it gives drops.
+  - question: Why does the sketch take the baseline at start-up instead of using a fixed number such as 40?
+    choices:
+      - The reading with nothing touching depends on the wire, the pad and the room, so a fixed number suits one build only
+      - touchRead needs it before it works
+      - It makes the touch faster
+    answer: 0
+    why: A long wire or a bigger pad reads lower with nothing on it. A threshold worked out from the board's own untouched reading fits whatever is wired.
+  - question: The baseline is 70 and the threshold is two thirds of it. A light brush reads 58. Does it count as a touch?
+    choices: [Yes, No]
+    answer: 1
+    why: Two thirds of 70 is 46. 58 is above 46, so the sketch sees no touch. A firm touch reads 12.
+---
+
+## Learn
+
+Ten of the ESP32's pins can feel a finger with no button at all. These **touch pins**, T0 to T9, each measure the **capacitance** on the pin: how much charge it takes to bring the pin up to a set voltage. A pad of copper, a coin or the bare end of a wire on the pin has a little. A finger on it adds more, because your body is a large conductor close by.
+
+The chip measures it by charging and discharging the pin over and over for a fixed time and counting how many times it manages. `touchRead(pin)` gives that count. More capacitance means each cycle takes longer, so on the ESP32 **the number drops when touched**. In the simulator an untouched pad reads 70 and a firm touch 12.
+
+The count with nothing touching changes with the length of the wire, the size of the pad and the air, so a sketch that hard-codes a threshold works on one build only. This one reads the pad a few times at start-up, while nobody touches it, and takes that as the **baseline**. A touch is any reading below two thirds of it.
+
+A touch is then handled like a button. The sketch keeps whether the pad was touched last time, and toggles the LED only on the change from not touched to touched, as lesson 7 of the Uno track did for a button.
+
+The touch pins are:
+
+| Touch | GPIO | Notes |
+| --- | --- | --- |
+| T0 | 4 | free, and used here |
+| T1, T2, T3 | 0, 2, 15 | strapping pins |
+| T4, T5 | 13, 12 | 12 is a strapping pin |
+| T6, T7 | 14, 27 | free |
+| T8, T9 | 33, 32 | free |
+
+### Good practice
+
+- Use the touch pins that are not strapping pins: T0, T4, T6, T7, T8 and T9 (GPIO 4, 13, 14, 27, 33 and 32).
+- Take the baseline at start-up and set the threshold from it, never as a fixed number.
+- Treat a touch like a button: act on the change, not on the level, so one touch is one toggle.
+- Keep the wire to a touch pad short and away from other wires. A long wire is part of the pad, and it feels a hand nearby.
+
+### The deeper idea
+
+The touch block can also wake the chip and call a function by itself. `touchAttachInterrupt(T0, onTouch, threshold)` calls `onTouch` the moment the reading drops below `threshold`, with no polling in `loop()`. A touch can also wake the board from deep sleep, one of the wake sources in lesson 11. A pad under a sheet of plastic or glass still works, because the finger only has to be near: the reading drops less, so the threshold sits closer to the baseline.
+
+## Wire
+
+- Touch pad -> IO4 (T0).
+- IO23 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
+
+The pad is any piece of metal on a short wire: a coin taped to the end, a square of copper tape, or the bare end of the jumper itself. Nothing else goes on IO4. A touch pin needs no pull-up and no resistor.
+
+## Code
+
+```cpp
+for (int i = 0; i < BASELINE_READS; i++) {
+  sum += touchRead(PAD_PIN);
+  delay(10);
+}
+baseline = sum / BASELINE_READS;
+threshold = baseline * 2 / 3;
+```
+
+Eight readings at start-up, 10 ms apart, averaged into the baseline. Two thirds of 70 is 46 in whole numbers.
+
+```cpp
+bool touched = touchRead(PAD_PIN) < threshold;
+if (touched && !wasTouched) {
+  ledOn = !ledOn;
+  digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+}
+wasTouched = touched;
+```
+
+The LED changes only on the edge, the moment a touch starts. Holding a finger there does nothing more.
+
+## Simulate
+
+Run it. The serial monitor shows `Baseline: 70, threshold: 46`. Turn on Touched on the pad and the LED comes on. Turn it off, then on again, and the LED goes off. Lower the pad's Strength to 0.5, a lighter touch: it reads 41, still under 46, so it counts. At 0.2 it reads 58, a brush that does not.
+
+The check touches the pad twice, at 0.5 s and 1.3 s, and reads IO23 low before, high between the touches and low after the second.
+
+## Build
+
+Wire the pad and the LED, and keep your hands away from the pad while you flash the lesson and the board starts, so the baseline is taken with nothing touching. Open the serial monitor at 115200 baud to see the baseline, then touch the pad.
+
+- If the LED toggles by itself, the threshold is too close to the baseline for your wire: shorten it, or try `baseline / 2`.
+- If it never toggles, print `touchRead(PAD_PIN)` in `loop()` and watch what a touch does to it.
+- If it toggled while you were still plugging in, press EN to take the baseline again.
+
+## Try it
+
+Three changes to what a touch does. The second adds a second pad, so it has its own circuit.
+
+## Done
+
+You read a finger with `touchRead`, set the threshold from the board's own baseline, and turned each touch into one toggle. Next, the DAC, which makes a real voltage between 0 and 3.3 V where PWM only switches.
+''',
+  'esp32/04-touch-pins/sketch/sketch.ino': r'''
+// ESP32 lesson 04: a touch pin as a button.
+//
+// Wiring:
+//   touch pad (a coin or a bare wire end) -> IO4 (T0)
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Keep hands off the pad while the board starts: the baseline is taken
+// then.
+
+const int PAD_PIN = 4;
+const int LED_PIN = 23;
+const int BASELINE_READS = 8;
+const unsigned long POLL_MS = 20;
+
+int baseline = 0;
+int threshold = 0;
+bool wasTouched = false;
+bool ledOn = false;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  long sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(PAD_PIN);
+    delay(10);
+  }
+  baseline = sum / BASELINE_READS;
+  // On the ESP32 a touch lowers the reading.
+  threshold = baseline * 2 / 3;
+  Serial.printf("Baseline: %d, threshold: %d\n", baseline, threshold);
+}
+
+void loop() {
+  bool touched = touchRead(PAD_PIN) < threshold;
+  if (touched && !wasTouched) {
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    Serial.println(ledOn ? "LED on" : "LED off");
+  }
+  wasTouched = touched;
+  delay(POLL_MS);
+}
+''',
+  'esp32/05-the-dac/circuit.yaml': r'''
+format: 1
+title: The DAC, read back by the ADC
+board: esp32
+layout:
+  breadboard: half
+  board: left
+nets:
+  - name: dac to adc
+    pins: [board.IO25, board.IO34]
+    color: yellow
+''',
+  'esp32/05-the-dac/exercises/1-one-volt/answer/answer.ino': r'''
+// ESP32 lesson 05, exercise 1: exactly 1 V.
+//
+// Wiring:
+//   IO25 (the DAC) -> IO34, one jumper
+//
+// 1.0 x 256 / 3.3 = 77.6, so 78 is closest: 3.3 x 78 / 256 = 1.005 V.
+
+const int DAC_PIN = 25;
+const float SUPPLY_VOLTS = 3.3;
+const int DAC_STEPS = 256;
+const float WANT_VOLTS = 1.0;
+
+void setup() {
+  Serial.begin(115200);
+  int value = round(WANT_VOLTS * DAC_STEPS / SUPPLY_VOLTS);
+  dacWrite(DAC_PIN, value);
+  Serial.printf("DAC %d: %.3f V\n", value, SUPPLY_VOLTS * value / DAC_STEPS);
+}
+
+void loop() {}
+''',
+  'esp32/05-the-dac/exercises/1-one-volt/exercise.yaml': r'''
+title: Exactly 1 V
+task: >-
+  Stop stepping. Work out the DAC value that gives closest to 1.00 V, set
+  it once, and print it with the voltage it should give, as "DAC 78: 1.005
+  V".
+hint: >-
+  Turn the sum round: value = 1.0 x 256 / 3.3. Round it to the nearest
+  whole number, then work the voltage out again from the value you chose.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [board.IO25, board.GND]
+  min: 0.97
+  max: 1.03
+  prompt: Put the meter between IO25 and GND. It reads close to 1.00 V and stays there.
+''',
+  'esp32/05-the-dac/exercises/2-a-triangle-wave/answer/answer.ino': r'''
+// ESP32 lesson 05, exercise 2: a triangle wave.
+//
+// Wiring:
+//   IO25 (the DAC) -> IO34, one jumper
+//
+// 256 steps of 4 ms take about a second each way.
+
+const int DAC_PIN = 25;
+const int READ_PIN = 34;
+const int TOP = 255;
+const unsigned long STEP_MS = 4;
+
+void setup() {
+  Serial.begin(115200);
+  analogSetPinAttenuation(READ_PIN, ADC_11db);
+}
+
+void loop() {
+  for (int value = 0; value <= TOP; value++) {
+    dacWrite(DAC_PIN, value);
+    delay(STEP_MS);
+  }
+  Serial.printf("Top: %d mV\n", analogReadMilliVolts(READ_PIN));
+  for (int value = TOP; value >= 0; value--) {
+    dacWrite(DAC_PIN, value);
+    delay(STEP_MS);
+  }
+  Serial.printf("Bottom: %d mV\n", analogReadMilliVolts(READ_PIN));
+}
+''',
+  'esp32/05-the-dac/exercises/2-a-triangle-wave/exercise.yaml': r'''
+title: A triangle wave
+task: >-
+  Make the DAC climb from 0 to 255 one step at a time, 4 ms a step, then
+  fall back to 0 the same way, over and over. At each top read IO34 and
+  print "Top: 3100 mV", and at each bottom print "Bottom: 150 mV" with
+  the reading.
+hint: >-
+  Two for loops, as the LED fade in lesson 2 used, with dacWrite in place
+  of ledcWrite. Read and print once after each loop, when the value is at
+  its end.
+check:
+  kind: serial
+  run_ms: 3400
+  lines:
+    - "/Top: 3[01]\\d\\d mV/"
+    - "/Bottom: 1\\d\\d mV/"
+    - "/Top: 3[01]\\d\\d mV/"
+  prompt: >-
+    Open the serial monitor at 115200 baud. Every second it prints Top or
+    Bottom in turn, and the meter on IO25 climbs and falls between 0 and
+    3.3 V.
+''',
+  'esp32/05-the-dac/exercises/3-two-channels-mirrored/answer/answer.ino': r'''
+// ESP32 lesson 05, exercise 3: two channels, mirrored.
+//
+// Wiring:
+//   IO25 (DAC 1) -> IO34, and IO26 (DAC 2) -> IO35, one jumper each
+
+const int DAC_PIN = 25;
+const int MIRROR_PIN = 26;
+const int READ_PIN = 34;
+const int MIRROR_READ_PIN = 35;
+const int TOP = 255;
+const int LEVELS[] = {0, 64, 128, 192, 255};
+const int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
+const unsigned long HOLD_MS = 500;
+
+void setup() {
+  Serial.begin(115200);
+  analogSetPinAttenuation(READ_PIN, ADC_11db);
+  analogSetPinAttenuation(MIRROR_READ_PIN, ADC_11db);
+}
+
+void loop() {
+  for (int i = 0; i < LEVEL_COUNT; i++) {
+    dacWrite(DAC_PIN, LEVELS[i]);
+    dacWrite(MIRROR_PIN, TOP - LEVELS[i]);
+    delay(10);
+    Serial.printf("DAC %d: %d mV, mirror %d: %d mV\n", LEVELS[i],
+                  analogReadMilliVolts(READ_PIN), TOP - LEVELS[i],
+                  analogReadMilliVolts(MIRROR_READ_PIN));
+    delay(HOLD_MS - 10);
+  }
+}
+''',
+  'esp32/05-the-dac/exercises/3-two-channels-mirrored/circuit.yaml': r'''
+format: 1
+title: Two DAC channels, read back
+board: esp32
+layout:
+  breadboard: half
+  board: left
+nets:
+  - name: dac 1 to adc
+    pins: [board.IO25, board.IO34]
+    color: yellow
+  - name: dac 2 to adc
+    pins: [board.IO26, board.IO35]
+    color: green
+''',
+  'esp32/05-the-dac/exercises/3-two-channels-mirrored/exercise.yaml': r'''
+title: Two channels, mirrored
+task: >-
+  The circuit adds a second jumper, from IO26, the other DAC channel, to
+  IO35. Keep IO25 stepping as it does, and make IO26 the mirror of it: when
+  IO25 is low, IO26 is high, so the two always add up to the top.
+hint: >-
+  The mirror of a value is 255 minus it. Write both channels each time the
+  level changes, and read both back if you like.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [board.IO26, board.GND]
+  at_ms: 750
+  min: 2.35
+  max: 2.55
+  prompt: >-
+    Put the meter between IO26 and GND. It steps the other way to IO25:
+    3.29 V while IO25 is at 0, and about 2.47 V while IO25 is at 0.83 V.
+''',
+  'esp32/05-the-dac/lesson.md': r'''
+---
+id: esp32-05
+track: esp32
+number: 5
+title: The DAC makes a real voltage
+board: esp32
+goal: Set a steady voltage between 0 and 3.3 V with the ESP32's DAC, work out the number for the voltage you want, and read it back with the ADC.
+parts:
+  - {name: Jumper wire}
+  - {name: Multimeter}
+datasheet: ESP32 datasheet, "Digital-to-Analog Converter (DAC)", and the DAC chapter of the Technical Reference Manual.
+check:
+  kind: meter
+  run_ms: 1500
+  measure: volts
+  between: [board.IO25, board.GND]
+  at_ms: 1250
+  min: 1.55
+  max: 1.75
+  prompt: >-
+    Set the meter to DC volts, red probe on IO25 and black on GND. The
+    reading steps every half second: 0, about 0.83, 1.65, 2.47 and 3.29 V.
+    Read it while the serial monitor shows DAC 128.
+quiz:
+  - question: What voltage does dacWrite(25, 64) give, near enough?
+    choices: [About 0.25 V, About 0.83 V, About 1.65 V]
+    answer: 1
+    why: 3.3 V x 64 / 256 = 0.825 V. 64 is a quarter of the 256 steps, so it is a quarter of 3.3 V.
+  - question: The DAC writes 255, which is about 3.29 V. Why does IO34 read it back as 3100 mV?
+    choices:
+      - The DAC is broken
+      - At 11 dB the ADC reads nothing above about 3.1 V, so it stops there
+      - The jumper drops 0.2 V
+    answer: 1
+    why: The ADC's widest range ends at about 3.1 V, as lesson 3 showed. The meter reads the 3.29 V that is really there.
+  - question: Why should the DAC feed an input rather than an LED or a speaker?
+    choices:
+      - It can only give a small current, so a load pulls its voltage down
+      - It only works at night
+      - It gives too much current
+    answer: 0
+    why: The DAC is weak. In the simulator it has 1 kOhm behind it, so even a 10 kOhm load pulls 1.65 V down to 1.5 V. A speaker needs an amplifier.
+---
+
+## Learn
+
+PWM, from lesson 2, does not make a voltage in between. The pin is at 3.3 V or at 0 V, and only the average over many switches is in between. An LED or a motor smooths that out, but a circuit that measures the voltage sees it jump.
+
+A **DAC**, a digital-to-analog converter, makes the voltage itself: a steady level that stays put. The ESP32 has two, on GPIO 25 and 26. Each takes 8 bits, a number from 0 to 255, and gives about:
+
+V = 3.3 V x value / 256
+
+So each step is 3.3 / 256 = 12.9 mV, 128 gives 1.65 V, and 255 gives 3.29 V, the top. `dacWrite(25, 128)` sets it, and the pin holds that voltage until the next `dacWrite`.
+
+The DAC is **weak**: it gives only a small current. It is meant to feed an input, such as an ADC pin, an amplifier or a comparator, which takes almost no current. A load pulls its voltage down: the simulator puts 1 kOhm behind it, so a 10 kOhm resistor to GND turns 1.65 V into 1.65 x 10 / 11 = 1.5 V. The real one is weak too, and its datasheet promises no current at all.
+
+To see what the DAC gives, this lesson feeds it straight into IO34, an ADC1 input, with one jumper, and reads it back. That also shows where the ADC stops: the DAC's 0 V reads as 150 mV and its 3.29 V as 3100 mV, the ends of the ADC's 11 dB range.
+
+### Good practice
+
+- Feed the DAC only into an input or an amplifier, never straight into an LED, a speaker or a motor.
+- Work out the value from the voltage you want, then check it with the meter: the DAC is close to the sum, not exact, and each chip differs by a few tens of millivolts.
+- Measure a voltage near 0 V or 3.3 V with the meter, not the ADC, which cannot see the last 0.15 V at either end.
+- Keep GPIO 25 and 26 free when a project needs the DAC. They are the only DAC pins, and they are on ADC2, so they cannot read analog while Wi-Fi is on.
+
+### The deeper idea
+
+A waveform is a list of DAC values played out in time. A triangle is a count up and back down. A sine wave comes from a table of 32 or 64 values worked out once from `sin()`, played out with a fixed delay between them. 32 values every 0.5 ms make one cycle in 16 ms, 62.5 Hz. The ESP32 can play values far faster than `delay` allows, which is how it plays speech and simple sound through an amplifier.
+
+The DAC and PWM on one pin do not mix: attaching LEDC to GPIO 25 takes the pin from the DAC, and `dacDisable(25)` hands it back to the rest of the chip.
+
+## Wire
+
+- IO25 -> IO34, with one jumper.
+
+That is the whole circuit. IO25 is the first DAC channel, and IO34 is an input-only ADC1 pin, which takes almost no current, so it reads the DAC without loading it. The meter goes between IO25 and GND.
+
+## Code
+
+```cpp
+const int LEVELS[] = {0, 64, 128, 192, 255};
+const int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
+```
+
+Five values, a quarter of the range apart. `sizeof` gives sizes in bytes, so the whole list's size over one value's size is how many values it holds.
+
+```cpp
+dacWrite(DAC_PIN, LEVELS[i]);
+delay(10);
+Serial.printf("DAC %d: %d mV\n", LEVELS[i], analogReadMilliVolts(READ_PIN));
+```
+
+Set the voltage, give it 10 ms to settle, and read it back in millivolts on IO34.
+
+## Simulate
+
+Run it. Every half second the serial monitor shows the next step: `DAC 0: 150 mV`, `DAC 64: 825 mV`, `DAC 128: 1650 mV`, `DAC 192: 2475 mV` and `DAC 255: 3100 mV`. The middle three match 3.3 x value / 256. The two ends are the ADC stopping, not the DAC: put the meter probe on IO25 during DAC 255 and it reads 3.29 V. Add a 10 kOhm resistor from IO25 to GND and watch DAC 128 drop to about 1.5 V.
+
+The check reads the meter between IO25 and GND at 1.25 s, during DAC 128, and wants 1.55 to 1.75 V. The simulator's DAC is the straight line of the sum. A real one is close to it, a little off near the ends.
+
+## Build
+
+Put one jumper from IO25 to IO34, flash the lesson and open the serial monitor at 115200 baud. Then put the meter's red probe on IO25 and its black probe on GND, and watch it step every half second. If the serial numbers stay near 0, the jumper is on the wrong pin: IO25 and IO34 are both on the left header, four pins apart.
+
+## Try it
+
+Three things to make with the DAC: one exact voltage, a waveform and both channels at once. The third has its own circuit.
+
+## Done
+
+You made a steady voltage with the DAC, worked out the number for it, and read it back with the ADC, which showed both the DAC's steps and the ADC's ends. Next, the ESP32 joins Wi-Fi, with the password kept out of the sketch.
+''',
+  'esp32/05-the-dac/sketch/sketch.ino': r'''
+// ESP32 lesson 05: the DAC.
+//
+// Wiring:
+//   IO25 (the DAC) -> IO34 (an ADC1 input), one jumper
+//
+// The DAC turns a number from 0 to 255 into a voltage of about
+// 3.3 V x value / 256. IO34 reads it back.
+
+const int DAC_PIN = 25;
+const int READ_PIN = 34;
+const int LEVELS[] = {0, 64, 128, 192, 255};
+const int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
+const unsigned long HOLD_MS = 500;
+
+void setup() {
+  Serial.begin(115200);
+  analogSetPinAttenuation(READ_PIN, ADC_11db);
+}
+
+void loop() {
+  for (int i = 0; i < LEVEL_COUNT; i++) {
+    dacWrite(DAC_PIN, LEVELS[i]);
+    delay(10);
+    Serial.printf("DAC %d: %d mV\n", LEVELS[i], analogReadMilliVolts(READ_PIN));
+    delay(HOLD_MS - 10);
+  }
+}
+''',
+  'esp32/06-join-wifi/circuit.yaml': r'''
+format: 1
+title: Join Wi-Fi, with the password kept out of the sketch
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Green LED, on while joined
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: status led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+# The home network and a neighbour's. Nothing is saved yet, so the board
+# opens its setup network the first time.
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+    - {ssid: Neighbour, password: secret123, rssi: -80}
+  join_ms: 1500
+''',
+  'esp32/06-join-wifi/exercises/1-signal-in-words/answer/answer.ino': r'''
+// ESP32 lesson 06, exercise 1: the signal in words.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// The first time, the board opens its own network, Den-Setup. Join it
+// from a phone, pick the home network and type its password. The chip
+// keeps them in its flash, so they are never in this sketch.
+
+#include <WiFi.h>
+#include <WiFiManager.h>
+
+const int LED_PIN = 23;
+const char *SETUP_NAME = "Den-Setup";
+const char *SETUP_PASSWORD = "den-setup-1";
+const int SETUP_TIMEOUT_S = 180;
+const unsigned long FIRST_WAIT_MS = 5000;
+const unsigned long LONGEST_WAIT_MS = 60000;
+
+WiFiManager wifiManager;
+bool joined = false;
+unsigned long waitMs = FIRST_WAIT_MS;
+unsigned long lastTryMs = 0;
+
+// How strong a signal is, in words. Every 10 dB down is a tenth of the
+// power.
+const char *signalWords(int rssi) {
+  if (rssi >= -50) return "excellent";
+  if (rssi >= -60) return "good";
+  if (rssi >= -70) return "fair";
+  return "weak";
+}
+
+void sayJoined() {
+  Serial.printf("Joined %s\n", WiFi.SSID().c_str());
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+  int rssi = WiFi.RSSI();
+  Serial.printf("Signal: %d dBm, %s\n", rssi, signalWords(rssi));
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  wifiManager.setConfigPortalTimeout(SETUP_TIMEOUT_S);
+  Serial.printf("Joining Wi-Fi, or opening the setup network %s\n", SETUP_NAME);
+  // Joins the network the chip remembers. With none, or one that does not
+  // answer, it opens Den-Setup until a network is picked.
+  if (!wifiManager.autoConnect(SETUP_NAME, SETUP_PASSWORD)) {
+    Serial.println("No network picked, restarting");
+    ESP.restart();
+  }
+  joined = true;
+  sayJoined();
+}
+
+// "drop" leaves the network, as a router restarting would.
+void readCommand() {
+  if (!Serial.available()) return;
+  String command = Serial.readStringUntil('\n');
+  command.trim();
+  if (command == "drop") {
+    WiFi.disconnect();
+  }
+}
+
+void loop() {
+  readCommand();
+  bool connected = WiFi.status() == WL_CONNECTED;
+  digitalWrite(LED_PIN, connected ? HIGH : LOW);
+
+  if (connected && !joined) {
+    joined = true;
+    waitMs = FIRST_WAIT_MS;
+    Serial.print("Back on Wi-Fi. ");
+    sayJoined();
+  } else if (!connected && joined) {
+    joined = false;
+    lastTryMs = millis();
+    Serial.printf("Wi-Fi lost, next try in %lu s\n", waitMs / 1000);
+  } else if (!connected && millis() - lastTryMs >= waitMs) {
+    // Rejoin the remembered network, and wait twice as long before the
+    // next try, up to a minute.
+    Serial.println("Rejoining");
+    WiFi.begin();
+    lastTryMs = millis();
+    waitMs = min(waitMs * 2, LONGEST_WAIT_MS);
+  }
+  delay(10);
+}
+''',
+  'esp32/06-join-wifi/exercises/1-signal-in-words/exercise.yaml': r'''
+title: The signal in words
+task: >-
+  A number such as -58 dBm means little at a glance. Print the signal with a
+  word after it: excellent at -50 dBm or above, good down to -60, fair down
+  to -70 and weak below that, as in "Signal: -58 dBm, good".
+hint: >-
+  Write a small function that takes the RSSI and returns the word, checking
+  the strongest band first. Remember the numbers are negative, so -58 is
+  more than -60.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 1000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+  lines: ["/Signal: -\\d+ dBm, (excellent|good|fair|weak)/"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press EN. The board joins the
+    network it remembers and prints its signal with a word after it.
+''',
+  'esp32/06-join-wifi/exercises/2-blink-while-lost/answer/answer.ino': r'''
+// ESP32 lesson 06, exercise 2: blink the LED while Wi-Fi is lost.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// The first time, the board opens its own network, Den-Setup. Join it
+// from a phone, pick the home network and type its password. The chip
+// keeps them in its flash, so they are never in this sketch.
+
+#include <WiFi.h>
+#include <WiFiManager.h>
+
+const int LED_PIN = 23;
+const char *SETUP_NAME = "Den-Setup";
+const char *SETUP_PASSWORD = "den-setup-1";
+const int SETUP_TIMEOUT_S = 180;
+const unsigned long FIRST_WAIT_MS = 5000;
+const unsigned long LONGEST_WAIT_MS = 60000;
+const unsigned long BLINK_MS = 250;
+
+WiFiManager wifiManager;
+bool joined = false;
+unsigned long waitMs = FIRST_WAIT_MS;
+unsigned long lastTryMs = 0;
+
+void sayJoined() {
+  Serial.printf("Joined %s\n", WiFi.SSID().c_str());
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+  Serial.printf("Signal: %d dBm\n", WiFi.RSSI());
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  wifiManager.setConfigPortalTimeout(SETUP_TIMEOUT_S);
+  Serial.printf("Joining Wi-Fi, or opening the setup network %s\n", SETUP_NAME);
+  // Joins the network the chip remembers. With none, or one that does not
+  // answer, it opens Den-Setup until a network is picked.
+  if (!wifiManager.autoConnect(SETUP_NAME, SETUP_PASSWORD)) {
+    Serial.println("No network picked, restarting");
+    ESP.restart();
+  }
+  joined = true;
+  sayJoined();
+}
+
+// "drop" leaves the network, as a router restarting would.
+void readCommand() {
+  if (!Serial.available()) return;
+  String command = Serial.readStringUntil('\n');
+  command.trim();
+  if (command == "drop") {
+    WiFi.disconnect();
+  }
+}
+
+void loop() {
+  readCommand();
+  bool connected = WiFi.status() == WL_CONNECTED;
+  // Steady while joined, blinking while lost, so the LED says which.
+  bool blinkOn = (millis() / BLINK_MS) % 2 == 0;
+  digitalWrite(LED_PIN, connected || blinkOn ? HIGH : LOW);
+
+  if (connected && !joined) {
+    joined = true;
+    waitMs = FIRST_WAIT_MS;
+    Serial.print("Back on Wi-Fi. ");
+    sayJoined();
+  } else if (!connected && joined) {
+    joined = false;
+    lastTryMs = millis();
+    Serial.printf("Wi-Fi lost, next try in %lu s\n", waitMs / 1000);
+  } else if (!connected && millis() - lastTryMs >= waitMs) {
+    // Rejoin the remembered network, and wait twice as long before the
+    // next try, up to a minute.
+    Serial.println("Rejoining");
+    WiFi.begin();
+    lastTryMs = millis();
+    waitMs = min(waitMs * 2, LONGEST_WAIT_MS);
+  }
+  delay(10);
+}
+''',
+  'esp32/06-join-wifi/exercises/2-blink-while-lost/exercise.yaml': r'''
+title: Blink while Wi-Fi is lost
+task: >-
+  Make the LED say more. Keep it on while the board is joined, and blink
+  it, a quarter of a second on and a quarter off, while Wi-Fi is lost and
+  the sketch is waiting to rejoin.
+hint: >-
+  millis() / 250 counts quarter seconds, and whether that count is even
+  flips four times a second. Light the LED when the board is joined or the
+  count is even.
+check:
+  kind: pin
+  run_ms: 14000
+  steps:
+    - {at_ms: 1000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+    - {at_ms: 6000, send: "drop\n"}
+  expect:
+    - {pin: IO23, at_ms: 4000, level: high}
+    - {pin: IO23, from_ms: 6200, to_ms: 10800, edges: {min: 6, max: 12}}
+    - {pin: IO23, at_ms: 13500, level: high}
+  prompt: >-
+    Switch the router off for half a minute. The LED blinks while the board
+    has no Wi-Fi, and stays on again once the router is back and the board
+    has rejoined.
+''',
+  'esp32/06-join-wifi/exercises/3-list-the-networks/answer/answer.ino': r'''
+// ESP32 lesson 06, exercise 3: list the networks in reach.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// The first time, the board opens its own network, Den-Setup. Join it
+// from a phone, pick the home network and type its password. The chip
+// keeps them in its flash, so they are never in this sketch.
+
+#include <WiFi.h>
+#include <WiFiManager.h>
+
+const int LED_PIN = 23;
+const char *SETUP_NAME = "Den-Setup";
+const char *SETUP_PASSWORD = "den-setup-1";
+const int SETUP_TIMEOUT_S = 180;
+const unsigned long FIRST_WAIT_MS = 5000;
+const unsigned long LONGEST_WAIT_MS = 60000;
+
+WiFiManager wifiManager;
+bool joined = false;
+unsigned long waitMs = FIRST_WAIT_MS;
+unsigned long lastTryMs = 0;
+
+void sayJoined() {
+  Serial.printf("Joined %s\n", WiFi.SSID().c_str());
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+  Serial.printf("Signal: %d dBm\n", WiFi.RSSI());
+}
+
+// Every network in reach, with its signal and whether it has a password.
+void listNetworks() {
+  int found = WiFi.scanNetworks();
+  Serial.printf("Found %d networks\n", found);
+  for (int i = 0; i < found; i++) {
+    bool open = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
+    Serial.printf("%s: %d dBm, %s\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i),
+                  open ? "open" : "locked");
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  listNetworks();
+  wifiManager.setConfigPortalTimeout(SETUP_TIMEOUT_S);
+  Serial.printf("Joining Wi-Fi, or opening the setup network %s\n", SETUP_NAME);
+  // Joins the network the chip remembers. With none, or one that does not
+  // answer, it opens Den-Setup until a network is picked.
+  if (!wifiManager.autoConnect(SETUP_NAME, SETUP_PASSWORD)) {
+    Serial.println("No network picked, restarting");
+    ESP.restart();
+  }
+  joined = true;
+  sayJoined();
+}
+
+// "drop" leaves the network, as a router restarting would.
+void readCommand() {
+  if (!Serial.available()) return;
+  String command = Serial.readStringUntil('\n');
+  command.trim();
+  if (command == "drop") {
+    WiFi.disconnect();
+  }
+}
+
+void loop() {
+  readCommand();
+  bool connected = WiFi.status() == WL_CONNECTED;
+  digitalWrite(LED_PIN, connected ? HIGH : LOW);
+
+  if (connected && !joined) {
+    joined = true;
+    waitMs = FIRST_WAIT_MS;
+    Serial.print("Back on Wi-Fi. ");
+    sayJoined();
+  } else if (!connected && joined) {
+    joined = false;
+    lastTryMs = millis();
+    Serial.printf("Wi-Fi lost, next try in %lu s\n", waitMs / 1000);
+  } else if (!connected && millis() - lastTryMs >= waitMs) {
+    // Rejoin the remembered network, and wait twice as long before the
+    // next try, up to a minute.
+    Serial.println("Rejoining");
+    WiFi.begin();
+    lastTryMs = millis();
+    waitMs = min(waitMs * 2, LONGEST_WAIT_MS);
+  }
+  delay(10);
+}
+''',
+  'esp32/06-join-wifi/exercises/3-list-the-networks/exercise.yaml': r'''
+title: List the networks in reach
+task: >-
+  Before joining, scan for networks and print how many there are, then one
+  line each with its name, its signal and whether it has a password, as in
+  "Home: -58 dBm, locked".
+hint: >-
+  WiFi.scanNetworks() returns how many it found. WiFi.SSID(i), WiFi.RSSI(i)
+  and WiFi.encryptionType(i) describe network i, and an open network's
+  type is WIFI_AUTH_OPEN.
+check:
+  kind: serial
+  run_ms: 5000
+  steps:
+    - {at_ms: 2000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+  lines: ["/Found \\d+ networks/", "/.+: -\\d+ dBm, (open|locked)/", "/Joined .+/"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press EN. The board lists the
+    networks it can hear, then joins yours.
+''',
+  'esp32/06-join-wifi/lesson.md': r'''
+---
+id: esp32-06
+track: esp32
+number: 6
+title: Join Wi-Fi, with the password kept out of the sketch
+plan: 25
+board: esp32
+goal: Put the ESP32 on the home Wi-Fi through its own setup page, so the password is never in the sketch, and have it rejoin by itself when the network goes away.
+parts:
+  - {name: Green LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: >-
+  Anything on the home Wi-Fi can be reached by every other device on it.
+  Keep the board on your own network, and never forward a port on the
+  router to it, which would let anyone on the internet reach it.
+datasheet: ESP32 datasheet, "Wi-Fi Radio" and the current table in "RF Power-Consumption Specifications" (the transmit current).
+check:
+  kind: serial
+  run_ms: 14000
+  steps:
+    - {at_ms: 1000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+    - {at_ms: 6000, send: "drop\n"}
+  lines:
+    - Joining Wi-Fi, or opening the setup network Den-Setup
+    - "/Joined .+/"
+    - "/IP: \\d+\\.\\d+\\.\\d+\\.\\d+/"
+    - "/Signal: -\\d+ dBm/"
+    - "/Wi-Fi lost, next try in \\d+ s/"
+    - Rejoining
+    - "/Back on Wi-Fi\\. Joined .+/"
+  prompt: >-
+    Open the serial monitor at 115200 baud. On a phone, join the network
+    Den-Setup (password den-setup-1), pick your home network on the page
+    that opens and type its password. The board prints its address and
+    signal. Switch the router off and on again: the board says it lost
+    Wi-Fi, then rejoins by itself.
+quiz:
+  - question: Where does the home Wi-Fi password live once the board has joined through Den-Setup?
+    choices:
+      - In the sketch, as a constant
+      - In the chip's flash, saved when it joined
+      - Nowhere, it is typed again at every start
+    answer: 1
+    why: The chip saves the network it joined in its own flash, and WiFi.begin() with no name joins it again. The sketch never holds the password, so a copy of it can be shared safely.
+  - question: One network reads -58 dBm and another -68 dBm. How much weaker is the second?
+    choices: [10 percent weaker, Half as strong, A tenth as strong]
+    answer: 2
+    why: dBm counts in decibels, and every 10 dB down is a tenth of the power. -68 is 10 dB below -58, so it brings a tenth of the power.
+  - question: Why does the sketch wait longer after each failed try to rejoin?
+    choices:
+      - The chip needs time to cool down
+      - A router that is off for an hour should not be asked every few seconds all that time, and the wait resets once it is back
+      - WiFi.begin() only works once a minute
+    answer: 1
+    why: Each try costs current and fills the air with requests. Doubling the wait up to a minute keeps trying, quickly at first, without hammering a network that is gone for a while.
+---
+
+## Learn
+
+The ESP32 has a Wi-Fi radio inside it. In **station mode** it joins a network the way a phone does: it finds the **access point** (the router, by its network name, the **SSID**), gives the password, and gets an address on the home network by **DHCP**, the router handing out addresses such as 192.168.1.100. From then on anything on the same Wi-Fi can talk to it, and the next lessons do just that.
+
+Joining needs the password, and the easy way is to type it into the sketch. That is the habit to avoid. A sketch gets copied, shared and put online, and the password goes with it. This sketch never holds it. It uses the WiFiManager library: the first time the board starts, it finds no saved network and opens a network of its own, **Den-Setup**. A phone joins Den-Setup, a setup page opens, and you pick the home network and type its password there. The chip saves them in its own flash, joins, and closes Den-Setup. Every start after that it joins the saved network straight away.
+
+A network does not stay up for ever. The router restarts, someone moves it, the signal fades. A board that only joins in `setup()` sits offline until someone presses EN. So `loop()` keeps watching `WiFi.status()`. When it is no longer `WL_CONNECTED` the sketch waits, then calls `WiFi.begin()` with no name, which rejoins the saved network. If that fails it waits twice as long before the next try, up to a minute, so a router that is off for an hour is not asked every few seconds.
+
+The signal strength is the **RSSI**, in **dBm**: decibels compared with one milliwatt. Every reading is negative, and nearer zero is stronger. -50 dBm is excellent, around -60 is good, -70 is fair and below -80 is about where a link starts to drop. Every 10 dB down is a tenth of the power, so -80 dBm brings a tenth of what -70 does.
+
+### Good practice
+
+- Keep Wi-Fi and broker passwords out of the sketch and every copy of it. Here the setup page puts them in the chip's flash.
+- Rejoin by yourself, and wait longer after each failed try, up to a limit, so a long outage does not mean a flood of tries.
+- Put a 100 uF to 470 uF capacitor across 3V3 and GND close to the board when it runs from anything but a short USB cable. The radio draws bursts of about 240 mA while it sends, and the capacitor covers them.
+- If the board restarts and says brownout, the supply sagged during one of those bursts. Use a better cable or supply, and the capacitor, before looking at the code.
+- Keep the board on your own Wi-Fi, and never forward a router port to it.
+
+### The deeper idea
+
+The ESP32 datasheet gives about 240 mA while the radio sends at full power, and about 100 mA while it listens, against roughly 30 to 70 mA with the radio off. A USB port gives 500 mA, which sounds like plenty, but a long thin cable drops voltage on every burst. The board's 3.3 V regulator then cannot hold its output, the chip's **brown-out detector** sees the supply dip and restarts the chip on purpose, rather than let it run wrongly. The serial monitor shows `Brownout detector was triggered`, and `esp_reset_reason()` says brown-out on the next start.
+
+The setup page is a web server on the board's own access point, at 192.168.4.1. Its form sends the network name and password to `/wifisave`. That is how the simulator's check fills it in: it opens `http://192.168.4.1/wifisave?s=Home&p=password1`, as a phone's browser would.
+
+## Wire
+
+- IO23 -> 220 Ohm resistor -> green LED long leg.
+- LED short leg -> GND.
+
+The LED shows whether the board is joined: on while it is, off while it is not. At 3.3 V a green LED takes (3.3 V - 1.9 V) / (220 + 33 Ohm) = 5.5 mA. Wi-Fi needs no wiring, but power the board from a good cable, and add the capacitor across 3V3 and GND if it will run from a long cable or a battery.
+
+## Code
+
+```cpp
+#include <WiFi.h>
+#include <WiFiManager.h>
+```
+
+`WiFi.h` comes with the ESP32 boards package. `WiFiManager.h` is the setup page library.
+
+```cpp
+if (!wifiManager.autoConnect(SETUP_NAME, SETUP_PASSWORD)) {
+  Serial.println("No network picked, restarting");
+  ESP.restart();
+}
+```
+
+`autoConnect` joins the saved network if there is one. If not, it opens Den-Setup and waits there until a network is picked, for at most `SETUP_TIMEOUT_S` seconds. `SETUP_PASSWORD` only guards Den-Setup itself, so a neighbour cannot set your board up. It is not the home password.
+
+```cpp
+Serial.printf("Signal: %d dBm\n", WiFi.RSSI());
+```
+
+`WiFi.SSID()`, `WiFi.localIP()` and `WiFi.RSSI()` say which network, what address and how strong.
+
+```cpp
+} else if (!connected && millis() - lastTryMs >= waitMs) {
+  Serial.println("Rejoining");
+  WiFi.begin();
+  lastTryMs = millis();
+  waitMs = min(waitMs * 2, LONGEST_WAIT_MS);
+}
+```
+
+Three cases in `loop()`: just rejoined, just lost, and lost long enough to try again. `WiFi.begin()` with nothing in its brackets joins the saved network. `min()` keeps the wait at a minute at most, and a rejoin puts it back to five seconds. None of it waits with `delay()`, so `loop()` keeps coming round, as lesson 08 of the Uno track taught.
+
+## Simulate
+
+Run it. The serial monitor says it is opening Den-Setup, because the simulated board has no saved network yet. The check plays the phone: after a second it opens the setup page's save address with the network Home and its password. The board joins, the LED lights, and the board prints its address, 192.168.1.100, and its signal, -58 dBm. Type `drop` in the serial monitor. The sketch leaves the network, as if the router had restarted. The LED goes out, and five seconds later the board rejoins by itself.
+
+The `drop` command is only there because the simulator has no router to switch off. The simulator runs your code, not the real chip: joining takes a fixed 1.5 s, and Wi-Fi is simulated. The check reads the serial port for the join, the address, the signal, the loss, the rejoin and the line that says it is back.
+
+## Build
+
+Install the WiFiManager library from the library manager, flash the lesson and open the serial monitor at 115200 baud.
+
+1. On a phone, open the Wi-Fi settings and join Den-Setup, with the password den-setup-1.
+2. A setup page opens by itself. If it does not, open 192.168.4.1 in the phone's browser.
+3. Pick your home network, type its password and save. The board joins, and Den-Setup goes away.
+
+Press EN: the board joins straight away, with no setup page. Switch the router off for half a minute and watch the board lose Wi-Fi and rejoin.
+
+- If Den-Setup never appears, the board may already have joined a network it saved earlier: look at the serial monitor.
+- The ESP32 joins only 2.4 GHz networks. A router that offers only 5 GHz will not show on the setup page.
+- If the board restarts every time it joins, and prints brownout, the supply sags during the radio's bursts: try a short cable and add the capacitor.
+
+## Try it
+
+Three changes on the same circuit and network: the signal in words, the LED blinking while Wi-Fi is lost, and a list of the networks in reach.
+
+## Done
+
+You put the board on Wi-Fi through its own setup page, so the password lives in the chip's flash and never in the sketch, and the board rejoins by itself, waiting longer after each failed try. You read the signal in dBm, and you know why a weak supply restarts a board when the radio sends. Next, a web page served by the board itself.
+''',
+  'esp32/06-join-wifi/sketch/sketch.ino': r'''
+// ESP32 lesson 06: join Wi-Fi, with the password kept out of the sketch.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// The first time, the board opens its own network, Den-Setup. Join it
+// from a phone, pick the home network and type its password. The chip
+// keeps them in its flash, so they are never in this sketch.
+
+#include <WiFi.h>
+#include <WiFiManager.h>
+
+const int LED_PIN = 23;
+const char *SETUP_NAME = "Den-Setup";
+const char *SETUP_PASSWORD = "den-setup-1";
+const int SETUP_TIMEOUT_S = 180;
+const unsigned long FIRST_WAIT_MS = 5000;
+const unsigned long LONGEST_WAIT_MS = 60000;
+
+WiFiManager wifiManager;
+bool joined = false;
+unsigned long waitMs = FIRST_WAIT_MS;
+unsigned long lastTryMs = 0;
+
+void sayJoined() {
+  Serial.printf("Joined %s\n", WiFi.SSID().c_str());
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+  Serial.printf("Signal: %d dBm\n", WiFi.RSSI());
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  wifiManager.setConfigPortalTimeout(SETUP_TIMEOUT_S);
+  Serial.printf("Joining Wi-Fi, or opening the setup network %s\n", SETUP_NAME);
+  // Joins the network the chip remembers. With none, or one that does not
+  // answer, it opens Den-Setup until a network is picked.
+  if (!wifiManager.autoConnect(SETUP_NAME, SETUP_PASSWORD)) {
+    Serial.println("No network picked, restarting");
+    ESP.restart();
+  }
+  joined = true;
+  sayJoined();
+}
+
+// "drop" leaves the network, as a router restarting would.
+void readCommand() {
+  if (!Serial.available()) return;
+  String command = Serial.readStringUntil('\n');
+  command.trim();
+  if (command == "drop") {
+    WiFi.disconnect();
+  }
+}
+
+void loop() {
+  readCommand();
+  bool connected = WiFi.status() == WL_CONNECTED;
+  digitalWrite(LED_PIN, connected ? HIGH : LOW);
+
+  if (connected && !joined) {
+    joined = true;
+    waitMs = FIRST_WAIT_MS;
+    Serial.print("Back on Wi-Fi. ");
+    sayJoined();
+  } else if (!connected && joined) {
+    joined = false;
+    lastTryMs = millis();
+    Serial.printf("Wi-Fi lost, next try in %lu s\n", waitMs / 1000);
+  } else if (!connected && millis() - lastTryMs >= waitMs) {
+    // Rejoin the remembered network, and wait twice as long before the
+    // next try, up to a minute.
+    Serial.println("Rejoining");
+    WiFi.begin();
+    lastTryMs = millis();
+    waitMs = min(waitMs * 2, LONGEST_WAIT_MS);
+  }
+  delay(10);
+}
+''',
+  'esp32/07-web-page/circuit.yaml': r'''
+format: 1
+title: A web page on the board
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED, the light
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: light
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+# The board joined Home in lesson 6, so the chip remembers it.
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+  saved: Home
+  join_ms: 1500
+''',
+  'esp32/07-web-page/exercises/1-a-status-for-programs/answer/answer.ino': r'''
+// ESP32 lesson 07, exercise 1: a status page for programs.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Open http://den-light.local/ from a phone or computer on the same Wi-Fi.
+// Anyone on that Wi-Fi can open it too, so it switches only an LED.
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+
+const int LED_PIN = 23;
+const char *HOST_NAME = "den-light";
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+bool lightOn = false;
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  Serial.printf("Light %s\n", on ? "on" : "off");
+}
+
+void showPage() {
+  String page = "<!DOCTYPE html><html><head><meta name=\"viewport\" "
+                "content=\"width=device-width\"><title>Den light</title>"
+                "</head><body><h1>Den light</h1><p>The light is ";
+  page += lightOn ? "on" : "off";
+  page += ".</p><p><a href=\"/on\">On</a> <a href=\"/off\">Off</a></p>"
+          "</body></html>";
+  server.send(200, "text/html", page);
+}
+
+// After a switch, send the browser back to the page, so a refresh does not
+// switch the light again.
+void backToPage() {
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("No Wi-Fi: run lesson 6 first to save a network");
+    return;
+  }
+  Serial.print("Open http://");
+  Serial.println(WiFi.localIP());
+  if (MDNS.begin(HOST_NAME)) {
+    Serial.printf("or http://%s.local/\n", HOST_NAME);
+  }
+  server.on("/", showPage);
+  server.on("/on", []() {
+    setLight(true);
+    backToPage();
+  });
+  server.on("/off", []() {
+    setLight(false);
+    backToPage();
+  });
+  // The same state as plain data, for a program rather than a person.
+  server.on("/api/status", []() {
+    String json = "{\"light\":\"";
+    json += lightOn ? "on" : "off";
+    json += "\"}";
+    server.send(200, "application/json", json);
+  });
+  server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
+  server.begin();
+}
+
+void loop() {
+  // Answers any request that has arrived. A long delay here would keep
+  // every browser waiting.
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/07-web-page/exercises/1-a-status-for-programs/exercise.yaml': r'''
+title: A status page for programs
+task: >-
+  A person reads the page, but a program, such as an Omni Den automation,
+  wants plain data. Add a page at /api/status that answers
+  {"light":"on"} or {"light":"off"}, with the type application/json.
+hint: >-
+  It is one more server.on() before server.begin(). Build the text from
+  lightOn the way showPage() does, and write a quote inside a C string as
+  a backslash and a quote.
+check:
+  kind: web
+  run_ms: 4000
+  steps:
+    - {at_ms: 2500, fetch: /on}
+  url: /api/status
+  at_ms: 3000
+  contains: ['{"light":"on"}']
+  prompt: >-
+    Open http://den-light.local/on, then http://den-light.local/api/status.
+    The browser shows {"light":"on"}.
+''',
+  'esp32/07-web-page/exercises/2-the-knob-on-the-page/answer/answer.ino': r'''
+// ESP32 lesson 07, exercise 2: the knob on the page.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   knob: one end -> 3V3, the other -> GND, the middle -> IO34
+//
+// Open http://den-light.local/ from a phone or computer on the same Wi-Fi.
+// Anyone on that Wi-Fi can open it too, so it switches only an LED.
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+
+const int LED_PIN = 23;
+// IO34 is on ADC1, which still reads while Wi-Fi is on.
+const int KNOB_PIN = 34;
+const char *HOST_NAME = "den-light";
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+bool lightOn = false;
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  Serial.printf("Light %s\n", on ? "on" : "off");
+}
+
+void showPage() {
+  String page = "<!DOCTYPE html><html><head><meta name=\"viewport\" "
+                "content=\"width=device-width\"><title>Den light</title>"
+                "</head><body><h1>Den light</h1><p>The light is ";
+  page += lightOn ? "on" : "off";
+  page += ".</p><p>Knob: ";
+  page += analogReadMilliVolts(KNOB_PIN);
+  page += " mV</p><p><a href=\"/on\">On</a> <a href=\"/off\">Off</a></p>"
+          "</body></html>";
+  server.send(200, "text/html", page);
+}
+
+// After a switch, send the browser back to the page, so a refresh does not
+// switch the light again.
+void backToPage() {
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("No Wi-Fi: run lesson 6 first to save a network");
+    return;
+  }
+  Serial.print("Open http://");
+  Serial.println(WiFi.localIP());
+  if (MDNS.begin(HOST_NAME)) {
+    Serial.printf("or http://%s.local/\n", HOST_NAME);
+  }
+  server.on("/", showPage);
+  server.on("/on", []() {
+    setLight(true);
+    backToPage();
+  });
+  server.on("/off", []() {
+    setLight(false);
+    backToPage();
+  });
+  server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
+  server.begin();
+}
+
+void loop() {
+  // Answers any request that has arrived. A long delay here would keep
+  // every browser waiting.
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/07-web-page/exercises/2-the-knob-on-the-page/circuit.yaml': r'''
+format: 1
+title: The knob on the page
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED, the light
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e22, orient: right}
+nets:
+  - name: light
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: knob
+    pins: [knob.wiper, board.IO34]
+    color: blue
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: ground
+    pins: [led1.cathode, knob.a, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+  saved: Home
+  join_ms: 1500
+''',
+  'esp32/07-web-page/exercises/2-the-knob-on-the-page/exercise.yaml': r'''
+title: The knob on the page
+task: >-
+  The circuit adds a knob on IO34. Show its voltage on the page, as
+  "Knob: 1650 mV", read fresh each time the page opens.
+hint: >-
+  analogReadMilliVolts() from lesson 3 gives the voltage itself. IO34 is
+  on ADC1, so it still reads while Wi-Fi is on; ADC2 pins do not.
+check:
+  kind: web
+  run_ms: 4000
+  url: /
+  at_ms: 3000
+  contains: ["Knob: 1650 mV"]
+  prompt: >-
+    Set the knob to the middle and open http://den-light.local/. The page
+    shows about Knob: 1650 mV, and a new number when you turn the knob and
+    open it again.
+''',
+  'esp32/07-web-page/exercises/3-count-the-visits/answer/answer.ino': r'''
+// ESP32 lesson 07, exercise 3: count the visits.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Open http://den-light.local/ from a phone or computer on the same Wi-Fi.
+// Anyone on that Wi-Fi can open it too, so it switches only an LED.
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+
+const int LED_PIN = 23;
+const char *HOST_NAME = "den-light";
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+bool lightOn = false;
+unsigned long visits = 0;
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  Serial.printf("Light %s\n", on ? "on" : "off");
+}
+
+void showPage() {
+  visits++;
+  String page = "<!DOCTYPE html><html><head><meta name=\"viewport\" "
+                "content=\"width=device-width\"><title>Den light</title>"
+                "</head><body><h1>Den light</h1><p>The light is ";
+  page += lightOn ? "on" : "off";
+  page += ".</p><p>Opened ";
+  page += visits;
+  page += visits == 1 ? " time" : " times";
+  page += ".</p><p><a href=\"/on\">On</a> <a href=\"/off\">Off</a></p>"
+          "</body></html>";
+  server.send(200, "text/html", page);
+}
+
+// After a switch, send the browser back to the page, so a refresh does not
+// switch the light again.
+void backToPage() {
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("No Wi-Fi: run lesson 6 first to save a network");
+    return;
+  }
+  Serial.print("Open http://");
+  Serial.println(WiFi.localIP());
+  if (MDNS.begin(HOST_NAME)) {
+    Serial.printf("or http://%s.local/\n", HOST_NAME);
+  }
+  server.on("/", showPage);
+  server.on("/on", []() {
+    setLight(true);
+    backToPage();
+  });
+  server.on("/off", []() {
+    setLight(false);
+    backToPage();
+  });
+  server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
+  server.begin();
+}
+
+void loop() {
+  // Answers any request that has arrived. A long delay here would keep
+  // every browser waiting.
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/07-web-page/exercises/3-count-the-visits/exercise.yaml': r'''
+title: Count the visits
+task: >-
+  Count how many times the main page has been opened since the board
+  started, and show it on the page as "Opened 2 times." (or "Opened 1
+  time." the first time).
+hint: >-
+  Keep the count in a variable outside every function, and add one at the
+  start of showPage(). Only the main page counts, not /on or /off.
+check:
+  kind: web
+  run_ms: 4000
+  steps:
+    - {at_ms: 2500, fetch: /}
+  url: /
+  at_ms: 3000
+  contains: ["Opened 2 times."]
+  prompt: >-
+    Open http://den-light.local/ and refresh it. The count goes up by one
+    each time.
+''',
+  'esp32/07-web-page/lesson.md': r'''
+---
+id: esp32-07
+track: esp32
+number: 7
+title: A web page on the board
+plan: 26
+board: esp32
+goal: Serve a web page from the ESP32 that shows and switches an LED, reached by name as den-light.local from any browser on the same Wi-Fi.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: >-
+  Every phone and computer on your Wi-Fi can open this page and switch the
+  LED, with no password. Keep the board on your own network, never forward
+  a router port to it, and do not let a page like this switch anything that
+  matters, such as a lock or a heater.
+datasheet: ESP32 datasheet, "Wi-Fi" in the functional description (station mode and the TCP/IP stack).
+check:
+  kind: web
+  run_ms: 4000
+  steps:
+    - {at_ms: 2500, fetch: /on}
+  url: http://den-light.local/
+  at_ms: 3000
+  contains: ["<h1>Den light</h1>", "The light is on."]
+  prompt: >-
+    On a phone on the same Wi-Fi, open http://den-light.local/ (or the
+    address the serial monitor prints) and tap On. The LED lights and the
+    page says the light is on.
+quiz:
+  - question: Who can open the board's page?
+    choices:
+      - Only the phone that set the board up
+      - Anyone on the same Wi-Fi
+      - Anyone on the internet
+    answer: 1
+    why: The page has no password, and every device on the home network can reach the board's address. The internet cannot, as long as no router port is forwarded to it.
+  - question: Why does loop() call server.handleClient() and nothing slow?
+    choices:
+      - Requests are only answered when handleClient() runs, so a long delay keeps every browser waiting
+      - handleClient() joins Wi-Fi
+      - The page would show the wrong text
+    answer: 0
+    why: The server keeps each request until handleClient() comes round. A delay(5000) in loop() would make every page take up to five seconds to open.
+  - question: After /on the board answers 303 with Location /. Why?
+    choices:
+      - The browser goes back to the main page, so a refresh opens the page instead of switching the light again
+      - 303 means the light is on
+      - The page would not load without it
+    answer: 0
+    why: A 303 tells the browser to open another address. The address bar then shows /, and refreshing it only reads the page.
+---
+
+## Learn
+
+The board is on the Wi-Fi from lesson 6. Now it answers. A **web server** listens on **port 80**, the door every browser knocks on by default. A browser sends a **request** naming a **path**, such as `/` or `/on`, and the server sends back a **response**: a **status** number (200 for fine, 404 for no such page, 303 for go elsewhere), a **content type** that says what follows (`text/html` for a page, `text/plain` for plain text), and the body.
+
+The WebServer library does the talking. Each `server.on("/path", function)` says which function answers which path, and `server.onNotFound` answers everything else with 404. A function answers with `server.send(status, type, body)`. The page itself is a string of **HTML**, the text with tags such as `<h1>` for a heading and `<a href="/on">` for a link that a browser draws.
+
+Nobody wants to type 192.168.1.100. **mDNS** lets the board give itself a name on the home network: `MDNS.begin("den-light")`, and phones and computers find it at `den-light.local`. It needs no router setting. Any device on the network asks "who is den-light?" and the board answers with its address.
+
+The page switches the LED with two links, `/on` and `/off`. Their functions set the LED, then answer 303 with `Location: /`, which sends the browser straight back to the main page. The address bar then shows `/`, and a refresh only reads the page rather than switching the light again.
+
+### Good practice
+
+- Anyone on the same Wi-Fi can open the page. Put nothing behind it that matters without a password and a design for it, and never forward a router port to the board.
+- Call `server.handleClient()` on every pass of `loop()`, and keep `loop()` free of long `delay()`s, or every browser waits.
+- Answer every path: a 404 for the ones you do not serve, so a mistyped address says so.
+- After a link that changes something, send the browser back to the page with a 303, so a refresh does not do it twice.
+
+### The deeper idea
+
+A browser and the board talk HTTP over a TCP connection. The request is plain text: a first line such as `GET /on HTTP/1.1`, some header lines such as `Host: den-light.local`, and a blank line. The response is plain text too: `HTTP/1.1 303 See Other`, its headers such as `Location: /`, a blank line, and the body. The library writes all of that for you.
+
+Using a link to change something is fine for a lesson but not how a careful page does it. A link is a GET request, and browsers are allowed to fetch GET links ahead of time to be quick. A page that controls something real uses a form that sends a POST request, which a browser never sends on its own.
+
+## Wire
+
+- IO23 -> 220 Ohm resistor -> LED long leg.
+- LED short leg -> GND.
+
+The same LED as lesson 1, 5.7 mA from a 3.3 V pin. The network needs no wiring: the board joins the network it saved in lesson 6.
+
+## Code
+
+```cpp
+WiFi.begin();
+while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+  delay(100);
+}
+```
+
+`WiFi.begin()` with nothing in its brackets joins the network the chip saved in lesson 6. The loop waits at most 20 s, then gives up with a message rather than waiting for ever.
+
+```cpp
+MDNS.begin(HOST_NAME);
+server.on("/", showPage);
+server.on("/on", []() {
+  setLight(true);
+  backToPage();
+});
+```
+
+`server.on` ties a path to the function that answers it. `[]() { ... }` is a function with no name, written right where it is used. It suits a handler of two lines.
+
+```cpp
+page += lightOn ? "on" : "off";
+server.send(200, "text/html", page);
+```
+
+The page is built fresh on each request, so it always shows the light as it is now.
+
+```cpp
+server.handleClient();
+```
+
+Every request waits until this runs, so `loop()` does almost nothing else.
+
+## Simulate
+
+Run it. The serial monitor prints the board's address and its name, den-light.local. In the simulator's browser, open `/` and the page says the light is off. Open `/on`: the LED lights and the browser lands back on the page. Try `/nope` for the 404.
+
+The simulator runs your code, not the real chip: the browser and the network are simulated. The check opens `/on` at 2.5 s, then the main page by its name at 3 s, and wants the heading and "The light is on."
+
+## Build
+
+The WebServer and ESPmDNS libraries come with the ESP32 boards package. Flash the lesson and open the serial monitor at 115200 baud. It prints the address. On a phone or computer on the same Wi-Fi, open `http://den-light.local/` and tap On and Off.
+
+- If it prints "No Wi-Fi", the board has no saved network: flash lesson 6 once and set it up, then flash this lesson again.
+- Some phones do not look up `.local` names. Use the address the serial monitor prints instead.
+- If the page never opens, check the phone is on the same network, not a guest network or mobile data.
+
+## Try it
+
+Three additions to the page: a status a program can read, the knob's voltage on the page, and a visit count. The knob needs its own circuit.
+
+## Done
+
+You served a page from the board, answered each path with its own function and a 404 for the rest, sent the browser back after a switch, and gave the board a name on the home network. You know who can reach it and why that matters. Next, MQTT, where the board talks to a broker that the rest of the home listens to.
+''',
+  'esp32/07-web-page/sketch/sketch.ino': r'''
+// ESP32 lesson 07: a web page on the board.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Open http://den-light.local/ from a phone or computer on the same Wi-Fi.
+// Anyone on that Wi-Fi can open it too, so it switches only an LED.
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+
+const int LED_PIN = 23;
+const char *HOST_NAME = "den-light";
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+bool lightOn = false;
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  Serial.printf("Light %s\n", on ? "on" : "off");
+}
+
+void showPage() {
+  String page = "<!DOCTYPE html><html><head><meta name=\"viewport\" "
+                "content=\"width=device-width\"><title>Den light</title>"
+                "</head><body><h1>Den light</h1><p>The light is ";
+  page += lightOn ? "on" : "off";
+  page += ".</p><p><a href=\"/on\">On</a> <a href=\"/off\">Off</a></p>"
+          "</body></html>";
+  server.send(200, "text/html", page);
+}
+
+// After a switch, send the browser back to the page, so a refresh does not
+// switch the light again.
+void backToPage() {
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("No Wi-Fi: run lesson 6 first to save a network");
+    return;
+  }
+  Serial.print("Open http://");
+  Serial.println(WiFi.localIP());
+  if (MDNS.begin(HOST_NAME)) {
+    Serial.printf("or http://%s.local/\n", HOST_NAME);
+  }
+  server.on("/", showPage);
+  server.on("/on", []() {
+    setLight(true);
+    backToPage();
+  });
+  server.on("/off", []() {
+    setLight(false);
+    backToPage();
+  });
+  server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
+  server.begin();
+}
+
+void loop() {
+  // Answers any request that has arrived. A long delay here would keep
+  // every browser waiting.
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/08-mqtt/circuit.yaml': r'''
+format: 1
+title: MQTT, the board on the home's message board
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED, the light
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: light
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+# The board remembers Home from lesson 6. The broker wants a user name and
+# a password, which the learner types once on the serial monitor.
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+  saved: Home
+  join_ms: 1500
+  mqtt: {host: broker.local, port: 1883, user: den, password: den-broker-1}
+''',
+  'esp32/08-mqtt/exercises/1-a-button-switches-it/answer/answer.ino': r'''
+// ESP32 lesson 08, exercise 1: a button switches the light too.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   IO33 -> button -> GND
+//
+// Topics:
+//   den/light/set     the board listens: "on" or "off"
+//   den/light/state   the board says what the light is, kept by the broker
+//   den/light/online  "online", or "offline" from the broker if the board
+//                     goes away
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Preferences.h>
+
+const int LED_PIN = 23;
+const int BUTTON_PIN = 33;
+const unsigned long DEBOUNCE_MS = 50;
+const char *BROKER = "broker.local";
+const int BROKER_PORT = 1883;
+const char *BROKER_USER = "den";
+const char *CLIENT_ID = "den-light";
+const char *TOPIC_SET = "den/light/set";
+const char *TOPIC_STATE = "den/light/state";
+const char *TOPIC_ONLINE = "den/light/online";
+const unsigned long RETRY_MS = 5000;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WiFiClient net;
+PubSubClient mqtt(net);
+Preferences prefs;
+String brokerPassword;
+bool lightOn = false;
+unsigned long lastTryMs = 0;
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+
+// True once per press, after the reading has held for DEBOUNCE_MS.
+bool buttonPressed() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton == LOW;
+  }
+  return false;
+}
+
+// The broker password lives in the chip's flash, typed once on the serial
+// monitor, so it is never in the sketch.
+String savedPassword() {
+  prefs.begin("mqtt", false);
+  String password = prefs.getString("password", "");
+  if (password.length() == 0) {
+    Serial.println("Type the broker password and press Enter");
+    while (!Serial.available()) {
+      delay(10);
+    }
+    password = Serial.readStringUntil('\n');
+    password.trim();
+    prefs.putString("password", password);
+    Serial.println("Password saved");
+  }
+  prefs.end();
+  return password;
+}
+
+void publishState() {
+  // Retained: the broker keeps the last state for anyone who asks later.
+  mqtt.publish(TOPIC_STATE, lightOn ? "on" : "off", true);
+}
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  publishState();
+}
+
+void onMessage(char *topic, byte *payload, unsigned int length) {
+  String text;
+  for (unsigned int i = 0; i < length; i++) {
+    text += (char)payload[i];
+  }
+  Serial.printf("%s: %s\n", topic, text.c_str());
+  if (text == "on") {
+    setLight(true);
+  } else if (text == "off") {
+    setLight(false);
+  }
+}
+
+// One try, no waiting: loop() calls it again after RETRY_MS if it fails.
+void connectBroker() {
+  Serial.println("Connecting to the broker");
+  // The last will: if the board vanishes, the broker publishes "offline".
+  bool ok = mqtt.connect(CLIENT_ID, BROKER_USER, brokerPassword.c_str(),
+                         TOPIC_ONLINE, 1, true, "offline");
+  if (!ok) {
+    Serial.printf("Broker said %d, next try in %lu s\n", mqtt.state(),
+                  RETRY_MS / 1000);
+    return;
+  }
+  Serial.println("Connected to the broker");
+  mqtt.publish(TOPIC_ONLINE, "online", true);
+  mqtt.subscribe(TOPIC_SET);
+  publishState();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  brokerPassword = savedPassword();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  mqtt.setServer(BROKER, BROKER_PORT);
+  mqtt.setCallback(onMessage);
+  lastTryMs = millis();
+  connectBroker();
+}
+
+void loop() {
+  if (!mqtt.connected() && millis() - lastTryMs >= RETRY_MS) {
+    lastTryMs = millis();
+    if (WiFi.status() == WL_CONNECTED) {
+      connectBroker();
+    } else {
+      WiFi.begin();
+    }
+  }
+  // The same setLight() as a message, so the state is published either way.
+  if (buttonPressed()) {
+    setLight(!lightOn);
+  }
+  // Takes in messages and keeps the connection alive.
+  mqtt.loop();
+  delay(2);
+}
+''',
+  'esp32/08-mqtt/exercises/1-a-button-switches-it/circuit.yaml': r'''
+format: 1
+title: A button switches it too
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED, the light
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: light
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+  saved: Home
+  join_ms: 1500
+  mqtt: {host: broker.local, port: 1883, user: den, password: den-broker-1}
+''',
+  'esp32/08-mqtt/exercises/1-a-button-switches-it/exercise.yaml': r'''
+title: A button switches it too
+task: >-
+  The circuit adds a button on IO33. Each press switches the light the
+  other way, and the board publishes the new state on den/light/state, the
+  same as when a message switches it.
+hint: >-
+  Use the debounced press from the Uno's lesson 7, and on a press call
+  setLight(!lightOn). setLight() already publishes, so the button and a
+  message stay in step.
+check:
+  kind: mqtt
+  run_ms: 4500
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3000, press: btn}
+    - {at_ms: 3200, release: btn}
+    - {at_ms: 3700, press: btn}
+    - {at_ms: 3900, release: btn}
+  topic: den/light/state
+  samples: 3
+  contains: ["off", "on", "off"]
+  prompt: >-
+    Watch den/light/state on the broker and press the button twice. It says
+    on, then off, and the LED follows.
+''',
+  'esp32/08-mqtt/exercises/2-brightness/answer/answer.ino': r'''
+// ESP32 lesson 08, exercise 2: brightness over MQTT.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Topics:
+//   den/light/set     the board listens: "on" or "off"
+//   den/light/state   the board says what the light is, kept by the broker
+//   den/light/online  "online", or "offline" from the broker if the board
+//                     goes away
+//   den/light/brightness/set  the board listens: 0 to 255
+//   den/light/brightness      the board says the brightness, retained
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Preferences.h>
+
+const int LED_PIN = 23;
+const char *BROKER = "broker.local";
+const int BROKER_PORT = 1883;
+const char *BROKER_USER = "den";
+const char *CLIENT_ID = "den-light";
+const char *TOPIC_SET = "den/light/set";
+const char *TOPIC_STATE = "den/light/state";
+const char *TOPIC_ONLINE = "den/light/online";
+const char *TOPIC_LEVEL_SET = "den/light/brightness/set";
+const char *TOPIC_LEVEL = "den/light/brightness";
+const int PWM_HZ = 5000;
+const int PWM_BITS = 8;
+const unsigned long RETRY_MS = 5000;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WiFiClient net;
+PubSubClient mqtt(net);
+Preferences prefs;
+String brokerPassword;
+bool lightOn = false;
+int brightness = 255;
+unsigned long lastTryMs = 0;
+
+// The broker password lives in the chip's flash, typed once on the serial
+// monitor, so it is never in the sketch.
+String savedPassword() {
+  prefs.begin("mqtt", false);
+  String password = prefs.getString("password", "");
+  if (password.length() == 0) {
+    Serial.println("Type the broker password and press Enter");
+    while (!Serial.available()) {
+      delay(10);
+    }
+    password = Serial.readStringUntil('\n');
+    password.trim();
+    prefs.putString("password", password);
+    Serial.println("Password saved");
+  }
+  prefs.end();
+  return password;
+}
+
+void publishState() {
+  // Retained: the broker keeps the last state for anyone who asks later.
+  mqtt.publish(TOPIC_STATE, lightOn ? "on" : "off", true);
+}
+
+void setLight(bool on) {
+  lightOn = on;
+  ledcWrite(LED_PIN, on ? brightness : 0);
+  publishState();
+}
+
+void onMessage(char *topic, byte *payload, unsigned int length) {
+  String text;
+  for (unsigned int i = 0; i < length; i++) {
+    text += (char)payload[i];
+  }
+  Serial.printf("%s: %s\n", topic, text.c_str());
+  if (strcmp(topic, TOPIC_LEVEL_SET) == 0) {
+    brightness = constrain(text.toInt(), 0, 255);
+    ledcWrite(LED_PIN, lightOn ? brightness : 0);
+    char level[4];
+    snprintf(level, sizeof level, "%d", brightness);
+    mqtt.publish(TOPIC_LEVEL, level, true);
+  } else if (text == "on") {
+    setLight(true);
+  } else if (text == "off") {
+    setLight(false);
+  }
+}
+
+// One try, no waiting: loop() calls it again after RETRY_MS if it fails.
+void connectBroker() {
+  Serial.println("Connecting to the broker");
+  // The last will: if the board vanishes, the broker publishes "offline".
+  bool ok = mqtt.connect(CLIENT_ID, BROKER_USER, brokerPassword.c_str(),
+                         TOPIC_ONLINE, 1, true, "offline");
+  if (!ok) {
+    Serial.printf("Broker said %d, next try in %lu s\n", mqtt.state(),
+                  RETRY_MS / 1000);
+    return;
+  }
+  Serial.println("Connected to the broker");
+  mqtt.publish(TOPIC_ONLINE, "online", true);
+  mqtt.subscribe(TOPIC_SET);
+  mqtt.subscribe(TOPIC_LEVEL_SET);
+  publishState();
+}
+
+void setup() {
+  Serial.begin(115200);
+  ledcAttach(LED_PIN, PWM_HZ, PWM_BITS);
+  brokerPassword = savedPassword();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  mqtt.setServer(BROKER, BROKER_PORT);
+  mqtt.setCallback(onMessage);
+  lastTryMs = millis();
+  connectBroker();
+}
+
+void loop() {
+  if (!mqtt.connected() && millis() - lastTryMs >= RETRY_MS) {
+    lastTryMs = millis();
+    if (WiFi.status() == WL_CONNECTED) {
+      connectBroker();
+    } else {
+      WiFi.begin();
+    }
+  }
+  // Takes in messages and keeps the connection alive.
+  mqtt.loop();
+  delay(2);
+}
+''',
+  'esp32/08-mqtt/exercises/2-brightness/exercise.yaml': r'''
+title: Brightness over MQTT
+task: >-
+  Let the home set the brightness too. Listen on den/light/brightness/set
+  for a number from 0 to 255, drive the LED at that level with LEDC while
+  the light is on, and publish the level, retained, on den/light/brightness.
+hint: >-
+  Swap pinMode and digitalWrite for ledcAttach and ledcWrite from lesson 2.
+  Subscribe to the second topic when the board connects, and tell the two
+  topics apart in onMessage with strcmp(topic, ...) == 0.
+check:
+  kind: mqtt
+  run_ms: 5000
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3000, publish: den/light/set, value: "on"}
+    - {at_ms: 3500, publish: den/light/brightness/set, value: "128"}
+    - {at_ms: 4000, publish: den/light/brightness/set, value: "40"}
+  topic: den/light/brightness
+  samples: 2
+  contains: ["128", "40"]
+  prompt: >-
+    Publish on to den/light/set, then 128 and 40 to
+    den/light/brightness/set. The LED dims each time, and
+    den/light/brightness says 128, then 40.
+''',
+  'esp32/08-mqtt/exercises/3-publish-the-knob/answer/answer.ino': r'''
+// ESP32 lesson 08, exercise 3: publish the knob when it moves.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   knob: one end -> 3V3, the other -> GND, the middle -> IO34
+//
+// Topics:
+//   den/light/set     the board listens: "on" or "off"
+//   den/light/state   the board says what the light is, kept by the broker
+//   den/light/online  "online", or "offline" from the broker if the board
+//                     goes away
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Preferences.h>
+
+const int LED_PIN = 23;
+const char *BROKER = "broker.local";
+const int BROKER_PORT = 1883;
+const char *BROKER_USER = "den";
+const char *CLIENT_ID = "den-light";
+const char *TOPIC_SET = "den/light/set";
+const char *TOPIC_STATE = "den/light/state";
+const char *TOPIC_ONLINE = "den/light/online";
+const char *TOPIC_KNOB = "den/knob/mv";
+const int KNOB_PIN = 34;
+const int KNOB_STEP_MV = 50;
+const unsigned long KNOB_EVERY_MS = 200;
+const unsigned long RETRY_MS = 5000;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WiFiClient net;
+PubSubClient mqtt(net);
+Preferences prefs;
+String brokerPassword;
+bool lightOn = false;
+unsigned long lastTryMs = 0;
+int sentMv = -1000;
+unsigned long knobReadMs = 0;
+
+// Publishes the knob's voltage only when it moved by KNOB_STEP_MV or more,
+// so a still knob sends nothing.
+void publishKnob() {
+  if (!mqtt.connected() || millis() - knobReadMs < KNOB_EVERY_MS) return;
+  knobReadMs = millis();
+  int mv = analogReadMilliVolts(KNOB_PIN);
+  if (abs(mv - sentMv) < KNOB_STEP_MV) return;
+  sentMv = mv;
+  char text[8];
+  snprintf(text, sizeof text, "%d", mv);
+  mqtt.publish(TOPIC_KNOB, text);
+}
+
+// The broker password lives in the chip's flash, typed once on the serial
+// monitor, so it is never in the sketch.
+String savedPassword() {
+  prefs.begin("mqtt", false);
+  String password = prefs.getString("password", "");
+  if (password.length() == 0) {
+    Serial.println("Type the broker password and press Enter");
+    while (!Serial.available()) {
+      delay(10);
+    }
+    password = Serial.readStringUntil('\n');
+    password.trim();
+    prefs.putString("password", password);
+    Serial.println("Password saved");
+  }
+  prefs.end();
+  return password;
+}
+
+void publishState() {
+  // Retained: the broker keeps the last state for anyone who asks later.
+  mqtt.publish(TOPIC_STATE, lightOn ? "on" : "off", true);
+}
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  publishState();
+}
+
+void onMessage(char *topic, byte *payload, unsigned int length) {
+  String text;
+  for (unsigned int i = 0; i < length; i++) {
+    text += (char)payload[i];
+  }
+  Serial.printf("%s: %s\n", topic, text.c_str());
+  if (text == "on") {
+    setLight(true);
+  } else if (text == "off") {
+    setLight(false);
+  }
+}
+
+// One try, no waiting: loop() calls it again after RETRY_MS if it fails.
+void connectBroker() {
+  Serial.println("Connecting to the broker");
+  // The last will: if the board vanishes, the broker publishes "offline".
+  bool ok = mqtt.connect(CLIENT_ID, BROKER_USER, brokerPassword.c_str(),
+                         TOPIC_ONLINE, 1, true, "offline");
+  if (!ok) {
+    Serial.printf("Broker said %d, next try in %lu s\n", mqtt.state(),
+                  RETRY_MS / 1000);
+    return;
+  }
+  Serial.println("Connected to the broker");
+  mqtt.publish(TOPIC_ONLINE, "online", true);
+  mqtt.subscribe(TOPIC_SET);
+  publishState();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+  brokerPassword = savedPassword();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  mqtt.setServer(BROKER, BROKER_PORT);
+  mqtt.setCallback(onMessage);
+  lastTryMs = millis();
+  connectBroker();
+}
+
+void loop() {
+  if (!mqtt.connected() && millis() - lastTryMs >= RETRY_MS) {
+    lastTryMs = millis();
+    if (WiFi.status() == WL_CONNECTED) {
+      connectBroker();
+    } else {
+      WiFi.begin();
+    }
+  }
+  publishKnob();
+  // Takes in messages and keeps the connection alive.
+  mqtt.loop();
+  delay(2);
+}
+''',
+  'esp32/08-mqtt/exercises/3-publish-the-knob/circuit.yaml': r'''
+format: 1
+title: Publish the knob when it moves
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED, the light
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e22, orient: right}
+nets:
+  - name: light
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: knob
+    pins: [knob.wiper, board.IO34]
+    color: blue
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: ground
+    pins: [led1.cathode, knob.a, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -58}
+  saved: Home
+  join_ms: 1500
+  mqtt: {host: broker.local, port: 1883, user: den, password: den-broker-1}
+''',
+  'esp32/08-mqtt/exercises/3-publish-the-knob/exercise.yaml': r'''
+title: Publish the knob when it moves
+task: >-
+  The circuit adds a knob on IO34. Publish its voltage in millivolts on
+  den/knob/mv, but only when it has moved by 50 mV or more since the last
+  message, so a still knob sends nothing.
+hint: >-
+  Read it every 200 ms with analogReadMilliVolts(), and keep the last value
+  you sent. Publish only when the difference, abs(now - sent), is 50 or
+  more, and only while connected.
+check:
+  kind: mqtt
+  run_ms: 5000
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3500, set: knob, control: position, value: 1.0}
+  topic: den/knob/mv
+  samples: 2
+  contains: ["1650", "3100"]
+  prompt: >-
+    Watch den/knob/mv on the broker. It sends one value, then nothing while
+    the knob is still, and a new value each time you turn it.
+''',
+  'esp32/08-mqtt/lesson.md': r'''
+---
+id: esp32-08
+track: esp32
+number: 8
+title: MQTT, the board on the home's message board
+plan: 27
+board: esp32
+goal: Connect the ESP32 to an MQTT broker, switch the LED from a message, publish its state so the broker keeps it, and leave a last will that says when the board has gone.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+datasheet: The MQTT 3.1.1 specification, the sections on CONNECT (the will and the keep alive), PUBLISH (the retain flag) and topic wildcards.
+check:
+  kind: mqtt
+  run_ms: 4500
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3000, publish: den/light/set, value: "on"}
+    - {at_ms: 3500, publish: den/light/set, value: "off"}
+  topic: den/light/#
+  samples: 4
+  contains: [online, "off", "on", "off"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and type the broker password
+    once. Watch den/light/# on the broker, then publish on and off to
+    den/light/set. The LED follows, and the board answers online, then off,
+    on and off on its own topics.
+quiz:
+  - question: The board publishes "on" to den/light/state with retain set. A phone connects a minute later and subscribes. What does it get?
+    choices:
+      - Nothing until the light changes
+      - The last state, on, straight away, because the broker kept it
+      - Every message since the board started
+    answer: 1
+    why: A retained message is kept by the broker, one per topic, and handed to each new subscriber at once. That is how a phone that opens later still knows the light is on.
+  - question: Which subscription receives both den/light/state and den/kitchen/state, and nothing else?
+    choices: [den/#, den/+/state, den/state]
+    answer: 1
+    why: + stands for exactly one level of the topic, so den/+/state matches both. den/# matches everything under den, such as den/light/set too.
+  - question: The board's power is pulled. Who publishes "offline" on den/light/online?
+    choices:
+      - The board, as it switches off
+      - The broker, from the last will the board gave it when it connected
+      - Nobody, the topic still says online
+    answer: 1
+    why: A board with no power cannot say anything. It left its will with the broker at connect, and the broker publishes it once the board stops answering.
+---
+
+## Learn
+
+A web page in lesson 7 answers whoever asks it. Most of a home works the other way round: many devices tell many others what happened, and none of them wants to know every other device's address. **MQTT** does that with a go-between. A small program, the **broker**, runs on a computer or a hub in the home. Every device keeps one connection open to it. A device **publishes** a message on a **topic**, a name such as `den/light/state`, and the broker passes it to every device that has **subscribed** to that topic. The light does not know who switches it, and the switch does not know where the light is.
+
+Topics are levels split by `/`. Plan them like folders: the room, the thing, then what the message is. This lesson uses three:
+
+- `den/light/set`: the board listens here for `on` or `off`.
+- `den/light/state`: the board says what the light is now.
+- `den/light/online`: the board says `online`, or the broker says `offline` for it.
+
+A subscriber can use two wildcards: `+` for exactly one level (`den/+/state`) and `#` for everything below (`den/#`).
+
+Two features make the states trustworthy. A **retained** message is kept by the broker, the last one on each topic, and handed straight to anyone who subscribes later. The board publishes its state retained, so a phone that opens an hour later still learns the light is on. A **last will** is a message the board leaves with the broker when it connects: if the board vanishes without saying goodbye, the broker publishes it for the board. Here the will is `offline` on `den/light/online`, retained, and the board publishes `online` there each time it connects, so that topic always tells the truth.
+
+The broker wants a user name and a password. The password is kept out of the sketch, as the Wi-Fi password was in lesson 6: the first time, the board asks for it on the serial monitor and keeps it in its flash with the Preferences library, which lesson 12 covers in full.
+
+### Good practice
+
+- Plan topic names before writing code: room, thing, then `set`, `state` or `online`.
+- Publish states retained, and commands never retained, or a stale command switches the light again whenever the board reconnects.
+- Leave a last will, so the home knows when a board has gone.
+- Reconnect to the broker without waiting in a loop: try once, and if it fails let `loop()` go on and try again a few seconds later.
+- Keep the broker's password out of the sketch, as the Wi-Fi password is.
+
+### The deeper idea
+
+The board's connection to the broker carries a **keep alive**: when the board has had nothing to send for a while (15 s with this library), it sends a short ping, and the broker answers. `mqtt.loop()` does that, and takes in any messages. When the broker hears nothing for one and a half keep alives, about 22 s, it decides the board has gone and publishes its will. That is why `mqtt.loop()` has to run often, as `server.handleClient()` does in lesson 7.
+
+A message also carries a **QoS**, a quality of service: 0 sends it once and hopes, 1 repeats it until the other side says it arrived. This library publishes at 0, which is fine on a home network, and the will is set at 1. The library also keeps whole messages under 256 bytes by default, so send short text, not whole pages.
+
+## Wire
+
+- IO23 -> 220 Ohm resistor -> LED long leg.
+- LED short leg -> GND.
+
+The same 5.7 mA LED as before. The board joins the network it saved in lesson 6.
+
+## Code
+
+```cpp
+bool ok = mqtt.connect(CLIENT_ID, BROKER_USER, brokerPassword.c_str(),
+                       TOPIC_ONLINE, 1, true, "offline");
+```
+
+One call connects and leaves the will: its topic, its QoS, retained, and its text. The client id names the board to the broker, and must be different for every board.
+
+```cpp
+mqtt.publish(TOPIC_ONLINE, "online", true);
+mqtt.subscribe(TOPIC_SET);
+publishState();
+```
+
+On each connect the board says it is online, asks for commands, and says what the light is. The `true` at the end of `publish` is the retain flag.
+
+```cpp
+void onMessage(char *topic, byte *payload, unsigned int length) {
+  String text;
+  for (unsigned int i = 0; i < length; i++) {
+    text += (char)payload[i];
+  }
+```
+
+The library calls this for every message on a subscribed topic. The payload is bytes, not text with an end, so the loop copies exactly `length` of them.
+
+```cpp
+if (!mqtt.connected() && millis() - lastTryMs >= RETRY_MS) {
+```
+
+No `while` waiting for the broker: one try every 5 s, and `loop()` keeps running in between.
+
+## Simulate
+
+Run it. The serial monitor asks for the broker password. The check types `den-broker-1`, the simulated broker's password, and the board keeps it. The board connects and publishes `online`, then the light's state, `off`. The check then publishes `on` and `off` to `den/light/set`: the LED follows each one, and the board answers on `den/light/state`. Run it again with a wrong password and the board prints `Broker said 5`, the broker refusing it, and tries again every 5 s.
+
+The simulator runs your code, not the real chip: the Wi-Fi and the broker are simulated. The check watches `den/light/#` for `online`, `off`, `on` and `off` from the board, in that order.
+
+## Build
+
+Install the PubSubClient library from the library manager. The broker is a small program on a computer or hub in the home, with a user `den` and a password you choose. Change `BROKER` to its name or address, flash the lesson, open the serial monitor at 115200 baud and type the password once.
+
+Watch `den/light/#` with any MQTT tool on a computer or phone, and publish `on` and `off` to `den/light/set`. Pull the board's USB cable: about 20 s later the broker publishes `offline` on `den/light/online`.
+
+- `Broker said -2` means the board could not reach the broker at all: check its address and that it listens on port 1883.
+- `Broker said 4` or `5` means the user name or password was refused.
+- Two boards with the same client id keep knocking each other off the broker: give each its own.
+
+## Try it
+
+Three changes: a button that switches the light and keeps the broker in step, brightness over a second topic, and a knob that publishes only when it moves. The button and the knob each need their own circuit.
+
+## Done
+
+You connected the board to a broker, switched the LED from a message, published its state retained so the broker always knows it, and left a will so the home learns when the board has gone. The password stayed out of the sketch, and the board reconnects without blocking. Next, Bluetooth LE, where a phone talks to the board with no network at all.
+''',
+  'esp32/08-mqtt/sketch/sketch.ino': r'''
+// ESP32 lesson 08: MQTT.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Topics:
+//   den/light/set     the board listens: "on" or "off"
+//   den/light/state   the board says what the light is, kept by the broker
+//   den/light/online  "online", or "offline" from the broker if the board
+//                     goes away
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Preferences.h>
+
+const int LED_PIN = 23;
+const char *BROKER = "broker.local";
+const int BROKER_PORT = 1883;
+const char *BROKER_USER = "den";
+const char *CLIENT_ID = "den-light";
+const char *TOPIC_SET = "den/light/set";
+const char *TOPIC_STATE = "den/light/state";
+const char *TOPIC_ONLINE = "den/light/online";
+const unsigned long RETRY_MS = 5000;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WiFiClient net;
+PubSubClient mqtt(net);
+Preferences prefs;
+String brokerPassword;
+bool lightOn = false;
+unsigned long lastTryMs = 0;
+
+// The broker password lives in the chip's flash, typed once on the serial
+// monitor, so it is never in the sketch.
+String savedPassword() {
+  prefs.begin("mqtt", false);
+  String password = prefs.getString("password", "");
+  if (password.length() == 0) {
+    Serial.println("Type the broker password and press Enter");
+    while (!Serial.available()) {
+      delay(10);
+    }
+    password = Serial.readStringUntil('\n');
+    password.trim();
+    prefs.putString("password", password);
+    Serial.println("Password saved");
+  }
+  prefs.end();
+  return password;
+}
+
+void publishState() {
+  // Retained: the broker keeps the last state for anyone who asks later.
+  mqtt.publish(TOPIC_STATE, lightOn ? "on" : "off", true);
+}
+
+void setLight(bool on) {
+  lightOn = on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  publishState();
+}
+
+void onMessage(char *topic, byte *payload, unsigned int length) {
+  String text;
+  for (unsigned int i = 0; i < length; i++) {
+    text += (char)payload[i];
+  }
+  Serial.printf("%s: %s\n", topic, text.c_str());
+  if (text == "on") {
+    setLight(true);
+  } else if (text == "off") {
+    setLight(false);
+  }
+}
+
+// One try, no waiting: loop() calls it again after RETRY_MS if it fails.
+void connectBroker() {
+  Serial.println("Connecting to the broker");
+  // The last will: if the board vanishes, the broker publishes "offline".
+  bool ok = mqtt.connect(CLIENT_ID, BROKER_USER, brokerPassword.c_str(),
+                         TOPIC_ONLINE, 1, true, "offline");
+  if (!ok) {
+    Serial.printf("Broker said %d, next try in %lu s\n", mqtt.state(),
+                  RETRY_MS / 1000);
+    return;
+  }
+  Serial.println("Connected to the broker");
+  mqtt.publish(TOPIC_ONLINE, "online", true);
+  mqtt.subscribe(TOPIC_SET);
+  publishState();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  brokerPassword = savedPassword();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin();
+  unsigned long startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startMs < JOIN_TIMEOUT_MS) {
+    delay(100);
+  }
+  mqtt.setServer(BROKER, BROKER_PORT);
+  mqtt.setCallback(onMessage);
+  lastTryMs = millis();
+  connectBroker();
+}
+
+void loop() {
+  if (!mqtt.connected() && millis() - lastTryMs >= RETRY_MS) {
+    lastTryMs = millis();
+    if (WiFi.status() == WL_CONNECTED) {
+      connectBroker();
+    } else {
+      WiFi.begin();
+    }
+  }
+  // Takes in messages and keeps the connection alive.
+  mqtt.loop();
+  delay(2);
+}
+''',
+  'esp32/09-bluetooth-le/circuit.yaml': r'''
+format: 1
+title: Bluetooth LE, a phone talks to the board
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 68 Ohm
+    props: {ohms: 68}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Blue LED
+    props: {color: blue}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: green
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/09-bluetooth-le/exercises/1-count-the-presses/answer/answer.ino': r'''
+// ESP32 lesson 09, exercise 1: count the presses.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 68 Ohm resistor -> blue LED long leg; LED short leg -> GND
+//
+// The board advertises as "Den Button". A phone connects, writes "1" or
+// "0" to the LED characteristic, and gets a notification on the button
+// characteristic each time the button goes down or up.
+
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const char *DEVICE_NAME = "Den Button";
+const unsigned long DEBOUNCE_MS = 50;
+
+// Made up once for this board; the phone looks for these.
+#define SERVICE_UUID "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+#define LED_UUID "beb5483e-36e1-4688-b7f5-ea07361b26a8"
+#define BUTTON_UUID "beb5483f-36e1-4688-b7f5-ea07361b26a8"
+
+BLECharacteristic *buttonCharacteristic;
+bool phoneConnected = false;
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+int presses = 0;
+
+class ServerEvents : public BLEServerCallbacks {
+  void onConnect(BLEServer *server) {
+    phoneConnected = true;
+    Serial.println("Phone connected");
+  }
+  void onDisconnect(BLEServer *server) {
+    phoneConnected = false;
+    Serial.println("Phone left, advertising again");
+    BLEDevice::startAdvertising();
+  }
+};
+
+// The phone wrote to the LED characteristic.
+class LedEvents : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) {
+    String value = characteristic->getValue();
+    bool on = value == "1";
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    Serial.printf("LED %s\n", on ? "on" : "off");
+  }
+};
+
+// The button's new level once it has held for DEBOUNCE_MS, else -1.
+int buttonChange() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton;
+  }
+  return -1;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+
+  BLEDevice::init(DEVICE_NAME);
+  BLEServer *server = BLEDevice::createServer();
+  server->setCallbacks(new ServerEvents());
+  BLEService *service = server->createService(SERVICE_UUID);
+
+  BLECharacteristic *led = service->createCharacteristic(
+      LED_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  led->setCallbacks(new LedEvents());
+  led->setValue("0");
+
+  buttonCharacteristic = service->createCharacteristic(
+      BUTTON_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  // The descriptor a phone writes to switch notifications on.
+  buttonCharacteristic->addDescriptor(new BLE2902());
+  buttonCharacteristic->setValue("0");
+
+  service->start();
+  BLEAdvertising *advertising = BLEDevice::getAdvertising();
+  advertising->addServiceUUID(SERVICE_UUID);
+  BLEDevice::startAdvertising();
+  Serial.printf("Advertising as %s\n", DEVICE_NAME);
+}
+
+void loop() {
+  int level = buttonChange();
+  // Only a press counts, not a release. The value is the count as text,
+  // well under the 20 bytes one notification carries.
+  if (level == LOW) {
+    presses++;
+    char text[12];
+    snprintf(text, sizeof text, "%d", presses);
+    buttonCharacteristic->setValue(text);
+    buttonCharacteristic->notify();
+    Serial.printf("Sent press %d\n", presses);
+  }
+  delay(5);
+}
+''',
+  'esp32/09-bluetooth-le/exercises/1-count-the-presses/exercise.yaml': r'''
+title: Count the presses
+task: >-
+  Send the number of presses instead of down and up. Each press adds one,
+  sets the button characteristic to the count as text, notifies the phone
+  and prints "Sent press 1", "Sent press 2" and so on. A release sends
+  nothing.
+hint: >-
+  buttonChange() gives LOW for a press and HIGH for a release, so act only
+  on LOW. snprintf() turns the count into text for setValue().
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 800, press: btn}
+    - {at_ms: 1000, release: btn}
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+  lines: ["Sent press 1", "Sent press 2"]
+  prompt: >-
+    Connect from a phone, switch on notifications on the button
+    characteristic and press the button twice. The phone shows 1, then 2,
+    and the serial monitor at 115200 baud says each one was sent.
+''',
+  'esp32/09-bluetooth-le/exercises/2-only-with-a-phone/answer/answer.ino': r'''
+// ESP32 lesson 09, exercise 2: notify only while a phone is connected.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 68 Ohm resistor -> blue LED long leg; LED short leg -> GND
+//
+// The board advertises as "Den Button". A phone connects, writes "1" or
+// "0" to the LED characteristic, and gets a notification on the button
+// characteristic each time the button goes down or up.
+
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const char *DEVICE_NAME = "Den Button";
+const unsigned long DEBOUNCE_MS = 50;
+
+// Made up once for this board; the phone looks for these.
+#define SERVICE_UUID "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+#define LED_UUID "beb5483e-36e1-4688-b7f5-ea07361b26a8"
+#define BUTTON_UUID "beb5483f-36e1-4688-b7f5-ea07361b26a8"
+
+BLECharacteristic *buttonCharacteristic;
+bool phoneConnected = false;
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+
+class ServerEvents : public BLEServerCallbacks {
+  void onConnect(BLEServer *server) {
+    phoneConnected = true;
+    Serial.println("Phone connected");
+  }
+  void onDisconnect(BLEServer *server) {
+    phoneConnected = false;
+    Serial.println("Phone left, advertising again");
+    BLEDevice::startAdvertising();
+  }
+};
+
+// The phone wrote to the LED characteristic.
+class LedEvents : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) {
+    String value = characteristic->getValue();
+    bool on = value == "1";
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    Serial.printf("LED %s\n", on ? "on" : "off");
+  }
+};
+
+// The button's new level once it has held for DEBOUNCE_MS, else -1.
+int buttonChange() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton;
+  }
+  return -1;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+
+  BLEDevice::init(DEVICE_NAME);
+  BLEServer *server = BLEDevice::createServer();
+  server->setCallbacks(new ServerEvents());
+  BLEService *service = server->createService(SERVICE_UUID);
+
+  BLECharacteristic *led = service->createCharacteristic(
+      LED_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  led->setCallbacks(new LedEvents());
+  led->setValue("0");
+
+  buttonCharacteristic = service->createCharacteristic(
+      BUTTON_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  // The descriptor a phone writes to switch notifications on.
+  buttonCharacteristic->addDescriptor(new BLE2902());
+  buttonCharacteristic->setValue("up");
+
+  service->start();
+  BLEAdvertising *advertising = BLEDevice::getAdvertising();
+  advertising->addServiceUUID(SERVICE_UUID);
+  BLEDevice::startAdvertising();
+  Serial.printf("Advertising as %s\n", DEVICE_NAME);
+}
+
+void loop() {
+  int level = buttonChange();
+  if (level != -1) {
+    const char *words = level == LOW ? "down" : "up";
+    buttonCharacteristic->setValue(words);
+    // With nobody listening, sending only spends radio time and current.
+    if (phoneConnected) {
+      buttonCharacteristic->notify();
+      Serial.printf("Button %s\n", words);
+    } else {
+      Serial.printf("No phone, button %s not sent\n", words);
+    }
+  }
+  delay(5);
+}
+''',
+  'esp32/09-bluetooth-le/exercises/2-only-with-a-phone/exercise.yaml': r'''
+title: Notify only while a phone is connected
+task: >-
+  A notification with nobody connected goes nowhere. Notify only while a
+  phone is connected, and otherwise print "No phone, button down not sent"
+  (or up), so you can see the board saving the radio its trouble.
+hint: >-
+  ServerEvents already keeps phoneConnected up to date. Wrap the notify()
+  and its line in an if, with the other line in the else.
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 800, press: btn}
+    - {at_ms: 1100, release: btn}
+  lines: ["Advertising as Den Button", "No phone, button down not sent", "No phone, button up not sent"]
+  prompt: >-
+    With no phone connected, open the serial monitor at 115200 baud and
+    press the button. It says each change was not sent. Connect a phone and
+    press again: now it sends them.
+''',
+  'esp32/09-bluetooth-le/lesson.md': r'''
+---
+id: esp32-09
+track: esp32
+number: 9
+title: Bluetooth LE, a phone talks to the board
+plan: 28
+board: esp32
+goal: Make the ESP32 a Bluetooth LE device that advertises its name, lets a phone switch its LED by writing a characteristic, and notifies the phone each time its button goes down or up.
+parts:
+  - {name: Push button, kind: button}
+  - {name: Blue LED, kind: led}
+  - {name: 68 Ohm resistor, kind: resistor}
+datasheet: ESP32 datasheet, "Bluetooth LE" in the functional description, and the Bluetooth Core Specification's overview of the Generic Attribute Profile (GATT).
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 800, press: btn}
+    - {at_ms: 1100, release: btn}
+  lines: ["Advertising as Den Button", "Button down", "Button up"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. On a phone, open a Bluetooth LE
+    explorer app, connect to Den Button, switch on notifications on the
+    button characteristic and press the button: the phone gets down, then
+    up. Write 1 to the LED characteristic and the LED lights.
+quiz:
+  - question: How does a phone learn that the button was pressed, without asking again and again?
+    choices:
+      - It reads the button characteristic every second
+      - The board notifies it, once the phone has switched notifications on
+      - The board sends it a text message
+    answer: 1
+    why: A characteristic with the notify property pushes each new value to a connected phone that has written to its 2902 descriptor. The phone does not poll.
+  - question: What is a characteristic?
+    choices:
+      - A named value on the board, with a UUID, that a phone can read, write or be notified of
+      - The board's Bluetooth name
+      - A kind of Bluetooth radio
+    answer: 0
+    why: The board's GATT server holds services, and each service holds characteristics. Each has a UUID and says whether it can be read, written or notified.
+  - question: A blue LED drops about 2.9 V. Why does it get a 68 Ohm resistor here, not 220 Ohm?
+    choices:
+      - Blue LEDs need more current than red ones
+      - On 3.3 V only about 0.4 V is left for the resistor, so 220 Ohm would let through only about 1.5 mA
+      - 68 Ohm protects the pin better
+    answer: 1
+    why: (3.3 V - 2.9 V) / (68 + 33 + 15 Ohm) = 3.4 mA, enough to see. With 220 Ohm it is 0.4 / 268 = 1.5 mA, and the LED is dim.
+---
+
+## Learn
+
+Wi-Fi needs a router and a home network. **Bluetooth LE** (Low Energy) needs neither: a phone talks to the board straight across the room. The Uno needed an HC-05 module for Bluetooth in lesson 15. The ESP32 has Bluetooth LE built into the same radio as Wi-Fi.
+
+Bluetooth LE works in two stages. First the board **advertises**: several times a second it sends a short packet with its name and what it offers, to anyone listening. A phone's scan lists it. Then a phone **connects**, and the board acts as a **GATT server**, a small table of values the phone can use:
+
+- A **service** groups related values. This board has one.
+- A **characteristic** is one value in it, with **properties** that say what the phone may do: read it, write it, or be **notified** when it changes.
+- Each service and characteristic has a **UUID**, a 128-bit number written as 32 hex digits, that the phone looks for. Standard ones (heart rate, battery level) have short official numbers. A made-up device like this one picks random UUIDs once and keeps them.
+
+This board has two characteristics. The LED one can be written: the phone writes `1` or `0`, and `onWrite()` switches the LED. The button one can be read and notifies: each time the button changes, the board sets its value to `down` or `up` and calls `notify()`, and the phone gets the new value at once. A phone only gets notifications after it switches them on, by writing to the characteristic's **2902 descriptor**, which is why the sketch adds one.
+
+### Good practice
+
+- Pick your UUIDs once, at random, and never change them, or every phone that knew the board has to learn it again.
+- Notify, do not make the phone poll. A notification costs one short packet only when something changed.
+- Keep each value short. One notification carries 20 bytes unless the phone and board agree on more.
+- Start advertising again when a phone leaves, or the board can never be found again until it restarts.
+- Anyone in range can connect to a board like this one. It may switch an LED, but nothing that matters without Bluetooth pairing and a design for it.
+
+### The deeper idea
+
+The 20 bytes come from the smallest packet Bluetooth LE allows: 23 bytes of data, less 3 for the operation and the characteristic's number. A phone and the board can agree on a larger packet, the MTU, after connecting.
+
+Advertising is how the radio saves power. A board that only advertises wakes its radio for a few milliseconds every so often, and sleeps in between. Wi-Fi keeps its radio listening far more. That is why battery sensors so often use Bluetooth LE: some just advertise their reading in the advert itself and never accept a connection. That kind is a **beacon**.
+
+## Wire
+
+- IO33 -> one leg of the button. The button's other leg -> GND.
+- IO23 -> 68 Ohm resistor -> blue LED long leg.
+- LED short leg -> GND.
+
+The button uses the pin's own pull-up, so pressed reads LOW, as in the Uno's lesson 6. IO33 is a free pin that is not read at boot.
+
+A blue LED drops about 2.9 V, so on 3.3 V only about 0.4 V is left for the resistor and the pin. With 68 Ohm the LED takes (3.3 V - 2.9 V) / (68 + 33 + 15 Ohm) = 3.4 mA in the simulator, where 33 Ohm is the pin and 15 Ohm the LED's own resistance. A real blue LED drops a little less at so small a current, so it takes a few milliamps more. The 220 Ohm resistor of a red LED would let through only about 1.5 mA.
+
+## Code
+
+```cpp
+BLEDevice::init(DEVICE_NAME);
+BLEServer *server = BLEDevice::createServer();
+BLEService *service = server->createService(SERVICE_UUID);
+```
+
+The radio gets its name, then a GATT server, then one service on it. `->` calls a function on an object the library made and handed back as a pointer, as `.` does on an object of your own.
+
+```cpp
+BLECharacteristic *led = service->createCharacteristic(
+    LED_UUID,
+    BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+led->setCallbacks(new LedEvents());
+```
+
+The properties are bits joined with `|`, so one characteristic can be read and written. `LedEvents` is a class with an `onWrite()` the library calls each time the phone writes.
+
+```cpp
+class LedEvents : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) {
+    String value = characteristic->getValue();
+```
+
+`: public BLECharacteristicCallbacks` makes `LedEvents` a kind of callbacks object, with its own version of `onWrite()`. `getValue()` gives what the phone wrote.
+
+```cpp
+buttonCharacteristic->setValue(words);
+buttonCharacteristic->notify();
+```
+
+Set the new value, then push it to the phone. `buttonChange()` debounces the button first, so one press sends one `down` and one `up`.
+
+## Simulate
+
+Run it. The serial monitor says `Advertising as Den Button`. Press the button and it prints `Button down`, then `Button up` when you let go, each one also set and notified on the button characteristic.
+
+The simulator has a simulated phone that sees the board's advert, but the lesson's check cannot connect it, write the LED characteristic or read a notification. So the check here reads only the serial port: the advert, then `Button down` and `Button up` for one press. The phone's half, the LED switching on a write, is tried on the real board. The simulator runs your code, not the real chip, and its Bluetooth is simulated.
+
+## Build
+
+The BLE library comes with the ESP32 boards package. Flash the lesson and open the serial monitor at 115200 baud. On a phone, install any Bluetooth LE explorer app, the kind that lists services and characteristics.
+
+1. Scan, and connect to Den Button. The serial monitor says `Phone connected`.
+2. Open the service, find the characteristic ending `26a8` with notify, and switch notifications on.
+3. Press the button: the phone shows `down`, then `up`.
+4. Write `1` as text to the other characteristic: the LED lights. Write `0` and it goes out.
+
+- If the phone never lists Den Button, it may need location or nearby devices turned on for Bluetooth scans.
+- If it lists the board but will not connect a second time, check that the sketch starts advertising again in `onDisconnect`.
+
+## Try it
+
+Two changes to what the button sends: a count of presses, and nothing at all while no phone is connected.
+
+## Done
+
+You made the board a Bluetooth LE device: it advertises, serves one service with a writable LED characteristic and a notifying button characteristic, and pushes each change to the phone. You know why notifications beat polling, and why a blue LED needs a smaller resistor at 3.3 V. Next, two cores and tasks, so the board can do several things at once without one waiting for another.
+''',
+  'esp32/09-bluetooth-le/sketch/sketch.ino': r'''
+// ESP32 lesson 09: Bluetooth LE.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 68 Ohm resistor -> blue LED long leg; LED short leg -> GND
+//
+// The board advertises as "Den Button". A phone connects, writes "1" or
+// "0" to the LED characteristic, and gets a notification on the button
+// characteristic each time the button goes down or up.
+
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const char *DEVICE_NAME = "Den Button";
+const unsigned long DEBOUNCE_MS = 50;
+
+// Made up once for this board; the phone looks for these.
+#define SERVICE_UUID "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+#define LED_UUID "beb5483e-36e1-4688-b7f5-ea07361b26a8"
+#define BUTTON_UUID "beb5483f-36e1-4688-b7f5-ea07361b26a8"
+
+BLECharacteristic *buttonCharacteristic;
+bool phoneConnected = false;
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+
+class ServerEvents : public BLEServerCallbacks {
+  void onConnect(BLEServer *server) {
+    phoneConnected = true;
+    Serial.println("Phone connected");
+  }
+  void onDisconnect(BLEServer *server) {
+    phoneConnected = false;
+    Serial.println("Phone left, advertising again");
+    BLEDevice::startAdvertising();
+  }
+};
+
+// The phone wrote to the LED characteristic.
+class LedEvents : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *characteristic) {
+    String value = characteristic->getValue();
+    bool on = value == "1";
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    Serial.printf("LED %s\n", on ? "on" : "off");
+  }
+};
+
+// The button's new level once it has held for DEBOUNCE_MS, else -1.
+int buttonChange() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton;
+  }
+  return -1;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+
+  BLEDevice::init(DEVICE_NAME);
+  BLEServer *server = BLEDevice::createServer();
+  server->setCallbacks(new ServerEvents());
+  BLEService *service = server->createService(SERVICE_UUID);
+
+  BLECharacteristic *led = service->createCharacteristic(
+      LED_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  led->setCallbacks(new LedEvents());
+  led->setValue("0");
+
+  buttonCharacteristic = service->createCharacteristic(
+      BUTTON_UUID,
+      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  // The descriptor a phone writes to switch notifications on.
+  buttonCharacteristic->addDescriptor(new BLE2902());
+  buttonCharacteristic->setValue("up");
+
+  service->start();
+  BLEAdvertising *advertising = BLEDevice::getAdvertising();
+  advertising->addServiceUUID(SERVICE_UUID);
+  BLEDevice::startAdvertising();
+  Serial.printf("Advertising as %s\n", DEVICE_NAME);
+}
+
+void loop() {
+  int level = buttonChange();
+  if (level != -1) {
+    const char *words = level == LOW ? "down" : "up";
+    buttonCharacteristic->setValue(words);
+    buttonCharacteristic->notify();
+    Serial.printf("Button %s\n", words);
+  }
+  delay(5);
+}
+''',
+  'esp32/10-two-cores-and-tasks/circuit.yaml': r'''
+format: 1
+title: Two cores and tasks
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/10-two-cores-and-tasks/exercises/1-the-button-sets-the-speed/answer/answer.ino':
+      r'''
+// ESP32 lesson 10, exercise 1: the button sets the blink speed.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int LED_PIN = 23;
+const int BUTTON_PIN = 33;
+const int SLOW_MS = 250;
+const int FAST_MS = 100;
+const int BUTTON_POLL_MS = 10;
+const int DEBOUNCE_MS = 50;
+const int STACK_BYTES = 4096;
+const int QUEUE_LENGTH = 8;
+
+QueueHandle_t presses;
+SemaphoreHandle_t serialLock;
+
+// Written by loop(), read by the blink task. volatile makes each read
+// fetch it again rather than keep an old copy.
+volatile int blinkMs = SLOW_MS;
+
+void say(const char *text) {
+  xSemaphoreTake(serialLock, portMAX_DELAY);
+  Serial.println(text);
+  xSemaphoreGive(serialLock);
+}
+
+void blinkTask(void *unused) {
+  bool on = false;
+  for (;;) {
+    on = !on;
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    vTaskDelay(pdMS_TO_TICKS(blinkMs));
+  }
+}
+
+void buttonTask(void *unused) {
+  int stable = HIGH;
+  int last = HIGH;
+  TickType_t changedAt = xTaskGetTickCount();
+  int count = 0;
+  for (;;) {
+    int reading = digitalRead(BUTTON_PIN);
+    if (reading != last) {
+      last = reading;
+      changedAt = xTaskGetTickCount();
+    }
+    bool settled = xTaskGetTickCount() - changedAt >= pdMS_TO_TICKS(DEBOUNCE_MS);
+    if (settled && reading != stable) {
+      stable = reading;
+      if (stable == LOW) {
+        count++;
+        xQueueSend(presses, &count, 0);
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  presses = xQueueCreate(QUEUE_LENGTH, sizeof(int));
+  serialLock = xSemaphoreCreateMutex();
+  xTaskCreatePinnedToCore(blinkTask, "blink", STACK_BYTES, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(buttonTask, "button", STACK_BYTES, NULL, 2, NULL, 1);
+}
+
+void loop() {
+  int count;
+  if (xQueueReceive(presses, &count, pdMS_TO_TICKS(1000)) == pdTRUE) {
+    blinkMs = blinkMs == SLOW_MS ? FAST_MS : SLOW_MS;
+    char line[24];
+    snprintf(line, sizeof line, "Press %d", count);
+    say(line);
+  }
+}
+''',
+  'esp32/10-two-cores-and-tasks/exercises/1-the-button-sets-the-speed/exercise.yaml':
+      r'''
+title: The button sets the speed
+task: >-
+  Make each press swap the blink between slow (250 ms on, 250 ms off) and
+  fast (100 ms on, 100 ms off). Keep printing "Press 1", "Press 2" as now.
+hint: >-
+  loop() already hears every press. Give the blink task a variable for its
+  delay that lives outside both, and let loop() change it. A variable two
+  tasks share is marked volatile, so each one reads it fresh.
+check:
+  kind: pin
+  run_ms: 2400
+  steps:
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 1200, release: btn}
+  expect:
+    - {pin: IO23, from_ms: 100, to_ms: 950, edges: {min: 1, max: 2}}
+    - {pin: IO23, from_ms: 1350, to_ms: 2350, edges: {min: 4, max: 6}}
+  prompt: The LED blinks twice a second. Press the button and it blinks five times a second, press again and it slows down.
+''',
+  'esp32/10-two-cores-and-tasks/exercises/2-an-uptime-task/answer/answer.ino':
+      r'''
+// ESP32 lesson 10, exercise 2: a task that keeps time.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Three jobs run side by side: a task blinks the LED, a task watches the
+// button, and loop() reports each press. A queue carries the presses from
+// the button task to loop(), and a mutex keeps two tasks from printing at
+// once.
+
+const int LED_PIN = 23;
+const int BUTTON_PIN = 33;
+const int BLINK_MS = 250;
+const int BUTTON_POLL_MS = 10;
+const int DEBOUNCE_MS = 50;
+const int STACK_BYTES = 4096;
+const int QUEUE_LENGTH = 8;
+
+QueueHandle_t presses;
+SemaphoreHandle_t serialLock;
+
+// Only one task at a time may hold serialLock, so lines never mix.
+void say(const char *text) {
+  xSemaphoreTake(serialLock, portMAX_DELAY);
+  Serial.println(text);
+  xSemaphoreGive(serialLock);
+}
+
+void blinkTask(void *unused) {
+  char line[40];
+  snprintf(line, sizeof line, "Blink task on core %d", xPortGetCoreID());
+  say(line);
+  bool on = false;
+  for (;;) {
+    on = !on;
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    // Gives the core to the other tasks until the time is up.
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+  }
+}
+
+void buttonTask(void *unused) {
+  char line[40];
+  snprintf(line, sizeof line, "Button task on core %d", xPortGetCoreID());
+  say(line);
+  int stable = HIGH;
+  int last = HIGH;
+  TickType_t changedAt = xTaskGetTickCount();
+  int count = 0;
+  for (;;) {
+    int reading = digitalRead(BUTTON_PIN);
+    if (reading != last) {
+      last = reading;
+      changedAt = xTaskGetTickCount();
+    }
+    bool settled = xTaskGetTickCount() - changedAt >= pdMS_TO_TICKS(DEBOUNCE_MS);
+    if (settled && reading != stable) {
+      stable = reading;
+      if (stable == LOW) {
+        count++;
+        xQueueSend(presses, &count, 0);
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
+  }
+}
+
+void uptimeTask(void *unused) {
+  TickType_t wokeAt = xTaskGetTickCount();
+  int seconds = 0;
+  for (;;) {
+    // Wakes exactly a second after the last wake, so it never drifts.
+    vTaskDelayUntil(&wokeAt, pdMS_TO_TICKS(1000));
+    seconds++;
+    char line[24];
+    snprintf(line, sizeof line, "Uptime: %d s", seconds);
+    say(line);
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  presses = xQueueCreate(QUEUE_LENGTH, sizeof(int));
+  serialLock = xSemaphoreCreateMutex();
+  // name, stack, argument, priority, handle, core
+  xTaskCreatePinnedToCore(blinkTask, "blink", STACK_BYTES, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(buttonTask, "button", STACK_BYTES, NULL, 2, NULL, 1);
+  xTaskCreatePinnedToCore(uptimeTask, "uptime", STACK_BYTES, NULL, 1, NULL, 0);
+}
+
+void loop() {
+  int count;
+  // Waits up to a second for a press, giving the core away meanwhile.
+  if (xQueueReceive(presses, &count, pdMS_TO_TICKS(1000)) == pdTRUE) {
+    char line[24];
+    snprintf(line, sizeof line, "Press %d", count);
+    say(line);
+  }
+}
+''',
+  'esp32/10-two-cores-and-tasks/exercises/2-an-uptime-task/exercise.yaml': r'''
+title: A task that keeps time
+task: >-
+  Add a third task that prints "Uptime: 1 s", "Uptime: 2 s" and so on, once
+  a second, through say() so its lines never mix with the others.
+hint: >-
+  Copy the shape of blinkTask: a for loop that never ends. vTaskDelayUntil
+  waits until a second after the last wake, rather than a second after
+  the printing finished, so the count does not drift.
+check:
+  kind: serial
+  run_ms: 3600
+  lines: ["Uptime: 1 s", "Uptime: 2 s", "Uptime: 3 s"]
+  prompt: Open the serial monitor at 115200 baud. A line counts the seconds, and presses still print between them.
+''',
+  'esp32/10-two-cores-and-tasks/lesson.md': r'''
+---
+id: esp32-10
+track: esp32
+number: 10
+title: Two cores and tasks
+plan: 29
+board: esp32
+goal: Run a blink and a button as two FreeRTOS tasks on the two cores, pass each press to loop() through a queue, share the serial port with a mutex, and know what the task watchdog does.
+parts:
+  - {name: Push button, kind: button}
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+datasheet: ESP32 Technical Reference Manual, the "System and Memory" chapter on the two CPUs, then the chip maker's programming guide, the FreeRTOS pages on tasks and queues and the page on the task watchdog.
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 800, press: btn}
+    - {at_ms: 1000, release: btn}
+    - {at_ms: 1600, press: btn}
+    - {at_ms: 1800, release: btn}
+  lines: ["Blink task on core 0", "Button task on core 1", "Press 1", "Press 2"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. The LED blinks twice a second
+    the whole time, and each press of the button prints Press 1, Press 2
+    without the blink missing a beat.
+quiz:
+  - question: A task's loop reads a sensor and never calls vTaskDelay or anything else that waits. What happens on the real board?
+    choices:
+      - Nothing, the task just runs faster
+      - The other tasks on that core never get a turn, and the task watchdog restarts the chip after about 5 seconds
+      - The task moves to the other core by itself
+    answer: 1
+    why: A task gives the core away only when it waits. One that never waits starves the idle task on its core, and the watchdog sees the idle task stop and restarts the chip.
+  - question: The button task finds a press. Why does it put it in a queue rather than print it itself?
+    choices:
+      - A task cannot print
+      - The queue hands the press to loop() safely, in order, and the button task goes straight back to watching the button
+      - Queues are faster than Serial
+    answer: 1
+    why: The queue is a safe hand-over between tasks. The button task never waits on the slow serial port, and loop() gets every press in the order they came, up to eight waiting.
+  - question: Two tasks call Serial.println at the same moment without the mutex. What can you see?
+    choices:
+      - Both lines, always whole
+      - Letters from the two lines mixed together
+      - Neither line
+    answer: 1
+    why: Each print is many small steps, and the other task can get a turn in the middle. Taking the mutex first means only one task prints at a time.
+---
+
+## Learn
+
+On the Uno, `loop()` does everything in turn: lesson 08 kept two jobs going by checking `millis()` and never waiting. The ESP32 has a small operating system inside, **FreeRTOS**, that does that juggling for you. Each job is a **task**: a function with its own loop that never ends, and FreeRTOS switches between the tasks many times a second. `loop()` itself is one of them.
+
+The ESP32 also has two **cores**, two processors on one chip. Core 0 runs the Wi-Fi and Bluetooth radio's own tasks, and core 1 runs `loop()`. `xTaskCreatePinnedToCore` starts a task and says which core it runs on. Here the blink task goes on core 0 and the button task on core 1.
+
+A task gives its core away only when it waits. `vTaskDelay(pdMS_TO_TICKS(250))` means "I have nothing to do for 250 ms, let the others run". `pdMS_TO_TICKS` turns milliseconds into the system's **ticks**, which are 1 ms each on the ESP32. Unlike `delay()` on the Uno, waiting like this wastes nothing: the core does the other tasks' work meanwhile. When two tasks are ready at once, the one with the higher **priority** number goes first, so the button task gets priority 2 to answer quickly.
+
+Tasks must not grab the same thing at the same time. Two tools keep them apart:
+
+- A **queue** hands values from one task to another, in order. The button task puts each press in the queue and goes straight back to watching, and `loop()` takes them out when it is ready. `xQueueReceive` waits up to the time given for something to arrive.
+- A **mutex** (short for mutual exclusion) is a token only one task can hold. `say()` takes it before printing and gives it back after, so two tasks' lines never mix.
+
+### Good practice
+
+- Every task's loop waits somewhere, with `vTaskDelay`, a queue or a mutex, so the other tasks on its core get their turn.
+- Give each task a job of its own, and pass values between tasks through a queue, not a shared variable both change.
+- Wrap anything two tasks share, such as the serial port or the I2C bus, in a mutex.
+- Turn the watchdog on for a sketch that must never hang, such as an alarm or a heater: it restarts the board when a task stops coming round, and the start-up line from lesson 1 then says why.
+
+### The deeper idea
+
+The **task watchdog** is a timer that every task it watches must reset, a "still alive" call, within a few seconds. A task stuck in a loop that never waits misses the reset, and the watchdog restarts the chip. The ESP32's core software already watches the idle task on each core, which only runs when every other task waits, with a 5 second timeout. A task that never waits starves it, and the board restarts. Afterwards `esp_reset_reason()` reports a task watchdog.
+
+The simulator does not model the watchdog, so this lesson's sketch leaves it out. On the real board, a task joins it like this:
+
+```cpp
+#include <esp_task_wdt.h>
+
+void setup() {
+  esp_task_wdt_config_t watchdog = {.timeout_ms = 5000, .idle_core_mask = 0, .trigger_panic = true};
+  esp_task_wdt_reconfigure(&watchdog);
+  esp_task_wdt_add(NULL);   // watch the task that calls this, here loop()
+}
+
+void loop() {
+  esp_task_wdt_reset();     // still alive
+  // ... the work, which must come round within 5 seconds
+}
+```
+
+Reset it once per pass of the work, never from a second task that keeps going while the first one hangs, or the watchdog guards nothing.
+
+Each task has its own **stack**, the memory for its local variables and calls, given in bytes when it starts: 4096 here. Too small and the task crashes when it calls something deep. `uxTaskGetStackHighWaterMark(NULL)` says how much a task never touched.
+
+## Wire
+
+- IO33 -> one leg of the button. The button's other leg -> GND.
+- IO23 -> 220 Ohm resistor -> LED long leg. LED short leg -> GND.
+
+IO33 has a pull-up inside, unlike GPIO 34 to 39, so `INPUT_PULLUP` holds it at 3.3 V while the button is open and the button reads LOW when pressed, as on the Uno. The LED takes about 5.7 mA, as in lesson 1.
+
+## Code
+
+```cpp
+xTaskCreatePinnedToCore(blinkTask, "blink", STACK_BYTES, NULL, 1, NULL, 0);
+```
+
+Starts `blinkTask` as a task: its name for debugging, 4096 bytes of stack, nothing passed in, priority 1, no handle kept, on core 0.
+
+```cpp
+for (;;) {
+  on = !on;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+}
+```
+
+A task's loop never ends: `for (;;)` runs for ever. The `vTaskDelay` is what lets the other tasks run.
+
+```cpp
+if (stable == LOW) {
+  count++;
+  xQueueSend(presses, &count, 0);
+}
+```
+
+The button task debounces the press as lesson 07 did, with `xTaskGetTickCount()` in place of `millis()`, and puts the count in the queue. The `0` means "do not wait if the queue is full".
+
+```cpp
+if (xQueueReceive(presses, &count, pdMS_TO_TICKS(1000)) == pdTRUE) {
+```
+
+`loop()` waits up to a second for a press, giving its core away meanwhile, and prints it when one arrives.
+
+```cpp
+xSemaphoreTake(serialLock, portMAX_DELAY);
+Serial.println(text);
+xSemaphoreGive(serialLock);
+```
+
+`portMAX_DELAY` waits as long as it takes for the mutex. Every task that prints goes through `say()`.
+
+## Simulate
+
+Run it. The serial monitor says which core each task runs on, and the LED blinks twice a second. Press the button: `Press 1` appears and the blink does not miss a beat. Change `BLINK_MS` to 100 and the blink speeds up while the presses still come through, because each task waits on its own.
+
+The simulator runs the tasks taking turns on one interpreter, not on two real cores, so the timing is simulated. A task only hands over when it waits, so a task that never waits stops the whole simulation, where on the real board it would stop its own core and the watchdog would restart the chip. The simulator does not model the watchdog: try that part on the real board. The check presses the button twice and reads the serial port for both start-up lines and `Press 1` and `Press 2`.
+
+## Build
+
+Wire it, flash the lesson and open the serial monitor at 115200 baud. Press the button a few times while watching the LED.
+
+- If one press prints two counts, the debounce time is too short for your button: try 80 ms.
+- If the board restarts and prints `task_wdt` with a task's name, that task loops without waiting. Find its loop and add a `vTaskDelay`.
+- If it restarts with a stack error naming a task, give that task a bigger stack, such as 8192 bytes.
+
+Then try the watchdog for real: add the lines from The deeper idea, and add `while (true) {}` inside `loop()`. The board restarts about 5 seconds later, and the start-up line says why.
+
+## Try it
+
+Two changes to the tasks. The first passes a setting from `loop()` to the blink task, and the second adds a task of your own.
+
+## Done
+
+You ran jobs as FreeRTOS tasks on the two cores, handed presses from one task to another through a queue, and kept the serial port to one task at a time with a mutex. Every task waits somewhere, and the watchdog restarts the board when one stops coming round. Next, deep sleep: the board turns itself almost off between jobs and runs for months on a battery.
+''',
+  'esp32/10-two-cores-and-tasks/sketch/sketch.ino': r'''
+// ESP32 lesson 10: two cores and tasks.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Three jobs run side by side: a task blinks the LED, a task watches the
+// button, and loop() reports each press. A queue carries the presses from
+// the button task to loop(), and a mutex keeps two tasks from printing at
+// once.
+
+const int LED_PIN = 23;
+const int BUTTON_PIN = 33;
+const int BLINK_MS = 250;
+const int BUTTON_POLL_MS = 10;
+const int DEBOUNCE_MS = 50;
+const int STACK_BYTES = 4096;
+const int QUEUE_LENGTH = 8;
+
+QueueHandle_t presses;
+SemaphoreHandle_t serialLock;
+
+// Only one task at a time may hold serialLock, so lines never mix.
+void say(const char *text) {
+  xSemaphoreTake(serialLock, portMAX_DELAY);
+  Serial.println(text);
+  xSemaphoreGive(serialLock);
+}
+
+void blinkTask(void *unused) {
+  char line[40];
+  snprintf(line, sizeof line, "Blink task on core %d", xPortGetCoreID());
+  say(line);
+  bool on = false;
+  for (;;) {
+    on = !on;
+    digitalWrite(LED_PIN, on ? HIGH : LOW);
+    // Gives the core to the other tasks until the time is up.
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+  }
+}
+
+void buttonTask(void *unused) {
+  char line[40];
+  snprintf(line, sizeof line, "Button task on core %d", xPortGetCoreID());
+  say(line);
+  int stable = HIGH;
+  int last = HIGH;
+  TickType_t changedAt = xTaskGetTickCount();
+  int count = 0;
+  for (;;) {
+    int reading = digitalRead(BUTTON_PIN);
+    if (reading != last) {
+      last = reading;
+      changedAt = xTaskGetTickCount();
+    }
+    bool settled = xTaskGetTickCount() - changedAt >= pdMS_TO_TICKS(DEBOUNCE_MS);
+    if (settled && reading != stable) {
+      stable = reading;
+      if (stable == LOW) {
+        count++;
+        xQueueSend(presses, &count, 0);
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  presses = xQueueCreate(QUEUE_LENGTH, sizeof(int));
+  serialLock = xSemaphoreCreateMutex();
+  // name, stack, argument, priority, handle, core
+  xTaskCreatePinnedToCore(blinkTask, "blink", STACK_BYTES, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(buttonTask, "button", STACK_BYTES, NULL, 2, NULL, 1);
+}
+
+void loop() {
+  int count;
+  // Waits up to a second for a press, giving the core away meanwhile.
+  if (xQueueReceive(presses, &count, pdMS_TO_TICKS(1000)) == pdTRUE) {
+    char line[24];
+    snprintf(line, sizeof line, "Press %d", count);
+    say(line);
+  }
+}
+''',
+  'esp32/11-deep-sleep/circuit.yaml': r'''
+format: 1
+title: Deep sleep and waking up
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Wake button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Awake LED
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/11-deep-sleep/exercises/1-count-the-button-wakes/answer/answer.ino':
+      r'''
+// ESP32 lesson 11, exercise 1: count the button wakes.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// Each wake starts the sketch again from setup(). It does its short job,
+// lights the LED while it is awake, and goes back to sleep. Only the
+// RTC_DATA_ATTR variable remembers anything between wakes.
+
+#include <driver/rtc_io.h>
+
+const int BUTTON_PIN = 33;
+const gpio_num_t BUTTON_GPIO = GPIO_NUM_33;
+const int LED_PIN = 23;
+const uint64_t SLEEP_SECONDS = 5;
+const uint64_t US_PER_SECOND = 1000000ULL;
+const int AWAKE_MS = 200;
+
+// Kept in the RTC memory, which stays powered in deep sleep. A plain
+// variable starts again at 0 on every wake.
+RTC_DATA_ATTR int bootCount = 0;
+RTC_DATA_ATTR int buttonWakes = 0;
+
+const char *wakeWords(esp_sleep_wakeup_cause_t cause) {
+  switch (cause) {
+    case ESP_SLEEP_WAKEUP_TIMER:
+      return "the timer";
+    case ESP_SLEEP_WAKEUP_EXT0:
+      return "the button";
+    default:
+      return "power on";
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  bootCount++;
+  esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+  Serial.printf("Boot %d: woke by %s\n", bootCount, wakeWords(cause));
+  if (cause == ESP_SLEEP_WAKEUP_EXT0) {
+    buttonWakes++;
+    Serial.printf("Button wakes: %d\n", buttonWakes);
+  }
+
+  // The job: here only the LED, lit while the board is awake.
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH);
+  delay(AWAKE_MS);
+  digitalWrite(LED_PIN, LOW);
+
+  // A button still held would wake the board again at once.
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  while (digitalRead(BUTTON_PIN) == LOW) {
+    delay(10);
+  }
+
+  // In deep sleep the normal pull-up is off, so turn on the RTC one, and
+  // wake when IO33 goes low (pressed) or the timer runs out.
+  rtc_gpio_pullup_en(BUTTON_GPIO);
+  rtc_gpio_pulldown_dis(BUTTON_GPIO);
+  esp_sleep_enable_ext0_wakeup(BUTTON_GPIO, 0);
+  esp_sleep_enable_timer_wakeup(SLEEP_SECONDS * US_PER_SECOND);
+
+  Serial.printf("Sleeping for %d s\n", (int)SLEEP_SECONDS);
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+
+void loop() {
+  // Never reached: deep sleep ends with a fresh start in setup().
+}
+''',
+  'esp32/11-deep-sleep/exercises/1-count-the-button-wakes/exercise.yaml': r'''
+title: Count the button wakes
+task: >-
+  Keep a second count, of the wakes the button caused only, and print it
+  as "Button wakes: 1", "Button wakes: 2" after the boot line each time the
+  button wakes the board.
+hint: >-
+  A plain variable starts again at 0 on every wake. Mark the new count the
+  way bootCount is marked, and look at the wake cause before adding to it.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 1300, release: btn}
+    - {at_ms: 3000, press: btn}
+    - {at_ms: 3300, release: btn}
+  lines: ["Boot 2: woke by the button", "Button wakes: 1", "Boot 3: woke by the button", "Button wakes: 2"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press the button twice, a
+    few seconds apart. Each press wakes the board and the count goes up by
+    one, while the timer wakes leave it alone.
+''',
+  'esp32/11-deep-sleep/exercises/2-wake-on-a-touch/answer/answer.ino': r'''
+// ESP32 lesson 11, exercise 2: wake on a touch as well.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//   IO4 (touch pin T0) -> a bare wire end or copper pad
+//
+// Each wake starts the sketch again from setup(). It does its short job,
+// lights the LED while it is awake, and goes back to sleep. Only the
+// RTC_DATA_ATTR variable remembers anything between wakes.
+
+#include <driver/rtc_io.h>
+
+const int BUTTON_PIN = 33;
+const gpio_num_t BUTTON_GPIO = GPIO_NUM_33;
+const int LED_PIN = 23;
+const uint64_t SLEEP_SECONDS = 5;
+const uint64_t US_PER_SECOND = 1000000ULL;
+const int AWAKE_MS = 200;
+const int TOUCH_PIN = T0;
+const int TOUCH_THRESHOLD = 40;
+
+// Kept in the RTC memory, which stays powered in deep sleep. A plain
+// variable starts again at 0 on every wake.
+RTC_DATA_ATTR int bootCount = 0;
+
+const char *wakeWords(esp_sleep_wakeup_cause_t cause) {
+  switch (cause) {
+    case ESP_SLEEP_WAKEUP_TIMER:
+      return "the timer";
+    case ESP_SLEEP_WAKEUP_EXT0:
+      return "the button";
+    case ESP_SLEEP_WAKEUP_TOUCHPAD:
+      return "a touch";
+    default:
+      return "power on";
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  bootCount++;
+  Serial.printf("Boot %d: woke by %s\n", bootCount,
+                wakeWords(esp_sleep_get_wakeup_cause()));
+
+  // The job: here only the LED, lit while the board is awake.
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH);
+  delay(AWAKE_MS);
+  digitalWrite(LED_PIN, LOW);
+
+  // A button still held would wake the board again at once.
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  while (digitalRead(BUTTON_PIN) == LOW) {
+    delay(10);
+  }
+  // The same for a finger still on the pad: a touch reads below the
+  // threshold on the ESP32.
+  while (touchRead(TOUCH_PIN) < TOUCH_THRESHOLD) {
+    delay(10);
+  }
+
+  // In deep sleep the normal pull-up is off, so turn on the RTC one, and
+  // wake when IO33 goes low (pressed) or the timer runs out.
+  rtc_gpio_pullup_en(BUTTON_GPIO);
+  rtc_gpio_pulldown_dis(BUTTON_GPIO);
+  esp_sleep_enable_ext0_wakeup(BUTTON_GPIO, 0);
+  esp_sleep_enable_timer_wakeup(SLEEP_SECONDS * US_PER_SECOND);
+  touchSleepWakeUpEnable(TOUCH_PIN, TOUCH_THRESHOLD);
+  esp_sleep_enable_touchpad_wakeup();
+
+  Serial.printf("Sleeping for %d s\n", (int)SLEEP_SECONDS);
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+
+void loop() {
+  // Never reached: deep sleep ends with a fresh start in setup().
+}
+''',
+  'esp32/11-deep-sleep/exercises/2-wake-on-a-touch/circuit.yaml': r'''
+format: 1
+title: Deep sleep, woken by a button or a touch
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Wake button
+    place: {hole: e5, orient: right, span: 2}
+  - id: pad
+    kind: touch_pad
+    label: Touch pad
+    place: {hole: a24}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Awake LED
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: touch
+    pins: [board.IO4, pad.pad]
+    color: orange
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/11-deep-sleep/exercises/2-wake-on-a-touch/exercise.yaml': r'''
+title: Wake on a touch as well
+task: >-
+  The circuit adds a touch pad on IO4, touch pin T0. Let a touch wake the
+  board too, and print "Boot 2: woke by a touch" when it does.
+hint: >-
+  touchSleepWakeUpEnable sets the pin and its threshold, and
+  esp_sleep_enable_touchpad_wakeup turns the touch wake on. Wait for the
+  finger to leave the pad before sleeping, as the sketch waits for the
+  button.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 2000, set: pad, control: touched, value: true}
+    - {at_ms: 2300, set: pad, control: touched, value: false}
+  lines: ["Boot 1: woke by power on", "Boot 2: woke by a touch"]
+  prompt: >-
+    Open the serial monitor at 115200 baud, wait for "Sleeping", and touch
+    the wire end on IO4. The board wakes and says a touch woke it.
+''',
+  'esp32/11-deep-sleep/exercises/3-the-battery-budget/answer/answer.ino': r'''
+// ESP32 lesson 11, exercise 3: the battery budget, worked out by the sketch.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// Each wake starts the sketch again from setup(). It does its short job,
+// lights the LED while it is awake, and goes back to sleep. Only the
+// RTC_DATA_ATTR variable remembers anything between wakes.
+
+#include <driver/rtc_io.h>
+
+const int BUTTON_PIN = 33;
+const gpio_num_t BUTTON_GPIO = GPIO_NUM_33;
+const int LED_PIN = 23;
+const uint64_t SLEEP_SECONDS = 5;
+const uint64_t US_PER_SECOND = 1000000ULL;
+const int AWAKE_MS = 200;
+
+// The budget: about 50 mA awake with the radio off, 10 uA (0.01 mA) in
+// deep sleep, on a 2000 mAh battery.
+const float AWAKE_MA = 50.0;
+const float ASLEEP_MA = 0.01;
+const float BATTERY_MAH = 2000.0;
+const float HOURS_PER_DAY = 24.0;
+
+// Kept in the RTC memory, which stays powered in deep sleep. A plain
+// variable starts again at 0 on every wake.
+RTC_DATA_ATTR int bootCount = 0;
+
+const char *wakeWords(esp_sleep_wakeup_cause_t cause) {
+  switch (cause) {
+    case ESP_SLEEP_WAKEUP_TIMER:
+      return "the timer";
+    case ESP_SLEEP_WAKEUP_EXT0:
+      return "the button";
+    default:
+      return "power on";
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  bootCount++;
+  Serial.printf("Boot %d: woke by %s\n", bootCount,
+                wakeWords(esp_sleep_get_wakeup_cause()));
+
+  // The job: here only the LED, lit while the board is awake.
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH);
+  delay(AWAKE_MS);
+  digitalWrite(LED_PIN, LOW);
+
+  // A button still held would wake the board again at once.
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  while (digitalRead(BUTTON_PIN) == LOW) {
+    delay(10);
+  }
+
+  // In deep sleep the normal pull-up is off, so turn on the RTC one, and
+  // wake when IO33 goes low (pressed) or the timer runs out.
+  rtc_gpio_pullup_en(BUTTON_GPIO);
+  rtc_gpio_pulldown_dis(BUTTON_GPIO);
+  esp_sleep_enable_ext0_wakeup(BUTTON_GPIO, 0);
+  esp_sleep_enable_timer_wakeup(SLEEP_SECONDS * US_PER_SECOND);
+
+  // The average current over one wake and one sleep, weighted by time.
+  float awakeS = AWAKE_MS / 1000.0;
+  float asleepS = (float)SLEEP_SECONDS;
+  float averageMa = (awakeS * AWAKE_MA + asleepS * ASLEEP_MA) / (awakeS + asleepS);
+  float days = BATTERY_MAH / averageMa / HOURS_PER_DAY;
+  Serial.printf("average mA: %.3f\n", averageMa);
+  Serial.printf("days: %.1f\n", days);
+  Serial.printf("Sleeping for %d s\n", (int)SLEEP_SECONDS);
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+
+void loop() {
+  // Never reached: deep sleep ends with a fresh start in setup().
+}
+''',
+  'esp32/11-deep-sleep/exercises/3-the-battery-budget/exercise.yaml': r'''
+title: Let the sketch work out the budget
+task: >-
+  Before it sleeps, have the sketch work out how many days a 2000 mAh
+  battery lasts on its own cycle: 0.2 s awake at about 50 mA, then 5 s
+  asleep at 10 uA. Print it as "days: 43.1", with one decimal place.
+hint: >-
+  The average current is each current times its time, added, over the
+  whole cycle's time. The battery's mAh over that average gives hours, and
+  24 hours make a day. Use float for every step, and write 10 uA as
+  0.01 mA so the units match.
+check:
+  kind: plot
+  run_ms: 1000
+  value: days
+  min: 42
+  max: 44
+  samples: 1
+  prompt: >-
+    Open the serial monitor at 115200 baud. Before each sleep the board
+    prints days: and about 43. Work the sum out on paper too, and check
+    the two agree.
+''',
+  'esp32/11-deep-sleep/lesson.md': r'''
+---
+id: esp32-11
+track: esp32
+number: 11
+title: Deep sleep and a battery budget
+plan: 30
+board: esp32
+goal: Put the ESP32 into deep sleep, wake it with a timer or a button, keep a count across wakes in RTC memory, and work out how long a battery lasts.
+parts:
+  - {name: Push button, kind: button}
+  - {name: Green LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: >-
+  This lesson runs on USB. When you move a build to a lithium battery, use
+  a protected cell with its own charger, never short its leads, never
+  crush or puncture it, and never wire it straight to the 3V3 pin: a full
+  cell gives 4.2 V, more than the chip takes.
+datasheet: ESP32 datasheet, "Power Consumption by Power Modes" in the "RTC and Low-Power Management" section, and the table of RTC GPIOs.
+check:
+  kind: serial
+  run_ms: 8000
+  steps:
+    - {at_ms: 7000, press: btn}
+    - {at_ms: 7300, release: btn}
+  lines: ["Boot 1: woke by power on", "Boot 2: woke by the timer", "Boot 3: woke by the button"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. The board wakes every 5 seconds
+    and says the timer woke it. Press the button while it sleeps, and it
+    wakes at once and says the button woke it.
+quiz:
+  - question: The board wakes from deep sleep. Where does the sketch carry on from?
+    choices:
+      - The line after esp_deep_sleep_start()
+      - The top of setup(), as after a reset
+      - The top of loop()
+    answer: 1
+    why: Deep sleep turns the processor and its RAM off. Waking is a fresh start, so setup() runs again, and only RTC memory remembers anything.
+  - question: Why is bootCount marked RTC_DATA_ATTR?
+    choices:
+      - So it is stored in flash for ever
+      - So it lives in the RTC memory, which stays powered in deep sleep
+      - So the timer can change it
+    answer: 1
+    why: The RTC memory is a small part of the chip that keeps its power in deep sleep. A plain variable is in the main RAM, which loses its contents.
+  - question: A sensor is awake 2 s in every 600 s at 120 mA, and draws 0.01 mA asleep. About how long does a 2000 mAh battery last?
+    choices: [About 17 hours, About 200 days, About 10 years]
+    answer: 1
+    why: The average is (2 x 120 + 598 x 0.01) / 600 = 0.41 mA, and 2000 mAh / 0.41 mA = 4880 hours, about 203 days.
+---
+
+## Learn
+
+An ESP32 running flat out with Wi-Fi on draws around 100 mA, which empties a battery in a day or two. Most sensors only need to be awake for a moment: read, send, done. **Deep sleep** turns nearly the whole chip off between those moments. The processors, the radio and the main RAM all lose power, and only a small corner of the chip stays on, the **RTC** (real-time clock) part, with its timer, a few pins and 8 KB of memory. In deep sleep the chip draws about 10 microamps (uA), ten thousand times less than with Wi-Fi.
+
+`esp_deep_sleep_start()` goes to sleep. Before that, the sketch says what may wake it, its **wake sources**:
+
+- **The timer:** `esp_sleep_enable_timer_wakeup(us)` wakes it after that many microseconds.
+- **One pin:** `esp_sleep_enable_ext0_wakeup(GPIO_NUM_33, 0)` wakes it when IO33 goes low, here when the button is pressed. Only the RTC pins can do this: GPIO 0, 2, 4, 12 to 15, 25 to 27 and 32 to 39.
+- **Touch:** a finger on a touch pin, as exercise 2 shows. Several pins at once can wake it too.
+
+Waking is not like coming back from `delay()`. The main RAM was off, so the sketch starts again from the top of `setup()`, as after a reset. `esp_sleep_get_wakeup_cause()` says what woke it. A variable marked `RTC_DATA_ATTR` lives in the RTC memory and keeps its value from one wake to the next, so `bootCount` counts up. It starts at 0 only when the power first comes on.
+
+In deep sleep the normal pull-ups are off. `rtc_gpio_pullup_en` turns on the RTC part's own pull-up on IO33, so the open button still reads high while the board sleeps.
+
+### Good practice
+
+- Work out a power budget before you pick a battery: each current times the time it lasts, added up over one cycle, over the cycle's length, gives the average.
+- Stay awake as briefly as you can, and do the slow part (joining Wi-Fi) only when there is something to send.
+- Measure the whole board asleep with the meter before you trust the budget. A development board's regulator, USB chip and power LED draw milliamps, far more than the chip.
+- A lithium cell is a protected cell, on its own charger, never shorted, crushed or punctured.
+- Never charge a lithium cell below freezing or leave it charging unattended, and store it part charged, about half full.
+
+### The deeper idea
+
+The budget for a weather sensor that wakes every 10 minutes and stays awake 2 seconds with Wi-Fi on goes like this. With Wi-Fi on, the ESP32 takes 95 to 100 mA while it listens and up to about 240 mA in short bursts while it sends, so take 120 mA on average while awake. Asleep it takes 0.01 mA. One cycle is 600 seconds:
+
+- awake: 2 s x 120 mA = 240 mA s
+- asleep: 598 s x 0.01 mA = 6 mA s
+- average: (240 + 6) / 600 = 0.41 mA
+- a 2000 mAh battery: 2000 / 0.41 = 4880 hours, about 203 days
+
+That is for the bare ESP32. A DevKitC board asleep still powers its 3.3 V regulator, which alone takes about 5 mA, plus the USB chip and the power LED. The asleep line becomes 598 s x 5 mA = 2990 mA s, the average (240 + 2990) / 600 = 5.4 mA, and the battery lasts 2000 / 5.4 = 370 hours, about 15 days. The sleep was the same, and the board threw the savings away. A battery build uses a bare module or a board made for low power, with a regulator that takes a few microamps. Plan on less than the sum too, as the regulator wastes some and a cell loses some charge on its own.
+
+A lithium polymer cell (LiPo) gives 4.2 V when full and about 3.7 V most of the way down, and is flat at about 3.0 V. The ESP32 needs 3.3 V, so the cell feeds it through a regulator that still works with only a little more in than out (a low-dropout regulator). A protected cell has a small circuit that cuts it off when it is shorted or run too flat.
+
+## Wire
+
+- IO33 -> one leg of the button. The button's other leg -> GND.
+- IO23 -> 220 Ohm resistor -> green LED long leg. LED short leg -> GND.
+
+IO33 is an RTC pin, so it can wake the board, and it is not a strapping pin. The green LED lights only while the board is awake, about 0.2 s in every 5 s, so you can see the board sleep. It takes (3.3 V - 1.9 V) / (220 + 33 Ohm) = 5.5 mA while it is on.
+
+## Code
+
+```cpp
+RTC_DATA_ATTR int bootCount = 0;
+```
+
+Lives in the RTC memory, so it keeps counting across sleeps. The `= 0` happens only at power-on.
+
+```cpp
+Serial.printf("Boot %d: woke by %s\n", bootCount,
+              wakeWords(esp_sleep_get_wakeup_cause()));
+```
+
+`wakeWords()` turns the wake cause into words. After the power first comes on the cause is "undefined", which it reports as power on.
+
+```cpp
+while (digitalRead(BUTTON_PIN) == LOW) {
+  delay(10);
+}
+```
+
+A button wake is a level, not an edge: a button still held when the board goes back to sleep wakes it again straight away. So the sketch waits for the button to come up first.
+
+```cpp
+esp_sleep_enable_ext0_wakeup(BUTTON_GPIO, 0);
+esp_sleep_enable_timer_wakeup(SLEEP_SECONDS * US_PER_SECOND);
+esp_deep_sleep_start();
+```
+
+Two wake sources, the button going low and 5 seconds passing, and whichever comes first wakes it. `Serial.flush()` just before makes sure the last line has gone out of the serial port before the chip stops.
+
+## Simulate
+
+Run it. The green LED flashes every 5 seconds and the serial monitor counts the boots, each woken by the timer. Press the button while the board sleeps and it wakes at once, woken by the button. Take out the loop that waits for the button to come up, and hold the button down: the board wakes over and over while it is held, as the real one does.
+
+The simulator does not model the current, so the budget is worked out by hand. It runs your code, not the real chip, and its timing is approximate: its `millis()` goes on counting through a sleep, where the real chip starts again from about 0 on each wake, so the sketch does not print it. The check waits through one timer wake, presses the button at 7 s, and reads the serial port for the power-on, timer and button lines.
+
+## Build
+
+Wire it, flash the lesson and open the serial monitor at 115200 baud.
+
+- Uploading needs the board awake. If an upload will not start while it sleeps, hold BOOT, press and let go of EN, let go of BOOT, then upload.
+- On some computers the serial monitor drops the port while the board sleeps and does not catch the first line after a wake. Open it again, or make the sleep longer.
+- If the button never wakes it, check it is on IO33, an RTC pin.
+
+To see the budget for real, power the board from a 5 V supply through the meter on its mA range, wired into the 5V pin rather than through USB. Read it awake and asleep. A DevKitC asleep reads milliamps, not microamps, which is the regulator and the LED.
+
+## Try it
+
+Three changes. The first keeps a count of its own, the second adds a wake source, and the third has the sketch work out its own battery budget.
+
+## Done
+
+You put the ESP32 into deep sleep and woke it with a timer and a button, kept a count in RTC memory, and worked out a battery budget with the datasheet's currents, which showed that the board around the chip matters as much as the chip. Next, preferences in flash, which keep a setting even when the power goes off.
+''',
+  'esp32/11-deep-sleep/sketch/sketch.ino': r'''
+// ESP32 lesson 11: deep sleep, woken by a timer or a button.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> green LED long leg; LED short leg -> GND
+//
+// Each wake starts the sketch again from setup(). It does its short job,
+// lights the LED while it is awake, and goes back to sleep. Only the
+// RTC_DATA_ATTR variable remembers anything between wakes.
+
+#include <driver/rtc_io.h>
+
+const int BUTTON_PIN = 33;
+const gpio_num_t BUTTON_GPIO = GPIO_NUM_33;
+const int LED_PIN = 23;
+const uint64_t SLEEP_SECONDS = 5;
+const uint64_t US_PER_SECOND = 1000000ULL;
+const int AWAKE_MS = 200;
+
+// Kept in the RTC memory, which stays powered in deep sleep. A plain
+// variable starts again at 0 on every wake.
+RTC_DATA_ATTR int bootCount = 0;
+
+const char *wakeWords(esp_sleep_wakeup_cause_t cause) {
+  switch (cause) {
+    case ESP_SLEEP_WAKEUP_TIMER:
+      return "the timer";
+    case ESP_SLEEP_WAKEUP_EXT0:
+      return "the button";
+    default:
+      return "power on";
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  bootCount++;
+  Serial.printf("Boot %d: woke by %s\n", bootCount,
+                wakeWords(esp_sleep_get_wakeup_cause()));
+
+  // The job: here only the LED, lit while the board is awake.
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH);
+  delay(AWAKE_MS);
+  digitalWrite(LED_PIN, LOW);
+
+  // A button still held would wake the board again at once.
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  while (digitalRead(BUTTON_PIN) == LOW) {
+    delay(10);
+  }
+
+  // In deep sleep the normal pull-up is off, so turn on the RTC one, and
+  // wake when IO33 goes low (pressed) or the timer runs out.
+  rtc_gpio_pullup_en(BUTTON_GPIO);
+  rtc_gpio_pulldown_dis(BUTTON_GPIO);
+  esp_sleep_enable_ext0_wakeup(BUTTON_GPIO, 0);
+  esp_sleep_enable_timer_wakeup(SLEEP_SECONDS * US_PER_SECOND);
+
+  Serial.printf("Sleeping for %d s\n", (int)SLEEP_SECONDS);
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+
+void loop() {
+  // Never reached: deep sleep ends with a fresh start in setup().
+}
+''',
+  'esp32/12-preferences/circuit.yaml': r'''
+format: 1
+title: Preferences in flash
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Lamp LED
+    props: {color: yellow}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32/12-preferences/exercises/1-count-the-starts/answer/answer.ino': r'''
+// ESP32 lesson 12, exercise 1: count the starts.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> yellow LED long leg; LED short leg -> GND
+//
+// Each press steps the lamp's brightness, 0 to 4. The level is kept in
+// flash with Preferences, so the lamp comes back at the same brightness
+// after a reset or a power cut.
+
+#include <Preferences.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const int PWM_HZ = 5000;
+const int PWM_BITS = 8;
+const int MAX_LEVEL = 4;
+const int FIRST_LEVEL = 2;
+const unsigned long DEBOUNCE_MS = 50;
+
+// A namespace groups the keys of one sketch, so two sketches never
+// overwrite each other's settings.
+const char *NAMESPACE = "lamp";
+const char *LEVEL_KEY = "level";
+const char *STARTS_KEY = "starts";
+
+Preferences prefs;
+int level = FIRST_LEVEL;
+
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+
+// True once per press, after the reading has held still for DEBOUNCE_MS.
+bool buttonPressed() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton == LOW;
+  }
+  return false;
+}
+
+void showLevel() {
+  ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  ledcAttach(LED_PIN, PWM_HZ, PWM_BITS);
+
+  // false: open it to read and write.
+  prefs.begin(NAMESPACE, false);
+  // The second value is what to use when the key was never written.
+  level = prefs.getInt(LEVEL_KEY, FIRST_LEVEL);
+  Serial.printf("Saved level: %d\n", level);
+  // Read, add one, write back: one write per start.
+  unsigned int starts = prefs.getUInt(STARTS_KEY, 0) + 1;
+  prefs.putUInt(STARTS_KEY, starts);
+  Serial.printf("Start number %u\n", starts);
+  showLevel();
+}
+
+void loop() {
+  if (!buttonPressed()) {
+    return;
+  }
+  level = level == MAX_LEVEL ? 0 : level + 1;
+  showLevel();
+  // Written only when it changes: flash wears out with writing.
+  prefs.putInt(LEVEL_KEY, level);
+  Serial.printf("Level %d of %d, saved\n", level, MAX_LEVEL);
+}
+''',
+  'esp32/12-preferences/exercises/1-count-the-starts/exercise.yaml': r'''
+title: Count the starts
+task: >-
+  Keep a count of how many times the board has started, under its own key
+  in the same namespace, and print it as "Start number 1", "Start number 2"
+  after the saved level each time it starts.
+hint: >-
+  getUInt gives back a default the first time. Add one to what it gives
+  and put it back, once, in setup().
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 1000, reset: true}
+    - {at_ms: 2000, reset: true}
+  lines: ["Start number 1", "Start number 2", "Start number 3"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press EN three times, then
+    unplug the board and plug it in again. The count goes on from where it
+    was.
+''',
+  'esp32/12-preferences/exercises/2-a-name-typed-once/answer/answer.ino': r'''
+// ESP32 lesson 12, exercise 2: a name typed once.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> yellow LED long leg; LED short leg -> GND
+//
+// Each press steps the lamp's brightness, 0 to 4. The level is kept in
+// flash with Preferences, so the lamp comes back at the same brightness
+// after a reset or a power cut.
+
+#include <Preferences.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const int PWM_HZ = 5000;
+const int PWM_BITS = 8;
+const int MAX_LEVEL = 4;
+const int FIRST_LEVEL = 2;
+const unsigned long DEBOUNCE_MS = 50;
+
+// A namespace groups the keys of one sketch, so two sketches never
+// overwrite each other's settings.
+const char *NAMESPACE = "lamp";
+const char *LEVEL_KEY = "level";
+const char *NAME_KEY = "name";
+const char *NAME_COMMAND = "name ";
+
+Preferences prefs;
+int level = FIRST_LEVEL;
+
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+
+// True once per press, after the reading has held still for DEBOUNCE_MS.
+bool buttonPressed() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton == LOW;
+  }
+  return false;
+}
+
+void showLevel() {
+  ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  ledcAttach(LED_PIN, PWM_HZ, PWM_BITS);
+
+  // false: open it to read and write.
+  prefs.begin(NAMESPACE, false);
+  // The second value is what to use when the key was never written.
+  level = prefs.getInt(LEVEL_KEY, FIRST_LEVEL);
+  Serial.printf("Saved level: %d\n", level);
+  String name = prefs.getString(NAME_KEY, "not set");
+  Serial.printf("Name: %s\n", name.c_str());
+  showLevel();
+}
+
+// "name Kitchen" on the serial monitor keeps Kitchen in flash.
+void readCommand() {
+  if (!Serial.available()) {
+    return;
+  }
+  String line = Serial.readStringUntil('\n');
+  line.trim();
+  if (!line.startsWith(NAME_COMMAND)) {
+    return;
+  }
+  String name = line.substring(strlen(NAME_COMMAND));
+  name.trim();
+  prefs.putString(NAME_KEY, name);
+  Serial.printf("Name saved: %s\n", name.c_str());
+}
+
+void loop() {
+  readCommand();
+  if (!buttonPressed()) {
+    return;
+  }
+  level = level == MAX_LEVEL ? 0 : level + 1;
+  showLevel();
+  // Written only when it changes: flash wears out with writing.
+  prefs.putInt(LEVEL_KEY, level);
+  Serial.printf("Level %d of %d, saved\n", level, MAX_LEVEL);
+}
+''',
+  'esp32/12-preferences/exercises/2-a-name-typed-once/exercise.yaml': r'''
+title: A name typed once
+task: >-
+  Let the learner name the lamp from the serial monitor: "name Kitchen"
+  keeps Kitchen in flash and prints "Name saved: Kitchen". At every start,
+  print "Name: Kitchen", or "Name: not set" before one was given.
+hint: >-
+  putString and getString work like putInt and getInt, with text. Read a
+  whole line with readStringUntil, as the Uno's serial lessons did, and
+  check it starts with "name ".
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 500, send: "name Kitchen\n"}
+    - {at_ms: 1500, reset: true}
+  lines: ["Name: not set", "Name saved: Kitchen", "Name: Kitchen"]
+  prompt: >-
+    Open the serial monitor at 115200 baud with the line ending set to
+    newline, type name Kitchen and press EN. The board starts again and
+    says its name.
+''',
+  'esp32/12-preferences/exercises/3-back-to-the-factory-setting/answer/answer.ino':
+      r'''
+// ESP32 lesson 12, exercise 3: hold the button to go back to the factory setting.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> yellow LED long leg; LED short leg -> GND
+//
+// Each press steps the lamp's brightness, 0 to 4. The level is kept in
+// flash with Preferences, so the lamp comes back at the same brightness
+// after a reset or a power cut.
+
+#include <Preferences.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const int PWM_HZ = 5000;
+const int PWM_BITS = 8;
+const int MAX_LEVEL = 4;
+const int FIRST_LEVEL = 2;
+const unsigned long DEBOUNCE_MS = 50;
+const unsigned long FACTORY_HOLD_MS = 2000;
+
+// A namespace groups the keys of one sketch, so two sketches never
+// overwrite each other's settings.
+const char *NAMESPACE = "lamp";
+const char *LEVEL_KEY = "level";
+
+Preferences prefs;
+int level = FIRST_LEVEL;
+
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+unsigned long pressedAtMs = 0;
+bool clearedThisPress = false;
+
+// Reads the button and, once it has held still for DEBOUNCE_MS, keeps
+// the new level in stableButton. True when the level changed.
+bool buttonChanged() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return true;
+  }
+  return false;
+}
+
+void showLevel() {
+  ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  ledcAttach(LED_PIN, PWM_HZ, PWM_BITS);
+
+  // false: open it to read and write.
+  prefs.begin(NAMESPACE, false);
+  // The second value is what to use when the key was never written.
+  level = prefs.getInt(LEVEL_KEY, FIRST_LEVEL);
+  Serial.printf("Saved level: %d\n", level);
+  showLevel();
+}
+
+void stepLevel() {
+  level = level == MAX_LEVEL ? 0 : level + 1;
+  showLevel();
+  prefs.putInt(LEVEL_KEY, level);
+  Serial.printf("Level %d of %d, saved\n", level, MAX_LEVEL);
+}
+
+// Wipes every key in the namespace, so the next start reads the defaults.
+void factoryReset() {
+  prefs.clear();
+  level = FIRST_LEVEL;
+  showLevel();
+  Serial.println("Settings cleared");
+}
+
+void loop() {
+  bool held = stableButton == LOW;
+  if (buttonChanged()) {
+    if (stableButton == LOW) {
+      pressedAtMs = millis();
+      clearedThisPress = false;
+    } else if (!clearedThisPress) {
+      // A short press steps the level when the button comes up.
+      stepLevel();
+    }
+    return;
+  }
+  if (held && !clearedThisPress && millis() - pressedAtMs >= FACTORY_HOLD_MS) {
+    clearedThisPress = true;
+    factoryReset();
+  }
+}
+''',
+  'esp32/12-preferences/exercises/3-back-to-the-factory-setting/exercise.yaml':
+      r'''
+title: Back to the factory setting
+task: >-
+  A short press still steps the level, but on the press's way up, not
+  down. Holding the button for 2 seconds wipes the saved settings, puts
+  the lamp back on level 2, and prints "Settings cleared", without
+  stepping the level as well.
+hint: >-
+  Change buttonPressed() so it tells you about both edges. Note the time
+  when the button goes down. While it stays down, check how long it has
+  been; when it comes up, step the level only if the wipe has not
+  happened. prefs.clear() empties the whole namespace.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 700, release: btn}
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 3300, release: btn}
+    - {at_ms: 3600, reset: true}
+  lines: ["Saved level: 2", "Level 3 of 4, saved", "Settings cleared", "Saved level: 2"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Press the button once, then
+    hold it for 2 seconds until it says Settings cleared, and press EN. The
+    lamp starts again on level 2.
+''',
+  'esp32/12-preferences/lesson.md': r'''
+---
+id: esp32-12
+track: esp32
+number: 12
+title: Preferences in flash
+board: esp32
+goal: Keep a setting in the ESP32's flash with Preferences, so it comes back after a reset or a power cut, and write it only when it changes.
+parts:
+  - {name: Push button, kind: button}
+  - {name: Yellow LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+datasheet: ESP32 datasheet, "Memory" (the external flash and its sizes), then the chip maker's programming guide, the page on non-volatile storage, for how keys are kept and wear is spread.
+check:
+  kind: serial
+  run_ms: 3000
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 700, release: btn}
+    - {at_ms: 1500, reset: true}
+    - {at_ms: 2000, press: btn}
+    - {at_ms: 2200, release: btn}
+  lines: ["Saved level: 2", "Level 3 of 4, saved", "Saved level: 3", "Level 4 of 4, saved"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Press the button to change the
+    brightness, then unplug the board and plug it back in. The lamp comes
+    back at the brightness you left it on.
+quiz:
+  - question: The sketch calls prefs.getInt("level", 2) on a board that has never saved a level. What does it give?
+    choices: [0, 2, An error]
+    answer: 1
+    why: The second value is the default, given back when the key was never written. That is how a fresh board starts on level 2.
+  - question: Why does the sketch write the level only when a press changes it, not in every pass of loop()?
+    choices:
+      - Writing is not allowed in loop()
+      - The flash wears out after a limited number of erases, and writing a thousand times a second would wear it out in under a day
+      - The value would be lost
+    answer: 1
+    why: Each write uses up a little of the flash, and a full page must be erased before it is used again. A few writes a day last longer than the board, a thousand a second do not.
+  - question: Two sketches on the same board both keep a key called "level". How do you stop them overwriting each other?
+    choices:
+      - Give each sketch its own namespace in prefs.begin()
+      - Use putString in one and putInt in the other
+      - It cannot be stopped
+    answer: 0
+    why: A namespace is a group of keys of its own. "level" in the "lamp" namespace and "level" in the "fan" namespace are two different keys.
+---
+
+## Learn
+
+A variable lives in RAM and is gone when the power goes. On the Uno, lesson 19 kept values in the EEPROM, a small memory that keeps them with the power off. The ESP32 has no EEPROM. It keeps lasting values in its **flash**, the same 4 MB chip that holds the program, in a part of it set aside for settings.
+
+The **Preferences** library is how a sketch uses that part. It keeps values by name:
+
+- `prefs.begin("lamp", false)` opens a **namespace** called `lamp`. A namespace is a group of keys that belongs to one sketch or one job, so two sketches never overwrite each other. `false` opens it to write as well as read.
+- `prefs.putInt("level", 3)` keeps 3 under the **key** `level`. There are `put` and `get` calls for each type: `putBool`, `putUInt`, `putFloat`, `putString` and more.
+- `prefs.getInt("level", 2)` gives back what was kept, or 2 when nothing was ever kept under that key. That second value is the **default**.
+
+Names of namespaces and keys can be up to 15 characters.
+
+Flash wears out. Each part of it can be erased about 100,000 times, and the library has to erase a part before it can use it again. So the sketch writes the level only when a press changes it, never in every pass of `loop()`.
+
+This is also the right home for a setting typed in once, such as the board's name, the Wi-Fi network chosen in the setup page from lesson 6, or a broker password. The value is then in the board, not in the sketch, so the sketch can be shared, printed or put online without giving the password away.
+
+### Good practice
+
+- Write a value only when it changes, and never in every pass of `loop()`, so the flash lasts.
+- One namespace per sketch or per job, so settings never overwrite each other.
+- Always give `get` a sensible default, so a new board, or one whose settings were wiped, still works.
+- Keep passwords and settings typed once in Preferences, out of the sketch, and give yourself a way to wipe them.
+
+### The deeper idea
+
+The settings part of the flash is 20 KB on the usual layout: five pages of 4 KB. The library never rewrites a value in place. Each `put` adds a new entry to the end of the current page and marks the old one as no longer used, and a page is erased only once every entry on it is used up. That spreads the wear over all five pages. A page holds 126 entries, so the five pages take about 630 writes before each has been erased once, and with 100,000 erases each they take about 63 million writes. Written once a second, that is about 2 years. Written in every pass of `loop()`, about a thousand times a second, it is under a day. Written when a person presses a button, it is longer than the board will live.
+
+A value in Preferences is out of the sketch, but not secret from someone holding the board: the flash can be read back over USB. The chip can encrypt its flash for that, which is beyond this track.
+
+## Wire
+
+- IO33 -> one leg of the button. The button's other leg -> GND.
+- IO23 -> 220 Ohm resistor -> yellow LED long leg. LED short leg -> GND.
+
+At full brightness the LED takes (3.3 V - 1.85 V) / (220 + 33 Ohm) = 5.7 mA, and the PWM from lesson 2 sets the average below that.
+
+## Code
+
+```cpp
+prefs.begin(NAMESPACE, false);
+level = prefs.getInt(LEVEL_KEY, FIRST_LEVEL);
+```
+
+Opens the `lamp` namespace and reads the level, or 2 the very first time.
+
+```cpp
+level = level == MAX_LEVEL ? 0 : level + 1;
+showLevel();
+prefs.putInt(LEVEL_KEY, level);
+```
+
+Each press steps the level from 0 to 4 and back to 0, sets the LED, and keeps the new level. This is the only write, once per press.
+
+```cpp
+ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
+```
+
+Turns the level into a PWM duty from 0 to 255, as in lesson 2: level 2 is 127, half brightness.
+
+## Simulate
+
+Run it. The serial monitor says `Saved level: 2` and the LED is at half brightness. Press the button and it steps up and says it saved the level. Press the simulator's reset: the sketch starts again and reads the level you left it on, not 2. Change `NAMESPACE` to `"lamp2"` and run again: a new namespace has nothing in it, so it starts at 2.
+
+The simulator keeps Preferences across a reset, as the real flash does, but does not model wear. The check presses the button, resets the board, presses again, and reads the serial port for the saved level before and after the reset.
+
+## Build
+
+Install the ESP32 boards package if you have not yet; the Preferences library comes with it. Wire it, flash the lesson and open the serial monitor at 115200 baud. Press the button a few times, then unplug the board and plug it in again.
+
+- If the level is always 2 after a restart, check that `prefs.begin` has `false`, which opens the namespace to write, and that `putInt` runs.
+- Flashing a new sketch does not wipe the settings, so an old value can surprise you. Exercise 3 adds a way to wipe them.
+
+## Try it
+
+Three settings of your own: a count of the starts, a name typed in once, and a way back to the factory setting.
+
+## Done
+
+You kept a setting in flash with Preferences, in a namespace of its own, with a default for a fresh board, and wrote it only when it changed so the flash lasts. Settings typed once, passwords included, live here rather than in the sketch. Next, updating the board's program over Wi-Fi, safely.
+''',
+  'esp32/12-preferences/sketch/sketch.ino': r'''
+// ESP32 lesson 12: preferences in flash.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> yellow LED long leg; LED short leg -> GND
+//
+// Each press steps the lamp's brightness, 0 to 4. The level is kept in
+// flash with Preferences, so the lamp comes back at the same brightness
+// after a reset or a power cut.
+
+#include <Preferences.h>
+
+const int BUTTON_PIN = 33;
+const int LED_PIN = 23;
+const int PWM_HZ = 5000;
+const int PWM_BITS = 8;
+const int MAX_LEVEL = 4;
+const int FIRST_LEVEL = 2;
+const unsigned long DEBOUNCE_MS = 50;
+
+// A namespace groups the keys of one sketch, so two sketches never
+// overwrite each other's settings.
+const char *NAMESPACE = "lamp";
+const char *LEVEL_KEY = "level";
+
+Preferences prefs;
+int level = FIRST_LEVEL;
+
+int stableButton = HIGH;
+int lastButton = HIGH;
+unsigned long buttonChangedMs = 0;
+
+// True once per press, after the reading has held still for DEBOUNCE_MS.
+bool buttonPressed() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading != lastButton) {
+    lastButton = reading;
+    buttonChangedMs = millis();
+  }
+  if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
+    stableButton = reading;
+    return stableButton == LOW;
+  }
+  return false;
+}
+
+void showLevel() {
+  ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  ledcAttach(LED_PIN, PWM_HZ, PWM_BITS);
+
+  // false: open it to read and write.
+  prefs.begin(NAMESPACE, false);
+  // The second value is what to use when the key was never written.
+  level = prefs.getInt(LEVEL_KEY, FIRST_LEVEL);
+  Serial.printf("Saved level: %d\n", level);
+  showLevel();
+}
+
+void loop() {
+  if (!buttonPressed()) {
+    return;
+  }
+  level = level == MAX_LEVEL ? 0 : level + 1;
+  showLevel();
+  // Written only when it changes: flash wears out with writing.
+  prefs.putInt(LEVEL_KEY, level);
+  Serial.printf("Level %d of %d, saved\n", level, MAX_LEVEL);
+}
+''',
+  'esp32/13-wireless-updates/circuit.yaml': r'''
+format: 1
+title: Wireless updates
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Green LED
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -55}
+  saved: Home
+  join_ms: 1500
+''',
+  'esp32/13-wireless-updates/exercises/1-a-version-page/answer/answer.ino': r'''
+// ESP32 lesson 13, exercise 1: a version page for scripts.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoOTA.h>
+
+const char *FIRMWARE_VERSION = "1.0.0";
+const char *HOSTNAME = "den-light";
+const char *UPDATE_PASSWORD_HASH = "6d0107a87967ea0747228a171507c6a7";
+const int LED_PIN = 23;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+
+void handleRoot() {
+  String page = "<h1>Den light</h1><p>Firmware ";
+  page += FIRMWARE_VERSION;
+  page += "</p><p>Updates: ready</p>";
+  server.send(200, "text/html", page);
+}
+
+// Plain data for a script: the version and the room for the next program.
+void handleVersion() {
+  String json = "{\"version\":\"";
+  json += FIRMWARE_VERSION;
+  json += "\",\"free\":";
+  json += String((unsigned long)ESP.getFreeSketchSpace());
+  json += "}";
+  server.send(200, "application/json", json);
+}
+
+void startUpdates() {
+  ArduinoOTA.setHostname(HOSTNAME);
+  ArduinoOTA.setPasswordHash(UPDATE_PASSWORD_HASH);
+  ArduinoOTA.onStart([]() {
+    digitalWrite(LED_PIN, HIGH);
+    Serial.println("Update starting");
+  });
+  ArduinoOTA.onEnd([]() {
+    Serial.println("Update done, restarting");
+  });
+  ArduinoOTA.onError([](ota_error_t error) {
+    digitalWrite(LED_PIN, LOW);
+    Serial.printf("Update failed, error %u\n", error);
+  });
+  ArduinoOTA.begin();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  Serial.printf("Firmware %s\n", FIRMWARE_VERSION);
+  WiFi.begin();
+  unsigned long started = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - started > JOIN_TIMEOUT_MS) {
+      Serial.println("No Wi-Fi, restarting");
+      ESP.restart();
+    }
+    delay(100);
+  }
+  startUpdates();
+  server.on("/", handleRoot);
+  server.on("/version", handleVersion);
+  server.begin();
+  Serial.printf("Ready for updates at %s.local\n", HOSTNAME);
+}
+
+void loop() {
+  ArduinoOTA.handle();
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/13-wireless-updates/exercises/1-a-version-page/exercise.yaml': r'''
+title: A version page for scripts
+task: >-
+  A person reads the main page, but a script that checks every board in the
+  house wants plain data. Add a page at /version that answers with the
+  version as JSON, such as {"version":"1.0.0","free":1024000}, with "free"
+  the room left for the next program from ESP.getFreeSketchSpace().
+hint: >-
+  Add a second server.on() before server.begin(). The content type for JSON
+  is application/json, and a quote inside text is written \".
+check:
+  kind: web
+  run_ms: 4000
+  url: http://den-light.local/version
+  at_ms: 3000
+  contains: ['"version":"1.0.0"', '/"free":\d+/']
+  prompt: >-
+    Open http://den-light.local/version in a browser on the home Wi-Fi. It
+    shows the version and the free space.
+''',
+  'esp32/13-wireless-updates/exercises/2-count-the-starts/answer/answer.ino':
+      r'''
+// ESP32 lesson 13, exercise 2: count the starts.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoOTA.h>
+#include <Preferences.h>
+
+const char *FIRMWARE_VERSION = "1.0.0";
+const char *HOSTNAME = "den-light";
+const char *UPDATE_PASSWORD_HASH = "6d0107a87967ea0747228a171507c6a7";
+const int LED_PIN = 23;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+Preferences prefs;
+int starts = 0;
+
+void handleRoot() {
+  String page = "<h1>Den light</h1><p>Firmware ";
+  page += FIRMWARE_VERSION;
+  page += "</p><p>Started ";
+  page += String(starts);
+  page += " times</p><p>Updates: ready</p>";
+  server.send(200, "text/html", page);
+}
+
+void startUpdates() {
+  ArduinoOTA.setHostname(HOSTNAME);
+  ArduinoOTA.setPasswordHash(UPDATE_PASSWORD_HASH);
+  ArduinoOTA.onStart([]() {
+    digitalWrite(LED_PIN, HIGH);
+    Serial.println("Update starting");
+  });
+  ArduinoOTA.onEnd([]() {
+    Serial.println("Update done, restarting");
+  });
+  ArduinoOTA.onError([](ota_error_t error) {
+    digitalWrite(LED_PIN, LOW);
+    Serial.printf("Update failed, error %u\n", error);
+  });
+  ArduinoOTA.begin();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  // One more start, kept in flash so it survives the restart.
+  prefs.begin("den", false);
+  starts = prefs.getInt("starts", 0) + 1;
+  prefs.putInt("starts", starts);
+  Serial.printf("Firmware %s, start %d\n", FIRMWARE_VERSION, starts);
+  WiFi.begin();
+  unsigned long started = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - started > JOIN_TIMEOUT_MS) {
+      Serial.println("No Wi-Fi, restarting");
+      ESP.restart();
+    }
+    delay(100);
+  }
+  startUpdates();
+  server.on("/", handleRoot);
+  server.begin();
+  Serial.printf("Ready for updates at %s.local\n", HOSTNAME);
+}
+
+void loop() {
+  ArduinoOTA.handle();
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/13-wireless-updates/exercises/2-count-the-starts/exercise.yaml': r'''
+title: Count the starts
+task: >-
+  Every update ends in a restart, so a count of starts shows each update
+  and each crash. Keep the count in Preferences under the key "starts", add
+  one in setup(), and show "Started 2 times" (with the real count) on the
+  main page.
+hint: >-
+  Lesson 12 kept a number in flash: begin a namespace, getInt with a
+  default of 0, then putInt the new value. Read it once in setup() and keep
+  it in a variable for the page.
+check:
+  kind: web
+  run_ms: 7000
+  steps:
+    - {at_ms: 3000, reset: true}
+  url: http://den-light.local/
+  at_ms: 6000
+  contains: ["Firmware 1.0.0", "Started 2 times"]
+  prompt: >-
+    Flash it, open http://den-light.local/ and note the count. Press EN,
+    wait for the board to join again and reload: the count is one higher.
+''',
+  'esp32/13-wireless-updates/exercises/3-an-update-window/answer/answer.ino':
+      r'''
+// ESP32 lesson 13, exercise 3: updates only after a button press.
+//
+// Wiring:
+//   IO33 -> button -> GND
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoOTA.h>
+
+const char *FIRMWARE_VERSION = "1.0.0";
+const char *HOSTNAME = "den-light";
+const char *UPDATE_PASSWORD_HASH = "6d0107a87967ea0747228a171507c6a7";
+const int LED_PIN = 23;
+const int BUTTON_PIN = 33;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+const unsigned long UPDATE_WINDOW_MS = 10000;
+
+WebServer server(80);
+bool updatesOpen = false;
+unsigned long openedMs = 0;
+
+void handleRoot() {
+  String page = "<h1>Den light</h1><p>Firmware ";
+  page += FIRMWARE_VERSION;
+  page += "</p><p>Updates: ";
+  page += updatesOpen ? "open" : "closed";
+  page += "</p>";
+  server.send(200, "text/html", page);
+}
+
+void openUpdates() {
+  ArduinoOTA.setHostname(HOSTNAME);
+  ArduinoOTA.setPasswordHash(UPDATE_PASSWORD_HASH);
+  ArduinoOTA.onStart([]() {
+    digitalWrite(LED_PIN, HIGH);
+    Serial.println("Update starting");
+  });
+  ArduinoOTA.onError([](ota_error_t error) {
+    digitalWrite(LED_PIN, LOW);
+    Serial.printf("Update failed, error %u\n", error);
+  });
+  ArduinoOTA.begin();
+  updatesOpen = true;
+  openedMs = millis();
+  Serial.printf("Updates open for %lu s\n", UPDATE_WINDOW_MS / 1000);
+}
+
+void closeUpdates() {
+  ArduinoOTA.end();
+  updatesOpen = false;
+  Serial.println("Updates closed");
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  Serial.printf("Firmware %s\n", FIRMWARE_VERSION);
+  WiFi.begin();
+  unsigned long started = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - started > JOIN_TIMEOUT_MS) {
+      Serial.println("No Wi-Fi, restarting");
+      ESP.restart();
+    }
+    delay(100);
+  }
+  server.on("/", handleRoot);
+  server.begin();
+  Serial.println("Updates closed");
+}
+
+void loop() {
+  if (!updatesOpen && digitalRead(BUTTON_PIN) == LOW) {
+    openUpdates();
+  }
+  if (updatesOpen) {
+    ArduinoOTA.handle();
+    if (millis() - openedMs >= UPDATE_WINDOW_MS) {
+      closeUpdates();
+    }
+  }
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/13-wireless-updates/exercises/3-an-update-window/circuit.yaml': r'''
+format: 1
+title: Updates after a button press
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Update button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Green LED
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -55}
+  saved: Home
+  join_ms: 1500
+''',
+  'esp32/13-wireless-updates/exercises/3-an-update-window/exercise.yaml': r'''
+title: Updates only after a button press
+task: >-
+  A board that always listens for updates can be updated by anyone who
+  learns the password. The circuit adds a button from IO33 to GND. Keep
+  updates off at start, and open them for 10 seconds after a press: print
+  "Updates open for 10 s" when they open and "Updates closed" when the time
+  is up. A real board might give five minutes.
+hint: >-
+  Call ArduinoOTA.begin() on the press and ArduinoOTA.end() when the time
+  is up, and note the time with millis() as lesson 8 of the Uno track did.
+  The button uses the pin's own pull-up and reads LOW while pressed.
+check:
+  kind: serial
+  run_ms: 15000
+  steps:
+    - {at_ms: 3000, press: btn}
+    - {at_ms: 3200, release: btn}
+  lines: ["Updates closed", "Updates open for 10 s", "Updates closed"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Press the button and start an
+    upload from the computer within 10 seconds. A minute later, an upload
+    without a press finds no board.
+''',
+  'esp32/13-wireless-updates/lesson.md': r'''
+---
+id: esp32-13
+track: esp32
+number: 13
+title: Wireless updates, done safely
+plan: 31
+board: esp32
+goal: Send a new program to the board over Wi-Fi with a password, and explain the two program slots, rollback and why an update must be signed.
+parts:
+  - {name: Green LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: >-
+  A board that takes updates over the network runs whatever program it is
+  sent. Keep it on the home Wi-Fi, never forward a router port to it, and
+  always set an update password. A board in a box behind a wall is the one
+  you cannot rescue with a USB cable when an update goes wrong, so test
+  every update on a board on the desk first.
+datasheet: ESP-IDF Programming Guide, "Over The Air Updates (OTA)" (the app partitions and rollback) and "Partition Tables".
+check:
+  kind: web
+  run_ms: 4000
+  url: http://den-light.local/
+  at_ms: 3000
+  contains: ["Firmware 1.0.0", "Updates: ready"]
+  prompt: >-
+    Open http://den-light.local/ on the home Wi-Fi and see Firmware 1.0.0.
+    Change FIRMWARE_VERSION to 1.0.1, pick den-light in the list of ports,
+    upload with the password, and reload the page: it says 1.0.1.
+quiz:
+  - question: An update is half written when the power fails. What does the board run when the power comes back?
+    choices:
+      - Nothing, it needs a USB cable
+      - The old program, because the new one went into the other slot and was never marked as the one to boot
+      - Half of the new program
+    answer: 1
+    why: The new program is written into the slot that is not running. Only once it is complete and checked does the board switch which slot it boots, so a broken write leaves the old program as it was.
+  - question: What does an update password stop?
+    choices:
+      - Anyone on the Wi-Fi from sending the board a program
+      - Someone with the password from sending a harmful program
+      - A program with a bug from being installed
+    answer: 0
+    why: Without the password the board refuses the upload. It does not check what the program does, which is the job of a signature.
+  - question: The loop() runs a job that takes 30 seconds with delay(). What happens to an update started then?
+    choices:
+      - It goes ahead as normal
+      - It waits, and the computer gives up, because ArduinoOTA.handle() is not called
+      - The board restarts
+    answer: 1
+    why: The board only answers the computer inside ArduinoOTA.handle(). A loop that stops for 30 seconds leaves the computer waiting, and the upload times out.
+---
+
+## Learn
+
+Once a board is in a box on the wall, plugging in a USB cable for every change gets old fast. An **over-the-air update**, OTA for short, sends the new program over Wi-Fi instead. The ArduinoOTA library listens on port 3232, announces the board on the network by its name (`den-light.local`, as in lesson 7), and lets the computer upload to it as if it were plugged in.
+
+The flash is cut into **partitions**, named parts with a job each, listed in a **partition table** near the start of the flash. The usual table on a 4 MB board has two slots for programs, app0 and app1, of 1.25 MB each, a part for files, and small parts for Preferences and for a note saying which slot to boot. An update is written into the slot that is not running. Only when the whole program has arrived and its checksum matches does the board change the note and restart into the new slot. A write cut short by a power cut or a dropped Wi-Fi leaves the old program untouched. That is why a program can be at most 1.25 MB on that table: the other half is kept free for the next one.
+
+**Rollback** goes one step further. With it turned on in the bootloader, the new program starts as "on trial". It must say it works, for example once it has joined Wi-Fi, before the next restart. If it crashes first, the bootloader goes back to the old slot.
+
+A password keeps strangers on the Wi-Fi from sending a program. It does not prove the program is yours. A **signed** update does: on the computer, a private key that never leaves it makes a signature of the program, and the board checks that signature with the matching public key before it will boot the program. The ESP32's secure boot can do this check in the chip itself. A board that only ever lives on your desk can skip it. A board on a network you do not run, or one that is hard to reach, should have it.
+
+### Good practice
+
+- Set a password on every board that takes updates, and keep only its hash in the sketch, so a copy of the sketch does not give away a password you may use elsewhere. The hash still opens this board's updates, so keep the sketch itself private too. Pick a long password.
+- Sign the program for anything away from home or hard to reach, so the board runs only programs you made.
+- Never stop calling `ArduinoOTA.handle()` for long: no long `delay()` in `loop()`, or an update waits until it gives up.
+- Keep the board on the home Wi-Fi, and never forward a router port to it.
+- Put the version in the sketch and show it, so you can see which program a board is running.
+- Try every update on a board on the desk before sending it to one in a wall.
+
+### The deeper idea
+
+The password is not sent as it is. The board sends a random number, the computer mixes it with the password and sends back the hash, and the board does the same sum with the hash it holds. Someone listening on the Wi-Fi sees neither the password nor a reply they could use twice. The hash used is MD5, which a computer can guess a short password from quickly, so the password should be long.
+
+`ESP.getFreeSketchSpace()` gives the size of the slot that is free for the next program. On a real DevKitC with the usual partition table that is 1,310,720 bytes, 1.25 MB; the simulator gives 1,024,000.
+
+## Wire
+
+- IO23 -> 220 Ohm resistor -> green LED long leg.
+- LED short leg -> GND.
+
+The LED lights while an update is coming in, so you can see it from across the room. A green LED takes (3.3 V - 1.9 V) / (220 + 33 Ohm) = 5.5 mA.
+
+## Code
+
+```cpp
+const char *UPDATE_PASSWORD_HASH = "6d0107a87967ea0747228a171507c6a7";
+ArduinoOTA.setPasswordHash(UPDATE_PASSWORD_HASH);
+```
+
+The sketch holds the hash of the password, worked out on the computer, not the password. Make your own in a terminal with `echo -n "your password" | md5sum` (or `md5 -s "your password"` where there is no `md5sum`), and paste it in.
+
+```cpp
+ArduinoOTA.onStart([]() {
+  digitalWrite(LED_PIN, HIGH);
+  Serial.println("Update starting");
+});
+```
+
+`[]() { ... }` is a **lambda**, a small function written where it is used. ArduinoOTA calls it when an update starts. `onError` gets the error number, such as an upload with the wrong password.
+
+```cpp
+void loop() {
+  ArduinoOTA.handle();
+  server.handleClient();
+  delay(2);
+}
+```
+
+The board only answers the computer, and the browser, inside these calls, so `loop()` comes round every few milliseconds.
+
+```cpp
+if (millis() - started > JOIN_TIMEOUT_MS) {
+  ESP.restart();
+}
+```
+
+A board that cannot join after 20 seconds starts again rather than waiting for ever. After a bad update, that restart is also what gives rollback its chance.
+
+## Simulate
+
+Run it. The board joins the saved network, prints `Ready for updates at den-light.local`, and serves its page. The simulator has no computer to upload from, so no update ever arrives: the LED stays dark and `Update starting` never prints. The upload itself only happens on the real board.
+
+The check opens http://den-light.local/ at 3 s and looks for `Firmware 1.0.0` and `Updates: ready`, which shows the board joined, took its name and keeps coming round `loop()`.
+
+## Build
+
+Wire the LED and flash the lesson over USB the first time: the board needs ArduinoOTA in it before it can take an update over Wi-Fi. Open the serial monitor at 115200 baud and wait for `Ready for updates`. The computer must be on the same Wi-Fi.
+
+Change `FIRMWARE_VERSION` to `1.0.1`. In the list of ports, a network port called den-light now shows beside the USB one. Pick it, upload, and type the password when asked. The LED lights while the program arrives and the board restarts into it. Reload the page: it says 1.0.1.
+
+- If den-light never shows in the ports, the computer and the board are on different networks, or the network blocks mDNS: check the board's address in the serial monitor.
+- If the upload says the password is wrong, the hash in the sketch is not of the password you typed. Work it out again, with no space or newline at the end.
+- If the upload stops part way, check the loop has no long `delay()`.
+
+## Try it
+
+Three changes. The first gives scripts a version to read, the second counts the restarts updates cause, and the third keeps updates closed until someone at the board presses a button.
+
+## Done
+
+You updated the board over Wi-Fi with a password, and learned why it is safe to: the new program goes into the free slot, and the board only switches once it is whole. Rollback brings back the old program when the new one fails, and a signature proves the program is yours. Next, a sensor station that puts the whole track together.
+''',
+  'esp32/13-wireless-updates/sketch/sketch.ino': r'''
+// ESP32 lesson 13: wireless updates.
+//
+// Wiring:
+//   IO23 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// The board joins the network it saved in lesson 6, listens for a new
+// program on port 3232, and shows its version on a web page. The LED
+// lights while an update is coming in.
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoOTA.h>
+
+const char *FIRMWARE_VERSION = "1.0.0";
+const char *HOSTNAME = "den-light";
+// The hash of the update password, never the password itself. Make your
+// own in a terminal: echo -n "your password" | md5sum
+const char *UPDATE_PASSWORD_HASH = "6d0107a87967ea0747228a171507c6a7";
+const int LED_PIN = 23;
+const unsigned long JOIN_TIMEOUT_MS = 20000;
+
+WebServer server(80);
+
+void handleRoot() {
+  String page = "<h1>Den light</h1><p>Firmware ";
+  page += FIRMWARE_VERSION;
+  page += "</p><p>Updates: ready</p>";
+  server.send(200, "text/html", page);
+}
+
+void startUpdates() {
+  ArduinoOTA.setHostname(HOSTNAME);
+  ArduinoOTA.setPasswordHash(UPDATE_PASSWORD_HASH);
+  ArduinoOTA.onStart([]() {
+    digitalWrite(LED_PIN, HIGH);
+    Serial.println("Update starting");
+  });
+  ArduinoOTA.onEnd([]() {
+    Serial.println("Update done, restarting");
+  });
+  ArduinoOTA.onError([](ota_error_t error) {
+    digitalWrite(LED_PIN, LOW);
+    Serial.printf("Update failed, error %u\n", error);
+  });
+  ArduinoOTA.begin();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  Serial.printf("Firmware %s\n", FIRMWARE_VERSION);
+  WiFi.begin();
+  unsigned long started = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - started > JOIN_TIMEOUT_MS) {
+      Serial.println("No Wi-Fi, restarting");
+      ESP.restart();
+    }
+    delay(100);
+  }
+  startUpdates();
+  server.on("/", handleRoot);
+  server.begin();
+  Serial.printf("Ready for updates at %s.local\n", HOSTNAME);
+}
+
+void loop() {
+  // Both must come round often: an update or a page waits until they do.
+  ArduinoOTA.handle();
+  server.handleClient();
+  delay(2);
+}
+''',
+  'esp32/14-sensor-station/circuit.yaml': r'''
+format: 1
+title: A sensor station
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bme
+    kind: bme280
+    label: BME280, 0x76
+    props: {temperature: 23.4, humidity: 51, pressure: 100850}
+    place: {hole: a12, orient: right}
+  - id: oled
+    kind: ssd1306
+    label: OLED, 0x3C
+    place: {hole: a20, orient: right}
+nets:
+  - name: 3.3 V
+    pins: [board.3V3, bme.vcc, oled.vcc]
+    color: red
+  - name: ground
+    pins: [board.GND, bme.gnd, oled.gnd]
+    color: black
+  - name: sda
+    pins: [board.IO21, bme.sda, oled.sda]
+    color: blue
+  - name: scl
+    pins: [board.IO22, bme.scl, oled.scl]
+    color: white
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -55}
+  saved: Home
+  mqtt: {host: broker.local, port: 1883}
+  join_ms: 1500
+''',
+  'esp32/14-sensor-station/exercises/1-show-the-pressure/answer/answer.ino':
+      r'''
+// ESP32 lesson 14, exercise 1: show the pressure.
+//
+// Wiring:
+//   BME280 VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//   OLED   VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//
+// Reads the BME280, shows the reading on the OLED, and publishes it over
+// MQTT. Wi-Fi comes from the network the board saved in lesson 6.
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <Adafruit_SSD1306.h>
+
+const uint8_t BME_ADDRESS = 0x76;
+const uint8_t OLED_ADDRESS = 0x3C;
+const char *MQTT_HOST = "broker.local";
+const int MQTT_PORT = 1883;
+const char *CLIENT_ID = "den-station";
+const char *ONLINE_TOPIC = "den/station/online";
+const unsigned long SHOW_MS = 2000;
+const unsigned long PUBLISH_MS = 10000;
+const unsigned long WIFI_RETRY_MS = 15000;
+const unsigned long BROKER_RETRY_MS = 5000;
+
+Adafruit_BME280 bme;
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+WiFiClient net;
+PubSubClient mqtt(net);
+
+unsigned long shownMs = 0;
+unsigned long publishedMs = 0;
+unsigned long wifiTriedMs = 0;
+unsigned long brokerTriedMs = 0;
+bool brokerTried = false;
+bool publishedOnce = false;
+
+// Stops here with the reason on the serial port, rather than run with a
+// part that is not answering.
+void stop(const char *why) {
+  Serial.println(why);
+  for (;;) {
+    delay(1000);
+  }
+}
+
+// Wi-Fi and the broker, joined again whenever either drops. Each retry
+// waits its turn, so the station keeps reading and showing in between.
+void stayConnected() {
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() - wifiTriedMs >= WIFI_RETRY_MS) {
+      wifiTriedMs = millis();
+      Serial.println("Joining Wi-Fi");
+      WiFi.begin();
+    }
+    return;
+  }
+  if (mqtt.connected()) return;
+  if (brokerTried && millis() - brokerTriedMs < BROKER_RETRY_MS) return;
+  brokerTried = true;
+  brokerTriedMs = millis();
+  // The broker publishes "offline" for the station if it vanishes.
+  if (mqtt.connect(CLIENT_ID, ONLINE_TOPIC, 1, true, "offline")) {
+    mqtt.publish(ONLINE_TOPIC, "online", true);
+    Serial.println("Broker joined");
+  } else {
+    Serial.printf("Broker said %d, trying again\n", mqtt.state());
+  }
+}
+
+void show(float t, float h, float hpa) {
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(2);
+  oled.setCursor(0, 0);
+  oled.printf("%.1f C", t);
+  oled.setCursor(0, 24);
+  oled.printf("%.0f %%", h);
+  oled.setTextSize(1);
+  oled.setCursor(0, 48);
+  oled.printf("%.1f hPa", hpa);
+  oled.display();
+}
+
+void publish(float t, float h, float hpa) {
+  char text[16];
+  snprintf(text, sizeof text, "%.1f", t);
+  mqtt.publish("den/station/temperature", text, true);
+  snprintf(text, sizeof text, "%.0f", h);
+  mqtt.publish("den/station/humidity", text, true);
+  snprintf(text, sizeof text, "%.1f", hpa);
+  mqtt.publish("den/station/pressure", text, true);
+  Serial.printf("Sent %.1f C, %.0f %%, %.1f hPa\n", t, h, hpa);
+}
+
+void setup() {
+  Serial.begin(115200);
+  if (!bme.begin(BME_ADDRESS)) stop("No BME280 at 0x76: check SDA, SCL and power");
+  if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) stop("No OLED at 0x3C");
+  WiFi.begin();
+  wifiTriedMs = millis();
+  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  Serial.println("Station started");
+}
+
+void loop() {
+  stayConnected();
+  mqtt.loop();
+  float t = bme.readTemperature();
+  float h = bme.readHumidity();
+  float hpa = bme.readPressure() / 100.0F;
+  if (millis() - shownMs >= SHOW_MS) {
+    shownMs = millis();
+    show(t, h, hpa);
+  }
+  bool due = !publishedOnce || millis() - publishedMs >= PUBLISH_MS;
+  if (mqtt.connected() && due) {
+    publishedOnce = true;
+    publishedMs = millis();
+    publish(t, h, hpa);
+  }
+  delay(10);
+}
+''',
+  'esp32/14-sensor-station/exercises/1-show-the-pressure/exercise.yaml': r'''
+title: Show the pressure too
+task: >-
+  The OLED shows the temperature and the humidity. Add the air pressure in
+  hectopascals on a third line, at text size 1 at the bottom of the screen,
+  as "1008.5 hPa".
+hint: >-
+  show() needs the pressure passed in. Size 1 letters are 8 pixels tall, so
+  a line at y = 48 sits below the two big lines. readPressure() gives
+  pascals, and 100 pascals are one hectopascal.
+check:
+  kind: display
+  run_ms: 4000
+  part: oled
+  contains: ["23.4 C", "1008.5 hPa"]
+  prompt: The OLED shows the temperature, the humidity and, below them in small letters, the pressure in hPa.
+''',
+  'esp32/14-sensor-station/exercises/2-send-on-change/answer/answer.ino': r'''
+// ESP32 lesson 14, exercise 2: send on change.
+//
+// Wiring:
+//   BME280 VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//   OLED   VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//
+// Reads the BME280, shows the reading on the OLED, and publishes it over
+// MQTT. Wi-Fi comes from the network the board saved in lesson 6.
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <Adafruit_SSD1306.h>
+
+const uint8_t BME_ADDRESS = 0x76;
+const uint8_t OLED_ADDRESS = 0x3C;
+const char *MQTT_HOST = "broker.local";
+const int MQTT_PORT = 1883;
+const char *CLIENT_ID = "den-station";
+const char *ONLINE_TOPIC = "den/station/online";
+const unsigned long SHOW_MS = 2000;
+const unsigned long CHECK_MS = 1000;
+const unsigned long PUBLISH_MS = 60000;
+const float CHANGE_C = 0.2;
+const unsigned long WIFI_RETRY_MS = 15000;
+const unsigned long BROKER_RETRY_MS = 5000;
+
+Adafruit_BME280 bme;
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+WiFiClient net;
+PubSubClient mqtt(net);
+
+unsigned long shownMs = 0;
+unsigned long publishedMs = 0;
+unsigned long checkedMs = 0;
+float sentC = 0;
+unsigned long wifiTriedMs = 0;
+unsigned long brokerTriedMs = 0;
+bool brokerTried = false;
+bool publishedOnce = false;
+
+// Stops here with the reason on the serial port, rather than run with a
+// part that is not answering.
+void stop(const char *why) {
+  Serial.println(why);
+  for (;;) {
+    delay(1000);
+  }
+}
+
+// Wi-Fi and the broker, joined again whenever either drops. Each retry
+// waits its turn, so the station keeps reading and showing in between.
+void stayConnected() {
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() - wifiTriedMs >= WIFI_RETRY_MS) {
+      wifiTriedMs = millis();
+      Serial.println("Joining Wi-Fi");
+      WiFi.begin();
+    }
+    return;
+  }
+  if (mqtt.connected()) return;
+  if (brokerTried && millis() - brokerTriedMs < BROKER_RETRY_MS) return;
+  brokerTried = true;
+  brokerTriedMs = millis();
+  // The broker publishes "offline" for the station if it vanishes.
+  if (mqtt.connect(CLIENT_ID, ONLINE_TOPIC, 1, true, "offline")) {
+    mqtt.publish(ONLINE_TOPIC, "online", true);
+    Serial.println("Broker joined");
+  } else {
+    Serial.printf("Broker said %d, trying again\n", mqtt.state());
+  }
+}
+
+void show(float t, float h) {
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(2);
+  oled.setCursor(0, 0);
+  oled.printf("%.1f C", t);
+  oled.setCursor(0, 24);
+  oled.printf("%.0f %%", h);
+  oled.display();
+}
+
+void publish(float t, float h, float hpa) {
+  char text[16];
+  snprintf(text, sizeof text, "%.1f", t);
+  mqtt.publish("den/station/temperature", text, true);
+  snprintf(text, sizeof text, "%.0f", h);
+  mqtt.publish("den/station/humidity", text, true);
+  snprintf(text, sizeof text, "%.1f", hpa);
+  mqtt.publish("den/station/pressure", text, true);
+  Serial.printf("Sent %.1f C, %.0f %%, %.1f hPa\n", t, h, hpa);
+}
+
+void setup() {
+  Serial.begin(115200);
+  if (!bme.begin(BME_ADDRESS)) stop("No BME280 at 0x76: check SDA, SCL and power");
+  if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) stop("No OLED at 0x3C");
+  WiFi.begin();
+  wifiTriedMs = millis();
+  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  Serial.println("Station started");
+}
+
+void loop() {
+  stayConnected();
+  mqtt.loop();
+  float t = bme.readTemperature();
+  float h = bme.readHumidity();
+  float hpa = bme.readPressure() / 100.0F;
+  if (millis() - shownMs >= SHOW_MS) {
+    shownMs = millis();
+    show(t, h);
+  }
+  // Look once a second. Send when the temperature has moved by CHANGE_C,
+  // and at least once a minute so a listener knows the station is alive.
+  if (mqtt.connected() && millis() - checkedMs >= CHECK_MS) {
+    checkedMs = millis();
+    bool moved = fabs(t - sentC) >= CHANGE_C;
+    bool due = !publishedOnce || millis() - publishedMs >= PUBLISH_MS;
+    if (moved || due) {
+      publishedOnce = true;
+      publishedMs = millis();
+      sentC = t;
+      publish(t, h, hpa);
+    }
+  }
+  delay(10);
+}
+''',
+  'esp32/14-sensor-station/exercises/2-send-on-change/exercise.yaml': r'''
+title: Send when it changes
+task: >-
+  Every 10 seconds is often when nothing changes and slow when the room
+  warms up. Look at the temperature once a second, and publish when it has
+  moved by 0.2 C or more since the last value sent, or a minute has gone
+  by, whichever comes first.
+hint: >-
+  Keep the last temperature sent in a variable. fabs() gives the size of a
+  difference whichever way it went. Keep the minute's publish, so a
+  listener can tell a quiet room from a station that has stopped.
+check:
+  kind: mqtt
+  run_ms: 6000
+  steps:
+    - {at_ms: 3500, set: bme, control: temperature, value: 24.0}
+  topic: den/station/temperature
+  samples: 2
+  contains: ["23.4", "24.0"]
+  prompt: >-
+    Watch den/station/temperature on the broker, and breathe on the BME280.
+    A new value arrives within a second or two of the reading moving.
+''',
+  'esp32/14-sensor-station/exercises/3-a-page-for-the-station/answer/answer.ino':
+      r'''
+// ESP32 lesson 14, exercise 3: a page for the station.
+//
+// Wiring:
+//   BME280 VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//   OLED   VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//
+// Reads the BME280, shows the reading on the OLED, and publishes it over
+// MQTT. Wi-Fi comes from the network the board saved in lesson 6.
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <Adafruit_SSD1306.h>
+
+const uint8_t BME_ADDRESS = 0x76;
+const uint8_t OLED_ADDRESS = 0x3C;
+const char *MQTT_HOST = "broker.local";
+const int MQTT_PORT = 1883;
+const char *CLIENT_ID = "den-station";
+const char *ONLINE_TOPIC = "den/station/online";
+const unsigned long SHOW_MS = 2000;
+const unsigned long PUBLISH_MS = 10000;
+const unsigned long WIFI_RETRY_MS = 15000;
+const unsigned long BROKER_RETRY_MS = 5000;
+
+Adafruit_BME280 bme;
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+WiFiClient net;
+PubSubClient mqtt(net);
+WebServer server(80);
+bool named = false;
+
+unsigned long shownMs = 0;
+unsigned long publishedMs = 0;
+unsigned long wifiTriedMs = 0;
+unsigned long brokerTriedMs = 0;
+bool brokerTried = false;
+bool publishedOnce = false;
+
+// Stops here with the reason on the serial port, rather than run with a
+// part that is not answering.
+void stop(const char *why) {
+  Serial.println(why);
+  for (;;) {
+    delay(1000);
+  }
+}
+
+// Wi-Fi and the broker, joined again whenever either drops. Each retry
+// waits its turn, so the station keeps reading and showing in between.
+void stayConnected() {
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() - wifiTriedMs >= WIFI_RETRY_MS) {
+      wifiTriedMs = millis();
+      Serial.println("Joining Wi-Fi");
+      WiFi.begin();
+    }
+    return;
+  }
+  if (mqtt.connected()) return;
+  if (brokerTried && millis() - brokerTriedMs < BROKER_RETRY_MS) return;
+  brokerTried = true;
+  brokerTriedMs = millis();
+  // The broker publishes "offline" for the station if it vanishes.
+  if (mqtt.connect(CLIENT_ID, ONLINE_TOPIC, 1, true, "offline")) {
+    mqtt.publish(ONLINE_TOPIC, "online", true);
+    Serial.println("Broker joined");
+  } else {
+    Serial.printf("Broker said %d, trying again\n", mqtt.state());
+  }
+}
+
+void show(float t, float h) {
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(2);
+  oled.setCursor(0, 0);
+  oled.printf("%.1f C", t);
+  oled.setCursor(0, 24);
+  oled.printf("%.0f %%", h);
+  oled.display();
+}
+
+void publish(float t, float h, float hpa) {
+  char text[16];
+  snprintf(text, sizeof text, "%.1f", t);
+  mqtt.publish("den/station/temperature", text, true);
+  snprintf(text, sizeof text, "%.0f", h);
+  mqtt.publish("den/station/humidity", text, true);
+  snprintf(text, sizeof text, "%.1f", hpa);
+  mqtt.publish("den/station/pressure", text, true);
+  Serial.printf("Sent %.1f C, %.0f %%, %.1f hPa\n", t, h, hpa);
+}
+
+void handleRoot() {
+  char page[160];
+  snprintf(page, sizeof page,
+           "<h1>Den station</h1><p>%.1f C</p><p>%.0f %%</p><p>%.1f hPa</p>",
+           bme.readTemperature(), bme.readHumidity(),
+           bme.readPressure() / 100.0F);
+  server.send(200, "text/html", page);
+}
+
+void setup() {
+  Serial.begin(115200);
+  if (!bme.begin(BME_ADDRESS)) stop("No BME280 at 0x76: check SDA, SCL and power");
+  if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) stop("No OLED at 0x3C");
+  WiFi.begin();
+  wifiTriedMs = millis();
+  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  server.on("/", handleRoot);
+  server.begin();
+  Serial.println("Station started");
+}
+
+void loop() {
+  stayConnected();
+  // The name can only be given out once the board is on the network.
+  if (!named && WiFi.status() == WL_CONNECTED) {
+    named = MDNS.begin("den-station");
+  }
+  server.handleClient();
+  mqtt.loop();
+  float t = bme.readTemperature();
+  float h = bme.readHumidity();
+  float hpa = bme.readPressure() / 100.0F;
+  if (millis() - shownMs >= SHOW_MS) {
+    shownMs = millis();
+    show(t, h);
+  }
+  bool due = !publishedOnce || millis() - publishedMs >= PUBLISH_MS;
+  if (mqtt.connected() && due) {
+    publishedOnce = true;
+    publishedMs = millis();
+    publish(t, h, hpa);
+  }
+  delay(10);
+}
+''',
+  'esp32/14-sensor-station/exercises/3-a-page-for-the-station/exercise.yaml':
+      r'''
+title: A page for the station
+task: >-
+  Not everything in the house speaks MQTT. Give the station a web page at
+  http://den-station.local/ that shows the temperature as "23.4 C", the
+  humidity as "51 %" and the pressure, read fresh for each visit.
+hint: >-
+  Lesson 7 has the pieces: a WebServer on port 80, a handler for "/",
+  server.handleClient() in loop(), and MDNS.begin() for the name, called
+  once the board has joined Wi-Fi.
+check:
+  kind: web
+  run_ms: 4000
+  url: http://den-station.local/
+  at_ms: 3000
+  contains: ["23.4 C", "51 %"]
+  prompt: Open http://den-station.local/ on the home Wi-Fi. It shows the three readings.
+''',
+  'esp32/14-sensor-station/lesson.md': r'''
+---
+id: esp32-14
+track: esp32
+number: 14
+title: A sensor station
+board: esp32
+goal: Build a station that reads temperature, humidity and pressure, shows them on an OLED, publishes them over MQTT and keeps going when Wi-Fi or the broker drops.
+parts:
+  - {name: BME280 sensor board, kind: bme280}
+  - {name: 0.96 inch SSD1306 OLED, kind: ssd1306}
+datasheet: BME280 datasheet, "Sensor modes" (forced and normal mode) and the table of typical currents; SSD1306 datasheet, the I2C interface section.
+check:
+  kind: mqtt
+  run_ms: 5000
+  topic: den/station/+
+  samples: 4
+  contains: [online, "23.4", "51", "1008.5"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and watch the den/station topics
+    on the broker. The station says online, then sends the temperature, the
+    humidity and the pressure every 10 seconds, and the OLED shows the first
+    two.
+quiz:
+  - question: bme.begin() returns false. What should the sketch do?
+    choices:
+      - Carry on, the readings will come later
+      - Stop and say why, so nobody trusts readings from a sensor that is not answering
+      - Restart the board every second
+    answer: 1
+    why: A sensor that does not answer gives nonsense numbers. Saying "No BME280 at 0x76" points straight at the wiring or the address.
+  - question: The BME280 and the OLED share IO21 and IO22. How can both work on two wires?
+    choices:
+      - They take turns by time
+      - Each has its own I2C address, 0x76 and 0x3C, and only answers to its own
+      - The second one is ignored
+    answer: 1
+    why: I2C is a bus. The board starts every message with the address it is for, and only the part with that address answers.
+  - question: Why does the station also publish online, with a last will of offline?
+    choices:
+      - So a listener can tell a station that stopped from a room where nothing changed
+      - Because MQTT needs it to connect
+      - To make the readings arrive faster
+    answer: 0
+    why: The broker keeps the retained online, and publishes the offline will itself when the station drops off without saying goodbye, so anyone watching knows the readings are stale.
+---
+
+## Learn
+
+This lesson puts the track together into one device you would leave running: a **sensor station**. It reads the air with a BME280, shows it on an OLED, and publishes it over MQTT for the home to use. It joins the network it saved in lesson 6, uses the broker from lesson 8, and keeps both up on its own.
+
+The **BME280** measures temperature, humidity and air pressure. Its breakout board has its own regulator and 10 kOhm pull-ups on SDA and SCL, and it answers on I2C at 0x76 (or 0x77 with its address pad changed). It works out each reading from raw numbers with calibration values stored in the chip, and the library does that sum for you. Air pressure is in pascals: about 101,325 Pa at sea level, which is 1013.25 hectopascals (hPa), the unit weather maps use.
+
+The **OLED** is a 128 by 64 pixel screen with an SSD1306 controller, on I2C at 0x3C. Its library draws into a copy of the screen in the ESP32's RAM, 1,024 bytes (128 x 64 pixels, 8 to a byte), and `display()` sends the whole copy over I2C at once. Text size 1 letters are 6 by 8 pixels, so 21 fit on a line; size 2 doubles them.
+
+Both parts sit on the same two wires. The ESP32's I2C pins are IO21 (SDA) and IO22 (SCL), and each message starts with the address it is for, so each part answers only to its own. Both run on 3.3 V here, so nothing needs a level shifter.
+
+Three timers run in `loop()`, none of them with `delay()`: the screen every 2 seconds, MQTT every 10, and a retry when Wi-Fi or the broker has dropped. The loop keeps coming round, so a reconnect never freezes the screen, and an update from lesson 13 could still get in.
+
+### Good practice
+
+- Check every call that can fail, `bme.begin()` and `oled.begin()` here, and say which part did not answer rather than run on with nonsense.
+- Keep I2C wires short, under about 30 cm on a breadboard, and know which boards already carry pull-ups: two or three modules with 10 kOhm each are fine together.
+- Send readings on a timer or when they change by a set step, not on every pass of `loop()`, so the broker and the network are not flooded.
+- Retry Wi-Fi and the broker on a timer of their own, and keep reading and showing in between.
+- Add up what every part takes from 3V3 before adding one more: the OLED takes up to about 20 mA with many pixels lit, the BME280 under 1 mA, and the ESP32 itself up to about 240 mA in Wi-Fi bursts.
+
+### The deeper idea
+
+The **last will** is a message the broker keeps for the station and publishes for it if the station disappears without saying goodbye, such as when its power is pulled. The station connects with a will of `offline` on `den/station/online`, then publishes `online` there itself, both retained. Anyone who subscribes later sees which one is true now.
+
+The readings are **retained** too, so a screen that comes on in the night shows the last temperature at once, rather than waiting up to 10 seconds for the next one.
+
+The BME280 warms itself a little while it measures, and the ESP32 beside it warms it more. Keep it a few centimetres from the board, on its wires, or the temperature reads a degree or two high.
+
+## Wire
+
+- BME280 VCC -> 3V3. BME280 GND -> GND.
+- OLED VCC -> 3V3. OLED GND -> GND.
+- BME280 SDA and OLED SDA -> IO21.
+- BME280 SCL and OLED SCL -> IO22.
+
+Check the order of the pins printed on each board before wiring: OLED boards come with VCC and GND either way round. The two SDA pins share one breadboard strip and the two SCL pins another, so each bus line is one net. The station takes about 20 mA more from the 3.3 V supply than the board alone, well inside what its regulator gives.
+
+## Code
+
+```cpp
+if (!bme.begin(BME_ADDRESS)) stop("No BME280 at 0x76: check SDA, SCL and power");
+if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) stop("No OLED at 0x3C");
+```
+
+Each `begin()` talks to its part and returns false when nothing answers. `stop()` prints why and waits there, rather than send readings nobody should trust.
+
+```cpp
+if (WiFi.status() != WL_CONNECTED) {
+  if (millis() - wifiTriedMs >= WIFI_RETRY_MS) {
+    wifiTriedMs = millis();
+    WiFi.begin();
+  }
+  return;
+}
+```
+
+`stayConnected()` runs every pass of `loop()` but only tries again once its timer is up: Wi-Fi every 15 seconds, the broker every 5. In between it returns at once.
+
+```cpp
+if (mqtt.connect(CLIENT_ID, ONLINE_TOPIC, 1, true, "offline")) {
+  mqtt.publish(ONLINE_TOPIC, "online", true);
+```
+
+The connect carries the last will: its topic, its quality of service, retained, and its text.
+
+```cpp
+snprintf(text, sizeof text, "%.1f", t);
+mqtt.publish("den/station/temperature", text, true);
+```
+
+MQTT carries text, so each reading is written into a small fixed array first, as lesson 19 of the Uno track did, with one decimal for the temperature. Each reading has a topic of its own, so a listener can take just the one it wants.
+
+## Simulate
+
+Run it. The OLED shows `23.4 C` and `51 %` in big letters, and the serial monitor says `Broker joined` and then `Sent 23.4 C, 51 %, 1008.5 hPa`. Drag the BME280's temperature control and watch the OLED follow within 2 seconds, and the next message carry it. Take out the SDA wire and run it again: the sketch stops with `No BME280 at 0x76`.
+
+The simulator's timing and Wi-Fi are simulated. The check watches the broker for `online` and the three readings, 23.4, 51 and 1008.5, within 5 seconds.
+
+## Build
+
+Install the BME280 library and the SSD1306 library with its graphics library in the library manager. Wire the two boards, flash the lesson and open the serial monitor at 115200 baud. The board joins the network it saved in lesson 6 and the broker from lesson 8: change `MQTT_HOST` if yours has another name.
+
+- If it stops with `No BME280 at 0x76`, check SDA and SCL, then try 0x77: some boards come with the other address.
+- If the OLED stays dark but the readings arrive, check its VCC and GND are not swapped, and try 0x3D.
+- If it prints `Broker said -2`, the board cannot reach the broker: check the name and that the broker runs.
+- If the temperature reads high, move the BME280 away from the board on longer wires.
+
+## Try it
+
+Three ways to make the station more useful: more on its screen, smarter sending, and a page for anything that does not speak MQTT.
+
+## Done
+
+You built a station that reads, shows and publishes, checks every part it relies on, and rejoins Wi-Fi and the broker on its own without freezing. That finishes the ESP32 track. The S3 and C3 track shows what changes on the newer chips, and the parts track takes each sensor in depth.
+''',
+  'esp32/14-sensor-station/sketch/sketch.ino': r'''
+// ESP32 lesson 14: a sensor station.
+//
+// Wiring:
+//   BME280 VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//   OLED   VCC -> 3V3, GND -> GND, SDA -> IO21, SCL -> IO22
+//
+// Reads the BME280, shows the reading on the OLED, and publishes it over
+// MQTT. Wi-Fi comes from the network the board saved in lesson 6.
+
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <Adafruit_SSD1306.h>
+
+const uint8_t BME_ADDRESS = 0x76;
+const uint8_t OLED_ADDRESS = 0x3C;
+const char *MQTT_HOST = "broker.local";
+const int MQTT_PORT = 1883;
+const char *CLIENT_ID = "den-station";
+const char *ONLINE_TOPIC = "den/station/online";
+const unsigned long SHOW_MS = 2000;
+const unsigned long PUBLISH_MS = 10000;
+const unsigned long WIFI_RETRY_MS = 15000;
+const unsigned long BROKER_RETRY_MS = 5000;
+
+Adafruit_BME280 bme;
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+WiFiClient net;
+PubSubClient mqtt(net);
+
+unsigned long shownMs = 0;
+unsigned long publishedMs = 0;
+unsigned long wifiTriedMs = 0;
+unsigned long brokerTriedMs = 0;
+bool brokerTried = false;
+bool publishedOnce = false;
+
+// Stops here with the reason on the serial port, rather than run with a
+// part that is not answering.
+void stop(const char *why) {
+  Serial.println(why);
+  for (;;) {
+    delay(1000);
+  }
+}
+
+// Wi-Fi and the broker, joined again whenever either drops. Each retry
+// waits its turn, so the station keeps reading and showing in between.
+void stayConnected() {
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() - wifiTriedMs >= WIFI_RETRY_MS) {
+      wifiTriedMs = millis();
+      Serial.println("Joining Wi-Fi");
+      WiFi.begin();
+    }
+    return;
+  }
+  if (mqtt.connected()) return;
+  if (brokerTried && millis() - brokerTriedMs < BROKER_RETRY_MS) return;
+  brokerTried = true;
+  brokerTriedMs = millis();
+  // The broker publishes "offline" for the station if it vanishes.
+  if (mqtt.connect(CLIENT_ID, ONLINE_TOPIC, 1, true, "offline")) {
+    mqtt.publish(ONLINE_TOPIC, "online", true);
+    Serial.println("Broker joined");
+  } else {
+    Serial.printf("Broker said %d, trying again\n", mqtt.state());
+  }
+}
+
+void show(float t, float h) {
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(2);
+  oled.setCursor(0, 0);
+  oled.printf("%.1f C", t);
+  oled.setCursor(0, 24);
+  oled.printf("%.0f %%", h);
+  oled.display();
+}
+
+void publish(float t, float h, float hpa) {
+  char text[16];
+  snprintf(text, sizeof text, "%.1f", t);
+  mqtt.publish("den/station/temperature", text, true);
+  snprintf(text, sizeof text, "%.0f", h);
+  mqtt.publish("den/station/humidity", text, true);
+  snprintf(text, sizeof text, "%.1f", hpa);
+  mqtt.publish("den/station/pressure", text, true);
+  Serial.printf("Sent %.1f C, %.0f %%, %.1f hPa\n", t, h, hpa);
+}
+
+void setup() {
+  Serial.begin(115200);
+  if (!bme.begin(BME_ADDRESS)) stop("No BME280 at 0x76: check SDA, SCL and power");
+  if (!oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) stop("No OLED at 0x3C");
+  WiFi.begin();
+  wifiTriedMs = millis();
+  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  Serial.println("Station started");
+}
+
+void loop() {
+  stayConnected();
+  mqtt.loop();
+  float t = bme.readTemperature();
+  float h = bme.readHumidity();
+  float hpa = bme.readPressure() / 100.0F;
+  if (millis() - shownMs >= SHOW_MS) {
+    shownMs = millis();
+    show(t, h);
+  }
+  bool due = !publishedOnce || millis() - publishedMs >= PUBLISH_MS;
+  if (mqtt.connected() && due) {
+    publishedOnce = true;
+    publishedMs = millis();
+    publish(t, h, hpa);
+  }
+  delay(10);
+}
+''',
+  'esp32_s3_c3/01-native-usb/circuit.yaml': r'''
+format: 1
+title: Native USB and its serial port
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: led
+    pins: [board.4, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/01-native-usb/exercises/1-echo-what-you-type/answer/answer.ino':
+      r'''
+// ESP32-S3 and C3 lesson 01, exercise 1: echo what you type.
+//
+// Wiring:
+//   GPIO 4 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int LED_PIN = 4;
+const unsigned long WAIT_FOR_PORT_MS = 3000;
+const unsigned long TICK_MS = 1000;
+
+unsigned long tickedMs = 0;
+int seconds = 0;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(115200);
+  unsigned long started = millis();
+  while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+    delay(10);
+  }
+  Serial.printf("Chip: %s, %d cores, %lu MHz\n", ESP.getChipModel(),
+                ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());
+}
+
+void loop() {
+  if (Serial.available()) {
+    String line = Serial.readStringUntil('\n');
+    line.trim();
+    Serial.print("You typed: ");
+    Serial.println(line);
+  }
+  if (millis() - tickedMs >= TICK_MS) {
+    tickedMs = millis();
+    seconds++;
+    digitalWrite(LED_PIN, seconds % 2 == 1 ? HIGH : LOW);
+    Serial.printf("Seconds: %d\n", seconds);
+  }
+}
+''',
+  'esp32_s3_c3/01-native-usb/exercises/1-echo-what-you-type/exercise.yaml': r'''
+title: Echo what you type
+task: >-
+  The native port carries text both ways, as the Uno's did. Read each line
+  typed in the serial monitor and answer "You typed: " and the line, with
+  the seconds still counting.
+hint: >-
+  Serial.available() says when text has arrived, and readStringUntil('\n')
+  reads up to the end of the line. trim() takes off the line ending the
+  monitor sends.
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 1500, send: "hello\n"}
+  lines: ["Seconds: 1", "You typed: hello", "Seconds: 2"]
+  prompt: Open the serial monitor at 115200 baud with the line ending on newline, type hello and press enter.
+''',
+  'esp32_s3_c3/01-native-usb/exercises/2-a-second-serial-port/answer/answer.ino':
+      r'''
+// ESP32-S3 and C3 lesson 01, exercise 2: a second serial port on any pins.
+//
+// Wiring:
+//   HC-05 VCC -> 5V, GND -> GND, TXD -> GPIO 18, RXD -> GPIO 17
+//   GPIO 4 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// The S3 gives 3.3 V on its pins, which the HC-05's RXD takes as it is:
+// no divider, unlike on the Uno.
+
+const int LED_PIN = 4;
+const int BT_RX_PIN = 18;
+const int BT_TX_PIN = 17;
+const unsigned long BT_BAUD = 9600;
+const unsigned long WAIT_FOR_PORT_MS = 3000;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(115200);
+  unsigned long started = millis();
+  while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+    delay(10);
+  }
+  Serial1.begin(BT_BAUD, SERIAL_8N1, BT_RX_PIN, BT_TX_PIN);
+  Serial.println("Waiting for the phone");
+}
+
+void loop() {
+  if (Serial1.available()) {
+    String line = Serial1.readStringUntil('\n');
+    line.trim();
+    Serial.print("Phone: ");
+    Serial.println(line);
+  }
+}
+''',
+  'esp32_s3_c3/01-native-usb/exercises/2-a-second-serial-port/circuit.yaml':
+      r'''
+format: 1
+title: A second serial port
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bt
+    kind: hc05
+    label: HC-05
+    place: {hole: a20, orient: right}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: module power
+    pins: [board.5V, bt.vcc]
+    color: red
+  - name: module to board
+    pins: [bt.txd, board.18]
+    color: green
+  - name: board to module
+    pins: [board.17, bt.rxd]
+    color: blue
+  - name: led
+    pins: [board.4, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [bt.gnd, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/01-native-usb/exercises/2-a-second-serial-port/exercise.yaml':
+      r'''
+title: A second serial port on any pins
+task: >-
+  With Serial on the USB, the S3's UARTs are free for parts. The circuit
+  adds an HC-05 with its TXD on GPIO 18 and its RXD on GPIO 17. Start
+  Serial1 at 9600 baud on those pins, and print each line the phone sends
+  as "Phone: " and the line on the USB serial port.
+hint: >-
+  Serial1.begin() takes the speed, the frame (SERIAL_8N1), then the RX pin
+  and the TX pin. The board's RX listens to the module's TXD. Read Serial1
+  the way you read Serial.
+check:
+  kind: serial
+  run_ms: 2000
+  steps:
+    - {at_ms: 300, set: bt, control: connected, value: true}
+    - {at_ms: 800, set: bt, control: send, value: "on\n"}
+  lines: ["Phone: on"]
+  prompt: >-
+    Pair the phone with the HC-05, connect from the Omni Den app's
+    Bluetooth terminal and send on. The serial monitor at 115200 baud shows
+    Phone: on.
+''',
+  'esp32_s3_c3/01-native-usb/lesson.md': r'''
+---
+id: esp32_s3_c3-01
+track: esp32_s3_c3
+number: 1
+title: The S3's own USB and its serial port
+plan: 32
+board: esp32s3
+goal: Use the ESP32-S3's own USB port for uploads and the serial monitor, wait for the port without hanging, and say which S3 pins are taken by USB, by the start-up and by the flash and PSRAM.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+safety: >-
+  The S3 works at 3.3 V on every pin and takes 3.6 V at most, as the ESP32
+  does. Never wire anything to GPIO 19 and 20, which are the USB data
+  lines, or to GPIO 35 to 37 on a board with 8 MB of PSRAM, which run the
+  PSRAM.
+datasheet: ESP32-S3 datasheet, "Strapping Pins" and the USB Serial/JTAG controller; the ESP32-S3-WROOM-1 datasheet, the pin table and its note on modules with octal PSRAM.
+check:
+  kind: serial
+  run_ms: 2500
+  lines:
+    - "/Chip: ESP32-S3, 2 cores, 240 MHz/"
+    - "/Serial: the (S3's own USB, on GPIO 19 and 20|USB-to-serial chip, on GPIO 43 and 44)/"
+    - "Seconds: 1"
+    - "Seconds: 2"
+  prompt: >-
+    Plug the cable into the socket marked USB and open the serial monitor.
+    It shows the chip, which port Serial is, and the seconds counting, and
+    the LED on GPIO 4 blinks with them.
+quiz:
+  - question: Why does the sketch wait for Serial, and why only for 3 seconds?
+    choices:
+      - The native port opens only once the computer has found the board, and a board with no computer must still start
+      - The chip needs 3 seconds to warm up
+      - Serial.begin() takes 3 seconds on the S3
+    answer: 0
+    why: After a reset the USB port disappears and comes back, so the first lines can be printed before the monitor is listening. With no computer at all the port never opens, so the wait must end.
+  - question: You wire a button to GPIO 20 and the board stops showing up on the computer. Why?
+    choices:
+      - GPIO 20 is input only
+      - GPIO 19 and 20 are the USB data lines, D- and D+
+      - GPIO 20 is a strapping pin
+    answer: 1
+    why: The S3's own USB uses GPIO 19 and 20. Anything else on them breaks the USB signal.
+  - question: Which pins does the S3 read at start-up to decide how to boot?
+    choices: ["0, 3, 45 and 46", "0, 2, 5, 12 and 15", "19 and 20"]
+    answer: 0
+    why: GPIO 0, 3, 45 and 46 are the S3's strapping pins. 0, 2, 5, 12 and 15 are the ESP32's, and 19 and 20 are USB.
+---
+
+## Learn
+
+The ESP32-S3 is the newer, bigger sister of the ESP32: two cores at 240 MHz again, 512 KB of RAM, Wi-Fi and Bluetooth LE, and one thing the ESP32 lacks, **USB built into the chip**. The ESP32 needs a separate USB-to-serial chip on its board to talk to the computer. The S3 can be the USB device itself, on GPIO 19 (D-) and GPIO 20 (D+).
+
+The DevKitC-1 has two USB sockets to show both ways. The one marked **UART** goes through a USB-to-serial chip to the S3's first serial port on GPIO 43 and 44, as on the ESP32 board. The one marked **USB** goes straight to GPIO 19 and 20. Either one uploads a program and runs the serial monitor.
+
+On the native port, the chip shows up on the computer as a serial port of its own, a **USB CDC** device. The board setting **USB CDC On Boot** decides what `Serial` means in the sketch: turned on, `Serial` is the native USB port, and turned off, it is the serial port on GPIO 43 and 44. The sketch prints which one it got.
+
+The native port behaves differently in two ways. The 115200 in `Serial.begin(115200)` is ignored on it: USB carries the data as fast as it goes. And every reset unplugs the board from the computer's point of view for a moment, so the port vanishes and comes back. Lines printed in the first moments after a reset go nowhere unless the sketch waits for the computer to open the port. `Serial` reads true once it is open, so the sketch waits for that, for 3 seconds at most.
+
+The pins to leave alone are not the ESP32's:
+
+- **USB, GPIO 19 and 20.**
+- **Strapping pins, GPIO 0, 3, 45 and 46.** GPIO 0 is the BOOT button again. GPIO 45 picks the flash voltage and GPIO 46 works with GPIO 0 on the boot mode, so keep anything that holds a level off them.
+- **Flash and PSRAM.** The flash uses pins the module keeps inside. On a module with 8 MB of octal PSRAM, such as the N16R8, GPIO 35, 36 and 37 also run the PSRAM.
+- **The serial pins, GPIO 43 and 44.**
+
+### Good practice
+
+- Wait for the native port with a time limit, never with `while (!Serial)` alone: a board on a charger has no computer and would wait for ever.
+- Keep GPIO 19 and 20 for USB, and GPIO 35 to 37 free on a board with octal PSRAM.
+- Leave the strapping pins 0, 3, 45 and 46 free while there are others.
+- Every pin is still 3.3 V: a 5 V signal needs a divider or a level shifter, and a 3.3 V part such as the HC-05's RXD needs nothing.
+- When the native port will not upload, hold BOOT, press and let go of RST, then let go of BOOT, and the chip waits in its own download mode.
+
+### The deeper idea
+
+The S3's chip has two USB parts. The **USB Serial/JTAG** part is fixed: it is always a serial port plus a debug port, and the chip can upload through it even when the sketch is broken. The **USB OTG** part can be made into other devices, such as a keyboard or a disk, by a library. Uploads and the serial monitor use the first one, which is why the native port works on a brand new board.
+
+The S3's serial ports are not tied to pins. Its pin matrix can join a UART to almost any GPIO, so `Serial1` can sit on GPIO 17 and 18, or on others, picked in `Serial1.begin()`.
+
+## Wire
+
+- GPIO 4 -> 220 Ohm resistor -> LED long leg.
+- LED short leg -> GND.
+
+GPIO 4 is not USB, not a strapping pin and not the flash, so it is safe for an output. The S3's pins are 3.3 V with about 33 Ohm inside, so the LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, as on the ESP32.
+
+## Code
+
+```cpp
+unsigned long started = millis();
+while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+  delay(10);
+}
+```
+
+`!Serial` is true while the computer has not opened the port. The loop ends as soon as it opens, or after 3 seconds, whichever comes first.
+
+```cpp
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.println("Serial: the S3's own USB, on GPIO 19 and 20");
+#else
+  Serial.println("Serial: the USB-to-serial chip, on GPIO 43 and 44");
+#endif
+```
+
+`#if` is read by the compiler, not by the board: it keeps one of the two lines and drops the other, depending on the USB CDC On Boot setting.
+
+```cpp
+if (millis() - tickedMs >= TICK_MS) {
+  tickedMs = millis();
+  seconds++;
+```
+
+The count uses `millis()`, as lesson 8 of the Uno track did, so the loop stays free for the exercises.
+
+## Simulate
+
+Run it. The serial monitor shows `Chip: ESP32-S3, 2 cores, 240 MHz`, then the seconds, and the LED on GPIO 4 blinks with them. The simulator has no USB CDC On Boot setting, so it prints the line for GPIO 43 and 44. Move the wire from GPIO 4 to GPIO 19, change `LED_PIN` to 19 and run it again: the simulator warns that GPIO 19 is one of the chip's own USB lines.
+
+The simulator runs your code, not the real chip, and its timing is approximate. The check reads the serial port for the chip line, either Serial line, and `Seconds: 1` and `Seconds: 2`.
+
+## Build
+
+In the board manager's ESP32 boards package, pick ESP32S3 Dev Module, set USB CDC On Boot to Enabled, and on an N16R8 set the flash size to 16 MB and PSRAM to OPI PSRAM. Plug the cable into the socket marked USB, wire the LED, flash the lesson and open the serial monitor.
+
+- If the port vanishes during the upload and the upload fails, that is the board resetting itself: upload again, or hold BOOT and press RST to stay in download mode.
+- If the monitor shows nothing, check USB CDC On Boot is on, or move the cable to the UART socket.
+- If the first lines are missing, make the wait longer.
+
+## Try it
+
+Two changes. The first uses the native port both ways, and the second puts a second serial port on pins of your choice.
+
+## Done
+
+You used the S3's own USB as the serial port, waited for it without hanging, and learned which S3 pins are taken: USB on 19 and 20, the strapping pins 0, 3, 45 and 46, and 35 to 37 on an octal PSRAM board. Next, that PSRAM: the extra 8 MB of memory and when it matters.
+''',
+  'esp32_s3_c3/01-native-usb/sketch/sketch.ino': r'''
+// ESP32-S3 and C3 lesson 01: native USB and its serial port.
+//
+// Wiring:
+//   GPIO 4 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// Plug the cable into the socket marked USB, the S3's own USB on GPIO 19
+// and 20, and turn on "USB CDC On Boot" so Serial is that port.
+
+const int LED_PIN = 4;
+const unsigned long WAIT_FOR_PORT_MS = 3000;
+const unsigned long TICK_MS = 1000;
+
+unsigned long tickedMs = 0;
+int seconds = 0;
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(115200);
+  // The native port only opens once the computer has found the board
+  // again after its reset. Wait for it, but never for ever: a board on a
+  // charger has no computer at all.
+  unsigned long started = millis();
+  while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+    delay(10);
+  }
+  Serial.printf("Chip: %s, %d cores, %lu MHz\n", ESP.getChipModel(),
+                ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.println("Serial: the S3's own USB, on GPIO 19 and 20");
+#else
+  Serial.println("Serial: the USB-to-serial chip, on GPIO 43 and 44");
+#endif
+}
+
+void loop() {
+  if (millis() - tickedMs >= TICK_MS) {
+    tickedMs = millis();
+    seconds++;
+    digitalWrite(LED_PIN, seconds % 2 == 1 ? HIGH : LOW);
+    Serial.printf("Seconds: %d\n", seconds);
+  }
+}
+''',
+  'esp32_s3_c3/02-psram/circuit.yaml': r'''
+format: 1
+title: PSRAM and big buffers
+board: esp32s3
+layout:
+  breadboard: none
+  board: left
+parts: []
+nets: []
+''',
+  'esp32_s3_c3/02-psram/exercises/1-a-bigger-screen/answer/answer.ino': r'''
+// ESP32-S3 and C3 lesson 02, exercise 1: a bigger screen.
+//
+// No wiring: the board alone, on the USB socket.
+//
+// Works out where a screen's frame buffer would fit: in PSRAM when the
+// module has it, in the internal RAM when one free block is big enough.
+
+const unsigned long WAIT_FOR_PORT_MS = 3000;
+const unsigned long SCREEN_WIDTH = 320;
+const unsigned long SCREEN_HEIGHT = 240;
+const unsigned long BYTES_PER_PIXEL = 2;  // 16-bit colour
+const unsigned long FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL;
+const unsigned long BIG_WIDTH = 480;
+const unsigned long BIG_HEIGHT = 320;
+const unsigned long BIG_FRAME_BYTES = BIG_WIDTH * BIG_HEIGHT * BYTES_PER_PIXEL;
+
+// Where a buffer of this size can go. PSRAM first, as it has room to
+// spare; then the internal RAM, but only if one block holds all of it.
+const char *placeFor(unsigned long bytes) {
+  if (ESP.getFreePsram() >= bytes) return "PSRAM";
+  if (ESP.getMaxAllocHeap() >= bytes) return "internal RAM";
+  return "too big for any free block";
+}
+
+void setup() {
+  Serial.begin(115200);
+  unsigned long started = millis();
+  while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+    delay(10);
+  }
+  // Check the PSRAM is there before relying on it.
+  unsigned long psram = ESP.getPsramSize();
+  if (psram > 0) {
+    Serial.printf("PSRAM: %lu bytes, %lu free\n", psram,
+                  (unsigned long)ESP.getFreePsram());
+  } else {
+    Serial.println("PSRAM: 0 bytes, none found");
+  }
+  Serial.printf("Internal RAM: %lu bytes free, largest block %lu bytes\n",
+                (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)ESP.getMaxAllocHeap());
+  Serial.printf("Frame buffer of %lu bytes: %s\n", FRAME_BYTES,
+                placeFor(FRAME_BYTES));
+  Serial.printf("Frame buffer of %lu bytes: %s\n", BIG_FRAME_BYTES,
+                placeFor(BIG_FRAME_BYTES));
+}
+
+void loop() {
+  delay(1000);
+}
+''',
+  'esp32_s3_c3/02-psram/exercises/1-a-bigger-screen/exercise.yaml': r'''
+title: A bigger screen
+task: >-
+  A 480 by 320 screen with 16-bit colour needs a bigger buffer. Work out
+  its size and print where it would go too, on its own line in the same
+  form: "Frame buffer of ... bytes: ...".
+hint: >-
+  The size is the width times the height times the bytes per pixel. Add
+  constants for the new screen and call placeFor() again with its size.
+check:
+  kind: serial
+  run_ms: 1000
+  lines:
+    - "/Frame buffer of 153600 bytes: .+/"
+    - "/Frame buffer of 307200 bytes: (PSRAM|internal RAM|too big for any free block)/"
+  prompt: Open the serial monitor. It prints a line for each screen, and on an N16R8 with PSRAM turned on both go in PSRAM.
+''',
+  'esp32_s3_c3/02-psram/exercises/2-draw-in-strips/answer/answer.ino': r'''
+// ESP32-S3 and C3 lesson 02, exercise 2: draw in strips.
+//
+// No wiring: the board alone, on the USB socket.
+//
+// Works out where a screen's frame buffer would fit: in PSRAM when the
+// module has it, in the internal RAM when one free block is big enough.
+
+const unsigned long WAIT_FOR_PORT_MS = 3000;
+const unsigned long SCREEN_WIDTH = 320;
+const unsigned long SCREEN_HEIGHT = 240;
+const unsigned long BYTES_PER_PIXEL = 2;  // 16-bit colour
+const unsigned long FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL;
+const unsigned long STRIP_LINES = 20;
+const unsigned long STRIP_BYTES = SCREEN_WIDTH * STRIP_LINES * BYTES_PER_PIXEL;
+
+// Where a buffer of this size can go. PSRAM first, as it has room to
+// spare; then the internal RAM, but only if one block holds all of it.
+const char *placeFor(unsigned long bytes) {
+  if (ESP.getFreePsram() >= bytes) return "PSRAM";
+  if (ESP.getMaxAllocHeap() >= bytes) return "internal RAM";
+  return "too big for any free block";
+}
+
+void setup() {
+  Serial.begin(115200);
+  unsigned long started = millis();
+  while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+    delay(10);
+  }
+  // Check the PSRAM is there before relying on it.
+  unsigned long psram = ESP.getPsramSize();
+  if (psram > 0) {
+    Serial.printf("PSRAM: %lu bytes, %lu free\n", psram,
+                  (unsigned long)ESP.getFreePsram());
+  } else {
+    Serial.println("PSRAM: 0 bytes, none found");
+  }
+  Serial.printf("Internal RAM: %lu bytes free, largest block %lu bytes\n",
+                (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)ESP.getMaxAllocHeap());
+  Serial.printf("Frame buffer of %lu bytes: %s\n", FRAME_BYTES,
+                placeFor(FRAME_BYTES));
+  // With no room for the whole frame, draw it a strip at a time from one
+  // small buffer that always fits in the internal RAM.
+  if (ESP.getFreePsram() >= FRAME_BYTES) {
+    Serial.println("Whole frame in PSRAM");
+  } else {
+    Serial.printf("Strips of %lu lines, %lu bytes each\n", STRIP_LINES,
+                  STRIP_BYTES);
+  }
+}
+
+void loop() {
+  delay(1000);
+}
+''',
+  'esp32_s3_c3/02-psram/exercises/2-draw-in-strips/exercise.yaml': r'''
+title: Draw in strips when there is no room
+task: >-
+  A sketch must still work on a board with no PSRAM. When the frame does
+  not fit in PSRAM, plan to draw it in strips of 20 lines from one small
+  buffer, and print "Strips of 20 lines, 12800 bytes each". When it fits,
+  print "Whole frame in PSRAM".
+hint: >-
+  A strip of 20 lines is 320 pixels times 20 lines times 2 bytes. Use the
+  same test as placeFor(): ESP.getFreePsram() against the frame's size.
+check:
+  kind: serial
+  run_ms: 1000
+  lines:
+    - "/Frame buffer of 153600 bytes: .+/"
+    - "/(Whole frame in PSRAM|Strips of 20 lines, 12800 bytes each)/"
+  prompt: >-
+    Open the serial monitor. An N16R8 with PSRAM turned on prints Whole
+    frame in PSRAM; set PSRAM to disabled in the board settings, flash
+    again, and it plans strips.
+''',
+  'esp32_s3_c3/02-psram/lesson.md': r'''
+---
+id: esp32_s3_c3-02
+track: esp32_s3_c3
+number: 2
+title: PSRAM and big buffers
+plan: 33
+board: esp32s3
+goal: Say what PSRAM is and when a project needs it, check that the board has it before relying on it, and work out where a large buffer such as a screen's frame can go.
+parts: []
+datasheet: ESP32-S3 Technical Reference Manual, "System and Memory" (internal SRAM and the external memory through the cache); ESP-IDF Programming Guide, "Support for External RAM".
+check:
+  kind: serial
+  run_ms: 1000
+  lines:
+    - "/PSRAM: \\d+ bytes.*/"
+    - "/Internal RAM: \\d+ bytes free, largest block \\d+ bytes/"
+    - "/Frame buffer of 153600 bytes: (PSRAM|internal RAM|too big for any free block)/"
+  prompt: >-
+    Turn PSRAM on in the board settings, flash the lesson and open the
+    serial monitor. An N16R8 prints about 8 MB of PSRAM, and the frame
+    buffer goes in PSRAM.
+quiz:
+  - question: How big is the frame buffer of a 320 by 240 screen with 16-bit colour?
+    choices: ["76,800 bytes", "153,600 bytes", "230,400 bytes"]
+    answer: 1
+    why: 320 x 240 = 76,800 pixels, and 16-bit colour is 2 bytes a pixel, so 76,800 x 2 = 153,600 bytes.
+  - question: The internal RAM has 290 KB free, but the largest block is 110 KB. Can it hold a 150 KB buffer?
+    choices:
+      - Yes, 290 KB is more than 150 KB
+      - No, a buffer needs one block that holds all of it
+      - Only if Wi-Fi is off
+    answer: 1
+    why: A buffer is one piece of memory with no gaps. The free memory is split into pieces, and none of them is 150 KB.
+  - question: Which buffer should stay in the internal RAM, not in PSRAM?
+    choices:
+      - The pixels of a photo to show on a screen
+      - A small buffer an interrupt fills with samples, which must never wait
+      - A long text received from the internet
+    answer: 1
+    why: PSRAM is slower and is reached through the cache, which stops for a moment while the flash is written. Anything that must never wait belongs in the internal RAM.
+---
+
+## Learn
+
+The ESP32-S3 has 512 KB of RAM inside the chip, the **internal SRAM**. Some of it holds the Wi-Fi and Bluetooth software, so a sketch has about 300 KB to use. That is 150 times the Uno's 2 KB, and still not enough for some jobs.
+
+**PSRAM** is a second RAM chip, packed into the module beside the flash. PS stands for pseudo-static: it is the cheap, dense kind of RAM a computer uses, with the refreshing it needs done inside it, so it looks like plain RAM to the S3. The N16R8 module has 16 MB of flash and 8 MB of PSRAM, the R8 in its name. 8 MB is 8,388,608 bytes, sixteen times the internal SRAM.
+
+PSRAM is slower. It sits on a bus outside the chip, eight data lines wide on the N16R8 (**octal**), and the S3 reaches it through its **cache**, a small fast copy of the parts used most. Reading the same part again and again is quick, because it comes from the cache. Reading a lot of new data is several times slower than the internal SRAM. And while the flash is being written, for Preferences or an update, the cache stops for a moment, and so does PSRAM.
+
+PSRAM matters for anything big:
+
+- a screen's **frame buffer**, the colour of every pixel kept in memory: 320 x 240 pixels at 2 bytes each is 153,600 bytes
+- sound: a second at 16,000 samples of 2 bytes is 32,000 bytes
+- a camera picture, or a long reply from a web service
+
+PSRAM is not turned on by itself. In the board settings, PSRAM must be set to the module's kind, OPI PSRAM for the N16R8. With it on, the board's usual memory calls take large blocks from PSRAM, and `ps_malloc()` asks for PSRAM on purpose. With it off, or on a module without it, the sketch gets 0 and must cope.
+
+**The simulator does not model PSRAM.** `ESP.getPsramSize()` reads 0 in it, as on a module with no PSRAM, and its interpreter has no `malloc()`, `ps_malloc()` or `new`. So this lesson's sketch makes no buffers: it asks how much memory there is and works out where each buffer would go. On a real N16R8 the same sketch finds the 8 MB.
+
+### Good practice
+
+- Check that PSRAM is there with `ESP.getPsramSize()` before relying on it, and have a plan for when it is not.
+- Keep buffers that an interrupt or a time-critical task uses in the internal RAM. PSRAM can make them wait.
+- Ask for big buffers once, in `setup()`, and keep them. Making and freeing them over and over splits the memory into pieces too small to use.
+- Look at the largest free block, `ESP.getMaxAllocHeap()`, not only the total free, before asking for one big buffer.
+
+### The deeper idea
+
+Free memory is not one piece. As a program makes and frees blocks of different sizes, the gaps between them are scattered through the RAM, which is called **fragmentation**. The simulator shows it plainly: about 288 KB free in total, and the largest single block 110,592 bytes, so the 153,600-byte frame fits nowhere even though the total would hold it twice. PSRAM, with megabytes free in one piece, is the easy way out. Drawing the screen a strip at a time from a small buffer, as exercise 2 does, is the way that works on any board.
+
+The S3 cannot run code from PSRAM as fast as from its internal RAM, and some jobs cannot use PSRAM at all, such as code that runs while the flash is being written. The board library takes care of that for its own code.
+
+## Wire
+
+Nothing to wire: this lesson uses the board alone. Plug the cable into the socket marked USB, as in lesson 1.
+
+## Code
+
+```cpp
+const unsigned long FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL;
+```
+
+320 x 240 x 2 = 153,600 bytes. Each constant says what it is, so a different screen means changing one number.
+
+```cpp
+unsigned long psram = ESP.getPsramSize();
+if (psram > 0) {
+```
+
+0 means no PSRAM: the module has none, or it is turned off in the board settings.
+
+```cpp
+const char *placeFor(unsigned long bytes) {
+  if (ESP.getFreePsram() >= bytes) return "PSRAM";
+  if (ESP.getMaxAllocHeap() >= bytes) return "internal RAM";
+  return "too big for any free block";
+}
+```
+
+PSRAM first, because it has room to spare and keeps the internal RAM for what needs speed. Then the internal RAM, but only if one block holds the whole buffer.
+
+## Simulate
+
+Run it. The simulator has no PSRAM, so it prints `PSRAM: 0 bytes, none found`, about 294,912 bytes of internal RAM free with a largest block of 110,592, and `Frame buffer of 153600 bytes: too big for any free block`. That is what an S3 module without PSRAM would say.
+
+The check reads the serial port for the three lines, with patterns that a real N16R8 passes too, where the frame goes in PSRAM.
+
+## Build
+
+Pick ESP32S3 Dev Module, set PSRAM to OPI PSRAM and the flash size to 16 MB for an N16R8, flash the lesson and open the serial monitor. It prints about 8,386,000 bytes of PSRAM (the board library keeps a little), and the frame buffer goes in PSRAM.
+
+- If it prints 0 bytes of PSRAM, check the PSRAM setting. A module with no R in its name, such as an N8, has none.
+- If the board will not start with PSRAM on, the setting is the wrong kind for the module: an R2 module uses quad PSRAM, QSPI, not OPI.
+
+## Try it
+
+Two changes. The first sizes a bigger screen, and the second plans for a board with no PSRAM.
+
+## Done
+
+You learned what PSRAM is: a second, slower RAM on the module, 8 MB on the N16R8, reached through the cache. You check it is there before relying on it, and look for one block big enough rather than the total free. Next, the RGB LED on the board.
+''',
+  'esp32_s3_c3/02-psram/sketch/sketch.ino': r'''
+// ESP32-S3 and C3 lesson 02: PSRAM and big buffers.
+//
+// No wiring: the board alone, on the USB socket.
+//
+// Works out where a screen's frame buffer would fit: in PSRAM when the
+// module has it, in the internal RAM when one free block is big enough.
+
+const unsigned long WAIT_FOR_PORT_MS = 3000;
+const unsigned long SCREEN_WIDTH = 320;
+const unsigned long SCREEN_HEIGHT = 240;
+const unsigned long BYTES_PER_PIXEL = 2;  // 16-bit colour
+const unsigned long FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL;
+
+// Where a buffer of this size can go. PSRAM first, as it has room to
+// spare; then the internal RAM, but only if one block holds all of it.
+const char *placeFor(unsigned long bytes) {
+  if (ESP.getFreePsram() >= bytes) return "PSRAM";
+  if (ESP.getMaxAllocHeap() >= bytes) return "internal RAM";
+  return "too big for any free block";
+}
+
+void setup() {
+  Serial.begin(115200);
+  unsigned long started = millis();
+  while (!Serial && millis() - started < WAIT_FOR_PORT_MS) {
+    delay(10);
+  }
+  // Check the PSRAM is there before relying on it.
+  unsigned long psram = ESP.getPsramSize();
+  if (psram > 0) {
+    Serial.printf("PSRAM: %lu bytes, %lu free\n", psram,
+                  (unsigned long)ESP.getFreePsram());
+  } else {
+    Serial.println("PSRAM: 0 bytes, none found");
+  }
+  Serial.printf("Internal RAM: %lu bytes free, largest block %lu bytes\n",
+                (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)ESP.getMaxAllocHeap());
+  Serial.printf("Frame buffer of %lu bytes: %s\n", FRAME_BYTES,
+                placeFor(FRAME_BYTES));
+}
+
+void loop() {
+  delay(1000);
+}
+''',
+  'esp32_s3_c3/03-rgb-led/circuit.yaml': r'''
+format: 1
+title: The RGB LED on the board
+board: esp32s3
+layout:
+  breadboard: none
+  board: left
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/1-mix-the-colours/answer/answer.ino': r'''
+// ESP32-S3 lesson 03, exercise 1: mix the colours.
+//
+// Wiring: none. The RGB LED is on GPIO 38 (48 on the first v1.0 boards).
+
+#include <Adafruit_NeoPixel.h>
+
+const int RGB_PIN = 38;
+const int PIXELS = 1;
+const uint8_t LEVEL = 40;
+const unsigned long STEP_MS = 500;
+
+Adafruit_NeoPixel rgb(PIXELS, RGB_PIN, NEO_GRB + NEO_KHZ800);
+
+void show(const char *name, uint8_t red, uint8_t green, uint8_t blue) {
+  rgb.setPixelColor(0, rgb.Color(red, green, blue));
+  rgb.show();
+  Serial.printf("LED: %s #%06lX\n", name, (unsigned long)rgb.getPixelColor(0));
+  delay(STEP_MS);
+}
+
+void setup() {
+  Serial.begin(115200);
+  rgb.begin();
+  Serial.printf("RGB LED on GPIO %d\n", RGB_PIN);
+}
+
+void loop() {
+  show("red", LEVEL, 0, 0);
+  show("green", 0, LEVEL, 0);
+  show("blue", 0, 0, LEVEL);
+  // Two or three colours at once mix in the eye.
+  show("yellow", LEVEL, LEVEL, 0);
+  show("cyan", 0, LEVEL, LEVEL);
+  show("magenta", LEVEL, 0, LEVEL);
+  show("white", LEVEL, LEVEL, LEVEL);
+}
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/1-mix-the-colours/exercise.yaml': r'''
+title: Mix the colours
+task: >-
+  After blue, show yellow, cyan, magenta and white, each for half a second,
+  by turning on two or three of the colours at once. Keep each colour at
+  LEVEL.
+hint: >-
+  Yellow is red and green together. Each new colour is one more call to
+  show() with LEVEL in two or three of its places.
+check:
+  kind: serial
+  run_ms: 4000
+  lines:
+    - "LED: blue #000028"
+    - "LED: yellow #282800"
+    - "LED: cyan #002828"
+    - "LED: magenta #280028"
+    - "LED: white #282828"
+  prompt: >-
+    Watch the LED beside the module and open the serial monitor at 115200
+    baud. After red, green and blue come yellow, cyan, magenta and white.
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/2-a-status-light/answer/answer.ino': r'''
+// ESP32-S3 lesson 03, exercise 2: a status light.
+//
+// Wiring: none. The RGB LED is on GPIO 38 (48 on the first v1.0 boards).
+
+#include <Adafruit_NeoPixel.h>
+
+const int RGB_PIN = 38;
+const int PIXELS = 1;
+const uint8_t LEVEL = 40;
+const uint8_t AMBER_GREEN = 16;
+
+Adafruit_NeoPixel rgb(PIXELS, RGB_PIN, NEO_GRB + NEO_KHZ800);
+
+void status(const char *name, uint8_t red, uint8_t green, uint8_t blue) {
+  rgb.setPixelColor(0, rgb.Color(red, green, blue));
+  rgb.show();
+  Serial.printf("Status: %s #%06lX\n", name,
+                (unsigned long)rgb.getPixelColor(0));
+}
+
+void setup() {
+  Serial.begin(115200);
+  rgb.begin();
+  status("joining", LEVEL, AMBER_GREEN, 0);
+}
+
+void loop() {
+  if (!Serial.available()) {
+    return;
+  }
+  String command = Serial.readStringUntil('\n');
+  command.trim();
+  if (command == "online") {
+    status("online", 0, LEVEL, 0);
+  } else if (command == "error") {
+    status("error", LEVEL, 0, 0);
+  } else if (command == "joining") {
+    status("joining", LEVEL, AMBER_GREEN, 0);
+  }
+}
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/2-a-status-light/exercise.yaml': r'''
+title: A status light
+task: >-
+  Turn the LED into a status light. It starts amber, with red at LEVEL and
+  green at 16, for joining. Typing online in the serial monitor makes it
+  green and typing error makes it red. Print each change as
+  "Status: online #002800".
+hint: >-
+  Keep the colour cycle out of loop(). Read a line with
+  Serial.readStringUntil('\n'), trim it, and call one function that sets
+  the colour and prints the line for each word you know.
+check:
+  kind: serial
+  run_ms: 1500
+  steps:
+    - {at_ms: 500, send: "online\n"}
+    - {at_ms: 1000, send: "error\n"}
+  lines:
+    - "Status: joining #281000"
+    - "Status: online #002800"
+    - "Status: error #280000"
+  prompt: >-
+    Open the serial monitor at 115200 baud, set the line ending to newline,
+    and type online, then error. The LED goes from amber to green to red.
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/3-a-strip-of-eight/answer/answer.ino': r'''
+// ESP32-S3 lesson 03, exercise 3: a strip of eight.
+//
+// Wiring:
+//   strip 5V -> 5V, strip GND -> GND, strip DIN -> GPIO 5
+//   The strip runs on 5 V and the S3 sends its data at 3.3 V: most strips
+//   read it, and a level shifter makes it certain.
+
+#include <Adafruit_NeoPixel.h>
+
+const int STRIP_PIN = 5;
+const int STRIP_PIXELS = 8;
+const uint8_t LEVEL = 40;
+const unsigned long STEP_MS = 150;
+
+Adafruit_NeoPixel strip(STRIP_PIXELS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
+
+int dot = 0;
+
+void setup() {
+  Serial.begin(115200);
+  strip.begin();
+}
+
+void loop() {
+  strip.clear();
+  strip.setPixelColor(dot, strip.Color(0, LEVEL, 0));
+  strip.show();
+  Serial.printf("Dot at %d\n", dot);
+  dot = (dot + 1) % STRIP_PIXELS;
+  delay(STEP_MS);
+}
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/3-a-strip-of-eight/circuit.yaml': r'''
+format: 1
+title: A strip of eight
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: strip
+    kind: led_strip
+    label: 8 WS2812 LEDs
+    props: {count: 8}
+nets:
+  - name: strip power
+    pins: [board.5V, strip.vcc]
+    color: red
+  - name: data
+    pins: [board.GPIO5, strip.din]
+    color: green
+  - name: ground
+    pins: [strip.gnd, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/03-rgb-led/exercises/3-a-strip-of-eight/exercise.yaml': r'''
+title: A strip of eight
+task: >-
+  The circuit adds a strip of eight WS2812 LEDs on 5V, with its data on
+  GPIO 5. Run one green dot along it, a step every 150 ms, and print
+  "Dot at 0" up to "Dot at 7" as it moves.
+hint: >-
+  Make a second NeoPixel object for 8 pixels on GPIO 5. Each step, clear()
+  the strip, set one pixel, show() it, and move on to the next pixel.
+check:
+  kind: serial
+  run_ms: 1500
+  lines: ["Dot at 0", "Dot at 1", "Dot at 2", "Dot at 3", "Dot at 4", "Dot at 5", "Dot at 6", "Dot at 7"]
+  prompt: >-
+    Wire the strip, open the serial monitor at 115200 baud and watch one
+    green dot run along the eight LEDs, over and over.
+''',
+  'esp32_s3_c3/03-rgb-led/lesson.md': r'''
+---
+id: esp32_s3_c3-03
+track: esp32_s3_c3
+number: 3
+title: The RGB LED on the board
+board: esp32s3
+goal: Set the S3 board's own RGB LED to any colour with the NeoPixel library, and say how one data wire carries a colour for every LED on a strip.
+parts:
+  - {name: 8-LED WS2812 strip (exercise 3), kind: led_strip}
+datasheet: WS2812B datasheet, the data transfer time table and the "Composition of 24bit data" figure (green first, then red, then blue).
+check:
+  kind: serial
+  run_ms: 1800
+  lines:
+    - RGB LED on GPIO 38
+    - "LED: red #280000"
+    - "LED: green #002800"
+    - "LED: blue #000028"
+  prompt: >-
+    Look at the small LED beside the module and open the serial monitor at
+    115200 baud. It turns red, green and blue, half a second each, and the
+    monitor prints each colour.
+quiz:
+  - question: How many wires carry the colours from the board to a strip of 8 WS2812 LEDs?
+    choices: [One data wire, Three, one per colour, Eight, one per LED]
+    answer: 0
+    why: Each LED keeps the first 24 bits it hears and passes the rest along to the next one, so one data wire reaches every LED.
+  - question: Red at 40 and green at 40, with blue at 0. What colour do you see?
+    choices: [White, Yellow, Cyan]
+    answer: 1
+    why: Red and green light together mix to yellow in the eye. Cyan is green and blue, and white needs all three.
+  - question: A strip of 8 shows full white. About how much current does it take from 5V?
+    choices: [About 20 mA, About 160 mA, About 480 mA]
+    answer: 2
+    why: Each LED takes about 60 mA at full white, 20 mA for each colour, so 8 x 60 mA = 480 mA, close to all a USB port gives.
+---
+
+## Learn
+
+The S3 DevKitC-1 has an LED that the ESP32 DevKitC lacks: a **WS2812**, a red, a green and a blue LED with a tiny controller chip, all in one package the size of a grain of rice. On the current v1.1 board it is wired to GPIO 38. The first v1.0 boards wired it to GPIO 48, so look at the label near the module before you start.
+
+A WS2812 does not take a level or PWM on its pin. It takes a stream of bits on one **data** wire at 800,000 bits a second. Each LED needs 24 bits: 8 for green, 8 for red and 8 for blue, in that order, each from 0 (off) to 255 (full). The controller in the LED keeps the first 24 bits it hears and passes everything after them along its own output, so a strip of LEDs chained one after another needs one data wire for all of them. The strips in the parts track are made of the same LED.
+
+The bits are too fast to send with `digitalWrite`, so a library does it: the **NeoPixel library**. You tell it how many LEDs there are and on which pin, set each LED's colour, then call `show()` to send them all. Mixing two or three colours makes the rest: red and green make yellow, green and blue cyan, red and blue magenta, and all three white.
+
+The colours are written as **hex**, base sixteen, the way web pages write colours: `#280000` is red 0x28, green 0x00 and blue 0x00. 0x28 is 2 x 16 + 8 = 40.
+
+### Good practice
+
+- Keep the colour level low. Each colour of a WS2812 takes up to about 20 mA at 255, so 60 mA for full white. At 40 of 255 it takes about 20 x 40 / 255 = 3 mA, plenty to see on a desk.
+- Work out a strip's current before you plug it in: 60 mA for each LED at full white. A strip of 8 can take 480 mA, about all a USB port gives, so a longer strip needs its own 5 V supply sharing a ground with the board.
+- A strip runs on 5 V and the S3 sends its data at 3.3 V. The LED reads a high only above 0.7 x 5 V = 3.5 V, so 3.3 V is just under. Most strips read it, but a level shifter chip that reads 3.3 V and gives 5 V, such as a 74AHCT125, makes it certain.
+- Use the LED's GPIO number as a named constant, and check which one your board has. The board package's own name for the LED, `RGB_BUILTIN`, is a stand-in that its `digitalWrite` shortcut understands, not a GPIO number the library can use.
+
+### The deeper idea
+
+Each bit is a pulse on the data wire, 1.25 microseconds long: a 1 is high for about 0.8 microseconds and a 0 for about 0.4. One LED's 24 bits therefore take 30 microseconds, and 8 LEDs take 240. When the wire stays low for more than 50 microseconds, every LED shows the colour it kept, all at once.
+
+The library also has `setBrightness()`, which scales every colour as you set it. It throws away detail: red 255 at brightness 40 is stored as 39, and `getPixelColor()` hands back `#F90000`, not `#FF0000`. Scaling the colours yourself, as the sketch does with `LEVEL`, keeps the numbers you meant.
+
+## Wire
+
+Nothing to wire: the LED is on the board, beside the module, with its data wire on GPIO 38.
+
+Exercise 3 adds a strip of 8:
+
+- Strip 5V (or VCC) -> 5V.
+- Strip DIN -> GPIO 5.
+- Strip GND -> GND.
+
+GPIO 5 is not a strapping pin, not a flash pin and not a USB pin, so it is free for an output. The strip's data has an arrow printed along it: wire DIN, the end the arrows point away from.
+
+## Code
+
+```cpp
+Adafruit_NeoPixel rgb(PIXELS, RGB_PIN, NEO_GRB + NEO_KHZ800);
+```
+
+One LED on GPIO 38. `NEO_GRB` says the LED takes green first, and `NEO_KHZ800` that it takes 800,000 bits a second.
+
+```cpp
+rgb.setPixelColor(0, rgb.Color(red, green, blue));
+rgb.show();
+```
+
+`setPixelColor` stores a colour for LED 0, the first and here the only one. Nothing changes on the LED until `show()` sends the bits.
+
+```cpp
+Serial.printf("LED: %s #%06lX\n", name, (unsigned long)rgb.getPixelColor(0));
+```
+
+`getPixelColor` hands back what the library holds for the LED. `%06lX` prints it in hex, six digits with leading zeros.
+
+## Simulate
+
+Run it, and the serial monitor shows `RGB LED on GPIO 38`, then red, green and blue in turn, with their hex. The simulator runs your code, not the real chip: it does not draw the LED on the board, so the serial line is how you see what the sketch sent. In exercise 3 the strip is a part in the circuit, and it shows its colours.
+
+The check reads the serial port for the pin and the first three colours, in order.
+
+## Build
+
+Install the ESP32 boards package if you have not, pick ESP32S3 Dev Module as the board, and install the NeoPixel library from the library manager. Plug the board in by the USB socket marked USB or COM, flash the lesson and open the serial monitor at 115200 baud.
+
+- If the LED stays dark, your board may have it on GPIO 48. Change `RGB_PIN` and flash again.
+- If the colours are swapped, such as green when you asked for red, the LED takes red first: change `NEO_GRB` to `NEO_RGB`.
+
+## Try it
+
+Three changes. The first two use the LED on the board, and the third adds a strip of eight, so it has a circuit of its own.
+
+## Done
+
+You set the board's own RGB LED to any colour over one data wire, with the NeoPixel library, and worked out how much current a strip of them takes. Next, the C3, the smallest of the family, and what its single RISC-V core and fewer pins mean for a sketch.
+''',
+  'esp32_s3_c3/03-rgb-led/sketch/sketch.ino': r'''
+// ESP32-S3 lesson 03: the RGB LED on the board.
+//
+// Wiring: none. The DevKitC-1 has a WS2812 RGB LED of its own on GPIO 38
+// (GPIO 48 on the first v1.0 boards).
+//
+// Library: the NeoPixel library, from the library manager.
+
+#include <Adafruit_NeoPixel.h>
+
+const int RGB_PIN = 38;
+const int PIXELS = 1;
+
+// 40 of 255 is bright enough to see and easy on the eyes and the supply.
+const uint8_t LEVEL = 40;
+const unsigned long STEP_MS = 500;
+
+Adafruit_NeoPixel rgb(PIXELS, RGB_PIN, NEO_GRB + NEO_KHZ800);
+
+// Sends one colour to the LED and prints what the library holds for it.
+void show(const char *name, uint8_t red, uint8_t green, uint8_t blue) {
+  rgb.setPixelColor(0, rgb.Color(red, green, blue));
+  rgb.show();
+  Serial.printf("LED: %s #%06lX\n", name, (unsigned long)rgb.getPixelColor(0));
+}
+
+void setup() {
+  Serial.begin(115200);
+  rgb.begin();
+  Serial.printf("RGB LED on GPIO %d\n", RGB_PIN);
+}
+
+void loop() {
+  show("red", LEVEL, 0, 0);
+  delay(STEP_MS);
+  show("green", 0, LEVEL, 0);
+  delay(STEP_MS);
+  show("blue", 0, 0, LEVEL);
+  delay(STEP_MS);
+}
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/circuit.yaml': r'''
+format: 1
+title: The C3's core and its pins
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e22, orient: right}
+nets:
+  - name: led
+    pins: [board.IO10, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: knob
+    pins: [knob.wiper, board.IO3]
+    color: green
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: ground
+    pins: [led1.cathode, knob.a, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/1-read-the-whole-knob/answer/answer.ino':
+      r'''
+// ESP32-C3 lesson 04, exercise 1: read the whole knob.
+//
+// Wiring:
+//   IO10 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   3V3 -> 3.3 kOhm -> knob top; knob bottom -> GND; wiper -> IO3
+//   The 3.3 kOhm keeps the top at 3.3 x 10 / 13.3 = 2.48 V, inside the
+//   2.5 V the C3's ADC reads.
+
+const int LED_PIN = 10;
+const int KNOB_PIN = 3;
+const int KNOB_TOP_MV = 2480;
+const unsigned long BLINK_MS = 250;
+const unsigned long READ_MS = 500;
+
+void blinkTask(void *arg) {
+  for (;;) {
+    digitalWrite(LED_PIN, HIGH);
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+    digitalWrite(LED_PIN, LOW);
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+  xTaskCreate(blinkTask, "blink", 2048, NULL, 1, NULL);
+}
+
+void loop() {
+  long percent = (long)analogReadMilliVolts(KNOB_PIN) * 100 / KNOB_TOP_MV;
+  Serial.printf("percent: %ld\n", min(percent, 100L));
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/1-read-the-whole-knob/circuit.yaml':
+      r'''
+format: 1
+title: The whole knob, with a 3.3 kOhm top resistor
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob, turned up
+    props: {ohms: 10000, position: 1.0}
+    place: {hole: e22, orient: right}
+  - id: r_top
+    kind: resistor
+    label: 3.3 kOhm
+    props: {ohms: 3300}
+    place: {hole: a24, orient: right, span: 4}
+nets:
+  - name: led
+    pins: [board.IO10, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: knob
+    pins: [knob.wiper, board.IO3]
+    color: green
+  - [knob.b, r_top.a]
+  - name: 3.3 V
+    pins: [r_top.b, board.3V3]
+    color: red
+  - name: ground
+    pins: [led1.cathode, knob.a, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/1-read-the-whole-knob/exercise.yaml':
+      r'''
+title: Read the whole knob
+task: >-
+  The C3 reads only up to about 2.5 V, so the top of a 3.3 V knob reads
+  flat. The circuit puts a 3.3 kOhm resistor between 3V3 and the knob,
+  which keeps its top at 2.48 V. Print where the knob is as "percent: 50",
+  from 0 to 100, twice a second.
+hint: >-
+  The knob now runs from 0 to 2480 mV. Scale the millivolts to 0 to 100
+  with that top, and keep the answer at 100 at most.
+check:
+  kind: plot
+  run_ms: 1800
+  value: percent
+  min: 98
+  max: 100
+  samples: 3
+  prompt: >-
+    Turn the knob all the way up and open the serial monitor at 115200
+    baud. It prints about percent: 100, and turning it down counts down to
+    0.
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/2-the-boot-button/answer/answer.ino':
+      r'''
+// ESP32-C3 lesson 04, exercise 2: use the BOOT button.
+//
+// Wiring:
+//   IO10 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   The board's BOOT button joins IO9 to GND.
+//
+// IO9 is a strapping pin: held low at start-up it makes the chip wait for
+// a new program. After start-up it reads like any other pin.
+
+const int LED_PIN = 10;
+const int BOOT_PIN = 9;
+const unsigned long DEBOUNCE_MS = 30;
+
+bool ledOn = false;
+int lastReading = HIGH;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BOOT_PIN, INPUT_PULLUP);
+}
+
+void loop() {
+  int reading = digitalRead(BOOT_PIN);
+  if (reading == LOW && lastReading == HIGH) {
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    Serial.println(ledOn ? "LED on" : "LED off");
+  }
+  lastReading = reading;
+  delay(DEBOUNCE_MS);
+}
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/2-the-boot-button/circuit.yaml':
+      r'''
+format: 1
+title: The BOOT button as a button
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: knob
+    kind: knob
+    label: 10 kOhm knob
+    props: {ohms: 10000, position: 0.5}
+    place: {hole: e22, orient: right}
+  - id: boot
+    kind: button
+    label: BOOT (GPIO 9)
+    place: {hole: e5, orient: right, span: 2}
+nets:
+  - name: led
+    pins: [board.IO10, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: knob
+    pins: [knob.wiper, board.IO3]
+    color: green
+  - name: 3.3 V
+    pins: [knob.b, board.3V3]
+    color: red
+  - name: boot button
+    pins: [board.IO9, boot.a]
+    color: blue
+  - name: ground
+    pins: [led1.cathode, knob.a, boot.b, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/2-the-boot-button/exercise.yaml':
+      r'''
+title: Use the BOOT button
+task: >-
+  The C3 board's BOOT button joins GPIO 9 to GND, and once the board has
+  started it is a button like any other; the circuit shows it as a button
+  on IO9. Stop the blink, and make each press of BOOT turn the LED on IO10
+  on or off.
+hint: >-
+  Take out the blink task. Read IO9 with its pull-up on, and act only when
+  the reading goes from HIGH to LOW, as the Uno's toggle lesson did.
+check:
+  kind: pin
+  run_ms: 1800
+  steps:
+    - {at_ms: 500, press: boot}
+    - {at_ms: 700, release: boot}
+    - {at_ms: 1100, press: boot}
+    - {at_ms: 1300, release: boot}
+  expect:
+    - {pin: IO10, at_ms: 400, level: low}
+    - {pin: IO10, at_ms: 900, level: high}
+    - {pin: IO10, at_ms: 1000, level: high}
+    - {pin: IO10, at_ms: 1600, level: low}
+  prompt: >-
+    Press the BOOT button once and the LED comes on, press it again and it
+    goes off. Do not hold BOOT while the board starts: that makes it wait
+    for a new program.
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/3-a-second-task/answer/answer.ino':
+      r'''
+// ESP32-C3 lesson 04, exercise 3: a second task on the same core.
+//
+// Wiring:
+//   IO10 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   knob: one end -> 3V3, the other -> GND, the wiper -> IO3
+
+const int LED_PIN = 10;
+const int KNOB_PIN = 3;
+const unsigned long BLINK_MS = 250;
+const unsigned long TICK_MS = 1000;
+const unsigned long READ_MS = 500;
+
+void blinkTask(void *arg) {
+  for (;;) {
+    digitalWrite(LED_PIN, HIGH);
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+    digitalWrite(LED_PIN, LOW);
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+  }
+}
+
+// A second task: it waits a second, prints, and waits again. The blink,
+// this task and loop() take turns on the C3's one core.
+void tickTask(void *arg) {
+  int ticks = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(TICK_MS));
+    ticks++;
+    Serial.printf("Tick %d on core %d\n", ticks, xPortGetCoreID());
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+  xTaskCreate(blinkTask, "blink", 2048, NULL, 1, NULL);
+  xTaskCreate(tickTask, "tick", 2048, NULL, 1, NULL);
+}
+
+void loop() {
+  Serial.printf("mV: %d\n", analogReadMilliVolts(KNOB_PIN));
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/exercises/3-a-second-task/exercise.yaml':
+      r'''
+title: A second task on the same core
+task: >-
+  Keep the blink and the knob, and add a second task that prints
+  "Tick 1 on core 0", "Tick 2 on core 0" and so on, once a second.
+hint: >-
+  Write tickTask the way blinkTask is written, with its own count, and
+  start it with xTaskCreate in setup(). vTaskDelay lets the other tasks run
+  while it waits.
+check:
+  kind: serial
+  run_ms: 3600
+  lines: [Tick 1 on core 0, Tick 2 on core 0, Tick 3 on core 0]
+  prompt: >-
+    Open the serial monitor at 115200 baud. A tick comes every second, the
+    knob readings come between them, and the LED keeps blinking.
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/lesson.md': r'''
+---
+id: esp32_s3_c3-04
+track: esp32_s3_c3
+number: 4
+title: The C3's RISC-V core and its pins
+board: esp32c3
+goal: Run a blink task and read a knob on the ESP32-C3, on pins that are free on its smaller set, and say what its one RISC-V core and its pin limits change for a sketch.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+  - {name: 10 kOhm knob, kind: knob}
+  - {name: 3.3 kOhm resistor, kind: resistor}
+safety: >-
+  The C3's pins work at 3.3 V and take 3.6 V at most, as on every chip in
+  the family. Bring any 5 V signal down with a divider or a level shifter
+  first. Never wire anything to GPIO 12 to 17, which belong to the flash
+  chip.
+datasheet: ESP32-C3 datasheet, the pin list in "Pin Definitions", the strapping pins table, and the ADC characteristics table for the input range at each attenuation.
+check:
+  kind: plot
+  run_ms: 1800
+  value: mV
+  min: 1550
+  max: 1750
+  samples: 3
+  prompt: >-
+    Turn the knob to the middle and open the serial monitor at 115200 baud.
+    It prints the chip, the core the blink task runs on, and about mV: 1650
+    twice a second, while the LED on IO10 blinks.
+quiz:
+  - question: How many cores does the ESP32-C3 have?
+    choices: [One, Two, Four]
+    answer: 0
+    why: The C3 has one RISC-V core at 160 MHz. Tasks still work, taking turns on it, and xPortGetCoreID() always says 0.
+  - question: A knob from 0 to 3.3 V goes into a C3 pin at the widest attenuation. What happens in the top part of its turn?
+    choices:
+      - It reads up to 3300 mV
+      - It reads flat at about 2500 mV
+      - The pin is damaged
+    answer: 1
+    why: The C3's ADC reads only up to about 2.5 V at its widest range, so from 2.5 V to 3.3 V the reading stays at the top. 3.3 V is still safe for the pin.
+  - question: Which C3 pin is the BOOT button, read at power-on to choose how the chip starts?
+    choices: [GPIO 9, GPIO 0, GPIO 10]
+    answer: 0
+    why: On the C3 the strapping pins are 2, 8 and 9, and the BOOT button is on 9. GPIO 0 is the BOOT pin on the ESP32 and the S3.
+---
+
+## Learn
+
+The ESP32-C3 is the smallest and cheapest chip of the family. It keeps the Wi-Fi and Bluetooth LE, and changes the inside: one processor core in place of two, running at 160 MHz, with 400 KB of RAM. The core is **RISC-V**, an open design for the instructions a processor understands. Anyone may build a RISC-V chip without paying for the design, which is part of why the C3 costs less. The ESP32 and the S3 use Xtensa cores instead. For a sketch the difference does not show: the same board package compiles the same code for either kind of core.
+
+One core still runs **tasks**. Lesson 10 of the ESP32 track put two tasks on two cores; on the C3 every task shares the one, and each `vTaskDelay` hands the core to the others while it waits. Here the blink is a task, and `loop()` reads the knob at the same time.
+
+The C3 has GPIO 0 to 21, fewer than the ESP32's 34, and each has a job to know about:
+
+- **Flash pins, GPIO 12 to 17.** They run the flash chip, as 6 to 11 do on the ESP32. The DevKitM-1 does not bring them out.
+- **Strapping pins, GPIO 2, 8 and 9.** GPIO 9 is the BOOT button: held low at power-on, the chip waits for a new program. GPIO 2 and 8 must not be held low then either. GPIO 8 also has the board's RGB LED on it.
+- **USB, GPIO 18 and 19.** The chip's own USB port, as in lesson 1.
+- **Serial, GPIO 20 and 21.** RX and TX of the serial port the board's USB chip uses.
+- **Analog, GPIO 0 to 5.** Only six pins read voltages, on 12 bits, 0 to 4095. At the widest range the ADC reads only up to about **2.5 V**, not 3.1 V as on the ESP32, so a voltage from 2.5 V to 3.3 V reads at the top.
+- **No DAC and no touch.** `dacWrite` and `touchRead` do not exist for the C3, and a sketch that calls them does not compile.
+
+That leaves GPIO 0, 1, 3, 4, 5, 6, 7 and 10 free for anything, which is enough for most single-job boards. This lesson uses IO10 for the LED and IO3 for the knob.
+
+### Good practice
+
+- Every pin works at 3.3 V. Put a divider or a level shifter between any 5 V signal and the C3.
+- Leave GPIO 2, 8 and 9 free of anything that holds them low when the board starts, and never wire GPIO 12 to 17.
+- Keep an analog signal inside 0 to 2.5 V on the C3. A divider on a 3.3 V part, such as the 3.3 kOhm in exercise 1, keeps the whole range readable.
+- Give every pin a named constant. A sketch moved from the ESP32 to the C3 then changes in one line per pin: the C3 has no GPIO 23, for one.
+
+### The deeper idea
+
+The ADC turns a voltage into a number by comparing it with a reference inside the chip, and attenuation divides the input down before it is compared. The C3's reference is about 0.75 V, and its four attenuations stretch that to about 0.75, 1.05, 1.3 and 2.5 V at the top. Between 0 and its top the reading rises in a straight line: at 11 dB, 1.65 V reads 4096 x 1.65 / 2.5 = 2703, and `analogReadMilliVolts` turns that back into 1650.
+
+One core also means a task that never waits starves the others. `loop()` here waits in `delay()`, and the blink task in `vTaskDelay()`, so both get their turn. A task that spins without waiting is what the task watchdog looks for, as the ESP32 track showed.
+
+## Wire
+
+- IO10 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
+- Knob, one end -> 3V3, the other end -> GND, the middle leg (the wiper) -> IO3.
+
+IO10 and IO3 are not strapping, flash, USB or serial pins, and IO3 is one of the six that read voltages. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator, well inside the pin's 20 mA. The knob takes 3.3 V / 10 kOhm = 0.33 mA from 3V3.
+
+## Code
+
+```cpp
+xTaskCreate(blinkTask, "blink", 2048, NULL, 1, NULL);
+```
+
+Starts the blink as a task: the function, a name, 2048 bytes of stack, nothing passed in, priority 1, and no handle kept. On the C3 there is no core to pin it to, so this is `xTaskCreate`, not `xTaskCreatePinnedToCore`.
+
+```cpp
+Serial.printf("Blink task on core %d\n", xPortGetCoreID());
+```
+
+`xPortGetCoreID()` says which core runs the code. On the C3 it is always 0.
+
+```cpp
+analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+Serial.printf("mV: %d\n", analogReadMilliVolts(KNOB_PIN));
+```
+
+The widest range, 0 to about 2.5 V, then the reading in millivolts, which the plotter graphs as `mV`.
+
+## Simulate
+
+Run it. The serial monitor shows `Chip: ESP32-C3, 1 core, 160 MHz`, then `Blink task on core 0`, then about `mV: 1650` twice a second while the LED blinks. Turn the knob all the way up and the reading stops at 2500 mV, though the wiper is at 3.3 V. Then change `KNOB_PIN` to 9 and run it again: the simulator warns that IO9 is a boot pin, and a knob turned down there would hold it low at start-up.
+
+The simulator runs your code, not the real chip, and its timing is approximate. The check plots `mV` with the knob in the middle and wants three readings from 1550 to 1750.
+
+## Build
+
+Pick ESP32C3 Dev Module as the board, plug in the DevKitM-1, wire the LED and the knob, flash the lesson and open the serial monitor at 115200 baud.
+
+- If the serial monitor stays empty on a board with only a USB-C socket wired to the chip itself, turn on USB CDC On Boot in the board settings, as in lesson 1.
+- If the reading never changes, check the wiper is on IO3 and the knob's ends are on 3V3 and GND.
+- If the board will not start after wiring, check nothing holds IO2, IO8 or IO9 low.
+
+## Try it
+
+Three changes. The first adds a resistor to the knob, so it has a circuit of its own, and the second uses the BOOT button on IO9.
+
+## Done
+
+You ran a task beside `loop()` on the C3's single RISC-V core, read a knob inside the C3's 2.5 V analog range, and kept clear of its strapping, flash, USB and serial pins. Next, the S3's touch pins, which read the other way round from the ESP32's.
+''',
+  'esp32_s3_c3/04-c3-risc-v-and-pins/sketch/sketch.ino': r'''
+// ESP32-C3 lesson 04: the C3's RISC-V core and its pins.
+//
+// Wiring:
+//   IO10 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//   knob: one end -> 3V3, the other -> GND, the wiper -> IO3
+//
+// IO10 and IO3 are free pins: not strapping (2, 8, 9), not USB (18, 19),
+// not serial (20, 21). IO3 is on the first ADC.
+
+const int LED_PIN = 10;
+const int KNOB_PIN = 3;
+const unsigned long BLINK_MS = 250;
+const unsigned long READ_MS = 500;
+
+// Runs as its own task. On the C3 every task shares the one core, and
+// vTaskDelay hands it to the others while this one waits.
+void blinkTask(void *arg) {
+  Serial.printf("Blink task on core %d\n", xPortGetCoreID());
+  for (;;) {
+    digitalWrite(LED_PIN, HIGH);
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+    digitalWrite(LED_PIN, LOW);
+    vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  Serial.printf("Chip: %s, %d core, %lu MHz\n", ESP.getChipModel(),
+                ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());
+  pinMode(LED_PIN, OUTPUT);
+  // The widest range the C3's ADC has: 0 to about 2.5 V.
+  analogSetPinAttenuation(KNOB_PIN, ADC_11db);
+  xTaskCreate(blinkTask, "blink", 2048, NULL, 1, NULL);
+}
+
+void loop() {
+  Serial.printf("mV: %d\n", analogReadMilliVolts(KNOB_PIN));
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/05-s3-touch/circuit.yaml': r'''
+format: 1
+title: A touch pad on the S3
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: pad
+    kind: touch_pad
+    label: Touch pad
+    place: {hole: a5}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: touch
+    pins: [board.GPIO4, pad.pad]
+    color: orange
+  - name: led
+    pins: [board.GPIO17, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/1-two-pads/answer/answer.ino': r'''
+// ESP32-S3 lesson 05, exercise 1: one pad for on, one for off.
+//
+// Wiring:
+//   GPIO 4 -> the on pad, GPIO 5 -> the off pad
+//   GPIO 17 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int ON_PIN = 4;
+const int OFF_PIN = 5;
+const int LED_PIN = 17;
+const int BASELINE_READS = 8;
+const unsigned long READ_MS = 20;
+
+uint32_t onThreshold = 0;
+uint32_t offThreshold = 0;
+bool onWasTouched = false;
+bool offWasTouched = false;
+
+// Half as much again as the pad reads with nothing on it.
+uint32_t thresholdFor(int pin) {
+  uint32_t sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(pin);
+    delay(READ_MS);
+  }
+  uint32_t baseline = sum / BASELINE_READS;
+  return baseline + baseline / 2;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  onThreshold = thresholdFor(ON_PIN);
+  offThreshold = thresholdFor(OFF_PIN);
+}
+
+void loop() {
+  bool onTouched = touchRead(ON_PIN) > onThreshold;
+  bool offTouched = touchRead(OFF_PIN) > offThreshold;
+  if (onTouched && !onWasTouched) {
+    digitalWrite(LED_PIN, HIGH);
+    Serial.println("LED on");
+  }
+  if (offTouched && !offWasTouched) {
+    digitalWrite(LED_PIN, LOW);
+    Serial.println("LED off");
+  }
+  onWasTouched = onTouched;
+  offWasTouched = offTouched;
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/1-two-pads/circuit.yaml': r'''
+format: 1
+title: Two touch pads on the S3
+board: esp32s3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: pad
+    kind: touch_pad
+    label: On pad
+    place: {hole: a5}
+  - id: pad_off
+    kind: touch_pad
+    label: Off pad
+    place: {hole: a8}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: on pad
+    pins: [board.GPIO4, pad.pad]
+    color: orange
+  - name: off pad
+    pins: [board.GPIO5, pad_off.pad]
+    color: blue
+  - name: led
+    pins: [board.GPIO17, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/1-two-pads/exercise.yaml': r'''
+title: One pad for on, one for off
+task: >-
+  The circuit adds a second pad on GPIO 5. Make a touch on the first pad
+  turn the LED on and a touch on the second turn it off, however many
+  times each is touched.
+hint: >-
+  Each pad needs its own baseline, its own threshold and its own
+  wasTouched. A function that takes the pin and returns its baseline saves
+  writing it twice.
+check:
+  kind: pin
+  run_ms: 1900
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 700, set: pad, control: touched, value: false}
+    - {at_ms: 1000, set: pad_off, control: touched, value: true}
+    - {at_ms: 1200, set: pad_off, control: touched, value: false}
+    - {at_ms: 1400, set: pad_off, control: touched, value: true}
+    - {at_ms: 1600, set: pad_off, control: touched, value: false}
+  expect:
+    - {pin: GPIO17, at_ms: 400, level: low}
+    - {pin: GPIO17, at_ms: 900, level: high}
+    - {pin: GPIO17, at_ms: 1300, level: low}
+    - {pin: GPIO17, at_ms: 1800, level: low}
+  prompt: >-
+    Touch the first pad and the LED comes on. Touch the second, once or
+    twice, and it goes off and stays off.
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/2-code-for-both-chips/answer/answer.ino':
+      r'''
+// ESP32-S3 lesson 05, exercise 2: touch code for both chips.
+//
+// Wiring:
+//   GPIO 4 (touch channel T4 on the S3, T0 on the ESP32) -> a pad
+//   GPIO 17 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int TOUCH_PIN = 4;
+const int LED_PIN = 17;
+const int BASELINE_READS = 8;
+const unsigned long READ_MS = 20;
+
+uint32_t baseline = 0;
+bool wasTouched = false;
+bool ledOn = false;
+
+// The S3 counts up when a finger adds to the pad; the ESP32 counts down.
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+const char *TOUCH_WAY = "rises";
+bool isTouched(uint32_t reading) { return reading > baseline + baseline / 2; }
+#else
+const char *TOUCH_WAY = "falls";
+bool isTouched(uint32_t reading) { return reading < baseline * 2 / 3; }
+#endif
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  uint32_t sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(TOUCH_PIN);
+    delay(READ_MS);
+  }
+  baseline = sum / BASELINE_READS;
+  Serial.printf("Touch %s when touched on this chip\n", TOUCH_WAY);
+}
+
+void loop() {
+  bool touched = isTouched(touchRead(TOUCH_PIN));
+  if (touched && !wasTouched) {
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    Serial.println(ledOn ? "LED on" : "LED off");
+  }
+  wasTouched = touched;
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/2-code-for-both-chips/exercise.yaml': r'''
+title: Touch code for both chips
+task: >-
+  Make the sketch work on the ESP32 as well as the S3. Put the test for a
+  touch in one function, isTouched(), that compares the other way round on
+  the ESP32, and print "Touch rises when touched on this chip" on the S3 or
+  "Touch falls when touched on this chip" on the ESP32 at start-up.
+hint: >-
+  The board package defines CONFIG_IDF_TARGET_ESP32S3 when it compiles for
+  the S3, so #if defined(CONFIG_IDF_TARGET_ESP32S3) picks the code for it.
+  On the ESP32 a touch is a reading below two thirds of the baseline.
+check:
+  kind: serial
+  run_ms: 1000
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+  lines: [Touch rises when touched on this chip, LED on]
+  prompt: >-
+    Open the serial monitor at 115200 baud and touch the pad. It says which
+    way touch goes on this chip, and the LED comes on.
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/3-a-firm-touch/answer/answer.ino': r'''
+// ESP32-S3 lesson 05, exercise 3: only a firm touch.
+//
+// Wiring:
+//   GPIO 4 (touch channel T4) -> a wire end or a copper pad
+//   GPIO 17 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+
+const int TOUCH_PIN = 4;
+const int LED_PIN = 17;
+const int BASELINE_READS = 8;
+const unsigned long READ_MS = 20;
+
+uint32_t threshold = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  uint32_t sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(TOUCH_PIN);
+    delay(READ_MS);
+  }
+  // A firm finger at least doubles the reading; a brush does not.
+  threshold = sum / BASELINE_READS * 2;
+  Serial.printf("Threshold: %lu\n", (unsigned long)threshold);
+}
+
+void loop() {
+  bool touched = touchRead(TOUCH_PIN) >= threshold;
+  digitalWrite(LED_PIN, touched ? HIGH : LOW);
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/05-s3-touch/exercises/3-a-firm-touch/exercise.yaml': r'''
+title: Only a firm touch
+task: >-
+  A finger that only brushes the pad, or a wet patch on it, should not
+  count. Light the LED only while a firm finger is on the pad: a reading of
+  twice the baseline or more. A light touch, which raises the reading by
+  about half, must leave it off.
+hint: >-
+  Change what the threshold is, and set the LED from touched on every pass
+  of loop() instead of toggling it.
+check:
+  kind: pin
+  run_ms: 1800
+  steps:
+    - {at_ms: 300, set: pad, control: strength, value: 0.3}
+    - {at_ms: 400, set: pad, control: touched, value: true}
+    - {at_ms: 900, set: pad, control: touched, value: false}
+    - {at_ms: 1000, set: pad, control: strength, value: 1.0}
+    - {at_ms: 1100, set: pad, control: touched, value: true}
+    - {at_ms: 1400, set: pad, control: touched, value: false}
+  expect:
+    - {pin: GPIO17, at_ms: 700, level: low}
+    - {pin: GPIO17, at_ms: 1250, level: high}
+    - {pin: GPIO17, at_ms: 1650, level: low}
+  prompt: >-
+    Brush the pad lightly with a fingertip, then press a whole finger on it.
+    The LED lights only for the firm touch, and only while it lasts.
+''',
+  'esp32_s3_c3/05-s3-touch/lesson.md': r'''
+---
+id: esp32_s3_c3-05
+track: esp32_s3_c3
+number: 5
+title: The S3's touch pins read the other way
+board: esp32s3
+goal: Toggle an LED from a touch pad on the S3, with a threshold set from the pad's own reading at start-up, and say why the same test is the wrong way round on the ESP32.
+parts:
+  - {name: Touch pad (a wire end or copper tape), kind: touch_pad}
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+datasheet: ESP32-S3 Technical Reference Manual, the touch sensor part of the "On-Chip Sensors and Analog Signal Processing" chapter, and the datasheet's pin list for the touch channels.
+check:
+  kind: pin
+  run_ms: 1900
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 800, set: pad, control: touched, value: false}
+    - {at_ms: 1100, set: pad, control: touched, value: true}
+    - {at_ms: 1400, set: pad, control: touched, value: false}
+  expect:
+    - {pin: GPIO17, at_ms: 400, level: low}
+    - {pin: GPIO17, at_ms: 1000, level: high}
+    - {pin: GPIO17, at_ms: 1700, level: low}
+  prompt: >-
+    Keep your fingers off the pad while the board starts. Then touch it and
+    the LED comes on, and touch it again and the LED goes off.
+quiz:
+  - question: A finger touches a pad on an S3 touch pin. What does touchRead do?
+    choices: [It rises, It falls, It stays the same]
+    answer: 0
+    why: The S3 times a fixed number of charges of the pad, and a finger makes them take longer, so the number rises. On the ESP32 it falls.
+  - question: Why does the sketch measure the pad at start-up instead of using a fixed number?
+    choices:
+      - The reading with nothing touching depends on the pad, its wire and the board
+      - touchRead only works after a delay
+      - A fixed number does not compile on the S3
+    answer: 0
+    why: A longer wire or a bigger pad reads higher with nothing on it. A threshold made from the pad's own baseline fits whatever pad is wired.
+  - question: Which of these S3 touch pins is a poor choice for a pad?
+    choices: [GPIO 3, GPIO 4, GPIO 5]
+    answer: 0
+    why: GPIO 3 is touch channel T3 but also a strapping pin, read at power-on. 4 and 5 are free.
+---
+
+## Learn
+
+The ESP32 track's touch lesson read a pad whose number fell when a finger came near. The S3 has touch pins too, on GPIO 1 to 14 as channels T1 to T14, and a newer touch sensor behind them. It reads the other way: **a finger makes the number rise.**
+
+Both sensors measure the pad's **capacitance**, how much charge it holds. A finger near the pad adds to it, because the body holds charge too. The ESP32 counts how many times it can charge and empty the pad in a fixed time; a finger slows each one down, so the count falls. The S3 times how long a fixed number of charges take; a finger makes them take longer, so the number rises. The S3's numbers are also far bigger: in the simulator a pad reads about 26000 with nothing on it and about 76000 under a firm finger, where the ESP32 read about 70 and 12.
+
+So a sketch that tests `touchRead(pin) < 40` works on the ESP32 and never fires on the S3. The test has to go the right way for the chip, and the number has to suit the pad. This lesson measures the pad's reading with nothing on it, its **baseline**, when the board starts, and counts a touch above half as much again: 26000 + 13000 = 39000 in the simulator.
+
+### Good practice
+
+- Set the touch threshold from the pad's own baseline at start-up, never from a number copied from another board, pad or wire.
+- Keep fingers off the pads while the board starts, or the baseline includes the finger.
+- Write the touch test in one place, so moving the sketch between the ESP32 and the S3 changes one function, as exercise 2 does.
+- Use touch channels that are not strapping pins: GPIO 3 is T3 but is read at power-on, so pick from 1, 2 and 4 to 14.
+- Keep the wire from pin to pad short and away from other wires. A longer wire adds capacitance and noise of its own.
+
+### The deeper idea
+
+The touch sensor needs no part of its own: the pin charges the pad through a tiny current inside the chip and watches the voltage cross two levels. Copper tape, a coin or a bare wire end works as a pad, and so does a pad behind 2 or 3 mm of plastic, because a finger still adds capacitance through it. That is how a touch button can sit behind a sealed front panel.
+
+The chip can also watch a pad by itself. `touchAttachInterrupt(pin, function, threshold)` runs the function when the reading passes the threshold, with no reading in `loop()`, and the same sensor can wake the chip from deep sleep.
+
+## Wire
+
+- GPIO 4 -> a short wire to the pad: a bare wire end, a coin, or a square of copper tape.
+- GPIO 17 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
+
+GPIO 4 is touch channel T4. GPIO 17 is not a touch pin, a strapping pin or a flash pin, so it is free for the LED. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator.
+
+## Code
+
+```cpp
+uint32_t baseline = measureBaseline();
+threshold = baseline + baseline / 2;
+```
+
+`measureBaseline()` averages eight readings with nothing on the pad. The threshold is half as much again. `uint32_t` is an unsigned 32-bit number, because the S3's readings go far past the 32767 an Uno's `int` holds.
+
+```cpp
+bool touched = touchRead(TOUCH_PIN) > threshold;
+```
+
+The S3's test: more than the threshold is a touch.
+
+```cpp
+if (touched && !wasTouched) {
+  ledOn = !ledOn;
+```
+
+As in the Uno's toggle lesson, the LED changes only on the way into a touch, so a finger held on the pad toggles it once.
+
+## Simulate
+
+Run it. The serial monitor shows `Baseline: 26000, threshold: 39000`. Turn on Touched on the pad and the LED comes on; turn it off and on again and the LED goes off. Lower the pad's Strength to 0.2 and touch it: the reading only reaches 36000, under the threshold, and nothing happens, like a fingertip that only brushes the pad.
+
+The simulator runs your code, not the real chip, and a real pad reads different numbers. The check touches the pad twice and reads GPIO 17 before, between and after.
+
+## Build
+
+Wire it, pick ESP32S3 Dev Module, flash the lesson and open the serial monitor at 115200 baud with your hands off the pad.
+
+- Note the baseline it prints, then touch the pad and add a line printing `touchRead(TOUCH_PIN)` to see how far your finger raises it. Half as much again suits most pads.
+- If it fires on its own, the wire is long or runs beside another: shorten it, or raise the threshold.
+- If it never fires, check the pad is on GPIO 4, and that you did not touch it while the board started.
+
+## Try it
+
+Three changes: a second pad, so it has a circuit of its own, one sketch for both chips, and a threshold that ignores a light touch.
+
+## Done
+
+You read an S3 touch pin, whose number rises under a finger where the ESP32's falls, and set the threshold from the pad's own baseline so it suits any pad. Next, choosing between the ESP32, the S3 and the C3 for a job, and moving a sketch from one to another.
+''',
+  'esp32_s3_c3/05-s3-touch/sketch/sketch.ino': r'''
+// ESP32-S3 lesson 05: the S3's touch pins.
+//
+// Wiring:
+//   GPIO 4 (touch channel T4) -> a wire end or a copper pad
+//   GPIO 17 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// On the S3 a finger raises the touch reading. On the ESP32 it lowers it.
+
+const int TOUCH_PIN = 4;
+const int LED_PIN = 17;
+const int BASELINE_READS = 8;
+const unsigned long READ_MS = 20;
+
+uint32_t threshold = 0;
+bool wasTouched = false;
+bool ledOn = false;
+
+// The reading with nothing touching the pad, averaged over a few reads.
+// Keep fingers off the pad while the board starts.
+uint32_t measureBaseline() {
+  uint32_t sum = 0;
+  for (int i = 0; i < BASELINE_READS; i++) {
+    sum += touchRead(TOUCH_PIN);
+    delay(READ_MS);
+  }
+  return sum / BASELINE_READS;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  uint32_t baseline = measureBaseline();
+  // Touched means half as much again as the baseline.
+  threshold = baseline + baseline / 2;
+  Serial.printf("Baseline: %lu, threshold: %lu\n", (unsigned long)baseline,
+                (unsigned long)threshold);
+}
+
+void loop() {
+  bool touched = touchRead(TOUCH_PIN) > threshold;
+  // Act once per touch, on the way in.
+  if (touched && !wasTouched) {
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    Serial.println(ledOn ? "LED on" : "LED off");
+  }
+  wasTouched = touched;
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/06-choosing-a-chip/circuit.yaml': r'''
+format: 1
+title: The ESP32 lesson 1 blink, moved to the C3
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: led
+    pins: [board.IO10, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/06-choosing-a-chip/exercises/1-port-the-distance-sensor/answer/answer.ino':
+      r'''
+// ESP32-S3 and C3 lesson 06, exercise 1: the distance sensor on the C3.
+//
+// Wiring:
+//   HC-SR04 VCC -> 5V, GND -> GND, TRIG -> IO6
+//   HC-SR04 ECHO -> 1 kOhm -> IO7, and IO7 -> 2 kOhm -> GND
+//   The divider turns the echo's 5 V into 5 x 2 / 3 = 3.33 V.
+
+const int TRIG_PIN = 6;
+const int ECHO_PIN = 7;
+const unsigned long ECHO_TIMEOUT_US = 30000;
+const unsigned long US_PER_CM = 58;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+}
+
+void loop() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  unsigned long echoUs = pulseIn(ECHO_PIN, HIGH, ECHO_TIMEOUT_US);
+  Serial.printf("cm: %lu\n", echoUs / US_PER_CM);
+  delay(200);
+}
+''',
+  'esp32_s3_c3/06-choosing-a-chip/exercises/1-port-the-distance-sensor/circuit.yaml':
+      r'''
+format: 1
+title: The distance sensor on the C3
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: sonar
+    kind: hcsr04
+    label: HC-SR04
+    props: {distance_cm: 50}
+    place: {hole: a20, orient: right}
+  - id: r_top
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e12, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 2 kOhm
+    props: {ohms: 2000}
+    place: {hole: g16, orient: right, span: 4}
+nets:
+  - name: sensor power
+    pins: [board.5V, sonar.vcc]
+    color: red
+  - name: trigger
+    pins: [board.IO6, sonar.trig]
+    color: green
+  - name: echo at 5 V
+    pins: [sonar.echo, r_top.a]
+    color: orange
+  - name: echo at 3.3 V
+    pins: [r_top.b, r_bottom.a, board.IO7]
+    color: yellow
+  - name: ground
+    pins: [r_bottom.b, sonar.gnd, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/06-choosing-a-chip/exercises/1-port-the-distance-sensor/exercise.yaml':
+      r'''
+title: Move the distance sensor to the C3
+task: >-
+  ESP32 lesson 1's first exercise read an HC-SR04 with the trigger on IO19
+  and the echo on IO35. The C3 has neither, so the circuit puts the
+  trigger on IO6 and the echo, through the same 1 kOhm and 2 kOhm divider,
+  on IO7. Print the distance as "cm: 50" five times a second.
+hint: >-
+  The code is the ESP32's: a 10 microsecond pulse on the trigger, pulseIn
+  on the echo, and about 58 microseconds of echo for each centimetre. Only
+  the two pin constants change.
+check:
+  kind: plot
+  run_ms: 1500
+  value: cm
+  min: 48
+  max: 52
+  samples: 5
+  prompt: >-
+    Hold a book 50 cm in front of the sensor and open the serial monitor at
+    115200 baud. It prints about cm: 50 five times a second.
+''',
+  'esp32_s3_c3/06-choosing-a-chip/exercises/2-a-button-for-a-touch-pad/answer/answer.ino':
+      r'''
+// ESP32-S3 and C3 lesson 06, exercise 2: a button in place of a touch pad.
+//
+// Wiring:
+//   IO4 -> button -> GND
+//   IO10 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// The C3 has no touch pins, so a push button does the pad's job.
+
+const int BUTTON_PIN = 4;
+const int LED_PIN = 10;
+const unsigned long READ_MS = 20;
+
+bool ledOn = false;
+int lastReading = HIGH;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  int reading = digitalRead(BUTTON_PIN);
+  if (reading == LOW && lastReading == HIGH) {
+    ledOn = !ledOn;
+    digitalWrite(LED_PIN, ledOn ? HIGH : LOW);
+    Serial.println(ledOn ? "LED on" : "LED off");
+  }
+  lastReading = reading;
+  delay(READ_MS);
+}
+''',
+  'esp32_s3_c3/06-choosing-a-chip/exercises/2-a-button-for-a-touch-pad/circuit.yaml':
+      r'''
+format: 1
+title: A button in place of a touch pad
+board: esp32c3
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO4, btn.a]
+    color: blue
+  - name: led
+    pins: [board.IO10, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black
+''',
+  'esp32_s3_c3/06-choosing-a-chip/exercises/2-a-button-for-a-touch-pad/exercise.yaml':
+      r'''
+title: A button where the touch pad was
+task: >-
+  The touch toggle from lesson 5 cannot move to the C3, which has no touch
+  pins. The circuit has a push button from IO4 to GND instead. Stop the
+  blink, and make each press turn the LED on IO10 on or off.
+hint: >-
+  touchRead does not exist on the C3, so read the button with digitalRead
+  and the pin's pull-up on. Pressed reads LOW, and the LED changes only on
+  the way from HIGH to LOW.
+check:
+  kind: pin
+  run_ms: 2100
+  steps:
+    - {at_ms: 600, press: btn}
+    - {at_ms: 800, release: btn}
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+  expect:
+    - {pin: IO10, at_ms: 400, level: low}
+    - {pin: IO10, at_ms: 1000, level: high}
+    - {pin: IO10, at_ms: 1300, level: high}
+    - {pin: IO10, at_ms: 1950, level: low}
+  prompt: >-
+    Press the button once and the LED comes on, press it again and it goes
+    off.
+''',
+  'esp32_s3_c3/06-choosing-a-chip/lesson.md': r'''
+---
+id: esp32_s3_c3-06
+track: esp32_s3_c3
+number: 6
+title: Choosing between the ESP32, the S3 and the C3
+board: esp32c3
+goal: Pick the ESP32, the S3 or the C3 for a job from what the job needs, and move a sketch from one to another by changing its pin constants and the lines only one chip has.
+parts:
+  - {name: Red LED, kind: led}
+  - {name: 220 Ohm resistor, kind: resistor}
+  - {name: HC-SR04 distance sensor, kind: hcsr04}
+  - {name: 1 kOhm resistor, kind: resistor}
+  - {name: 2 kOhm resistor, kind: resistor}
+  - {name: Push button, kind: button}
+safety: >-
+  All three chips take 3.6 V at most on a pin. A divider or level shifter
+  that a sketch needed on the ESP32 comes along when it moves to the S3 or
+  the C3, such as the HC-SR04's 5 V echo in exercise 1.
+datasheet: The ESP32, ESP32-S3 and ESP32-C3 datasheets, the feature list at the start of each one and each one's pin list.
+check:
+  kind: serial
+  run_ms: 1500
+  lines:
+    - "Chip: ESP32-C3, 1 core, 160 MHz"
+    - "Analog pins: 6"
+    - "Touch: no"
+    - "DAC: no"
+    - "Bluetooth: LE only"
+    - "PSRAM: none"
+    - Blinking on GPIO 10
+  prompt: >-
+    Open the serial monitor at 115200 baud. The C3 says what it has and what
+    it lacks, and the LED on IO10 blinks.
+quiz:
+  - question: A sketch talks to a phone's Bluetooth serial terminal the way the HC-05 lesson did. Which chip can do that on its own?
+    choices: [The ESP32, The S3, The C3]
+    answer: 0
+    why: Bluetooth serial uses Classic Bluetooth, which only the ESP32 has. The S3 and the C3 have Bluetooth LE only.
+  - question: A display that needs a 150 KB frame buffer, and a USB keyboard the board pretends to be. Which chip suits it?
+    choices: [The S3 with PSRAM, The C3, Any of the three]
+    answer: 0
+    why: The S3 has its own USB, so it can act as a keyboard, and PSRAM holds a big buffer. The C3 has no PSRAM and the ESP32 talks USB only through a serial chip.
+  - question: A sketch that used GPIO 23 moves to the C3. What has to change?
+    choices:
+      - Nothing, the pin number is the same
+      - The pin constant, because the C3 has only GPIO 0 to 21
+      - The whole sketch, because the C3 is RISC-V
+    answer: 1
+    why: The same code compiles for the RISC-V core. Only the pin has to move, to a free C3 pin such as 10, and a named constant makes that one line.
+---
+
+## Learn
+
+The three chips in this track and the last one share most things: Wi-Fi on 2.4 GHz, Bluetooth LE, 3.3 V pins, the same board package and most of the same libraries. A sketch that blinks, reads a button, joins Wi-Fi or talks MQTT runs on any of them. What differs is the rest, and the job decides which of those matters.
+
+| | ESP32 | ESP32-S3 | ESP32-C3 |
+| --- | --- | --- | --- |
+| Cores | 2, Xtensa, 240 MHz | 2, Xtensa, 240 MHz | 1, RISC-V, 160 MHz |
+| RAM | 520 KB | 512 KB | 400 KB |
+| PSRAM | on some modules | on many modules, 8 MB on the N16R8 | none |
+| USB | through a USB-to-serial chip | its own, on GPIO 19 and 20 | its own serial port, on GPIO 18 and 19 |
+| GPIO | 34 | 45 | 22 |
+| Analog pins | 18, 10 of them lost while Wi-Fi is on | 20 | 6 |
+| DAC | 2, on GPIO 25 and 26 | none | none |
+| Touch pins | 10, the reading falls | 14, the reading rises | none |
+| Bluetooth | Classic and LE | LE only | LE only |
+| Board size and cost | middle | largest and costliest | smallest and cheapest |
+
+Read the table from the job:
+
+- **A small sensor or switch on Wi-Fi,** with a few pins and a low price, often on a battery: the **C3**.
+- **A screen, a camera, sound, or a board the computer sees as a keyboard,** where memory and USB matter: the **S3** with PSRAM.
+- **A DAC, Classic Bluetooth** (a phone's Bluetooth serial terminal, or audio to a speaker), or the most guides and examples: the **ESP32**.
+
+Moving a sketch, a **port**, is mostly pins. The C3 has no GPIO 23, so this lesson's sketch is the ESP32 track's first blink with its LED moved to GPIO 10. A part the new chip lacks needs another way: no touch on the C3 means a push button, and no DAC means PWM through a resistor and capacitor.
+
+### Good practice
+
+- Choose from the job: list the pins, memory, radio, USB and power it needs, then take the smallest chip that has them.
+- Keep every pin a named constant at the top, so a port changes one line per pin.
+- Check each moved pin against the new chip's own lists: its strapping pins, flash pins, USB pins and analog pins all sit on different numbers.
+- Keep one sketch for several chips with `#if defined(CONFIG_IDF_TARGET_ESP32C3)` around the lines that differ, rather than two copies that drift apart.
+- Every chip in the family works at 3.3 V: a divider or level shifter on the old board moves with the sketch.
+
+### The deeper idea
+
+The board package defines a name for the chip it compiles for: `CONFIG_IDF_TARGET_ESP32C3`, `CONFIG_IDF_TARGET_ESP32S3`, or `CONFIG_IDF_TARGET_ESP32` for the first ESP32. `#if` checks it before the compiler sees the code, so the lines for the other chips are left out entirely. A call such as `touchRead` that only exists on some chips can live inside an `#if` and the sketch still compiles for the C3, where a plain call would not.
+
+The RISC-V core changes nothing in the sketch itself. The compiler turns the same C++ into RISC-V instructions for the C3 and Xtensa instructions for the others, which is why the board package, not the sketch, decides the core.
+
+## Wire
+
+- IO10 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
+
+On the ESP32 this LED was on IO23. GPIO 10 is free on the C3: not strapping (2, 8 and 9), not flash (12 to 17), not USB (18 and 19) and not serial (20 and 21). The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator, as it did on the ESP32.
+
+## Code
+
+```cpp
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+const int LED_PIN = 10;
+const char *TOUCH = "no";
+```
+
+One block of constants for each chip. The compiler keeps only the block for the chip it compiles for, and the rest of the sketch is the same on all three.
+
+```cpp
+Serial.printf("Chip: %s, %d %s, %lu MHz\n", ESP.getChipModel(), cores,
+              cores == 1 ? "core" : "cores",
+              (unsigned long)ESP.getCpuFreqMHz());
+```
+
+The chip answers for itself what it is, how many cores it has and how fast they run.
+
+```cpp
+uint32_t psram = ESP.getPsramSize();
+```
+
+0 on the C3, which has none, and on an S3 or ESP32 module without it.
+
+## Simulate
+
+Run it. The serial monitor lists what the C3 has: one core at 160 MHz, six analog pins, no touch, no DAC, Bluetooth LE only and no PSRAM, then the LED on IO10 blinks. Try `dacWrite(25, 128);` in `setup()` and run it again: the simulator refuses the sketch, because the C3 has no `dacWrite`, as the real compiler does.
+
+The simulator runs your code, not the real chip. The check reads the serial port for every line of the list, in order.
+
+## Build
+
+Pick ESP32C3 Dev Module, wire the LED to IO10, flash the lesson and open the serial monitor at 115200 baud. If you have an ESP32 or an S3 too, pick its board and flash the same sketch without changing a line: it lists that chip and blinks on its own pin, 23 on the ESP32 and 17 on the S3.
+
+## Try it
+
+Two ports from earlier lessons, each with a circuit of its own: a sensor whose pins move, and a touch pad that has to become a button.
+
+## Done
+
+You compared the ESP32, the S3 and the C3, picked one from what a job needs, and moved a sketch to the C3 by changing its pin constants and replacing what the C3 lacks. That finishes the S3 and C3 track: the rest of the courses run on whichever of the family you have.
+''',
+  'esp32_s3_c3/06-choosing-a-chip/sketch/sketch.ino': r'''
+// ESP32-S3 and C3 lesson 06: choosing a chip.
+//
+// Wiring:
+//   IO10 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND
+//
+// The ESP32 track's first blink, moved to the C3: it has no GPIO 23, so
+// the LED moves to GPIO 10, a free pin on the C3. The same sketch runs on
+// the ESP32 and the S3, and says what each chip has.
+
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+const int LED_PIN = 10;
+const char *TOUCH = "no";
+const char *DAC = "no";
+const char *BLUETOOTH = "LE only";
+const int ANALOG_PINS = 6;
+#elif defined(CONFIG_IDF_TARGET_ESP32S3)
+const int LED_PIN = 17;
+const char *TOUCH = "yes, 14 pins, rises when touched";
+const char *DAC = "no";
+const char *BLUETOOTH = "LE only";
+const int ANALOG_PINS = 20;
+#else
+const int LED_PIN = 23;
+const char *TOUCH = "yes, 10 pins, falls when touched";
+const char *DAC = "yes, GPIO 25 and 26";
+const char *BLUETOOTH = "Classic and LE";
+const int ANALOG_PINS = 18;
+#endif
+
+const unsigned long BLINK_MS = 500;
+
+void setup() {
+  Serial.begin(115200);
+  int cores = ESP.getChipCores();
+  Serial.printf("Chip: %s, %d %s, %lu MHz\n", ESP.getChipModel(), cores,
+                cores == 1 ? "core" : "cores",
+                (unsigned long)ESP.getCpuFreqMHz());
+  Serial.printf("Analog pins: %d\n", ANALOG_PINS);
+  Serial.printf("Touch: %s\n", TOUCH);
+  Serial.printf("DAC: %s\n", DAC);
+  Serial.printf("Bluetooth: %s\n", BLUETOOTH);
+  uint32_t psram = ESP.getPsramSize();
+  if (psram == 0) {
+    Serial.println("PSRAM: none");
+  } else {
+    Serial.printf("PSRAM: %lu KB\n", (unsigned long)(psram / 1024));
+  }
+  Serial.printf("Blinking on GPIO %d\n", LED_PIN);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_PIN, HIGH);
+  delay(BLINK_MS);
+  digitalWrite(LED_PIN, LOW);
+  delay(BLINK_MS);
+}
+''',
   'foundations/01-electricity/circuit.yaml': r'''
 format: 1
 title: An LED lit from the 5V pin
@@ -8110,6 +18276,24 @@ tracks:
       and working in 2 KB of memory.
     boards: [uno, nano]
     after: [foundations]
+  - id: esp32
+    title: ESP32
+    summary: >-
+      The 3.3 V pins and the ones to leave alone, PWM with LEDC, analog
+      input with attenuation, touch pins, the DAC, Wi-Fi done well, a web
+      page on the board, MQTT, Bluetooth LE, two cores and tasks, deep
+      sleep on a battery, preferences in flash, safe wireless updates and a
+      sensor station.
+    boards: [esp32]
+    after: [uno]
+  - id: esp32_s3_c3
+    title: ESP32-S3 and ESP32-C3
+    summary: >-
+      Native USB and its serial port, PSRAM, the RGB LED on the board, the
+      C3's RISC-V core and its pin limits, the S3's touch pins, and choosing
+      between the two.
+    boards: [esp32s3, esp32c3]
+    after: [uno]
 ''',
   'uno/01-blink/circuit.yaml': r'''
 format: 1
@@ -15709,12 +25893,17 @@ void loop() {
 ''',
   'uno/10-pir-led/circuit.yaml': r'''
 format: 1
-title: A motion sensor lights the LED (the sensor is not modelled)
+title: A motion sensor lights the LED
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  - id: pir
+    kind: pir
+    label: HC-SR501 motion sensor
+    props: {trigger: repeat, delay_s: 3}
+    place: {hole: c4, orient: right}
   - id: r1
     kind: resistor
     label: 220 Ohm
@@ -15726,6 +25915,13 @@ parts:
     props: {color: red}
     place: {hole: f18, orient: down}
 nets:
+  - name: pir power
+    pins: [board.5V, pir.vcc]
+    color: red
+  - name: motion
+    pins: [pir.out, board.D2]
+    color: yellow
+  - [pir.gnd, board.GND]
   - name: led
     pins: [board.D9, r1.a]
     color: green
@@ -15924,6 +26120,12 @@ hint: >-
   while the output is high. Lesson 07 found the same kind of edge on a button.
 check:
   kind: serial
+  run_ms: 75000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 61500, set: pir, control: motion, value: false}
+    - {at_ms: 68000, set: pir, control: motion, value: true}
+    - {at_ms: 68500, set: pir, control: motion, value: false}
   lines: [Ready, Motion 1, Motion 2]
   prompt: After Ready, walk past the sensor, wait for the LED to go out, then walk past again.
 ''',
@@ -16125,6 +26327,10 @@ hint: >-
   the roll-over.
 check:
   kind: serial
+  run_ms: 80000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 61500, set: pir, control: motion, value: false}
   lines: [Ready, Light on, Light off]
   prompt: After Ready, wave at the sensor, then keep still. The LED stays on for about 10 s after your last movement.
 ''',
@@ -16422,6 +26628,10 @@ hint: >-
   difference when it falls. Dividing by 1000.0, not 1000, keeps the tenths.
 check:
   kind: serial
+  run_ms: 70000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 61500, set: pir, control: motion, value: false}
   lines: [Ready, "/High for \\d+\\.\\d s/"]
   prompt: After Ready, wave at the sensor once and keep still. When the LED goes out, the serial monitor shows how long it was on.
 ''',
@@ -16438,7 +26648,6 @@ parts:
   - {name: HC-SR501 motion sensor, kind: pir}
   - {name: LED, kind: led}
   - {name: 220 Ohm resistor, kind: resistor}
-needs: [pir]
 safety: >-
   Read the pin names on the sensor before you power it: lift the white dome
   off and look for VCC, OUT and GND printed beside the pins, because the order
@@ -16446,6 +26655,10 @@ safety: >-
 datasheet: HC-SR501 datasheet, the parts on the trigger modes, the delay time and block time, and the initialization time.
 check:
   kind: serial
+  run_ms: 70000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 62000, set: pir, control: motion, value: false}
   lines: ["Warming up. Keep still for 60 s.", Ready, Motion, Still]
   prompt: Open the serial monitor at 9600 baud and keep out of the sensor's view until it prints Ready. Wave a hand in front of it, then keep still until the LED goes out.
 quiz:
@@ -16535,9 +26748,9 @@ The LED follows the sensor, and a line is printed only when it changes, the same
 
 ## Simulate
 
-The simulator has no motion sensor yet, so this lesson's check runs on the real board only. The circuit holds the LED and its resistor, and the sketch still runs: the serial monitor shows the warm-up line, and a minute later `Ready`. Nothing drives pin 2 in the simulator, so there is no motion for the LED to follow. Use the run to check the LED wiring and the warm-up, then move to the real sensor.
+The sensor sits on the bench with its own controls. Run the simulation and watch the serial monitor: the warm-up line, then `Ready` a minute later, because the simulated sensor also holds its output low for its first minute. Then turn on Motion on the sensor. The LED lights and `Motion` appears. Turn it off, and 3 s later, the time the pot is set to, the output falls, the LED goes out and `Still` appears.
 
-The check reads the serial port: the warm-up line, `Ready`, then `Motion` and `Still` once you move in front of the sensor and stop.
+The check does the same: it waits out the warm-up, moves in front of the sensor at 61 s, keeps still from 62 s, and reads the serial port for the warm-up line, `Ready`, `Motion` and `Still`. On the real board you wave a hand instead.
 
 ## Build
 
@@ -17422,12 +27635,21 @@ void loop() {
 ''',
   'uno/12-buzzer-transistor/circuit.yaml': r'''
 format: 1
-title: A buzzer through a transistor (the transistor is not modelled)
+title: A buzzer through a transistor
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  - id: rb
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e16, orient: down, span: 4}
+  - id: q1
+    kind: npn_transistor
+    label: PN2222A
+    place: {hole: h15, orient: right}
   - id: bz
     kind: buzzer
     label: Magnetic buzzer
@@ -17442,9 +27664,18 @@ nets:
   - name: supply
     pins: [board.5V, bz.pos, d1.cathode]
     color: red
+  - name: base drive
+    pins: [board.D8, rb.a]
+    color: yellow
+  - name: base
+    pins: [rb.b, q1.base]
+    color: green
   - name: collector
-    pins: [bz.neg, d1.anode]
+    pins: [bz.neg, d1.anode, q1.collector]
     color: blue
+  - name: emitter
+    pins: [q1.emitter, board.GND]
+    color: black
 ''',
   'uno/12-buzzer-transistor/exercises/1-alarm-on-command/answer/answer.hex':
       r'''
@@ -18009,12 +28240,21 @@ void loop() {
 ''',
   'uno/12-buzzer-transistor/exercises/2-beep-pattern/circuit.yaml': r'''
 format: 1
-title: An active buzzer through a transistor (the transistor is not modelled)
+title: An active buzzer through a transistor
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  - id: rb
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e16, orient: down, span: 4}
+  - id: q1
+    kind: npn_transistor
+    label: PN2222A
+    place: {hole: h15, orient: right}
   - id: bz
     kind: buzzer
     label: Active buzzer
@@ -18029,9 +28269,18 @@ nets:
   - name: supply
     pins: [board.5V, bz.pos, d1.cathode]
     color: red
+  - name: base drive
+    pins: [board.D8, rb.a]
+    color: yellow
+  - name: base
+    pins: [rb.b, q1.base]
+    color: green
   - name: collector
-    pins: [bz.neg, d1.anode]
+    pins: [bz.neg, d1.anode, q1.collector]
     color: blue
+  - name: emitter
+    pins: [q1.emitter, board.GND]
+    color: black
 ''',
   'uno/12-buzzer-transistor/exercises/2-beep-pattern/exercise.yaml': r'''
 title: An active buzzer needs only on and off
@@ -18063,7 +28312,6 @@ parts:
   - {name: Magnetic buzzer, kind: buzzer}
   - {name: 1 kOhm resistor, kind: resistor}
   - {name: 1N4148 diode, kind: diode}
-needs: [npn_transistor]
 safety: >-
   Never wire a magnetic buzzer, a siren, a motor or a relay coil straight to a
   pin: it can pull well over the pin's 40 mA limit and destroy that pin or the
@@ -18156,9 +28404,9 @@ Prints a line for each beep, then waits for the beep and the gap after it, one b
 
 ## Simulate
 
-The simulator does not have a transistor yet, so this lesson's check runs on the real board only. The circuit holds the parts it does model, the buzzer and the flyback diode across it, so you can see where the diode goes. The base resistor is left out, because without the transistor one of its legs would connect to nothing. The sketch still runs and prints `Beep` every second, and pin 8 still makes its 2700 Hz square wave; nothing in the drawing is driven by it.
+The circuit has every part: pin 8 drives the transistor's base through the 1 kOhm resistor, the buzzer sits between 5V and the collector, and the flyback diode lies across the buzzer. Run it and tap the transistor: while the pin is high its base takes about 4.3 mA and it is saturated, fully on, with about 0.5 V from collector to emitter at the buzzer's 300 mA, so the buzzer gets about 4.5 V of the 5 V. The pin's own current stays near 4.3 mA, well under its 20 mA rating.
 
-To see why the transistor is needed, move the buzzer's - leg to GND and its + leg to pin 8 in the circuit: the simulator flags a coil straight on a pin.
+To see why the transistor is needed, move the buzzer's - leg to GND and its + leg to pin 8 in the circuit: the simulator flags a coil straight on a pin. Take the base resistor out and join pin 8 to the base directly, and it flags the pin's current instead.
 
 The check reads the serial port for the start line and two `Beep` lines.
 
@@ -19905,13 +30153,41 @@ void loop() {
 }
 ''',
   'uno/14-relay-module/circuit.yaml': r'''
-# The relay module is not modelled yet, and the LED and its resistor hang
-# off the module's contacts, so the circuit is the board alone for now.
 format: 1
 title: A relay module clicks an LED
 board: uno
-parts: []
-nets: []
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: relay
+    kind: relay_module
+    label: 5 V relay module
+    place: {hole: j22, orient: right}
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e14, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f18, orient: down}
+nets:
+  - name: module power
+    pins: [board.5V, relay.vcc, relay.com]
+    color: red
+  - name: relay input
+    pins: [board.D7, relay.in]
+    color: yellow
+  - name: contact
+    pins: [relay.no, r1.a]
+    color: orange
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [relay.gnd, led1.cathode, board.GND]
+    color: black
 ''',
   'uno/14-relay-module/exercises/1-normally-closed/answer/answer.hex': r'''
 :100000000C945D000C9485000C9485000C94850084
@@ -20076,13 +30352,41 @@ void loop() {
 }
 ''',
   'uno/14-relay-module/exercises/1-normally-closed/circuit.yaml': r'''
-# The LED moves from the relay's NO contact to NC. The module is not
-# modelled yet, so the circuit is the board alone.
 format: 1
 title: The LED on the normally closed contact
 board: uno
-parts: []
-nets: []
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: relay
+    kind: relay_module
+    label: 5 V relay module
+    place: {hole: j22, orient: right}
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e14, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f18, orient: down}
+nets:
+  - name: module power
+    pins: [board.5V, relay.vcc, relay.com]
+    color: red
+  - name: relay input
+    pins: [board.D7, relay.in]
+    color: yellow
+  - name: contact
+    pins: [relay.nc, r1.a]
+    color: orange
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [relay.gnd, led1.cathode, board.GND]
+    color: black
 ''',
   'uno/14-relay-module/exercises/1-normally-closed/exercise.yaml': r'''
 title: Use the normally closed contact
@@ -20402,7 +30706,6 @@ parts:
   - {name: 5 V relay module, kind: relay_module}
   - {name: LED, kind: led}
   - {name: 1 kOhm resistor, kind: resistor}
-needs: [relay_module]
 safety: >-
   This track never wires mains (230 V or 120 V AC). The relay is rated for
   250 V AC, but a breadboard, jumper wires and the module's bare screw
@@ -20509,9 +30812,9 @@ On for a second, then off for a second. A relay's contacts are rated for about 1
 
 ## Simulate
 
-The simulator has no relay module yet, so this lesson's check does not run there, and the circuit is the board alone: the LED and resistor hang off the module's contacts. The sketch still runs. Open the serial monitor in the simulator to see `Relay on` and `Relay off` take turns, and watch pin 7 go LOW and HIGH.
+The module sits beside the breadboard with the LED on its NO contact. Run it and watch the module: each time pin 7 goes LOW, its input LED lights, the coil takes about 71 mA from 5V, not from the pin, and 10 ms later the contact closes and the LED on it lights. Pin 7 itself only sinks the input's couple of milliamps. When pin 7 goes HIGH the contact opens again.
 
-The check is written for the real board: it expects pin 7 LOW while the relay is on and HIGH while it is off, and asks you whether the relay clicks and the LED on its contacts lights.
+The check expects pin 7 LOW while the relay is on and HIGH while it is off. On the real board it also asks whether the relay clicks and the LED on its contacts lights.
 
 ## Build
 
@@ -20693,8 +30996,6 @@ void loop() {
 }
 ''',
   'uno/15-bluetooth-led/circuit.yaml': r'''
-# The HC-05 is not modelled yet. The circuit keeps the LED and the divider
-# that feeds the HC-05's RXD pin; the divider's middle is where RXD goes.
 format: 1
 title: A phone controls the LED over Bluetooth
 board: uno
@@ -20702,6 +31003,9 @@ layout:
   breadboard: half
   board: left
 parts:
+  - id: bt
+    kind: hc05
+    label: HC-05 Bluetooth module
   - id: r_top
     kind: resistor
     label: 1 kOhm
@@ -20727,14 +31031,20 @@ nets:
     pins: [board.D11, r_top.a]
     color: orange
   - name: hc05 rxd
-    pins: [r_top.b, r_bottom.a]
+    pins: [r_top.b, r_bottom.a, bt.rxd]
     color: yellow
+  - name: hc05 txd
+    pins: [bt.txd, board.D10]
+    color: blue
+  - name: hc05 power
+    pins: [board.5V, bt.vcc]
+    color: red
   - name: led
     pins: [board.D9, r_led.a]
     color: green
   - [r_led.b, led1.anode]
   - name: ground
-    pins: [r_bottom.b, led1.cathode, board.GND]
+    pins: [r_bottom.b, led1.cathode, bt.gnd, board.GND]
     color: black
 ''',
   'uno/15-bluetooth-led/exercises/1-brightness-command/answer/answer.hex': r'''
@@ -21244,6 +31554,10 @@ hint: >-
   number.
 check:
   kind: serial
+  steps:
+    - {at_ms: 200, set: bt, control: connected, value: true}
+    - {at_ms: 500, set: bt, control: send, value: "level 128\n"}
+    - {at_ms: 1500, set: bt, control: send, value: "level 10\n"}
   lines: ["Bluetooth LED ready.", "LED at 128", "LED at 10"]
   prompt: >-
     Connect from the Omni Den app's Bluetooth terminal and send level 128,
@@ -21485,6 +31799,59 @@ void loop() {
   }
 }
 ''',
+  'uno/15-bluetooth-led/exercises/2-at-bridge/circuit.yaml': r'''
+format: 1
+title: The HC-05 in AT mode, bridged to the serial monitor
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bt
+    kind: hc05
+    label: HC-05 Bluetooth module
+    props: {mode: at}
+  - id: r_top
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e6, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 2 kOhm
+    props: {ohms: 2000}
+    place: {hole: a10, orient: right, span: 4}
+  - id: r_led
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e18, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f22, orient: down}
+nets:
+  - name: bluetooth tx
+    pins: [board.D11, r_top.a]
+    color: orange
+  - name: hc05 rxd
+    pins: [r_top.b, r_bottom.a, bt.rxd]
+    color: yellow
+  - name: hc05 txd
+    pins: [bt.txd, board.D10]
+    color: blue
+  - name: hc05 power
+    pins: [board.5V, bt.vcc]
+    color: red
+  - name: led
+    pins: [board.D9, r_led.a]
+    color: green
+  - [r_led.b, led1.anode]
+  - name: ground
+    pins: [r_bottom.b, led1.cathode, bt.gnd, board.GND]
+    color: black
+''',
   'uno/15-bluetooth-led/exercises/2-at-bridge/exercise.yaml': r'''
 title: Talk to the HC-05 in AT mode
 task: >-
@@ -21497,6 +31864,8 @@ hint: >-
   waiting for a whole line.
 check:
   kind: serial
+  steps:
+    - {at_ms: 500, send: "AT\r\n"}
   lines: ["AT bridge ready.", "OK"]
   prompt: >-
     Put the HC-05 in AT mode, open the serial monitor at 9600 baud with the
@@ -21517,7 +31886,6 @@ parts:
   - {name: 2 kOhm resistor, kind: resistor}
   - {name: LED, kind: led}
   - {name: 220 Ohm resistor, kind: resistor}
-needs: [hc05]
 safety: >-
   The HC-05's RXD pin is a 3.3 V input, and the Uno's pins give 5 V. Never
   wire pin 11 straight to RXD: always go through the 1 kOhm and 2 kOhm
@@ -21527,6 +31895,10 @@ safety: >-
 datasheet: HC-05 datasheet, the pin table (the 3.3 V levels on TXD and RXD) and the AT command list.
 check:
   kind: serial
+  steps:
+    - {at_ms: 200, set: bt, control: connected, value: true}
+    - {at_ms: 500, set: bt, control: send, value: "on\n"}
+    - {at_ms: 1500, set: bt, control: send, value: "off\n"}
   lines: ["Bluetooth LED ready.", "LED on", "LED off"]
   prompt: >-
     Pair the phone with the HC-05 (the PIN is 1234 on most modules), connect
@@ -21617,9 +31989,9 @@ if (command == "on") {
 
 ## Simulate
 
-The simulator has no HC-05 yet, so this lesson's check does not run there. The circuit keeps the parts it does have: the LED and the divider, whose middle is where RXD would go. The sketch also takes commands from the USB serial monitor, so type `on` and `off` in the simulator's serial monitor and the LED follows. Put the meter's probes on the divider's middle and GND: it reads 3.31 V, a little under 3.33 V because the pin's own 25 Ohm sits on top of the 1 kOhm.
+The HC-05 sits on the bench with a simulated phone behind it. Run the simulation, turn on Connected on the module, and send `on` from its phone box: the module passes the bytes out of its TXD pin at 9600 baud, SoftwareSerial on pin 10 reads them, and the LED lights. The module's received text shows `LED on`, the answer that came back over pin 11 and the divider. The sketch takes commands from the USB serial monitor too, so typing `on` and `off` there works as well. Put the meter's probes on the divider's middle and GND: it reads 3.31 V, a little under 3.33 V because the pin's own 25 Ohm sits on top of the 1 kOhm. Wire pin 11 straight to RXD instead and the simulator flags the 5 V on the module's 3.3 V input.
 
-The check is written for the real board. It reads the serial port and expects `Bluetooth LED ready.`, then `LED on` and `LED off` as you send them from the phone.
+The check connects the phone, sends `on` and then `off`, and reads the serial port for `Bluetooth LED ready.`, `LED on` and `LED off`. On the real board you send them from the phone.
 
 ## Build
 
@@ -22046,12 +32418,18 @@ void loop() {
 ''',
   'uno/16-motion-alarm/circuit.yaml': r'''
 format: 1
-title: A motion alarm, without its PIR sensor
+title: A motion alarm with three states
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  # The simulated sensor warms up in 1 s rather than a minute, so the
+  # check need not wait out the minute the sketch does not wait for.
+  - id: pir
+    kind: pir
+    label: HC-SR501 motion sensor
+    props: {trigger: repeat, delay_s: 3, warmup_s: 1}
   - id: btn
     kind: button
     label: Arm button
@@ -22069,11 +32447,14 @@ nets:
   - name: button
     pins: [board.D3, btn.a]
     color: yellow
+  - name: motion
+    pins: [pir.out, board.D2]
+    color: orange
   - name: buzzer
     pins: [board.D8, buzzer.pos]
     color: green
   - name: lcd power
-    pins: [board.5V, lcd.vcc]
+    pins: [board.5V, lcd.vcc, pir.vcc]
     color: red
   - name: sda
     pins: [board.A4, lcd.sda]
@@ -22082,7 +32463,7 @@ nets:
     pins: [board.A5, lcd.scl]
     color: white
   - name: ground
-    pins: [btn.b, buzzer.neg, lcd.gnd, board.GND]
+    pins: [btn.b, buzzer.neg, lcd.gnd, pir.gnd, board.GND]
     color: black
 ''',
   'uno/16-motion-alarm/exercises/1-exit-delay/answer/answer.hex': r'''
@@ -22687,6 +33068,14 @@ hint: >-
   it lasts. Note the time on the way in and compare with millis().
 check:
   kind: serial
+  run_ms: 15000
+  steps:
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+    - {at_ms: 12500, set: pir, control: motion, value: true}
+    - {at_ms: 13000, set: pir, control: motion, value: false}
+    - {at_ms: 14000, press: btn}
+    - {at_ms: 14200, release: btn}
   lines: ["State: idle", "State: arming", "State: armed", "State: triggered", "State: idle"]
   prompt: >-
     Open the serial monitor at 9600 baud. Press the button and stay in front
@@ -23247,6 +33636,12 @@ hint: >-
   you go to.
 check:
   kind: serial
+  run_ms: 24000
+  steps:
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+    - {at_ms: 2500, set: pir, control: motion, value: true}
+    - {at_ms: 3000, set: pir, control: motion, value: false}
   lines: ["State: idle", "State: armed", "State: triggered", "State: armed"]
   prompt: >-
     Open the serial monitor at 9600 baud. Arm the alarm, set it off in front
@@ -23267,10 +33662,17 @@ parts:
   - {name: Push button, kind: button}
   - {name: Passive piezo buzzer, kind: buzzer}
   - {name: 16x2 LCD with I2C backpack, kind: lcd1602_i2c}
-needs: [pir]
 datasheet: HC-SR501 datasheet, the parts on the trigger jumper (H and L) and the time delay pot.
 check:
   kind: serial
+  run_ms: 5000
+  steps:
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+    - {at_ms: 2500, set: pir, control: motion, value: true}
+    - {at_ms: 3000, set: pir, control: motion, value: false}
+    - {at_ms: 4000, press: btn}
+    - {at_ms: 4200, release: btn}
   lines: ["State: idle", "State: armed", "State: triggered", "State: idle"]
   prompt: >-
     Open the serial monitor at 9600 baud and wait a minute for the PIR to
@@ -23381,9 +33783,9 @@ if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
 
 ## Simulate
 
-The simulator has no PIR sensor yet, so this lesson's check does not run there. The circuit holds the parts it does have: the button, the buzzer and the LCD. Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed", then "MOTION!" almost at once. Pin 2 has nothing on it in the simulator, so it floats, and the simulator reads a floating pin as noise, which soon comes up HIGH: the alarm goes off with nobody in the room, which is lesson 06's floating input at work. Press again for "Alarm off". On the real board the PIR holds pin 2 LOW until it sees movement.
+Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed". Turn on Motion on the PIR and it shows "MOTION!" and the buzzer plays its two-note siren. Press again for "Alarm off". The simulated sensor warms up in a second here so the run stays short; the real one takes about a minute, and its output can go HIGH on its own while it does. Unwire the PIR's OUT and pin 2 floats: the simulator reads it as noise and the alarm goes off with nobody in the room, which is lesson 06's floating input at work.
 
-The check is written for the real board. It reads the serial port and expects `State: idle`, `State: armed`, `State: triggered` and `State: idle`, in that order, while you arm the alarm, set it off and stop it.
+The check arms the alarm, moves in front of the sensor, and stops the siren with the button, and reads the serial port for `State: idle`, `State: armed`, `State: triggered` and `State: idle`, in that order.
 
 ## Build
 
@@ -26507,13 +36909,110 @@ void loop() {
 }
 ''',
   'uno/20-spi-shift-register/circuit.yaml': r'''
-# The 74HC595 is not modelled yet, and every LED hangs off one of its
-# outputs, so the circuit is the board alone for now.
+# The 74HC595 sits in row a, each output's 1 kOhm resistor crosses the
+# centre channel in the output's own column, and its LED runs from row j
+# to the ground rail.
 format: 1
 title: SPI drives eight LEDs through a 74HC595
 board: uno
-parts: []
-nets: []
+layout:
+  breadboard: full
+  board: left
+parts:
+  - id: sr
+    kind: shift_register_74hc595
+    label: 74HC595
+    seat: {q1: a1, q2: a2, q3: a3, q4: a4, q5: a5, q6: a6, q7: a7, gnd: a8, q7s: a9, srclr: a10, srclk: a11, rclk: a12, oe: a13, ser: a14, q0: a15, vcc: a16}
+  - id: r0
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e15, b: f15}
+  - id: led0
+    kind: led
+    label: LED on Q0
+    props: {color: red}
+    seat: {anode: j15, cathode: y15}
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e1, b: f1}
+  - id: led1
+    kind: led
+    label: LED on Q1
+    props: {color: red}
+    seat: {anode: j1, cathode: y1}
+  - id: r2
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e2, b: f2}
+  - id: led2
+    kind: led
+    label: LED on Q2
+    props: {color: red}
+    seat: {anode: j2, cathode: y2}
+  - id: r3
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e3, b: f3}
+  - id: led3
+    kind: led
+    label: LED on Q3
+    props: {color: red}
+    seat: {anode: j3, cathode: y3}
+  - id: r4
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e4, b: f4}
+  - id: led4
+    kind: led
+    label: LED on Q4
+    props: {color: red}
+    seat: {anode: j4, cathode: y4}
+  - id: r5
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e5, b: f5}
+  - id: led5
+    kind: led
+    label: LED on Q5
+    props: {color: red}
+    seat: {anode: j5, cathode: y5}
+  - id: r6
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e6, b: f6}
+  - id: led6
+    kind: led
+    label: LED on Q6
+    props: {color: red}
+    seat: {anode: j6, cathode: y6}
+  - id: r7
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e7, b: f7}
+  - id: led7
+    kind: led
+    label: LED on Q7
+    props: {color: red}
+    seat: {anode: j7, cathode: y7}
+wires:
+  - {id: w1, from: board.5V, to: w20, color: red}
+  - {id: w2, from: board.GND, to: y20, color: black}
+  - {id: w3, from: b16, to: w16, color: red}
+  - {id: w4, from: b10, to: w10, color: red}
+  - {id: w5, from: b8, to: y8, color: black}
+  - {id: w6, from: b13, to: y13, color: black}
+  - {id: w7, from: board.D11, to: b14, color: yellow}
+  - {id: w8, from: board.D13, to: b11, color: green}
+  - {id: w9, from: board.D10, to: b12, color: blue}
 ''',
   'uno/20-spi-shift-register/exercises/1-binary-counter/answer/answer.hex': r'''
 :100000000C945D000C9485000C9485000C94850084
@@ -26942,7 +37441,6 @@ parts:
   - {name: LED, kind: led, count: 8}
   - {name: 1 kOhm resistor, kind: resistor, count: 8}
   - {name: 100 nF capacitor}
-needs: [shift_register_74hc595]
 safety: >-
   Use 1 kOhm resistors on the LEDs, not 220 Ohm. Eight LEDs at 13.6 mA would
   push 109 mA through the 74HC595's VCC pin, over its 70 mA maximum. Put the
@@ -27063,9 +37561,9 @@ While pin 10 is an input, a LOW on it switches the Uno's SPI hardware from sendi
 
 ## Simulate
 
-The simulator has no 74HC595 yet, so this lesson's check does not run there, and the circuit is the board alone: every LED hangs off one of the chip's outputs. The sketch still runs. Open the simulator's serial monitor to see each pattern printed as it goes out, and watch pins 10, 11 and 13 pulse at each step.
+Run it and watch the row of LEDs: each pattern lights as it prints. The chip's state shows the byte in its shift register and the byte latched on its outputs, so you can see that `SPI.transfer` changes only the shift register, and the outputs change at once when pin 10 rises. Swap the 1 kOhm resistors for 220 Ohm ones with every LED lit and the simulator flags the current through the chip's VCC pin, over its 70 mA limit.
 
-The check is written for the real board. It reads the serial port for `Shift register ready.` and the six patterns in order. It cannot see the LEDs, so check by eye that the row matches each pattern as it prints.
+The check reads the serial port for `Shift register ready.` and the six patterns in order. On the real board, check by eye that the row matches each pattern as it prints.
 
 ## Build
 

@@ -1,0 +1,15 @@
+title: A strip of eight
+task: >-
+  The circuit adds a strip of eight WS2812 LEDs on 5V, with its data on
+  GPIO 5. Run one green dot along it, a step every 150 ms, and print
+  "Dot at 0" up to "Dot at 7" as it moves.
+hint: >-
+  Make a second NeoPixel object for 8 pixels on GPIO 5. Each step, clear()
+  the strip, set one pixel, show() it, and move on to the next pixel.
+check:
+  kind: serial
+  run_ms: 1500
+  lines: ["Dot at 0", "Dot at 1", "Dot at 2", "Dot at 3", "Dot at 4", "Dot at 5", "Dot at 6", "Dot at 7"]
+  prompt: >-
+    Wire the strip, open the serial monitor at 115200 baud and watch one
+    green dot run along the eight LEDs, over and over.

@@ -1,0 +1,30 @@
+format: 1
+title: Wireless updates
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Green LED
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [led1.cathode, board.GND]
+    color: black
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -55}
+  saved: Home
+  join_ms: 1500

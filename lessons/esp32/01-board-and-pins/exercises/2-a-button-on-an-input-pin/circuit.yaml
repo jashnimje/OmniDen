@@ -1,0 +1,40 @@
+format: 1
+title: A button on an input-only pin
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Button
+    place: {hole: e5, orient: right, span: 2}
+  - id: r_pull
+    kind: resistor
+    label: 10 kOhm pull-up
+    props: {ohms: 10000}
+    place: {hole: a5, orient: up, span: 4}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO34, btn.a, r_pull.a]
+    color: blue
+  - name: 3.3 V
+    pins: [r_pull.b, board.3V3]
+    color: red
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black

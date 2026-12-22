@@ -1,0 +1,13 @@
+format: 1
+title: Two DAC channels, read back
+board: esp32
+layout:
+  breadboard: half
+  board: left
+nets:
+  - name: dac 1 to adc
+    pins: [board.IO25, board.IO34]
+    color: yellow
+  - name: dac 2 to adc
+    pins: [board.IO26, board.IO35]
+    color: green

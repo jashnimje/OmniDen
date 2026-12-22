@@ -1,0 +1,20 @@
+title: A button on an input-only pin
+task: >-
+  The circuit adds a button from IO34 to GND, with a 10 kOhm pull-up from
+  IO34 to 3V3. Light the LED on IO23 while the button is held, and keep it
+  off otherwise.
+hint: >-
+  GPIO 34 to 39 have no pull-up inside, which is why the circuit has its
+  own. Set the pin to plain INPUT, and remember the button reads LOW while
+  it is pressed.
+check:
+  kind: pin
+  run_ms: 1500
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 1000, release: btn}
+  expect:
+    - {pin: IO23, at_ms: 400, level: low}
+    - {pin: IO23, at_ms: 700, level: high}
+    - {pin: IO23, at_ms: 1300, level: low}
+  prompt: Hold the button. The LED lights while you hold it and goes out when you let go.

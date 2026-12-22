@@ -1,0 +1,16 @@
+title: Exactly 1 V
+task: >-
+  Stop stepping. Work out the DAC value that gives closest to 1.00 V, set
+  it once, and print it with the voltage it should give, as "DAC 78: 1.005
+  V".
+hint: >-
+  Turn the sum round: value = 1.0 x 256 / 3.3. Round it to the nearest
+  whole number, then work the voltage out again from the value you chose.
+check:
+  kind: meter
+  run_ms: 1000
+  measure: volts
+  between: [board.IO25, board.GND]
+  min: 0.97
+  max: 1.03
+  prompt: Put the meter between IO25 and GND. It reads close to 1.00 V and stays there.

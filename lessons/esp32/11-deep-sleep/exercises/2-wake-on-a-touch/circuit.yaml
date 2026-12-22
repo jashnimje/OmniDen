@@ -1,0 +1,39 @@
+format: 1
+title: Deep sleep, woken by a button or a touch
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: btn
+    kind: button
+    label: Wake button
+    place: {hole: e5, orient: right, span: 2}
+  - id: pad
+    kind: touch_pad
+    label: Touch pad
+    place: {hole: a24}
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Awake LED
+    props: {color: green}
+    place: {hole: f16, orient: down}
+nets:
+  - name: button
+    pins: [board.IO33, btn.a]
+    color: blue
+  - name: touch
+    pins: [board.IO4, pad.pad]
+    color: orange
+  - name: led
+    pins: [board.IO23, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: ground
+    pins: [btn.b, led1.cathode, board.GND]
+    color: black

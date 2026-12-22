@@ -1,0 +1,14 @@
+title: Steady, at a quarter, above hearing
+task: >-
+  Stop the fade. Run the PWM at 20 kHz with 10 bits of resolution, and hold
+  the LED at a quarter: high for 25 % of each period.
+hint: >-
+  Work out first whether 10 bits fit at 20 kHz: 80 MHz / 20 kHz ticks in a
+  period. Then a quarter of the steps 10 bits give is the duty.
+check:
+  kind: pin
+  run_ms: 1000
+  expect:
+    - {pin: IO18, from_ms: 200, to_ms: 900, hz: {min: 19500, max: 20500}}
+    - {pin: IO18, from_ms: 200, to_ms: 900, duty: {min: 0.22, max: 0.28}}
+  prompt: The LED glows steadily at a low brightness. With a phone camera pointed at it there is no flicker or banding.

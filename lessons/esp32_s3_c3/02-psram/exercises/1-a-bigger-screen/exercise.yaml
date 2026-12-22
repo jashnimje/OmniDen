@@ -1,0 +1,15 @@
+title: A bigger screen
+task: >-
+  A 480 by 320 screen with 16-bit colour needs a bigger buffer. Work out
+  its size and print where it would go too, on its own line in the same
+  form: "Frame buffer of ... bytes: ...".
+hint: >-
+  The size is the width times the height times the bytes per pixel. Add
+  constants for the new screen and call placeFor() again with its size.
+check:
+  kind: serial
+  run_ms: 1000
+  lines:
+    - "/Frame buffer of 153600 bytes: .+/"
+    - "/Frame buffer of 307200 bytes: (PSRAM|internal RAM|too big for any free block)/"
+  prompt: Open the serial monitor. It prints a line for each screen, and on an N16R8 with PSRAM turned on both go in PSRAM.

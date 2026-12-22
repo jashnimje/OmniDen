@@ -1,0 +1,21 @@
+title: Let the sketch work out the budget
+task: >-
+  Before it sleeps, have the sketch work out how many days a 2000 mAh
+  battery lasts on its own cycle: 0.2 s awake at about 50 mA, then 5 s
+  asleep at 10 uA. Print it as "days: 43.1", with one decimal place.
+hint: >-
+  The average current is each current times its time, added, over the
+  whole cycle's time. The battery's mAh over that average gives hours, and
+  24 hours make a day. Use float for every step, and write 10 uA as
+  0.01 mA so the units match.
+check:
+  kind: plot
+  run_ms: 1000
+  value: days
+  min: 42
+  max: 44
+  samples: 1
+  prompt: >-
+    Open the serial monitor at 115200 baud. Before each sleep the board
+    prints days: and about 43. Work the sum out on paper too, and check
+    the two agree.

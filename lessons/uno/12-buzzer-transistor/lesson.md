@@ -11,7 +11,6 @@ parts:
   - {name: Magnetic buzzer, kind: buzzer}
   - {name: 1 kOhm resistor, kind: resistor}
   - {name: 1N4148 diode, kind: diode}
-needs: [npn_transistor]
 safety: >-
   Never wire a magnetic buzzer, a siren, a motor or a relay coil straight to a
   pin: it can pull well over the pin's 40 mA limit and destroy that pin or the
@@ -104,9 +103,9 @@ Prints a line for each beep, then waits for the beep and the gap after it, one b
 
 ## Simulate
 
-The simulator does not have a transistor yet, so this lesson's check runs on the real board only. The circuit holds the parts it does model, the buzzer and the flyback diode across it, so you can see where the diode goes. The base resistor is left out, because without the transistor one of its legs would connect to nothing. The sketch still runs and prints `Beep` every second, and pin 8 still makes its 2700 Hz square wave; nothing in the drawing is driven by it.
+The circuit has every part: pin 8 drives the transistor's base through the 1 kOhm resistor, the buzzer sits between 5V and the collector, and the flyback diode lies across the buzzer. Run it and tap the transistor: while the pin is high its base takes about 4.3 mA and it is saturated, fully on, with about 0.5 V from collector to emitter at the buzzer's 300 mA, so the buzzer gets about 4.5 V of the 5 V. The pin's own current stays near 4.3 mA, well under its 20 mA rating.
 
-To see why the transistor is needed, move the buzzer's - leg to GND and its + leg to pin 8 in the circuit: the simulator flags a coil straight on a pin.
+To see why the transistor is needed, move the buzzer's - leg to GND and its + leg to pin 8 in the circuit: the simulator flags a coil straight on a pin. Take the base resistor out and join pin 8 to the base directly, and it flags the pin's current instead.
 
 The check reads the serial port for the start line and two `Beep` lines.
 

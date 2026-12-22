@@ -10,7 +10,6 @@ parts:
   - {name: HC-SR501 motion sensor, kind: pir}
   - {name: LED, kind: led}
   - {name: 220 Ohm resistor, kind: resistor}
-needs: [pir]
 safety: >-
   Read the pin names on the sensor before you power it: lift the white dome
   off and look for VCC, OUT and GND printed beside the pins, because the order
@@ -18,6 +17,10 @@ safety: >-
 datasheet: HC-SR501 datasheet, the parts on the trigger modes, the delay time and block time, and the initialization time.
 check:
   kind: serial
+  run_ms: 70000
+  steps:
+    - {at_ms: 61000, set: pir, control: motion, value: true}
+    - {at_ms: 62000, set: pir, control: motion, value: false}
   lines: ["Warming up. Keep still for 60 s.", Ready, Motion, Still]
   prompt: Open the serial monitor at 9600 baud and keep out of the sensor's view until it prints Ready. Wave a hand in front of it, then keep still until the LED goes out.
 quiz:
@@ -107,9 +110,9 @@ The LED follows the sensor, and a line is printed only when it changes, the same
 
 ## Simulate
 
-The simulator has no motion sensor yet, so this lesson's check runs on the real board only. The circuit holds the LED and its resistor, and the sketch still runs: the serial monitor shows the warm-up line, and a minute later `Ready`. Nothing drives pin 2 in the simulator, so there is no motion for the LED to follow. Use the run to check the LED wiring and the warm-up, then move to the real sensor.
+The sensor sits on the bench with its own controls. Run the simulation and watch the serial monitor: the warm-up line, then `Ready` a minute later, because the simulated sensor also holds its output low for its first minute. Then turn on Motion on the sensor. The LED lights and `Motion` appears. Turn it off, and 3 s later, the time the pot is set to, the output falls, the LED goes out and `Still` appears.
 
-The check reads the serial port: the warm-up line, `Ready`, then `Motion` and `Still` once you move in front of the sensor and stop.
+The check does the same: it waits out the warm-up, moves in front of the sensor at 61 s, keeps still from 62 s, and reads the serial port for the warm-up line, `Ready`, `Motion` and `Still`. On the real board you wave a hand instead.
 
 ## Build
 

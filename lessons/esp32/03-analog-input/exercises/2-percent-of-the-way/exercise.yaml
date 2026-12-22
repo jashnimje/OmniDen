@@ -1,0 +1,21 @@
+title: Percent of the way round
+task: >-
+  Print how far round the knob is, as "Knob: 50 %", and print it only
+  when the number changes. All the way down is 0 % and all the way up is
+  100 %, even though the reading stops short of both ends of the supply.
+hint: >-
+  At 11 dB millivolts stop at about 150 at the bottom and 3100 at the top.
+  Map that range onto 0 to 100 with map(), and use constrain() so a reading
+  past either end still gives 0 or 100.
+check:
+  kind: serial
+  run_ms: 1800
+  steps:
+    - {at_ms: 500, set: knob, control: position, value: 0}
+    - {at_ms: 1000, set: knob, control: position, value: 1}
+    - {at_ms: 1400, set: knob, control: position, value: 0.5}
+  lines: ["Knob: 50 %", "Knob: 0 %", "Knob: 100 %", "Knob: 50 %"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Turn the knob all the way down,
+    then all the way up, then back to the middle. It prints 0 %, 100 % and
+    about 50 %, and nothing while the knob is still.

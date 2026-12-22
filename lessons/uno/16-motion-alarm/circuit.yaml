@@ -1,10 +1,16 @@
 format: 1
-title: A motion alarm, without its PIR sensor
+title: A motion alarm with three states
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  # The simulated sensor warms up in 1 s rather than a minute, so the
+  # check need not wait out the minute the sketch does not wait for.
+  - id: pir
+    kind: pir
+    label: HC-SR501 motion sensor
+    props: {trigger: repeat, delay_s: 3, warmup_s: 1}
   - id: btn
     kind: button
     label: Arm button
@@ -22,11 +28,14 @@ nets:
   - name: button
     pins: [board.D3, btn.a]
     color: yellow
+  - name: motion
+    pins: [pir.out, board.D2]
+    color: orange
   - name: buzzer
     pins: [board.D8, buzzer.pos]
     color: green
   - name: lcd power
-    pins: [board.5V, lcd.vcc]
+    pins: [board.5V, lcd.vcc, pir.vcc]
     color: red
   - name: sda
     pins: [board.A4, lcd.sda]
@@ -35,5 +44,5 @@ nets:
     pins: [board.A5, lcd.scl]
     color: white
   - name: ground
-    pins: [btn.b, buzzer.neg, lcd.gnd, board.GND]
+    pins: [btn.b, buzzer.neg, lcd.gnd, pir.gnd, board.GND]
     color: black

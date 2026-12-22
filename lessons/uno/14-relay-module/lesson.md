@@ -10,7 +10,6 @@ parts:
   - {name: 5 V relay module, kind: relay_module}
   - {name: LED, kind: led}
   - {name: 1 kOhm resistor, kind: resistor}
-needs: [relay_module]
 safety: >-
   This track never wires mains (230 V or 120 V AC). The relay is rated for
   250 V AC, but a breadboard, jumper wires and the module's bare screw
@@ -117,9 +116,9 @@ On for a second, then off for a second. A relay's contacts are rated for about 1
 
 ## Simulate
 
-The simulator has no relay module yet, so this lesson's check does not run there, and the circuit is the board alone: the LED and resistor hang off the module's contacts. The sketch still runs. Open the serial monitor in the simulator to see `Relay on` and `Relay off` take turns, and watch pin 7 go LOW and HIGH.
+The module sits beside the breadboard with the LED on its NO contact. Run it and watch the module: each time pin 7 goes LOW, its input LED lights, the coil takes about 71 mA from 5V, not from the pin, and 10 ms later the contact closes and the LED on it lights. Pin 7 itself only sinks the input's couple of milliamps. When pin 7 goes HIGH the contact opens again.
 
-The check is written for the real board: it expects pin 7 LOW while the relay is on and HIGH while it is off, and asks you whether the relay clicks and the LED on its contacts lights.
+The check expects pin 7 LOW while the relay is on and HIGH while it is off. On the real board it also asks whether the relay clicks and the LED on its contacts lights.
 
 ## Build
 

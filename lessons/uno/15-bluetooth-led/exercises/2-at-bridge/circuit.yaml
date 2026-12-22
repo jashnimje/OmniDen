@@ -1,0 +1,51 @@
+format: 1
+title: The HC-05 in AT mode, bridged to the serial monitor
+board: uno
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bt
+    kind: hc05
+    label: HC-05 Bluetooth module
+    props: {mode: at}
+  - id: r_top
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    place: {hole: e6, orient: right, span: 4}
+  - id: r_bottom
+    kind: resistor
+    label: 2 kOhm
+    props: {ohms: 2000}
+    place: {hole: a10, orient: right, span: 4}
+  - id: r_led
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e18, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f22, orient: down}
+nets:
+  - name: bluetooth tx
+    pins: [board.D11, r_top.a]
+    color: orange
+  - name: hc05 rxd
+    pins: [r_top.b, r_bottom.a, bt.rxd]
+    color: yellow
+  - name: hc05 txd
+    pins: [bt.txd, board.D10]
+    color: blue
+  - name: hc05 power
+    pins: [board.5V, bt.vcc]
+    color: red
+  - name: led
+    pins: [board.D9, r_led.a]
+    color: green
+  - [r_led.b, led1.anode]
+  - name: ground
+    pins: [r_bottom.b, led1.cathode, bt.gnd, board.GND]
+    color: black

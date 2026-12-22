@@ -1,0 +1,21 @@
+title: Publish the knob when it moves
+task: >-
+  The circuit adds a knob on IO34. Publish its voltage in millivolts on
+  den/knob/mv, but only when it has moved by 50 mV or more since the last
+  message, so a still knob sends nothing.
+hint: >-
+  Read it every 200 ms with analogReadMilliVolts(), and keep the last value
+  you sent. Publish only when the difference, abs(now - sent), is 50 or
+  more, and only while connected.
+check:
+  kind: mqtt
+  run_ms: 5000
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3500, set: knob, control: position, value: 1.0}
+  topic: den/knob/mv
+  samples: 2
+  contains: ["1650", "3100"]
+  prompt: >-
+    Watch den/knob/mv on the broker. It sends one value, then nothing while
+    the knob is still, and a new value each time you turn it.

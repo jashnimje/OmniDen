@@ -1,0 +1,16 @@
+title: Two LEDs in turn
+task: >-
+  The circuit adds a green LED on IO21. Fade it the other way round: bright
+  while the red LED is dim, and dim while the red one is bright, so the
+  light seems to pass between them.
+hint: >-
+  Attach IO21 the same way as IO18. Each LED gets its own channel, and the
+  green one's duty is what is left of the red one's: MAX_DUTY minus it.
+check:
+  kind: pin
+  run_ms: 1300
+  expect:
+    - {pin: IO21, from_ms: 100, to_ms: 300, duty: {min: 0.65, max: 1}}
+    - {pin: IO21, from_ms: 800, to_ms: 1200, duty: {min: 0, max: 0.3}}
+    - {pin: IO18, from_ms: 800, to_ms: 1200, duty: {min: 0.7, max: 1}}
+  prompt: The two LEDs swap brightness smoothly, one fading up as the other fades down.

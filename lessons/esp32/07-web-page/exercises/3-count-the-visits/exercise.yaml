@@ -1,0 +1,19 @@
+title: Count the visits
+task: >-
+  Count how many times the main page has been opened since the board
+  started, and show it on the page as "Opened 2 times." (or "Opened 1
+  time." the first time).
+hint: >-
+  Keep the count in a variable outside every function, and add one at the
+  start of showPage(). Only the main page counts, not /on or /off.
+check:
+  kind: web
+  run_ms: 4000
+  steps:
+    - {at_ms: 2500, fetch: /}
+  url: /
+  at_ms: 3000
+  contains: ["Opened 2 times."]
+  prompt: >-
+    Open http://den-light.local/ and refresh it. The count goes up by one
+    each time.

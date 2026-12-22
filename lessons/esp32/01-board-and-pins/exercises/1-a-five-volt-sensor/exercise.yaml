@@ -1,0 +1,20 @@
+title: Read a 5 V sensor safely
+task: >-
+  An HC-SR04 distance sensor runs on 5 V, so its echo pin gives 5 V. The
+  circuit brings it to IO35 through a 1 kOhm and 2 kOhm divider. Send a
+  10 microsecond pulse on IO19 (the trigger), time the echo on IO35 with
+  pulseIn, and print the distance as "cm: 50" five times a second.
+hint: >-
+  Sound goes out and back, so each centimetre of distance is about 58
+  microseconds of echo. IO35 is input only, which is fine: it only reads
+  the echo.
+check:
+  kind: plot
+  run_ms: 1500
+  value: cm
+  min: 48
+  max: 52
+  samples: 5
+  prompt: >-
+    Hold a book 50 cm in front of the sensor and open the serial monitor at
+    115200 baud. It prints about cm: 50 five times a second.

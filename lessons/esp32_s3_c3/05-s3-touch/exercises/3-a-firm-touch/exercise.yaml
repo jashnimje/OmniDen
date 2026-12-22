@@ -1,0 +1,26 @@
+title: Only a firm touch
+task: >-
+  A finger that only brushes the pad, or a wet patch on it, should not
+  count. Light the LED only while a firm finger is on the pad: a reading of
+  twice the baseline or more. A light touch, which raises the reading by
+  about half, must leave it off.
+hint: >-
+  Change what the threshold is, and set the LED from touched on every pass
+  of loop() instead of toggling it.
+check:
+  kind: pin
+  run_ms: 1800
+  steps:
+    - {at_ms: 300, set: pad, control: strength, value: 0.3}
+    - {at_ms: 400, set: pad, control: touched, value: true}
+    - {at_ms: 900, set: pad, control: touched, value: false}
+    - {at_ms: 1000, set: pad, control: strength, value: 1.0}
+    - {at_ms: 1100, set: pad, control: touched, value: true}
+    - {at_ms: 1400, set: pad, control: touched, value: false}
+  expect:
+    - {pin: GPIO17, at_ms: 700, level: low}
+    - {pin: GPIO17, at_ms: 1250, level: high}
+    - {pin: GPIO17, at_ms: 1650, level: low}
+  prompt: >-
+    Brush the pad lightly with a fingertip, then press a whole finger on it.
+    The LED lights only for the firm touch, and only while it lasts.

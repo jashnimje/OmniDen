@@ -1,0 +1,8 @@
+format: 1
+title: PSRAM and big buffers
+board: esp32s3
+layout:
+  breadboard: none
+  board: left
+parts: []
+nets: []

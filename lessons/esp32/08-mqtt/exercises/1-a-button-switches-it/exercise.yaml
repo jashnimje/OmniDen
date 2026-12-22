@@ -1,0 +1,24 @@
+title: A button switches it too
+task: >-
+  The circuit adds a button on IO33. Each press switches the light the
+  other way, and the board publishes the new state on den/light/state, the
+  same as when a message switches it.
+hint: >-
+  Use the debounced press from the Uno's lesson 7, and on a press call
+  setLight(!lightOn). setLight() already publishes, so the button and a
+  message stay in step.
+check:
+  kind: mqtt
+  run_ms: 4500
+  steps:
+    - {at_ms: 300, send: "den-broker-1\n"}
+    - {at_ms: 3000, press: btn}
+    - {at_ms: 3200, release: btn}
+    - {at_ms: 3700, press: btn}
+    - {at_ms: 3900, release: btn}
+  topic: den/light/state
+  samples: 3
+  contains: ["off", "on", "off"]
+  prompt: >-
+    Watch den/light/state on the broker and press the button twice. It says
+    on, then off, and the LED follows.

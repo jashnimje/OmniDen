@@ -22,6 +22,8 @@ lessons/
       answer/answer.hex            the answer compiled for the board
 ```
 
+A board with no chip model (the ESP32 family, the ESP8266 boards and the Pico boards) runs its lessons' sketches from their source on the interpreter, so its lessons have no `.hex` files, and `tool/lesson_hex.dart` skips them.
+
 - `<nn>` is the lesson's number in its track, two digits. `<slug>` is lowercase words joined by `-`. The lesson id is `<track>-<nn>`, such as `uno-06`.
 - The `.hex` files are built by `dart run tool/lesson_hex.dart` (from `packages/omniden_engine`) with arduino-cli and the pinned `arduino:avr` 1.8.8 core. CI rebuilds them and fails when a checked-in one is stale.
 - A lesson number keeps its meaning forever, so a learner's finished lessons stay finished. A new lesson takes a new number.
@@ -76,8 +78,8 @@ A check runs the same way for a lesson (against `sketch.hex`) and an exercise (a
 
 | Key | For | What it is |
 | --- | --- | --- |
-| `kind` | all | `serial`, `plot`, `meter`, `pin` or `manual`. |
-| `run_ms` | all | How long the simulator runs, 1 to 30000. Default 3000. |
+| `kind` | all | `serial`, `plot`, `meter`, `pin`, `web`, `mqtt`, `display` or `manual`. |
+| `run_ms` | all | How long the simulator runs, 1 to 90000. Default 3000. |
 | `baud` | all | The sketch's serial speed, for the real board. Default 9600. |
 | `steps` | all | What happens to the circuit during the run, below. |
 | `prompt` | all | What the learner does or looks for on the real board. Required for `meter`, `pin` and `manual`. |
@@ -91,6 +93,15 @@ A check runs the same way for a lesson (against `sketch.hex`) and an exercise (a
 | `through` | meter current | A resistor, LED, diode or motor. |
 | `at_ms` | meter | When the simulator reads the meter. Default: at the end of the run. |
 | `expect` | pin | What the pins do, below. |
+| `url` | web | What the simulated browser fetches from the board: a path such as `/`, or `http://garden.local/api`. |
+| `at_ms` | web, display | web: when the browser fetches, half way through the run by default. display: when the display is read, at the end by default. |
+| `status` | web | The status the board must answer with. Default 200. |
+| `contains` | web, mqtt, display | web: text the page must hold. mqtt: the payloads the board must publish, in order. display: text the display must show. Each is plain text or a `/pattern/`. |
+| `topic` | mqtt | The topic the board publishes on, with `+` and `#` allowed. The circuit needs `network.mqtt`. |
+| `samples` | mqtt | How many messages must arrive on the topic. Default 1. |
+| `part` | display | The `ssd1306` OLED or the `lcd1602_i2c` that must show `contains`. An OLED's text is found in the 5x7 font at sizes 1 to 3, anywhere on the screen. |
+
+`web` and `mqtt` checks need a board with Wi-Fi, which runs on the interpreter, and a `network` in the circuit (packages/omniden_sim/FORMAT.md, Network).
 
 `manual` is ticked by the learner with `omni learn done`. It never passes on its own.
 
@@ -105,9 +116,13 @@ steps:
   - {at_ms: 1000, send: "on\n"}                         # type on the serial monitor
   - {at_ms: 1500, set: pot, control: position, value: 0.8}   # move a control
   - {at_ms: 2000, reset: true}                          # press the reset button
+  - {at_ms: 2500, set: pad, control: touched, value: true}   # touch a touch pad
+  - {at_ms: 2600, set: bt, control: send, value: "on\n"}    # the phone sends over Bluetooth serial
+  - {at_ms: 3000, fetch: /api/status}                   # the browser opens a page on the board
+  - {at_ms: 3500, publish: den/cmd, value: "on"}        # publish to the board over MQTT
 ```
 
-The part names a part in the circuit, and the control one it has (FORMAT.md of the simulator lists each part's controls). After a reset the program starts again, the EEPROM keeps what it held, and the check keeps everything printed before it, so a serial check can expect lines from both runs. Times stay on one timeline across a reset.
+A `set` value is a number, true or false, or text for a text control such as the HC-05's `send`. The part names a part in the circuit, and the control one it has (FORMAT.md of the simulator lists each part's controls). After a reset the program starts again, the EEPROM keeps what it held, and the check keeps everything printed before it, so a serial check can expect lines from both runs. Times stay on one timeline across a reset.
 
 ### Pin expectations
 
@@ -164,3 +179,5 @@ dart run tool/lesson_hex.dart --only uno/06      # compile the sketches
 dart run tool/lesson_check.dart --only uno/06    # validate and run every check
 dart run tool/embed_lessons.dart                  # embed them in the engine
 ```
+
+On a board that runs on the interpreter, `lesson_check` also runs each exercise's check against the lesson's own sketch, which must fail it, so no exercise passes without the learner's change.

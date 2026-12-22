@@ -1,0 +1,27 @@
+title: One pad for on, one for off
+task: >-
+  The circuit adds a second pad on GPIO 5. Make a touch on the first pad
+  turn the LED on and a touch on the second turn it off, however many
+  times each is touched.
+hint: >-
+  Each pad needs its own baseline, its own threshold and its own
+  wasTouched. A function that takes the pin and returns its baseline saves
+  writing it twice.
+check:
+  kind: pin
+  run_ms: 1900
+  steps:
+    - {at_ms: 500, set: pad, control: touched, value: true}
+    - {at_ms: 700, set: pad, control: touched, value: false}
+    - {at_ms: 1000, set: pad_off, control: touched, value: true}
+    - {at_ms: 1200, set: pad_off, control: touched, value: false}
+    - {at_ms: 1400, set: pad_off, control: touched, value: true}
+    - {at_ms: 1600, set: pad_off, control: touched, value: false}
+  expect:
+    - {pin: GPIO17, at_ms: 400, level: low}
+    - {pin: GPIO17, at_ms: 900, level: high}
+    - {pin: GPIO17, at_ms: 1300, level: low}
+    - {pin: GPIO17, at_ms: 1800, level: low}
+  prompt: >-
+    Touch the first pad and the LED comes on. Touch the second, once or
+    twice, and it goes off and stays off.

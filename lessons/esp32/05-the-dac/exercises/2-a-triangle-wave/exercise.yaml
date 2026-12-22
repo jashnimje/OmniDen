@@ -1,0 +1,21 @@
+title: A triangle wave
+task: >-
+  Make the DAC climb from 0 to 255 one step at a time, 4 ms a step, then
+  fall back to 0 the same way, over and over. At each top read IO34 and
+  print "Top: 3100 mV", and at each bottom print "Bottom: 150 mV" with
+  the reading.
+hint: >-
+  Two for loops, as the LED fade in lesson 2 used, with dacWrite in place
+  of ledcWrite. Read and print once after each loop, when the value is at
+  its end.
+check:
+  kind: serial
+  run_ms: 3400
+  lines:
+    - "/Top: 3[01]\\d\\d mV/"
+    - "/Bottom: 1\\d\\d mV/"
+    - "/Top: 3[01]\\d\\d mV/"
+  prompt: >-
+    Open the serial monitor at 115200 baud. Every second it prints Top or
+    Bottom in turn, and the meter on IO25 climbs and falls between 0 and
+    3.3 V.

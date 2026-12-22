@@ -1,0 +1,19 @@
+title: Wake on a touch as well
+task: >-
+  The circuit adds a touch pad on IO4, touch pin T0. Let a touch wake the
+  board too, and print "Boot 2: woke by a touch" when it does.
+hint: >-
+  touchSleepWakeUpEnable sets the pin and its threshold, and
+  esp_sleep_enable_touchpad_wakeup turns the touch wake on. Wait for the
+  finger to leave the pad before sleeping, as the sketch waits for the
+  button.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 2000, set: pad, control: touched, value: true}
+    - {at_ms: 2300, set: pad, control: touched, value: false}
+  lines: ["Boot 1: woke by power on", "Boot 2: woke by a touch"]
+  prompt: >-
+    Open the serial monitor at 115200 baud, wait for "Sleeping", and touch
+    the wire end on IO4. The board wakes and says a touch woke it.

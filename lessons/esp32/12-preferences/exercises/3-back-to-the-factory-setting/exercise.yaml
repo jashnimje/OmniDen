@@ -1,0 +1,25 @@
+title: Back to the factory setting
+task: >-
+  A short press still steps the level, but on the press's way up, not
+  down. Holding the button for 2 seconds wipes the saved settings, puts
+  the lamp back on level 2, and prints "Settings cleared", without
+  stepping the level as well.
+hint: >-
+  Change buttonPressed() so it tells you about both edges. Note the time
+  when the button goes down. While it stays down, check how long it has
+  been; when it comes up, step the level only if the wipe has not
+  happened. prefs.clear() empties the whole namespace.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 500, press: btn}
+    - {at_ms: 700, release: btn}
+    - {at_ms: 1000, press: btn}
+    - {at_ms: 3300, release: btn}
+    - {at_ms: 3600, reset: true}
+  lines: ["Saved level: 2", "Level 3 of 4, saved", "Settings cleared", "Saved level: 2"]
+  prompt: >-
+    Open the serial monitor at 115200 baud. Press the button once, then
+    hold it for 2 seconds until it says Settings cleared, and press EN. The
+    lamp starts again on level 2.

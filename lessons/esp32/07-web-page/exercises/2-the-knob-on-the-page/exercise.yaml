@@ -1,0 +1,17 @@
+title: The knob on the page
+task: >-
+  The circuit adds a knob on IO34. Show its voltage on the page, as
+  "Knob: 1650 mV", read fresh each time the page opens.
+hint: >-
+  analogReadMilliVolts() from lesson 3 gives the voltage itself. IO34 is
+  on ADC1, so it still reads while Wi-Fi is on; ADC2 pins do not.
+check:
+  kind: web
+  run_ms: 4000
+  url: /
+  at_ms: 3000
+  contains: ["Knob: 1650 mV"]
+  prompt: >-
+    Set the knob to the middle and open http://den-light.local/. The page
+    shows about Knob: 1650 mV, and a new number when you turn the knob and
+    open it again.

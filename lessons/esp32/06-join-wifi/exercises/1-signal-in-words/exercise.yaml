@@ -1,0 +1,18 @@
+title: The signal in words
+task: >-
+  A number such as -58 dBm means little at a glance. Print the signal with a
+  word after it: excellent at -50 dBm or above, good down to -60, fair down
+  to -70 and weak below that, as in "Signal: -58 dBm, good".
+hint: >-
+  Write a small function that takes the RSSI and returns the word, checking
+  the strongest band first. Remember the numbers are negative, so -58 is
+  more than -60.
+check:
+  kind: serial
+  run_ms: 4000
+  steps:
+    - {at_ms: 1000, fetch: "http://192.168.4.1/wifisave?s=Home&p=password1"}
+  lines: ["/Signal: -\\d+ dBm, (excellent|good|fair|weak)/"]
+  prompt: >-
+    Open the serial monitor at 115200 baud and press EN. The board joins the
+    network it remembers and prints its signal with a word after it.

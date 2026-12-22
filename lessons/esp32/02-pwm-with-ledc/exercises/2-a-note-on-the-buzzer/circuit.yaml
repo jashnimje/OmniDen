@@ -1,0 +1,33 @@
+format: 1
+title: PWM on an LED and a buzzer
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: r1
+    kind: resistor
+    label: 220 Ohm
+    props: {ohms: 220}
+    place: {hole: e12, orient: right, span: 4}
+  - id: led1
+    kind: led
+    label: Red LED
+    props: {color: red}
+    place: {hole: f16, orient: down}
+  - id: buzzer
+    kind: buzzer
+    label: Passive buzzer
+    props: {type: passive}
+    place: {hole: e22, orient: right, span: 2}
+nets:
+  - name: pwm
+    pins: [board.IO18, r1.a]
+    color: yellow
+  - [r1.b, led1.anode]
+  - name: tone
+    pins: [board.IO19, buzzer.pos]
+    color: green
+  - name: ground
+    pins: [led1.cathode, buzzer.neg, board.GND]
+    color: black

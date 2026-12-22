@@ -1,0 +1,18 @@
+title: A version page for scripts
+task: >-
+  A person reads the main page, but a script that checks every board in the
+  house wants plain data. Add a page at /version that answers with the
+  version as JSON, such as {"version":"1.0.0","free":1024000}, with "free"
+  the room left for the next program from ESP.getFreeSketchSpace().
+hint: >-
+  Add a second server.on() before server.begin(). The content type for JSON
+  is application/json, and a quote inside text is written \".
+check:
+  kind: web
+  run_ms: 4000
+  url: http://den-light.local/version
+  at_ms: 3000
+  contains: ['"version":"1.0.0"', '/"free":\d+/']
+  prompt: >-
+    Open http://den-light.local/version in a browser on the home Wi-Fi. It
+    shows the version and the free space.

@@ -10,6 +10,14 @@ hint: >-
   it lasts. Note the time on the way in and compare with millis().
 check:
   kind: serial
+  run_ms: 15000
+  steps:
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+    - {at_ms: 12500, set: pir, control: motion, value: true}
+    - {at_ms: 13000, set: pir, control: motion, value: false}
+    - {at_ms: 14000, press: btn}
+    - {at_ms: 14200, release: btn}
   lines: ["State: idle", "State: arming", "State: armed", "State: triggered", "State: idle"]
   prompt: >-
     Open the serial monitor at 9600 baud. Press the button and stay in front

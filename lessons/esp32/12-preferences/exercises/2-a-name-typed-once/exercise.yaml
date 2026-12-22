@@ -1,0 +1,20 @@
+title: A name typed once
+task: >-
+  Let the learner name the lamp from the serial monitor: "name Kitchen"
+  keeps Kitchen in flash and prints "Name saved: Kitchen". At every start,
+  print "Name: Kitchen", or "Name: not set" before one was given.
+hint: >-
+  putString and getString work like putInt and getInt, with text. Read a
+  whole line with readStringUntil, as the Uno's serial lessons did, and
+  check it starts with "name ".
+check:
+  kind: serial
+  run_ms: 2500
+  steps:
+    - {at_ms: 500, send: "name Kitchen\n"}
+    - {at_ms: 1500, reset: true}
+  lines: ["Name: not set", "Name saved: Kitchen", "Name: Kitchen"]
+  prompt: >-
+    Open the serial monitor at 115200 baud with the line ending set to
+    newline, type name Kitchen and press EN. The board starts again and
+    says its name.

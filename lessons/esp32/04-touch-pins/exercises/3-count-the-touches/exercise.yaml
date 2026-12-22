@@ -1,0 +1,19 @@
+title: Count the touches
+task: >-
+  Keep the toggle, and also count the touches since the board started.
+  Print the count as "Touches: 1" at the start of each touch.
+hint: >-
+  The count goes up in the same place the LED toggles, the moment a touch
+  starts, so one long touch counts once.
+check:
+  kind: serial
+  run_ms: 2200
+  steps:
+    - {at_ms: 400, set: pad, control: touched, value: true}
+    - {at_ms: 600, set: pad, control: touched, value: false}
+    - {at_ms: 900, set: pad, control: touched, value: true}
+    - {at_ms: 1400, set: pad, control: touched, value: false}
+    - {at_ms: 1700, set: pad, control: touched, value: true}
+    - {at_ms: 1900, set: pad, control: touched, value: false}
+  lines: ["Touches: 1", "Touches: 2", "Touches: 3"]
+  prompt: Open the serial monitor at 115200 baud and touch the pad three times, holding the second touch a little longer. It counts 1, 2 and 3.

@@ -1,0 +1,19 @@
+title: Measure the 5V pin
+task: >-
+  The circuit puts two 10 kOhm resistors in series from 5V to GND, with
+  the point between them on VN (GPIO 39). Read it and print the voltage of
+  the 5V pin itself, as "volts: 5.00", five times a second.
+hint: >-
+  Two equal resistors halve the voltage, so the pin sees about 2.5 V,
+  inside the 11 dB range. Read millivolts, double them, and divide by 1000
+  as a float, not a whole number.
+check:
+  kind: plot
+  run_ms: 1200
+  value: volts
+  min: 4.9
+  max: 5.1
+  samples: 5
+  prompt: >-
+    Open the serial monitor at 115200 baud. volts shows what the USB port
+    gives the board, usually between 4.7 and 5.2.

@@ -1,0 +1,19 @@
+title: Draw in strips when there is no room
+task: >-
+  A sketch must still work on a board with no PSRAM. When the frame does
+  not fit in PSRAM, plan to draw it in strips of 20 lines from one small
+  buffer, and print "Strips of 20 lines, 12800 bytes each". When it fits,
+  print "Whole frame in PSRAM".
+hint: >-
+  A strip of 20 lines is 320 pixels times 20 lines times 2 bytes. Use the
+  same test as placeFor(): ESP.getFreePsram() against the frame's size.
+check:
+  kind: serial
+  run_ms: 1000
+  lines:
+    - "/Frame buffer of 153600 bytes: .+/"
+    - "/(Whole frame in PSRAM|Strips of 20 lines, 12800 bytes each)/"
+  prompt: >-
+    Open the serial monitor. An N16R8 with PSRAM turned on prints Whole
+    frame in PSRAM; set PSRAM to disabled in the board settings, flash
+    again, and it plans strips.

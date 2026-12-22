@@ -1,0 +1,35 @@
+format: 1
+title: A sensor station
+board: esp32
+layout:
+  breadboard: half
+  board: left
+parts:
+  - id: bme
+    kind: bme280
+    label: BME280, 0x76
+    props: {temperature: 23.4, humidity: 51, pressure: 100850}
+    place: {hole: a12, orient: right}
+  - id: oled
+    kind: ssd1306
+    label: OLED, 0x3C
+    place: {hole: a20, orient: right}
+nets:
+  - name: 3.3 V
+    pins: [board.3V3, bme.vcc, oled.vcc]
+    color: red
+  - name: ground
+    pins: [board.GND, bme.gnd, oled.gnd]
+    color: black
+  - name: sda
+    pins: [board.IO21, bme.sda, oled.sda]
+    color: blue
+  - name: scl
+    pins: [board.IO22, bme.scl, oled.scl]
+    color: white
+network:
+  wifi:
+    - {ssid: Home, password: password1, rssi: -55}
+  saved: Home
+  mqtt: {host: broker.local, port: 1883}
+  join_ms: 1500

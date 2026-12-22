@@ -9,6 +9,12 @@ hint: >-
   you go to.
 check:
   kind: serial
+  run_ms: 24000
+  steps:
+    - {at_ms: 1500, press: btn}
+    - {at_ms: 1700, release: btn}
+    - {at_ms: 2500, set: pir, control: motion, value: true}
+    - {at_ms: 3000, set: pir, control: motion, value: false}
   lines: ["State: idle", "State: armed", "State: triggered", "State: armed"]
   prompt: >-
     Open the serial monitor at 9600 baud. Arm the alarm, set it off in front

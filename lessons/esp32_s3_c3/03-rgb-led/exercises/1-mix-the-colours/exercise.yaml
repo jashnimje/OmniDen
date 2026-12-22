@@ -1,0 +1,20 @@
+title: Mix the colours
+task: >-
+  After blue, show yellow, cyan, magenta and white, each for half a second,
+  by turning on two or three of the colours at once. Keep each colour at
+  LEVEL.
+hint: >-
+  Yellow is red and green together. Each new colour is one more call to
+  show() with LEVEL in two or three of its places.
+check:
+  kind: serial
+  run_ms: 4000
+  lines:
+    - "LED: blue #000028"
+    - "LED: yellow #282800"
+    - "LED: cyan #002828"
+    - "LED: magenta #280028"
+    - "LED: white #282828"
+  prompt: >-
+    Watch the LED beside the module and open the serial monitor at 115200
+    baud. After red, green and blue come yellow, cyan, magenta and white.

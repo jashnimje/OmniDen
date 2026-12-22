@@ -1,10 +1,15 @@
 format: 1
-title: A motion sensor lights the LED (the sensor is not modelled)
+title: A motion sensor lights the LED
 board: uno
 layout:
   breadboard: half
   board: left
 parts:
+  - id: pir
+    kind: pir
+    label: HC-SR501 motion sensor
+    props: {trigger: repeat, delay_s: 3}
+    place: {hole: c4, orient: right}
   - id: r1
     kind: resistor
     label: 220 Ohm
@@ -16,6 +21,13 @@ parts:
     props: {color: red}
     place: {hole: f18, orient: down}
 nets:
+  - name: pir power
+    pins: [board.5V, pir.vcc]
+    color: red
+  - name: motion
+    pins: [pir.out, board.D2]
+    color: yellow
+  - [pir.gnd, board.GND]
   - name: led
     pins: [board.D9, r1.a]
     color: green

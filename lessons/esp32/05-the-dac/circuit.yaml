@@ -1,0 +1,10 @@
+format: 1
+title: The DAC, read back by the ADC
+board: esp32
+layout:
+  breadboard: half
+  board: left
+nets:
+  - name: dac to adc
+    pins: [board.IO25, board.IO34]
+    color: yellow
