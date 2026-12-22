@@ -30,7 +30,16 @@ class Sketch {
   }
 
   /// Starts the sketch against [hal]. Nothing runs until [SketchRun.runFor].
-  SketchRun start(BoardHal hal) => SketchRun._(_build(source, board, hal).$1);
+  ///
+  /// [retained] is the RTC memory of the run before, from
+  /// [SketchRun.retained]: after a deep sleep or a restart, the owner of
+  /// the run starts a new one with it, and the `RTC_DATA_ATTR` variables
+  /// take those values before setup() runs.
+  SketchRun start(BoardHal hal, {Map<String, Object?>? retained}) {
+    final m = _build(source, board, hal).$1;
+    m.retainedIn = retained;
+    return SketchRun._(m);
+  }
 
   static (Machine, List<String>) _build(
     String source,
@@ -45,7 +54,12 @@ class Sketch {
         final lib = libraryFor(header, board, loc);
         if (lib == null) return const {};
         if (!libs.contains(lib)) libs.add(lib);
-        return lib.macros;
+        // A header that includes another, as Adafruit_SSD1306.h includes
+        // Wire.h, brings that library in too.
+        for (final dep in lib.uses) {
+          if (!libs.contains(dep)) libs.add(dep);
+        }
+        return {for (final dep in lib.uses) ...dep.macros, ...lib.macros};
       },
     );
     pre.defineAll(libs.first.macros);
@@ -56,6 +70,8 @@ class Sketch {
     final nativeTypes = <String, CType>{
       for (final lib in libs)
         for (final c in lib.classes) c.name: c.type,
+      for (final lib in libs)
+        for (final e in lib.types.entries) e.key: e.value(types),
     };
     final parser = Parser(toks, types, nativeTypes);
     final program = parser.parse();
@@ -91,6 +107,14 @@ class SketchRun {
   RunState runForMicros(int us) => machine.runFor(us);
 
   void stop() => machine.stop();
+
+  /// The values of the sketch's `RTC_DATA_ATTR` variables, copied: what a
+  /// real ESP32 keeps through a deep sleep, for [Sketch.start].
+  Map<String, Object?> get retained => machine.retained;
+
+  /// The FreeRTOS tasks the sketch made, the main task first. Empty when it
+  /// made none.
+  List<SketchTask> get tasks => List.unmodifiable(machine.tasks);
 }
 
 /// A HAL that answers nothing, for compiling without running.

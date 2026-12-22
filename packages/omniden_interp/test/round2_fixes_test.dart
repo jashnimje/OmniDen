@@ -72,9 +72,26 @@ void main() {
       expect(_pwm('analogWrite(4, 1000);', 4), (255, 255));
     });
 
-    test('the other boards still clamp to their range', () {
-      expect(_pwm('analogWrite(4, 300);', 4, board: Board.esp32), (255, 255));
-      expect(_pwm('analogWrite(4, -3);', 4, board: Board.esp32), (0, 255));
+    test('the ESP8266 still clamps to its range', () {
+      expect(_pwm('analogWrite(4, 300);', 4, board: Board.esp8266), (255, 255));
+      expect(_pwm('analogWrite(4, -3);', 4, board: Board.esp8266), (0, 255));
+    });
+
+    test('the ESP32 goes through LEDC, where all bits set or more is fully '
+        'on, and a negative value is a huge unsigned duty', () {
+      (int, int, int)? ledc(String body) {
+        final hal = FakeHal();
+        Sketch.compile(
+          'void setup() { $body }\nvoid loop() {}\n',
+          board: Board.esp32,
+        ).start(hal).runFor(const Duration(milliseconds: 10));
+        return hal.ledc[4];
+      }
+
+      expect(ledc('analogWrite(4, 300);'), (1000, 8, 256));
+      expect(ledc('analogWrite(4, 255);'), (1000, 8, 256));
+      expect(ledc('analogWrite(4, 100);'), (1000, 8, 100));
+      expect(ledc('analogWrite(4, -3);'), (1000, 8, 256));
     });
   });
 

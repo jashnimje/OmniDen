@@ -39,16 +39,26 @@ class NativeClass {
     required this.construct,
     this.methods = const {},
     this.statics = const {},
+    this.constants = const {},
     this.text,
     this.truthy,
     this.indexer,
     this.indexType,
+    this.supers = const {},
   });
 
   /// `obj[i]` as a place to read and write, such as `EEPROM[i]`. The
   /// index is the call's only argument.
   final LValue Function(CallCtx c)? indexer;
   final CType? indexType;
+
+  /// The library base classes an instance also is, such as `Stream` for a
+  /// serial port, so it passes where a function takes a `Stream &`.
+  final Set<String> supers;
+
+  /// Whether an instance of [from] can be used as a [to].
+  static bool isA(NativeType from, NativeType to) =>
+      from == to || (from.cls as NativeClass).supers.contains(to.name);
 
   final String name;
 
@@ -57,6 +67,9 @@ class NativeClass {
   final NativeBind construct;
   final Map<String, NativeFn> methods;
   final Map<String, NativeFn> statics;
+
+  /// Static constants such as `BLECharacteristic::PROPERTY_READ`.
+  final Map<String, int> constants;
 
   /// How `Serial.print` and String concatenation show an instance, for
   /// printable types such as IPAddress.
@@ -77,6 +90,9 @@ class Library {
     this.classes = const [],
     this.functions = const {},
     this.objects = const {},
+    this.types = const {},
+    this.variables = const {},
+    this.uses = const [],
   });
 
   /// The library's name as the library manager shows it.
@@ -89,6 +105,17 @@ class Library {
   /// Global objects such as `Wire`, by name, with their class name and how
   /// to make one for a machine.
   final Map<String, (String, Object Function(Machine m))> objects;
+
+  /// Type names the header declares, such as `TaskHandle_t`, by name.
+  final Map<String, CType Function(Types t)> types;
+
+  /// Plain global variables the header declares, such as a class's static
+  /// member `ESP32Encoder::useInternalWeakPullResistors`, with their type
+  /// and first value.
+  final Map<String, (CType Function(Types t), Object? Function())> variables;
+
+  /// Libraries the header includes itself, such as Wire for a display.
+  final List<Library> uses;
 }
 
 /// The arguments of one library call site, with helpers to convert them.

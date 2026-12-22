@@ -1855,7 +1855,8 @@ void main() {
         board: Board.esp32,
         hal: hal,
       );
-      expect(hal.pwm[5], (512, 1023));
+      // The ESP32 core's analogWrite is LEDC at 1 kHz.
+      expect(hal.ledc[5], (1000, 10, 512));
       final h2 = FakeHal();
       _out(
         _sk('  analogWriteRange(100);\n  analogWrite(5, 50);'),

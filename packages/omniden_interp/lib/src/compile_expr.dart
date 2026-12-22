@@ -219,7 +219,10 @@ extension _Exprs on Compiler {
         loc,
       );
     }
-    if (_classes.containsKey(scope)) {
+    final cls = _classes[scope];
+    if (cls != null) {
+      final v = cls.constants[name];
+      if (v != null) return Val(t.ulong, (_) => v, loc, constValue: v);
       throw unsupported('$scope::$name', loc);
     }
     throw SketchError(

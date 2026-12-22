@@ -21,6 +21,8 @@ const _qualifiers = {
   'typename',
   'virtual', //
   'explicit', 'friend', 'thread_local', 'consteval', 'constinit',
+  // RTC_DATA_ATTR on the ESP32 family: kept across a deep sleep.
+  '__omni_rtc',
 };
 
 class _Spec {
@@ -32,6 +34,7 @@ class _Spec {
   bool isTypedef = false;
   bool isVirtual = false;
   bool isFriend = false;
+  bool isRtc = false;
   SourceLoc loc = SourceLoc.none;
 }
 
@@ -260,7 +263,9 @@ class Parser {
     if (_is('=') && _peek().kind == TokKind.intLit) {
       throw unsupported('A pure virtual method (= 0)', _t.loc);
     }
-    if (spec.isVirtual) throw unsupported('A virtual method', d.loc);
+    if (spec.isVirtual && !_callbackClasses.contains(inClass)) {
+      throw unsupported('A virtual method', d.loc);
+    }
     if (spec.isFriend) throw unsupported('A friend declaration', d.loc);
     StructType? owner = inClass;
     if (d.owner != null) {
@@ -360,6 +365,7 @@ class Parser {
       isStatic: spec.isStatic,
       isConst: spec.isConst || _isConstType(t),
       isExtern: spec.isExtern,
+      isRtc: spec.isRtc,
     );
     if (v.isConst && t is IntType && init != null && d.owner == null) {
       final c = constInt(init);
@@ -404,7 +410,7 @@ class Parser {
     final start = _i;
     final loc = _t.loc;
     var isConst = false, isStatic = false, isExtern = false, isTypedef = false;
-    var isVirtual = false, isFriend = false;
+    var isVirtual = false, isFriend = false, isRtc = false;
     var unsignedSeen = false, signedSeen = false;
     var shortSeen = false, longs = 0;
     String? base;
@@ -423,6 +429,8 @@ class Parser {
         isVirtual = true;
       } else if (w == 'friend') {
         isFriend = true;
+      } else if (w == '__omni_rtc') {
+        isRtc = true;
       } else if (w == 'volatile' ||
           w == 'inline' ||
           w == 'register' ||
@@ -507,7 +515,7 @@ class Parser {
       type = unsignedSeen ? types.ulong : types.long;
     } else if (base == 'int' || unsignedSeen || signedSeen) {
       type = unsignedSeen ? types.uint : types.int_;
-    } else if (isConst || isStatic || isExtern || isTypedef) {
+    } else if (isConst || isStatic || isExtern || isTypedef || isRtc) {
       // `const x = 5;` is not C++, but `static` alone before a type is.
       if (_t.kind == TokKind.ident && !_isTypeName(_t.text)) {
         _err('Expected a type before "${_t.text}".');
@@ -525,6 +533,7 @@ class Parser {
       ..isTypedef = isTypedef
       ..isVirtual = isVirtual
       ..isFriend = isFriend
+      ..isRtc = isRtc
       ..loc = loc;
     return s;
   }
@@ -539,10 +548,28 @@ class Parser {
         () => StructType(name!, isClass: isClass),
       );
     }
-    if (_is(':')) throw unsupported('Class inheritance', _t.loc);
+    String? base;
+    if (_is(':')) {
+      final at = _t.loc;
+      _i++;
+      while (_isWord('public') ||
+          _isWord('private') ||
+          _isWord('protected') ||
+          _isWord('virtual')) {
+        _i++;
+      }
+      base = _t.kind == TokKind.ident ? _ident() : null;
+      if (base == null ||
+          nativeTypes[base] is! NativeType ||
+          !base.endsWith('Callbacks') ||
+          _is(',')) {
+        throw unsupported('Class inheritance', at);
+      }
+    }
     final st =
         (name != null ? _structs[name] : null) ??
         StructType(name ?? 'anonymous', isClass: isClass);
+    if (base != null) _callbackClasses.add(st);
     if (st.complete) {
       _err('The ${isClass ? 'class' : 'struct'} $name is defined twice.', loc);
     }
@@ -855,6 +882,67 @@ class Parser {
   }
 
   bool _lastVariadic = false;
+  int _lambdas = 0;
+
+  /// Sketch classes that derive from a library's callbacks class, such as
+  /// `BLEServerCallbacks`: their methods are the library's virtual hooks.
+  final Set<StructType> _callbackClasses = {};
+
+  /// `new T(args)`: one object of a sketch class or a library class, never
+  /// freed. An array `new T[n]` is not taken.
+  Expr _new(SourceLoc loc) {
+    _i++;
+    final spec = _declSpec();
+    if (spec == null || spec.type is! StructType && spec.type is! NativeType) {
+      throw unsupported('new for anything but one object of a class', loc);
+    }
+    if (_is('[')) throw unsupported('An array made with new', loc);
+    final args = _eat('(') ? _args(')') : <Expr>[];
+    return Call(loc, Ident(loc, '__omni_new'), [
+      Construct(loc, spec.type, args),
+    ]);
+  }
+
+  /// A lambda that captures nothing, `[]() { ... }`, as library callbacks
+  /// take them: it becomes a function of its own, and the expression names
+  /// it. `[&]` and `[=]` are taken too, since the body can only reach
+  /// globals either way; a lambda that names a local to capture is not.
+  Expr _lambda(SourceLoc loc) {
+    _expect('[');
+    while (!_eat(']')) {
+      if (!_is('&') && !_is('=')) {
+        throw unsupported('A lambda that captures a local variable', loc);
+      }
+      _i++;
+    }
+    final params = _is('(') ? _parseParams() : <Param>[];
+    if (_isWord('mutable')) _i++;
+    CType ret = types.void_;
+    if (_eat('->')) {
+      final spec = _declSpec();
+      if (spec == null) _err('Expected the lambda\'s return type after "->".');
+      ret = spec.type;
+      while (_eat('*')) {
+        ret = PointerType(ret);
+      }
+    }
+    if (!_is('{')) _err('Expected "{" to start the lambda\'s body.');
+    final start = _i;
+    final body = _block();
+    if (ret is VoidType) {
+      for (var k = start; k < _i - 1; k++) {
+        if (toks[k].isIdent('return') && !toks[k + 1].isPunct(';')) {
+          throw unsupported(
+            'A lambda that returns a value without "-> type"',
+            toks[k].loc,
+          );
+        }
+      }
+    }
+    final name = 'lambda on line ${loc.line}#${_lambdas++}';
+    _items.add(FuncDecl(loc, name, ret, params, body: body));
+    return Ident(loc, name);
+  }
 
   List<Param> _parseParams() {
     _expect('(');
@@ -1196,8 +1284,12 @@ class Parser {
       }
       return SizeofExpr(loc, _unary());
     }
-    if (_isWord('new') || _isWord('delete')) {
-      throw unsupported('new and delete (memory allocation)', loc);
+    if (_isWord('new')) return _new(loc);
+    if (_isWord('delete')) {
+      // The interpreter never frees, so deleting only reads the pointer.
+      _i++;
+      if (_is('[') && _peek().isPunct(']')) _i += 2;
+      return _unary();
     }
     if (_isWord('not')) {
       _i++;
@@ -1299,7 +1391,7 @@ class Parser {
           _expect(')');
           return e;
         }
-        if (_is('[')) throw unsupported('A lambda function', loc);
+        if (_is('[')) return _lambda(loc);
         if (_is('::')) {
           _i++;
           return _primary();

@@ -6,6 +6,11 @@ extension _Calls on Compiler {
   Val _call(Call e) {
     final callee = e.callee;
     final loc = e.loc;
+    if (callee is Ident && callee.name == '__omni_new') {
+      final v = _expr(e.args.single);
+      final get = rvalue(v);
+      return Val(PointerType(v.type), (s) => Ptr([get(s)], 0), loc);
+    }
     if (callee is Ident) {
       final name = callee.name;
       final local = b.lookup(name);
@@ -173,7 +178,9 @@ extension _Calls on Compiler {
       return isTextType(a) ? 2 : 1;
     }
     if (a is StructType && p is StructType) return identical(a, p) ? 5 : -100;
-    if (a is NativeType && p is NativeType) return a == p ? 5 : -100;
+    if (a is NativeType && p is NativeType) {
+      return a == p ? 5 : (NativeClass.isA(a, p) ? 4 : -100);
+    }
     if (a is IntType && p is PointerType && v.constValue == 0) return 1;
     return -100;
   }

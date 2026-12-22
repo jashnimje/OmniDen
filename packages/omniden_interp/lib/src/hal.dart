@@ -79,6 +79,131 @@ abstract class BoardHal {
 
   /// The simulated network for Wi-Fi, HTTP and MQTT.
   SimNetwork get network;
+
+  // ------------------------------------------------- the 32-bit boards
+
+  /// The pins a serial port uses: SoftwareSerial's (port 10 and up, in the
+  /// order the sketch makes them), or a hardware port the sketch moved, as
+  /// `Serial2.begin(9600, SERIAL_8N1, 16, 17)` does. -1 keeps the board's
+  /// own pin.
+  void serialPins(int port, int rx, int tx);
+
+  /// LEDC PWM on the ESP32 family: [pin] high for [duty] of every
+  /// `1 << bits` counts, [frequency] times a second. A [frequency] of 0
+  /// stops it and leaves the pin low.
+  void ledcWrite(int pin, int frequency, int bits, int duty);
+
+  /// The ESP32's 8-bit DAC on [pin] (GPIO 25 or 26): 0 to 255 gives 0 V to
+  /// about 3.3 V.
+  void dacWrite(int pin, int value);
+
+  /// The raw capacitive touch reading on [pin], as `touchRead` returns it:
+  /// on the ESP32 it falls when a finger is on the pad, on the S3 it rises.
+  int touchRead(int pin);
+
+  /// The ADC attenuation on [pin], or on every pin when [pin] is -1, as an
+  /// [AdcAttenuation] code. It sets the input range `analogRead` covers.
+  void analogSetAttenuation(int pin, int attenuation);
+
+  /// The voltage on [pin] as the board's calibrated ADC reads it, in
+  /// millivolts, at the pin's attenuation.
+  int analogReadMilliVolts(int pin);
+
+  /// The flash key-value store behind Preferences (and the ESP8266's and
+  /// Pico's EEPROM emulation keeps its own [eepromRead]). It survives a
+  /// reset and a deep sleep.
+  NvStore get nvs;
+
+  /// Deep sleep: the board stops, and starts again from setup() when one of
+  /// [wake]'s sources fires. Only RTC memory survives, which the owner of
+  /// the run carries into the next one.
+  void deepSleep(SleepWake wake);
+
+  /// Why the board last started, a [WakeCause] code.
+  int get wakeCause;
+
+  /// `ESP.restart()`: the board starts again from setup() at once.
+  void restart();
+}
+
+/// The ESP32's ADC attenuation codes, `adc_attenuation_t` in its core.
+abstract final class AdcAttenuation {
+  static const db0 = 0;
+  static const db2_5 = 1;
+  static const db6 = 2;
+  static const db11 = 3;
+}
+
+/// Why an ESP32 woke, `esp_sleep_wakeup_cause_t`.
+abstract final class WakeCause {
+  static const undefined = 0;
+  static const ext0 = 2;
+  static const ext1 = 3;
+  static const timer = 4;
+  static const touchpad = 5;
+  static const gpio = 7;
+}
+
+/// The wake sources a sketch enabled before going to deep sleep.
+class SleepWake {
+  SleepWake({
+    this.timerUs,
+    this.ext0Pin,
+    this.ext0Level = true,
+    this.ext1Mask = 0,
+    this.ext1AnyHigh = true,
+    this.touchPins = const {},
+  });
+
+  /// Wake after this many microseconds, or null for no timer.
+  final int? timerUs;
+
+  /// Wake when this pin reads [ext0Level].
+  final int? ext0Pin;
+  final bool ext0Level;
+
+  /// Wake when any pin in this mask is high ([ext1AnyHigh]), or when all
+  /// are low.
+  final int ext1Mask;
+  final bool ext1AnyHigh;
+
+  /// Wake when a touch pin's reading crosses its threshold, by pin.
+  final Map<int, int> touchPins;
+
+  bool get never =>
+      timerUs == null && ext0Pin == null && ext1Mask == 0 && touchPins.isEmpty;
+}
+
+/// One value in the flash store, with the type it was written as. The
+/// Preferences library refuses to read a value back as another type.
+class NvValue {
+  const NvValue(this.type, this.value);
+
+  /// `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `float`,
+  /// `double`, `bool`, `str` or `blob`.
+  final String type;
+
+  /// An int, a double, a bool, a String or a `List<int>` of bytes.
+  final Object value;
+}
+
+/// Flash key-value storage in namespaces, as the ESP32's NVS keeps it.
+class NvStore {
+  final Map<String, Map<String, NvValue>> _spaces = {};
+
+  /// Every namespace with its keys, for the app and tests.
+  Map<String, Map<String, NvValue>> get spaces => _spaces;
+
+  NvValue? read(String space, String key) => _spaces[space]?[key];
+
+  void write(String space, String key, NvValue value) =>
+      (_spaces[space] ??= {})[key] = value;
+
+  bool remove(String space, String key) => _spaces[space]?.remove(key) != null;
+
+  void clear(String space) => _spaces[space]?.clear();
+
+  int count(String space) => _spaces[space]?.length ?? 0;
 }
 
 /// The Wi-Fi status codes, as the WiFi library numbers them.
@@ -122,6 +247,17 @@ abstract class SimNetwork {
   int get rssi;
   String get ssid;
 
+  /// The network the board's Wi-Fi remembers from an earlier run, as
+  /// (ssid, password), or null when it remembers none. `WiFi.begin()` with
+  /// no name joins it, and so does WiFiManager's autoConnect. A join that
+  /// succeeds makes the joined network the remembered one, as the ESP32
+  /// keeps its last network in flash.
+  (String, String)? get savedNetwork;
+
+  /// Forgets the remembered network, as `WiFi.disconnect(true, true)` and
+  /// WiFiManager's resetSettings do.
+  void forgetSavedNetwork();
+
   SimHttpResponse httpRequest(
     String method,
     String url, {
@@ -149,4 +285,176 @@ abstract class SimNetwork {
 
   /// The next message for a subscribed topic, or null.
   SimMqttMessage? mqttNextMessage();
+
+  // ------------------------------------------- access point and scanning
+
+  /// The networks a scan finds.
+  List<SimAccessPoint> scan();
+
+  /// Starts the board's own access point. Returns false when it cannot,
+  /// such as a password shorter than 8 characters.
+  bool softAp(String ssid, String password);
+  void softApStop();
+
+  /// The board's address on its own access point, `192.168.4.1`, or
+  /// `0.0.0.0` when none runs.
+  String get softApIp;
+
+  /// How many devices have joined the board's access point.
+  int get softApStations;
+
+  /// Answers [host] `.local` with the board's address.
+  bool mdnsBegin(String host);
+  void mdnsAddService(String service, String protocol, int port);
+
+  // ------------------------------------------------ the board's web server
+
+  /// The sketch's web server listens on [port].
+  void serverBegin(int port);
+  void serverStop(int port);
+
+  /// The next request a client sent to the board on [port], or null.
+  SimHttpRequest? serverNextRequest(int port);
+
+  /// The sketch's answer to request [id].
+  void serverRespond(
+    int id,
+    int status,
+    String contentType,
+    String body, {
+    Map<String, String> headers = const {},
+  });
+
+  // ---------------------------------------------------------- TCP client
+
+  /// Opens a connection to [host] on [port]: a handle, or -1 when nothing
+  /// answers there.
+  int tcpConnect(String host, int port);
+  void tcpWrite(int handle, List<int> bytes);
+
+  /// Bytes waiting to be read on [handle].
+  int tcpAvailable(int handle);
+
+  /// Up to [max] waiting bytes.
+  List<int> tcpRead(int handle, int max);
+  bool tcpConnected(int handle);
+  void tcpClose(int handle);
+
+  // ------------------------------------------------------- Bluetooth LE
+
+  /// The board's Bluetooth LE radio, with a simulated phone as its peer.
+  SimBle get ble;
+}
+
+/// A network a scan finds.
+class SimAccessPoint {
+  const SimAccessPoint(
+    this.ssid, {
+    this.rssi = -60,
+    this.secure = true,
+    this.channel = 6,
+  });
+
+  final String ssid;
+  final int rssi;
+
+  /// Whether it needs a password.
+  final bool secure;
+  final int channel;
+}
+
+/// One request to the board's web server.
+class SimHttpRequest {
+  SimHttpRequest({
+    required this.id,
+    required this.method,
+    required this.path,
+    this.args = const {},
+    this.headers = const {},
+    this.body = '',
+    this.client = '192.168.1.20',
+  });
+
+  final int id;
+
+  /// `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`.
+  final String method;
+
+  /// The path without the query, `/api/status`.
+  final String path;
+
+  /// The query arguments, and the form fields of a form POST.
+  final Map<String, String> args;
+  final Map<String, String> headers;
+
+  /// The body as sent, also kept for a JSON or text POST.
+  final String body;
+
+  /// The address of the client.
+  final String client;
+}
+
+/// What a beacon or a device advertises over Bluetooth LE.
+class SimBleAdvert {
+  const SimBleAdvert({
+    this.name,
+    this.serviceUuids = const [],
+    this.manufacturerData,
+    this.connectable = true,
+  });
+
+  final String? name;
+  final List<String> serviceUuids;
+
+  /// The manufacturer data bytes, the company id first, as a beacon sends.
+  final List<int>? manufacturerData;
+  final bool connectable;
+}
+
+/// A value a peer wrote to one of the board's characteristics.
+class SimBleWrite {
+  const SimBleWrite(this.service, this.characteristic, this.value);
+
+  final String service;
+  final String characteristic;
+  final List<int> value;
+}
+
+/// The board's side of Bluetooth LE: advertising, a GATT server of
+/// services and characteristics, and the connection to the phone.
+abstract class SimBle {
+  void init(String deviceName);
+  void deinit();
+
+  void advertise(SimBleAdvert advert);
+  void stopAdvertising();
+
+  /// Adds a characteristic to [service] on the board's GATT server. UUIDs
+  /// are lowercase text, `beb5483e-36e1-4688-b7f5-ea07361b26a8`.
+  void addCharacteristic(
+    String service,
+    String characteristic, {
+    bool read = true,
+    bool write = false,
+    bool notify = false,
+  });
+
+  /// Sets a characteristic's value, and sends it to a connected phone
+  /// that subscribed when [notify] is true.
+  void setValue(
+    String service,
+    String characteristic,
+    List<int> value, {
+    bool notify = false,
+  });
+  List<int> value(String service, String characteristic);
+
+  /// The next value the phone wrote, or null.
+  SimBleWrite? nextWrite();
+
+  bool get connected;
+
+  /// Connects and disconnects since the last call, oldest first: true for
+  /// a connect, for the library's server callbacks.
+  List<bool> takeConnectionEvents();
 }

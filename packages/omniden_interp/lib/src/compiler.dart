@@ -156,6 +156,16 @@ class Compiler {
 
   static const _empty = <Object?>[];
 
+  /// Reads the global [name] at run time, for a library call whose
+  /// behaviour a sketch sets through a variable, or null when there is none.
+  Ev? globalReader(String name) {
+    final g = _globals[name];
+    if (g == null) return null;
+    final list = m.globals;
+    final slot = g.slot;
+    return (_) => list[slot];
+  }
+
   // ---------------------------------------------------------------- program
 
   void compile() {
@@ -173,6 +183,14 @@ class Compiler {
         }
         m.globals.add(e.value.$2(m));
         _globals[e.key] = _Local(m.globals.length - 1, cls.type, global: true);
+      }
+      for (final e in lib.variables.entries) {
+        m.globals.add(e.value.$2());
+        _globals[e.key] = _Local(
+          m.globals.length - 1,
+          e.value.$1(t),
+          global: true,
+        );
       }
     }
     // Every function first: sketches call functions defined later.
@@ -367,6 +385,7 @@ class Compiler {
       cv = _tryConst(d.init!, type);
     }
     _globals[d.name] = _Local(slot, type, global: true, constValue: cv);
+    if (d.isRtc) m.rtcSlots[d.name] = slot;
     if (d.isExtern && d.initKind == InitKind.none) return;
     _initInto(type, _slotLv(m.globals, slot), d);
   }
@@ -520,7 +539,7 @@ class Compiler {
         }
         _typeErr('A ${from.name} cannot be used as a ${to.name}.', loc);
       case NativeType():
-        if (from == to) return g;
+        if (from is NativeType && NativeClass.isA(from, to)) return g;
         _typeErr('A ${from.name} cannot be used as a ${to.name}.', loc);
       case VoidType():
         return (s) {
@@ -620,6 +639,16 @@ class Compiler {
   int? constOf(Val v) {
     final c = v.constValue;
     return c is int ? c : null;
+  }
+
+  /// The compiled method [name] of [st] that takes [params] arguments,
+  /// for a library that calls the sketch back on its own object.
+  CompiledFunction? methodOf(StructType st, String name, int params) {
+    for (final d in st.methods[name] ?? const <Object>[]) {
+      final f = _methodFns[d];
+      if (f != null && f.params.length == params) return f.fn;
+    }
+    return null;
   }
 
   CompiledFunction? functionValue(Val v) {

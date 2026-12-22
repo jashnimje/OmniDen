@@ -242,6 +242,7 @@ class VarDecl extends Node {
     this.isStatic = false,
     this.isConst = false,
     this.isExtern = false,
+    this.isRtc = false,
   });
 
   final String name;
@@ -256,6 +257,9 @@ class VarDecl extends Node {
   final bool isStatic;
   final bool isConst;
   final bool isExtern;
+
+  /// Declared `RTC_DATA_ATTR`: kept across an ESP32 deep sleep.
+  final bool isRtc;
 }
 
 class Param {

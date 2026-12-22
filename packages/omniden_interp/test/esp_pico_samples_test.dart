@@ -26,8 +26,6 @@ void main() {
   /// sample and board. A model landing moves the sample to running, and
   /// this list then shrinks.
   const needsModel = {
-    'bme280': 'Adafruit_BME280.h',
-    'ds18b20': 'OneWire.h',
     'ir_send': {
       'esp32': 'IRremoteESP8266.h',
       'esp8266': 'IRremoteESP8266.h',
@@ -39,16 +37,7 @@ void main() {
       'pico_w': 'IRremote.hpp',
     },
     'rf433': 'RCSwitch.h',
-    'oled_ssd1306': 'Adafruit_GFX.h',
-    'rotary_encoder': {'esp32': 'ESP32Encoder.h', 'esp8266': 'Encoder.h'},
-    'wifi_portal': {'esp32': 'WiFiManager.h', 'esp8266': 'WiFiManager.h'},
-    'http_server': {
-      'esp32': 'WebServer.h',
-      'esp8266': 'ESP8266WebServer.h',
-      'pico_w': 'WebServer.h',
-    },
-    'ota_update': 'ArduinoOTA.h',
-    'ble_beacon': {'esp32': 'BLEDevice.h', 'pico_w': 'BTstackLib.h'},
+    'ble_beacon': {'pico_w': 'BTstackLib.h'},
     'nfc_rc522': 'MFRC522.h',
     'ld2410_presence': {'esp32': 'ld2410.h', 'pico_w': 'ld2410.h'},
   };
@@ -92,5 +81,5 @@ void main() {
     }
   }
 
-  test('most of them run', () => expect(ran, greaterThanOrEqualTo(45)));
+  test('most of them run', () => expect(ran, greaterThanOrEqualTo(73)));
 }

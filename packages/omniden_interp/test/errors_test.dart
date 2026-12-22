@@ -88,7 +88,9 @@ void main() {
       expect(
         compileError('void setup() { int *p = new int; }\nvoid loop() {}\n')
             .message,
-        startsWith('new and delete (memory allocation) is not supported'),
+        startsWith(
+          'new for anything but one object of a class is not supported',
+        ),
       );
       expect(
         compileError(
@@ -100,7 +102,9 @@ void main() {
         compileError(
           'void setup() { auto f = [](int x) { return x; }; }\nvoid loop() {}\n',
         ).message,
-        startsWith('A lambda function is not supported'),
+        startsWith(
+          'A lambda that returns a value without "-> type" is not supported',
+        ),
       );
     });
 

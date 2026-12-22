@@ -124,6 +124,62 @@ class PollTask extends WaitTask {
   }
 }
 
+/// One FreeRTOS task: its own call stack and its own wait. The main task
+/// runs setup() and loop(), on core 1 as the ESP32 core does.
+///
+/// Tasks take turns on one interpreter: a task runs until it waits, or
+/// until the FreeRTOS tick (1 ms) when another task can run, so a task that
+/// never waits cannot starve the rest. Two busy tasks therefore each run at
+/// about half speed, where two real cores would run both at full speed.
+class SketchTask {
+  SketchTask(
+    this.name, {
+    this.entry,
+    this.param,
+    this.priority = 1,
+    this.core = 1,
+  });
+
+  final String name;
+
+  /// The task function, or null for the main task.
+  final CompiledFunction? entry;
+  final Object? param;
+  int priority;
+  final int core;
+
+  /// The stack size the sketch asked for, in bytes.
+  int stackBytes = 8192;
+
+  Frame? current;
+  int depth = 0;
+  WaitTask? wait;
+  int waitSlot = -1;
+  Frame? waitFrame;
+  bool started = false;
+  bool deleted = false;
+  bool suspended = false;
+
+  /// When the scheduler last picked it, for round robin.
+  int lastRunUs = -1;
+
+  /// The task's notification count, for ulTaskNotifyTake.
+  int notified = 0;
+}
+
+/// A wait that never ends, for a deleted task.
+class _Forever extends WaitTask {
+  _Forever() {
+    wakeAt = 1 << 62;
+  }
+
+  @override
+  bool wake(Machine m) {
+    wakeAt = 1 << 62;
+    return false;
+  }
+}
+
 enum RunState {
   /// The sketch can run more.
   running,
@@ -171,7 +227,12 @@ class Machine {
 
   bool interruptsOn = true;
   bool inInterrupt = false;
-  final List<CompiledFunction> _queuedInterrupts = [];
+  final List<(CompiledFunction, List<Object?>)> _queuedInterrupts = [];
+
+  /// Called as simulated time moves, for library models whose events come
+  /// from outside the sketch, such as a phone connecting over Bluetooth
+  /// LE. They run sketch code through [interrupt].
+  final List<void Function()> pollers = [];
 
   SketchError? error;
   RunState state = RunState.running;
@@ -188,6 +249,56 @@ class Machine {
 
   /// Per-machine state of the library models, by library.
   final Map<Object, Object> libraryState = {};
+
+  /// The global slots of `RTC_DATA_ATTR` variables, by name: what survives
+  /// a deep sleep.
+  final Map<String, int> rtcSlots = {};
+
+  /// The RTC memory a restart carries in, applied before setup() runs.
+  Map<String, Object?>? retainedIn;
+
+  /// Called after simulated time moves, for library models that watch
+  /// something with no interrupt of its own, such as a touch pad.
+  final List<void Function()> timeHooks = [];
+
+  /// The FreeRTOS tasks. Empty until the sketch creates one, so a sketch
+  /// with no tasks runs exactly as before.
+  final List<SketchTask> tasks = [];
+  late SketchTask _active;
+  int _sliceEnd = 0;
+
+  /// The FreeRTOS tick, in microseconds.
+  static const tickUs = 1000;
+
+  /// The task running now. Before any task exists, the main task.
+  SketchTask get activeTask {
+    if (tasks.isEmpty) _mainTask();
+    return _active;
+  }
+
+  SketchTask _mainTask() {
+    if (tasks.isEmpty) {
+      final main = SketchTask('loopTask', core: board.id == 'esp32c3' ? 0 : 1);
+      main.started = true;
+      tasks.add(main);
+      _active = main;
+    }
+    return tasks.first;
+  }
+
+  /// Adds [t] to the tasks; it runs at the scheduler's next turn.
+  void spawn(SketchTask t) {
+    _mainTask();
+    tasks.add(t);
+  }
+
+  /// Ends the running task's slice, so another task runs next.
+  void yieldTask() => _sliceEnd = 0;
+
+  /// The values of the RTC memory variables, copied, for the next run.
+  Map<String, Object?> get retained => {
+    for (final e in rtcSlots.entries) e.key: copyValue(globals[e.value]),
+  };
 
   // ----------------------------------------------------------------- time
 
@@ -206,11 +317,31 @@ class Machine {
   void advance(int us) {
     if (us <= 0) return;
     if (_advancing) return;
+    if (timeHooks.isNotEmpty && us > tickUs) {
+      // A watcher such as a touch interrupt sees time pass a tick at a
+      // time, as the chip's own sensor would.
+      for (var left = us; left > 0;) {
+        final step = left < tickUs ? left : tickUs;
+        advance(step);
+        left -= step;
+      }
+      return;
+    }
     _advancing = true;
     try {
       hal.advance(us);
     } finally {
       _advancing = false;
+    }
+    if (!inInterrupt) {
+      for (final p in pollers) {
+        p();
+      }
+    }
+    if (timeHooks.isNotEmpty) {
+      for (final h in List.of(timeHooks)) {
+        h();
+      }
     }
   }
 
@@ -291,15 +422,16 @@ class Machine {
 
   /// Runs an interrupt handler now, the way the chip does, or queues it
   /// while interrupts are off.
-  void interrupt(CompiledFunction fn) {
+  void interrupt(CompiledFunction fn, {List<Object?> args = const []}) {
     if (state != RunState.running) return;
     if (!interruptsOn || inInterrupt) {
-      if (_queuedInterrupts.length < 16) _queuedInterrupts.add(fn);
+      if (_queuedInterrupts.length < 16) _queuedInterrupts.add((fn, args));
       return;
     }
-    _runInterrupt(fn);
+    _runInterrupt(fn, args);
     while (interruptsOn && _queuedInterrupts.isNotEmpty) {
-      _runInterrupt(_queuedInterrupts.removeAt(0));
+      final (f, a) = _queuedInterrupts.removeAt(0);
+      _runInterrupt(f, a);
     }
   }
 
@@ -307,17 +439,22 @@ class Machine {
     interruptsOn = true;
     if (inInterrupt) return;
     while (_queuedInterrupts.isNotEmpty) {
-      _runInterrupt(_queuedInterrupts.removeAt(0));
+      final (f, a) = _queuedInterrupts.removeAt(0);
+      _runInterrupt(f, a);
     }
   }
 
-  void _runInterrupt(CompiledFunction fn) {
+  void _runInterrupt(CompiledFunction fn, [List<Object?> args = const []]) {
     final saved = current;
     final savedDepth = depth;
     inInterrupt = true;
     try {
       current = null;
-      push(fn, Slots.filled(fn.frameSize, null), -1);
+      final slots = Slots.filled(fn.frameSize, null);
+      for (var k = 0; k < args.length; k++) {
+        slots[k] = args[k];
+      }
+      push(fn, slots, -1);
       final limit = ops + board.maxOpsPerMs * 100;
       while (current != null) {
         _step(limit: limit);
@@ -349,7 +486,9 @@ class Machine {
     try {
       sync();
       final end = hal.micros + us;
+      if (tasks.length > 1) return _runTasks(end);
       while (state == RunState.running) {
+        if (tasks.length > 1) return _runTasks(end);
         final w = wait;
         if (w != null) {
           final t = hal.micros;
@@ -390,11 +529,133 @@ class Machine {
         push(initFn, Slots.filled(initFn.frameSize, null), -1);
       case 1:
         _phase = 2;
+        _applyRetained();
         push(setupFn, Slots.filled(setupFn.frameSize, null), -1);
       default:
         loopCount++;
         push(loopFn, Slots.filled(loopFn.frameSize, null), -1);
     }
+  }
+
+  void _applyRetained() {
+    final r = retainedIn;
+    if (r == null) return;
+    for (final e in r.entries) {
+      final slot = rtcSlots[e.key];
+      if (slot != null) globals[slot] = copyValue(e.value);
+    }
+  }
+
+  // ------------------------------------------------------------- tasks
+
+  WaitTask? _waitOf(SketchTask t) => identical(t, _active) ? wait : t.wait;
+
+  bool _runnable(SketchTask t, int now) {
+    if (t.deleted || t.suspended) return false;
+    final w = _waitOf(t);
+    return w == null || w.wakeAt <= now;
+  }
+
+  /// The task to run now: the running one while its slice lasts, else on
+  /// each core its highest-priority ready task, and of those the one that
+  /// waited longest. Null when every task waits.
+  SketchTask? _pick(int now) {
+    if (now < _sliceEnd && _runnable(_active, now)) return _active;
+    SketchTask? best;
+    for (final core in const [0, 1]) {
+      SketchTask? top;
+      for (final t in tasks) {
+        if (t.core != core || !_runnable(t, now)) continue;
+        if (top == null ||
+            t.priority > top.priority ||
+            t.priority == top.priority && t.lastRunUs < top.lastRunUs) {
+          top = t;
+        }
+      }
+      if (top != null && (best == null || top.lastRunUs < best.lastRunUs)) {
+        best = top;
+      }
+    }
+    return best;
+  }
+
+  void _switchTo(SketchTask t, int now) {
+    if (!identical(t, _active)) {
+      _active
+        ..current = current
+        ..depth = depth
+        ..wait = wait
+        ..waitSlot = _waitSlot
+        ..waitFrame = _waitFrame;
+      current = t.current;
+      depth = t.depth;
+      wait = t.wait;
+      _waitSlot = t.waitSlot;
+      _waitFrame = t.waitFrame;
+      _active = t;
+    }
+    t.lastRunUs = now;
+    _sliceEnd = now + tickUs;
+  }
+
+  /// Deletes [t], or the running task when null. A deleted task never runs
+  /// again; deleting the running one ends its turn.
+  void deleteTask(SketchTask? t) {
+    final target = t ?? activeTask;
+    target.deleted = true;
+    if (identical(target, _active)) {
+      startWait(_Forever());
+      _sliceEnd = 0;
+    }
+  }
+
+  RunState _runTasks(int end) {
+    while (state == RunState.running) {
+      sync();
+      final now = hal.micros;
+      if (now >= end) return state;
+      final next = _pick(now);
+      if (next == null) {
+        var wake = end;
+        for (final t in tasks) {
+          if (t.deleted || t.suspended) continue;
+          final w = _waitOf(t);
+          if (w != null && w.wakeAt < wake) wake = w.wakeAt;
+        }
+        advance(wake - now);
+        if (hal.micros <= now) return state;
+        continue;
+      }
+      if (!identical(next, _active) || now >= _sliceEnd) _switchTo(next, now);
+      final w = wait;
+      if (w != null) {
+        if (!w.wake(this)) continue;
+        wait = null;
+        if (_waitSlot >= 0) _waitFrame!.slots[_waitSlot] = w.result;
+        _waitSlot = -1;
+        _waitFrame = null;
+        continue;
+      }
+      if (current == null) {
+        final t = _active;
+        if (t.entry == null) {
+          _nextPhase();
+        } else if (!t.started) {
+          t.started = true;
+          final fn = t.entry!;
+          final slots = Slots.filled(fn.frameSize, null);
+          if (fn.params.isNotEmpty) slots[0] = t.param;
+          push(fn, slots, -1);
+        } else {
+          throw RuntimeFault(
+            'The task "${t.name}" returned from its function. On the ESP32 a task must loop forever or end itself with vTaskDelete(NULL).',
+          );
+        }
+        continue;
+      }
+      _step(endUs: _sliceEnd < end ? _sliceEnd : end);
+    }
+    return state;
   }
 
   void _fail(RuntimeFault e, Frame? f) {
@@ -513,3 +774,7 @@ void writeCString(Ptr p, String text, IntType charType, [SourceLoc? loc]) {
   }
   p.base[p.index + text.length] = 0;
 }
+
+/// A deep copy of a variable's value: arrays and structs are lists.
+Object? copyValue(Object? v) =>
+    v is List<Object?> ? [for (final e in v) copyValue(e)] : v;

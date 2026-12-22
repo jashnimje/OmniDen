@@ -2,13 +2,18 @@ import '../board.dart';
 import '../core_lib.dart';
 import '../errors.dart';
 import '../natives.dart';
+import 'bme280.dart';
 import 'dht.dart';
 import 'eeprom.dart';
+import 'encoder.dart';
 import 'keypad.dart';
 import 'lcd_i2c.dart';
 import 'neopixel.dart';
+import 'onewire.dart';
+import 'preferences.dart';
 import 'network.dart';
 import 'servo.dart';
+import 'ssd1306.dart';
 import 'spi.dart';
 import 'stepper.dart';
 import 'wire.dart';
@@ -25,6 +30,13 @@ List<Library> modelledLibraries(Board b) => [
   keypadLibrary,
   stepperLibrary,
   eepromLibrary(b),
+  oneWireLibrary,
+  dallasLibrary,
+  bme280Library,
+  ssd1306Library,
+  encoderLibrary,
+  if (b.isEsp32Family) esp32EncoderLibrary,
+  if (b.isEsp32Family) preferencesLibrary,
   ...networkLibraries(b),
 ];
 
@@ -52,6 +64,20 @@ const _harmless = {
   'Stream.h',
   'HardwareSerial.h',
   'binary.h',
+  'Adafruit_Sensor.h',
+  'Adafruit_I2CDevice.h',
+  'esp_sleep.h',
+  'esp_system.h',
+  'esp32-hal-ledc.h',
+  'driver/rtc_io.h',
+  'driver/adc.h',
+  'driver/dac.h',
+  'driver/touch_pad.h',
+  'driver/ledc.h',
+  'freertos/FreeRTOS.h',
+  'freertos/task.h',
+  'freertos/queue.h',
+  'freertos/semphr.h',
 };
 
 /// The library model for [header], null for a harmless system header.

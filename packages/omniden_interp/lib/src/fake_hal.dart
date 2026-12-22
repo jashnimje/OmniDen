@@ -3,10 +3,15 @@ import 'hal.dart';
 /// An in-memory board for tests: pins, a serial port, I2C devices, EEPROM
 /// and a network, with events scheduled at simulated times.
 class FakeHal implements BoardHal {
-  FakeHal({int startMicros = 0, FakeNetwork? network, int eepromSize = 4096})
-    : _now = startMicros,
-      network = network ?? FakeNetwork(),
-      eeprom = List.filled(eepromSize, 0xFF);
+  FakeHal({
+    int startMicros = 0,
+    FakeNetwork? network,
+    int eepromSize = 4096,
+    NvStore? nvs,
+  }) : _now = startMicros,
+       network = network ?? FakeNetwork(),
+       nvs = nvs ?? NvStore(),
+       eeprom = List.filled(eepromSize, 0xFF);
 
   int _now;
 
@@ -221,6 +226,60 @@ class FakeHal implements BoardHal {
 
   @override
   List<int>? dhtRead(int pin) => dht[pin];
+
+  /// The pins each serial port was given, by port.
+  final Map<int, (int, int)> serialPinsOf = {};
+
+  /// The last LEDC setting of each pin, as (frequency, bits, duty).
+  final Map<int, (int, int, int)> ledc = {};
+  final Map<int, int> dac = {};
+
+  /// The touch reading of each pin; 0 when not set.
+  final Map<int, int> touchValues = {};
+
+  /// The attenuation of each pin, -1 for the setting of every pin.
+  final Map<int, int> attenuation = {};
+
+  /// Millivolts by pin. A pin with none set reads its [analogValues] as
+  /// 12 bits of 3.3 V.
+  final Map<int, int> millivolts = {};
+
+  /// Every deep sleep the sketch started, in order.
+  final List<SleepWake> sleeps = [];
+  int restarts = 0;
+
+  @override
+  final NvStore nvs;
+
+  @override
+  int wakeCause = WakeCause.undefined;
+
+  @override
+  void serialPins(int port, int rx, int tx) => serialPinsOf[port] = (rx, tx);
+
+  @override
+  void ledcWrite(int pin, int frequency, int bits, int duty) =>
+      ledc[pin] = (frequency, bits, duty);
+
+  @override
+  void dacWrite(int pin, int value) => dac[pin] = value;
+
+  @override
+  int touchRead(int pin) => touchValues[pin] ?? 0;
+
+  @override
+  void analogSetAttenuation(int pin, int attenuation) =>
+      this.attenuation[pin] = attenuation;
+
+  @override
+  int analogReadMilliVolts(int pin) =>
+      millivolts[pin] ?? (analogValues[pin] ?? 0) * 3300 ~/ 4095;
+
+  @override
+  void deepSleep(SleepWake wake) => sleeps.add(wake);
+
+  @override
+  void restart() => restarts++;
 }
 
 class _Event {
@@ -339,6 +398,7 @@ class FakeNetwork implements SimNetwork {
   @override
   void wifiBegin(String ssid, String password, int nowMs) {
     this.ssid = ssid;
+    _password = password;
     _failed = acceptPassword != null && password != acceptPassword;
     _joinAt = nowMs + joinMs;
   }
@@ -346,12 +406,22 @@ class FakeNetwork implements SimNetwork {
   @override
   void wifiDisconnect() => _joinAt = null;
 
+  String _password = '';
+
+  @override
+  (String, String)? savedNetwork;
+
+  @override
+  void forgetSavedNetwork() => savedNetwork = null;
+
   @override
   int wifiStatus(int nowMs) {
     final at = _joinAt;
     if (at == null) return WifiStatus.disconnected;
     if (nowMs < at) return WifiStatus.disconnected;
-    return _failed ? WifiStatus.connectFailed : WifiStatus.connected;
+    if (_failed) return WifiStatus.connectFailed;
+    savedNetwork = (ssid, _password);
+    return WifiStatus.connected;
   }
 
   @override
@@ -410,4 +480,240 @@ class FakeNetwork implements SimNetwork {
   @override
   SimMqttMessage? mqttNextMessage() =>
       _inbox.isEmpty ? null : _inbox.removeAt(0);
+
+  /// What a scan finds.
+  final List<SimAccessPoint> accessPoints = [];
+
+  @override
+  List<SimAccessPoint> scan() => List.of(accessPoints);
+
+  /// The board's own access point, as (ssid, password), when it runs.
+  (String, String)? accessPoint;
+
+  @override
+  int softApStations = 0;
+
+  @override
+  bool softAp(String ssid, String password) {
+    if (password.isNotEmpty && password.length < 8) return false;
+    accessPoint = (ssid, password);
+    return true;
+  }
+
+  @override
+  void softApStop() => accessPoint = null;
+
+  @override
+  String get softApIp => accessPoint == null ? '0.0.0.0' : '192.168.4.1';
+
+  /// The mDNS name the board answers, and the services it named.
+  String? mdnsName;
+  final List<(String, String, int)> mdnsServices = [];
+
+  @override
+  bool mdnsBegin(String host) {
+    mdnsName = host;
+    return true;
+  }
+
+  @override
+  void mdnsAddService(String service, String protocol, int port) =>
+      mdnsServices.add((service, protocol, port));
+
+  /// The ports the sketch's web server listens on.
+  final Set<int> listening = {};
+  final Map<int, List<SimHttpRequest>> _requests = {};
+  int _nextRequest = 1;
+
+  /// The answers the sketch gave, by request id, as
+  /// (status, content type, body, headers).
+  final Map<int, (int, String, String, Map<String, String>)> responses = {};
+
+  /// Queues a request for the sketch's server on [port] and returns its id.
+  int request(
+    String path, {
+    int port = 80,
+    String method = 'GET',
+    Map<String, String> args = const {},
+    Map<String, String> headers = const {},
+    String body = '',
+  }) {
+    final id = _nextRequest++;
+    (_requests[port] ??= []).add(
+      SimHttpRequest(
+        id: id,
+        method: method,
+        path: path,
+        args: args,
+        headers: headers,
+        body: body,
+      ),
+    );
+    return id;
+  }
+
+  @override
+  void serverBegin(int port) => listening.add(port);
+
+  @override
+  void serverStop(int port) => listening.remove(port);
+
+  @override
+  SimHttpRequest? serverNextRequest(int port) {
+    final q = _requests[port];
+    if (!listening.contains(port) || q == null || q.isEmpty) return null;
+    return q.removeAt(0);
+  }
+
+  @override
+  void serverRespond(
+    int id,
+    int status,
+    String contentType,
+    String body, {
+    Map<String, String> headers = const {},
+  }) => responses[id] = (status, contentType, body, Map.of(headers));
+
+  /// TCP servers by `host:port`: each turns what the board sent into what
+  /// it answers.
+  final Map<String, List<int> Function(List<int> sent)> tcpServers = {};
+  final Map<int, _FakeTcp> _tcp = {};
+  int _nextTcp = 1;
+
+  @override
+  int tcpConnect(String host, int port) {
+    final server = tcpServers['$host:$port'];
+    if (server == null) return -1;
+    final h = _nextTcp++;
+    _tcp[h] = _FakeTcp(server);
+    return h;
+  }
+
+  @override
+  void tcpWrite(int handle, List<int> bytes) {
+    final t = _tcp[handle];
+    if (t == null || !t.open) return;
+    t.sent.addAll(bytes);
+    t.inbox.addAll(t.server(bytes));
+  }
+
+  @override
+  int tcpAvailable(int handle) => _tcp[handle]?.inbox.length ?? 0;
+
+  @override
+  List<int> tcpRead(int handle, int max) {
+    final t = _tcp[handle];
+    if (t == null) return const [];
+    final n = max < t.inbox.length ? max : t.inbox.length;
+    final out = t.inbox.sublist(0, n);
+    t.inbox.removeRange(0, n);
+    return out;
+  }
+
+  @override
+  bool tcpConnected(int handle) =>
+      (_tcp[handle]?.open ?? false) || tcpAvailable(handle) > 0;
+
+  @override
+  void tcpClose(int handle) => _tcp[handle]?.open = false;
+
+  /// Everything the board sent on [handle].
+  List<int> tcpSent(int handle) => _tcp[handle]?.sent ?? const [];
+
+  @override
+  final FakeBle ble = FakeBle();
+}
+
+class _FakeTcp {
+  _FakeTcp(this.server);
+  final List<int> Function(List<int> sent) server;
+  final List<int> sent = [];
+  final List<int> inbox = [];
+  bool open = true;
+}
+
+/// An in-memory Bluetooth LE radio with a phone that tests drive.
+class FakeBle implements SimBle {
+  String? name;
+  SimBleAdvert? advert;
+  final Map<String, List<int>> values = {};
+  final Map<String, (bool, bool, bool)> properties = {};
+
+  /// Values sent to the phone as notifications, as (service/char, value).
+  final List<(String, List<int>)> notified = [];
+  final List<SimBleWrite> _writes = [];
+  final List<bool> _events = [];
+  bool _connected = false;
+
+  static String _key(String s, String c) => '$s/$c';
+
+  /// The phone connects or leaves.
+  void phoneConnected(bool on) {
+    if (on == _connected) return;
+    _connected = on;
+    _events.add(on);
+  }
+
+  /// The phone writes [value] to a characteristic.
+  void phoneWrite(String service, String characteristic, List<int> value) {
+    values[_key(service, characteristic)] = List.of(value);
+    _writes.add(SimBleWrite(service, characteristic, List.of(value)));
+  }
+
+  @override
+  void init(String deviceName) => name = deviceName;
+
+  @override
+  void deinit() {
+    name = null;
+    advert = null;
+  }
+
+  @override
+  void advertise(SimBleAdvert advert) => this.advert = advert;
+
+  @override
+  void stopAdvertising() => advert = null;
+
+  @override
+  void addCharacteristic(
+    String service,
+    String characteristic, {
+    bool read = true,
+    bool write = false,
+    bool notify = false,
+  }) {
+    properties[_key(service, characteristic)] = (read, write, notify);
+    values.putIfAbsent(_key(service, characteristic), () => []);
+  }
+
+  @override
+  void setValue(
+    String service,
+    String characteristic,
+    List<int> value, {
+    bool notify = false,
+  }) {
+    values[_key(service, characteristic)] = List.of(value);
+    if (notify && _connected) {
+      notified.add((_key(service, characteristic), List.of(value)));
+    }
+  }
+
+  @override
+  List<int> value(String service, String characteristic) =>
+      values[_key(service, characteristic)] ?? const [];
+
+  @override
+  SimBleWrite? nextWrite() => _writes.isEmpty ? null : _writes.removeAt(0);
+
+  @override
+  bool get connected => _connected;
+
+  @override
+  List<bool> takeConnectionEvents() {
+    final out = List.of(_events);
+    _events.clear();
+    return out;
+  }
 }

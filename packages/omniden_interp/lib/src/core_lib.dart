@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'board.dart';
 import 'core_text.dart';
+import 'libraries/esp32.dart';
+import 'libraries/freertos.dart';
 import 'errors.dart';
 import 'natives.dart';
 import 'print.dart';
@@ -35,7 +37,7 @@ Map<String, String> coreMacros(Board b) => {
   'SERIAL_8E1': '0x26',
   'SERIAL_7E1': '0x24',
   'PROGMEM': '',
-  if (b.id == 'pico_w') 'SerialUART': 'HardwareSerial',
+  if (b.isRp2) 'SerialUART': 'HardwareSerial',
   'PGM_P': 'const char *',
   'PSTR(s)': '(s)',
   '__FlashStringHelper': 'char',
@@ -70,8 +72,7 @@ Map<String, String> coreMacros(Board b) => {
   if (b.isAvr) 'round(x)': '((x)>=0?(long)((x)+0.5):(long)((x)-0.5))',
   if (!b.isAvr) '_min(a,b)': '((a)<(b)?(a):(b))',
   if (!b.isAvr) '_max(a,b)': '((a)>(b)?(a):(b))',
-  if (!b.defines.containsKey('F_CPU'))
-    'F_CPU': b.id == 'esp32' ? '240000000L' : '133000000L',
+  if (!b.defines.containsKey('F_CPU')) 'F_CPU': '${b.cpuMhz}000000L',
   for (var w = 1; w <= 8; w++)
     for (var v = 0; v < (1 << w); v++)
       'B${v.toRadixString(2).padLeft(w, '0')}': '$v',
@@ -94,6 +95,23 @@ class SerialPort {
   final Machine m;
   final int port;
   int timeoutMs = 1000;
+
+  /// Pins the sketch set with setRX, setTX or setPins, before begin.
+  int rx = -1;
+  int tx = -1;
+
+  /// Tells the HAL the port's pins: the sketch's, else the board's own
+  /// defaults where the core has them. Port 0 is the USB one.
+  void pinsAtBegin(int rxPin, int txPin) {
+    if (rxPin >= 0) rx = rxPin;
+    if (txPin >= 0) tx = txPin;
+    final def = m.board.serialPinsOf(port);
+    final r = rx >= 0 ? rx : (def?.$1 ?? -1);
+    final t = tx >= 0 ? tx : (def?.$2 ?? -1);
+    if (port == 0 && rx < 0 && tx < 0) return;
+    if (r < 0 && t < 0) return;
+    m.hal.serialPins(port, r, t);
+  }
 
   void write(String text) {
     m.sync();
@@ -216,21 +234,40 @@ final _serialClass = NativeClass(
   construct: (c) =>
       c.error('A HardwareSerial cannot be made in a sketch; use Serial.'),
   truthy: (_) => true,
+  supers: const {'Stream', 'Print'},
   methods: {
     ...printMethods((self, text) => (self as SerialPort).write(text)),
     'begin': NativeFn((c) {
       final baud = c.n > 0 ? c.ulong(0) : (_) => 9600;
+      // Serial1.begin(baud, config, rx, tx) on the ESP32 family.
+      final rx = c.n > 2 ? c.int_(2) : null;
+      final tx = c.n > 3 ? c.int_(3) : null;
       final self = c.selfEv;
       return voidCall(c, (s) {
         final p = self(s) as SerialPort;
+        p.pinsAtBegin(
+          rx == null ? -1 : rx(s) as int,
+          tx == null ? -1 : tx(s) as int,
+        );
         p.m.hal.serialBegin(p.port, baud(s) as int);
       });
     }),
     'end': NativeFn((c) => voidCall(c, (_) {})),
     'flush': NativeFn((c) => voidCall(c, (_) {})),
-    'setTX': NativeFn((c) => Bound(c.t.bool_, (_) => 1)),
-    'setRX': NativeFn((c) => Bound(c.t.bool_, (_) => 1)),
-    'setPins': NativeFn((c) => Bound(c.t.bool_, (_) => 1)),
+    'setTX': _setPin(tx: true),
+    'setRX': _setPin(tx: false),
+    'setPins': NativeFn((c) {
+      c.need(2, 4);
+      final rx = c.int_(0), tx = c.int_(1);
+      final self = c.selfEv;
+      return Bound(c.t.bool_, (s) {
+        final p = self(s) as SerialPort;
+        p.rx = rx(s) as int;
+        p.tx = tx(s) as int;
+        p.m.hal.serialPins(p.port, p.rx, p.tx);
+        return 1;
+      });
+    }),
     'setFIFOSize': NativeFn((c) => Bound(c.t.bool_, (_) => 1)),
     'setTimeout': NativeFn((c) {
       final v = c.ulong(0);
@@ -296,6 +333,21 @@ final _serialClass = NativeClass(
     }),
   },
 );
+
+NativeFn _setPin({required bool tx}) => NativeFn((c) {
+  c.need(1);
+  final pin = c.int_(0);
+  final self = c.selfEv;
+  return Bound(c.t.bool_, (s) {
+    final p = self(s) as SerialPort;
+    if (tx) {
+      p.tx = pin(s) as int;
+    } else {
+      p.rx = pin(s) as int;
+    }
+    return 1;
+  });
+});
 
 /// Stream::readString and readStringUntil: wait for bytes until the
 /// terminator, or until no byte has come for the timeout.
@@ -555,8 +607,7 @@ final Map<String, NativeFn> _coreFunctions = {
     final m = c.m;
     return Bound(c.t.ulong, (s) {
       m.sync();
-      final raw = m.hal.analogRead(pin(s) as int, 12);
-      return raw * 3300 ~/ 4095;
+      return m.hal.analogReadMilliVolts(pin(s) as int);
     });
   }),
   'analogReadResolution': _fn((c) {
@@ -565,9 +616,17 @@ final Map<String, NativeFn> _coreFunctions = {
     return voidCall(c, (s) => _state(m).adcBits = bits(s) as int);
   }),
   'analogWriteResolution': _fn((c) {
-    final bits = c.u8(0);
+    c.need(1, 2);
+    final bits = c.u8(c.n - 1);
+    final pin = c.n == 2 ? c.u8(0) : null;
     final m = c.m;
-    return voidCall(c, (s) => _state(m).pwmRange = (1 << (bits(s) as int)) - 1);
+    return voidCall(c, (s) {
+      final b = bits(s) as int;
+      _state(m).pwmRange = (1 << b) - 1;
+      if (m.board.isEsp32Family) {
+        esp32AnalogResolution(m, pin == null ? null : pin(s) as int, b);
+      }
+    });
   }),
   'analogWriteRange': _fn((c) {
     final r = c.ulong(0);
@@ -587,6 +646,10 @@ final Map<String, NativeFn> _coreFunctions = {
       final value = v(s) as int;
       if (m.board.isAvr) {
         m.hal.analogWrite(p, _avrDuty(m, p, value), range);
+        return;
+      }
+      if (m.board.isEsp32Family) {
+        esp32AnalogWrite(m, p, value);
         return;
       }
       m.hal.analogWrite(p, value.clamp(0, range), range);
@@ -700,7 +763,7 @@ final Map<String, NativeFn> _coreFunctions = {
         p = c.long(4);
     final w = c.t.long;
     // The ESP8266 core rounds to the nearest step; the others truncate.
-    final rounds = c.board.id == 'esp8266';
+    final rounds = c.board.isEsp8266;
     return Bound(c.t.long, (s) {
       final inMin = a(s) as int;
       final run = w.wrap((b(s) as int) - inMin);
@@ -969,78 +1032,83 @@ final _serialObjects = <String, (String, Object Function(Machine))>{
   'Serial': ('HardwareSerial', (m) => SerialPort(m, 0)),
 };
 
-/// Deep sleep: the chip stops until its timer wakes it. A real ESP32
-/// then starts the sketch again from setup(), and an ESP8266 does when D0
-/// is wired to RST. The interpreter models the sleep and leaves the sketch
-/// asleep, which is what it prints and drives until the restart.
-WaitTask _sleepForGood() => DelayTask(1 << 62);
+/// The core library of [b], cached: it is the same for every sketch.
+final _cores = <String, Library>{};
 
-final _esp32Sleep = <String, NativeFn>{
-  'esp_sleep_enable_timer_wakeup': _fn((c) {
-    c.need(1);
-    final us = c.arg(0, c.t.ullong);
-    return Bound(c.t.int_, (s) {
-      us(s);
-      return 0;
-    });
-  }),
-  'esp_deep_sleep_start': _fn(waits: true, (c) {
-    c.need(0);
-    final m = c.m;
-    return voidCall(c, (_) => m.startWait(_sleepForGood()));
-  }),
-};
+Library coreLibrary(Board b) => _cores.putIfAbsent(b.id, () => _core(b));
 
-/// The ESP8266 core's `ESP` object, as far as deep sleep.
-final _espClass = NativeClass(
-  'EspClass',
-  construct: (c) => c.error('Use the ESP object.'),
-  methods: {
-    'deepSleep': NativeFn(waits: true, (c) {
-      if (c.n < 1 || c.n > 2) c.need(1);
-      final us = c.arg(0, c.t.ullong);
-      final m = c.m;
-      return voidCall(c, (s) {
-        us(s);
-        m.startWait(_sleepForGood());
-      });
-    }),
-  },
-);
-
-/// The functions and objects every sketch has without an include.
-Library coreLibrary(Board b) => Library(
-  name: 'Board core',
-  headers: const ['Arduino.h'],
-  macros: coreMacros(b),
-  classes: [_serialClass, if (b.id == 'esp8266') _espClass],
-  functions: {..._coreFunctions, if (b.id == 'esp32') ..._esp32Sleep},
-  objects: {
-    ..._serialObjects,
-    if (b.id == 'esp8266') 'ESP': ('EspClass', (m) => Object()),
-    if (!b.isAvr || b.id == 'mega')
-      'Serial1': ('HardwareSerial', (m) => SerialPort(m, 1)),
-    if (b.id == 'esp32' || b.id == 'pico_w')
-      'Serial2': ('HardwareSerial', (m) => SerialPort(m, 2)),
-  },
-);
+Library _core(Board b) {
+  setAdcBits = (m, bits) => _state(m).adcBits = bits;
+  final esp = b.isEsp32Family || b.isEsp8266;
+  return Library(
+    name: 'Board core',
+    headers: const ['Arduino.h'],
+    macros: {
+      ...coreMacros(b),
+      if (b.isEsp32Family) ...esp32Macros(b),
+      if (b.isEsp32Family) ...freeRtosMacros(b),
+      if (b.isEsp8266) ...esp8266Macros,
+    },
+    classes: [_serialClass, _streamClass, _printClass, if (esp) espClassFor(b)],
+    functions: {
+      ..._coreFunctions,
+      if (b.isEsp32Family) ...esp32Functions(b),
+      if (b.isEsp32Family) ...freeRtosFunctions,
+    },
+    types: {
+      if (b.isEsp32Family) ...esp32Types,
+      if (b.isEsp32Family) ...freeRtosTypes,
+    },
+    objects: {
+      ..._serialObjects,
+      if (esp) 'ESP': ('EspClass', (m) => Object()),
+      if (!b.isAvr || b.id == 'mega')
+        'Serial1': ('HardwareSerial', (m) => SerialPort(m, 1)),
+      if (b.id == 'esp32' || b.id == 'esp32s3' || b.isRp2)
+        'Serial2': ('HardwareSerial', (m) => SerialPort(m, 2)),
+    },
+  );
+}
 
 class _SoftState {
   int next = 10;
 }
 
+/// `Stream` and `Print`, the base classes a sketch names to take any
+/// serial port, as `bool readLine(Stream &link)` does. Their calls are the
+/// serial port's.
+final _streamClass = NativeClass(
+  'Stream',
+  construct: (c) => c.error('A Stream cannot be made; pass a serial port.'),
+  truthy: (_) => true,
+  methods: _serialClass.methods,
+);
+
+final _printClass = NativeClass(
+  'Print',
+  construct: (c) => c.error('A Print cannot be made; pass a serial port.'),
+  truthy: (_) => true,
+  methods: _serialClass.methods,
+);
+
 final _softSerialClass = NativeClass(
   'SoftwareSerial',
   truthy: (_) => true,
+  supers: const {'Stream', 'Print'},
   construct: (c) {
     c.need(2, 3);
+    final rx = c.int_(0), tx = c.int_(1);
     final m = c.m;
-    return Bound(c.t.void_, (_) {
+    return Bound(c.t.void_, (s) {
       final st = m.libraryState.putIfAbsent(
         _SoftState,
         () => _SoftState(),
       ) as _SoftState;
-      return SerialPort(m, st.next++);
+      final port = SerialPort(m, st.next++)
+        ..rx = rx(s) as int
+        ..tx = tx(s) as int;
+      m.hal.serialPins(port.port, port.rx, port.tx);
+      return port;
     });
   },
   methods: {
