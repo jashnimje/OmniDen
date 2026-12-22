@@ -31,6 +31,7 @@ class CodePage extends ConsumerWidget {
   final String id;
 
   Future<void> _save(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final label = await showPromptSheet(
       context,
       title: 'Save a version',
@@ -42,10 +43,10 @@ class CodePage extends ConsumerWidget {
       allowEmpty: true,
     );
     if (label == null) return;
-    await projectCall(ref, id, ProjectCalls.codeSave, {
+    await projectCallIn(container, id, ProjectCalls.codeSave, {
       if (label.isNotEmpty) 'label': label,
     });
-    ref.invalidate(projectCodeProvider((id: id, version: null)));
+    container.invalidate(projectCodeProvider((id: id, version: null)));
   }
 
   @override

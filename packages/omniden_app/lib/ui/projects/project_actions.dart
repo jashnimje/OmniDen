@@ -16,17 +16,34 @@ import 'project_data.dart';
 import 'project_page.dart';
 
 /// Sends [command] for project [id] and reads everything it can change
-/// again. A failure has already shown as a message.
+/// again. A failure has already shown as a message. The container is taken
+/// before the call, so a page that closes while the engine answers is fine.
 Future<Json> projectCall(
   WidgetRef ref,
   String id,
   String command, [
   Json args = const {},
+]) => projectCallIn(containerOf(ref), id, command, args);
+
+/// [projectCall] for a caller that took its container before an await.
+Future<Json> projectCallIn(
+  ProviderContainer container,
+  String id,
+  String command, [
+  Json args = const {},
 ]) async {
-  final r = await callEngine(ref, command, {'id': id, ...args});
-  refreshProject(ref, id);
+  final r = await callClient(container.read(engineClientProvider), command, {
+    'id': id,
+    ...args,
+  });
+  refreshProjectIn(container, id);
   return r;
 }
+
+/// The provider container behind [ref]. Take it before an await: after one
+/// the widget may be gone, and [ref] with it.
+ProviderContainer containerOf(WidgetRef ref) =>
+    ProviderScope.containerOf(ref.context, listen: false);
 
 /// Opens project [id]'s page.
 Future<void> openProject(BuildContext context, String id) =>

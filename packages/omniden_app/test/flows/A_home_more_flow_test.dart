@@ -54,16 +54,26 @@ void main() {
     await settle(tester);
     await tapKey(tester, 'arrange-home');
     final handle = tester.getCenter(byKey('arrange-handle-scenes'));
+    // Drag past the row above by its real height, which follows the fonts.
+    final above = tester.getCenter(byKey('arrange-handle-favourites'));
+    final rise = handle.dy - above.dy + 8;
     final drag = await tester.startGesture(handle);
     await tester.pump(const Duration(milliseconds: 100));
-    for (var i = 0; i < 8; i++) {
-      await drag.moveBy(const Offset(0, -12));
+    for (var i = 0; i < 12; i++) {
+      await drag.moveBy(Offset(0, -rise / 12));
       await tester.pump(const Duration(milliseconds: 50));
     }
     await drag.up();
     await settle(tester, rounds: 20);
-    final layout = await app.call(tester, 'home.layout');
-    expect((layout['sections'] as List).take(2), ['scenes', 'favourites']);
+    // The save goes to the engine after the drop, so wait for it to land.
+    List<Object?> order = const [];
+    for (var i = 0; i < 100; i++) {
+      final layout = await app.call(tester, 'home.layout');
+      order = (layout['sections'] as List).take(2).toList();
+      if (order.first == 'scenes') break;
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(order, ['scenes', 'favourites']);
     await app.close(tester);
   });
 

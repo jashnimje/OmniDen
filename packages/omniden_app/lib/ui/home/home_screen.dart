@@ -535,10 +535,11 @@ class _FavouritesSheet extends ConsumerWidget {
   const _FavouritesSheet();
 
   Future<void> _star(WidgetRef ref, DeviceView d) async {
-    final done = await ref
-        .read(engineApiProvider)
-        .organizeDevice(d.id, favourite: !d.favourite);
-    if (done.ok) await ref.read(devicesProvider.notifier).refresh();
+    // Read before the await: the sheet can close while the engine answers.
+    final api = ref.read(engineApiProvider);
+    final devices = ref.read(devicesProvider.notifier);
+    final done = await api.organizeDevice(d.id, favourite: !d.favourite);
+    if (done.ok) await devices.refresh();
   }
 
   Future<void> _move(
@@ -550,8 +551,10 @@ class _FavouritesSheet extends ConsumerWidget {
     if (to < 0 || to >= starred.length || from == to) return;
     final ids = [for (final d in starred) d.id];
     ids.insert(to, ids.removeAt(from));
-    final done = await ref.read(engineApiProvider).orderFavourites(ids);
-    if (done.ok) await ref.read(devicesProvider.notifier).refresh();
+    final api = ref.read(engineApiProvider);
+    final devices = ref.read(devicesProvider.notifier);
+    final done = await api.orderFavourites(ids);
+    if (done.ok) await devices.refresh();
   }
 
   @override

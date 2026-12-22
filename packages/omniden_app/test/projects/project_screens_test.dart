@@ -84,13 +84,19 @@ class _Recorder implements EngineClient {
   final EngineClient inner;
   final sent = <(String, Map<String, Object?>)>[];
 
+  /// Commands whose replies wait until the completer finishes, so a test
+  /// can close a page while the engine is still answering.
+  final held = <String, Completer<void>>{};
+
   @override
   Future<Map<String, Object?>> call(
     String command, [
     Map<String, Object?> args = const {},
-  ]) {
+  ]) async {
     sent.add((command, args));
-    return inner.call(command, args);
+    final reply = inner.call(command, args);
+    await held[command]?.future;
+    return reply;
   }
 
   @override
@@ -239,6 +245,14 @@ class _RootState extends State<_Root> {
 Future<void> _until(WidgetTester tester, Finder f, {int rounds = 600}) =>
     until(tester, f, rounds: rounds < 600 ? 600 : rounds);
 
+/// Pumps until [f] finds nothing, for a removal the engine answers later.
+Future<void> _untilGone(WidgetTester tester, Finder f) async {
+  for (var i = 0; i < 600 && f.evaluate().isNotEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(f, findsNothing);
+}
+
 Future<void> _type(WidgetTester tester, String key, String text) async {
   await reach(tester, byKey(key));
   await tester.enterText(byKey(key), text);
@@ -354,7 +368,7 @@ void main() {
     expect(byKey('project-untrusted'), findsOneWidget);
     await tester.tap(find.text('Trust it'));
     await settle(tester, rounds: 20);
-    expect(byKey('project-untrusted'), findsNothing);
+    await _untilGone(tester, byKey('project-untrusted'));
     expect((await b.project(tester, 'p2'))['trusted'], isTrue);
     await b.close(tester);
   });
@@ -542,6 +556,29 @@ void main() {
     await b.close(tester);
   });
 
+  testWidgets('a version saved while the page closes refreshes no gone page', (
+    tester,
+  ) async {
+    await start(tester, () => const CodePage(id: 'p1'));
+    final circuit = (await b.project(tester))['circuit'];
+    await b.call(tester, 'sim.program', {
+      'id': circuit,
+      'sketch': 'void setup() {}\nvoid loop() {}\n',
+    });
+    final hold = b.client.held['project.code.save'] = Completer<void>();
+    await tapKey(tester, 'code-save');
+    await _prompt(tester, 'Empty');
+    Navigator.of(tester.element(byKey('code-version-1'))).pop();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CodePage), findsNothing);
+    hold.complete();
+    await settle(tester, rounds: 10);
+    expect(tester.takeException(), isNull);
+    expect(b.client.last('project.code.save'), containsPair('label', 'Empty'));
+    await b.close(tester);
+  });
+
   testWidgets('code with no version offers to save one', (tester) async {
     await start(
       tester,
@@ -641,7 +678,7 @@ void main() {
     await _until(tester, byKey('photo-image'));
     await tapKey(tester, 'photo-remove');
     await _confirm(tester);
-    expect(byKey('log-thumb-ph1'), findsNothing);
+    await _untilGone(tester, byKey('log-thumb-ph1'));
     await tapKey(tester, 'log-more-l2');
     await tapKey(tester, 'log-edit');
     await _prompt(tester, 'Soldered both headers');
@@ -652,7 +689,7 @@ void main() {
     await tapKey(tester, 'log-more-l2');
     await tapKey(tester, 'log-remove');
     await _confirm(tester);
-    expect(byKey('log-l2'), findsNothing);
+    await _untilGone(tester, byKey('log-l2'));
     await b.close(tester);
   });
 
@@ -682,7 +719,7 @@ void main() {
     expect(set['supplierPart'], 'BTN-6');
     await tapKey(tester, 'part-remove-item:battery_clip');
     await _confirm(tester);
-    expect(byKey('part-item:battery_clip'), findsNothing);
+    await _untilGone(tester, byKey('part-item:battery_clip'));
     await tapKey(tester, 'parts-share-order', rounds: 20);
     expect(b.shared.single.$2, 'order.csv');
     await tapKey(tester, 'parts-bought', rounds: 20);
@@ -724,7 +761,7 @@ void main() {
     await tester.tap(find.text('Take it off').first);
     await settle(tester, rounds: 10);
     await _confirm(tester);
-    expect(byKey('my-part-led'), findsNothing);
+    await _untilGone(tester, byKey('my-part-led'));
     await b.close(tester);
   });
 

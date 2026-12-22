@@ -83,8 +83,12 @@ final partKindsProvider = FutureProvider.autoDispose<List<Json>>(
 );
 
 /// Re-reads everything a change to project [id] can touch.
-void refreshProject(WidgetRef ref, String id) {
-  ref
+void refreshProject(WidgetRef ref, String id) =>
+    refreshProjectIn(ProviderScope.containerOf(ref.context, listen: false), id);
+
+/// [refreshProject] on a container taken before an await.
+void refreshProjectIn(ProviderContainer container, String id) {
+  container
     ..invalidate(projectProvider(id))
     ..invalidate(projectListProvider)
     ..invalidate(projectPartsProvider(id))

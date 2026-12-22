@@ -90,6 +90,7 @@ class ProjectPage extends ConsumerWidget {
     WidgetRef ref,
     ProjectView p,
   ) async {
+    final container = containerOf(ref);
     if (p.licence == null && !p.licenceAsked) {
       final picked = await showPickerSheet<String>(
         context,
@@ -114,14 +115,18 @@ class ProjectPage extends ConsumerWidget {
         ],
       );
       if (picked == null) return;
-      final set = await projectCall(ref, id, ProjectCalls.update, {
+      final set = await projectCallIn(container, id, ProjectCalls.update, {
         'licence': picked == 'none' ? null : picked,
       });
       if (set['ok'] != true) return;
     }
-    final r = await callEngine(ref, ProjectCalls.export, {'id': id});
+    final r = await callClient(
+      container.read(engineClientProvider),
+      ProjectCalls.export,
+      {'id': id},
+    );
     if (r['ok'] != true) return;
-    await ref.read(projectShareProvider)(
+    await container.read(projectShareProvider)(
       base64Decode('${r['data']}'),
       '${r['name']}',
       'application/zip',
@@ -139,8 +144,13 @@ class ProjectPage extends ConsumerWidget {
       destructive: true,
     );
     if (!yes) return;
-    final r = await callEngine(ref, ProjectCalls.remove, {'id': id});
-    ref.invalidate(projectListProvider);
+    final container = containerOf(ref);
+    final r = await callClient(
+      container.read(engineClientProvider),
+      ProjectCalls.remove,
+      {'id': id},
+    );
+    container.invalidate(projectListProvider);
     if (r['ok'] == true && context.mounted) Navigator.of(context).pop();
   }
 
