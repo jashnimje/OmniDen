@@ -17,9 +17,10 @@ import 'circuit_view.dart';
 import 'logic_view.dart';
 import 'part_names.dart';
 import 'sim_controller.dart';
+import 'sim_network.dart';
 import 'sim_panels.dart';
 
-enum SimTool { serial, plotter, logic, meter }
+enum SimTool { serial, plotter, logic, meter, network }
 
 class SimulatorPage extends StatefulWidget {
   const SimulatorPage({
@@ -241,15 +242,33 @@ class _SimulatorPageState extends State<SimulatorPage> {
   /// The serial monitor, plotter, logic view and meter, one at a time.
   List<Widget> _tools(BuildContext context) => [
     SimToolPicker<SimTool>(
-      segments: const [
-        OmniSegment(SimTool.serial, 'Serial', key: ValueKey('sim-tool-serial')),
-        OmniSegment(
+      segments: [
+        const OmniSegment(
+          SimTool.serial,
+          'Serial',
+          key: ValueKey('sim-tool-serial'),
+        ),
+        const OmniSegment(
           SimTool.plotter,
           'Plotter',
           key: ValueKey('sim-tool-plotter'),
         ),
-        OmniSegment(SimTool.logic, 'Logic', key: ValueKey('sim-tool-logic')),
-        OmniSegment(SimTool.meter, 'Meter', key: ValueKey('sim-tool-meter')),
+        const OmniSegment(
+          SimTool.logic,
+          'Logic',
+          key: ValueKey('sim-tool-logic'),
+        ),
+        const OmniSegment(
+          SimTool.meter,
+          'Meter',
+          key: ValueKey('sim-tool-meter'),
+        ),
+        if (_c.hasNetwork)
+          const OmniSegment(
+            SimTool.network,
+            'Network',
+            key: ValueKey('sim-tool-network'),
+          ),
       ],
       selected: _tool,
       onChanged: (t) => setState(() {
@@ -266,6 +285,7 @@ class _SimulatorPageState extends State<SimulatorPage> {
       ),
       SimTool.logic => LogicView(controller: _c),
       SimTool.meter => SimMeter(controller: _c),
+      SimTool.network => SimNetworkPanel(controller: _c),
     },
   ];
 }

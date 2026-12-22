@@ -113,7 +113,9 @@ class SimController extends ChangeNotifier {
     circuit = c;
     board = boardById(c.board)!;
     wiring = Wiring.build(c);
-    if (source.hex != null && board.chip == null) {
+    // A compiled program with no sketch beside it has nothing to run on a
+    // board without a chip model.
+    if (source.hex != null && source.sketch == null && board.chip == null) {
       error = 'The simulator for the ${board.name} is coming.';
       return;
     }
@@ -157,6 +159,15 @@ class SimController extends ChangeNotifier {
   /// Each board GPIO's drive (a [Drive] index) and level (1, 0 or -1).
   Map<int, (int, int)> pins = const {};
   final List<SimProblem> problems = [];
+
+  /// The simulated network as the board sees it, on a board with a radio:
+  /// its Wi-Fi, the browser's pages, the broker's messages and the phone's
+  /// view of its Bluetooth LE ([NetworkView.view]). Null until it reports.
+  Map<String, Object?>? network;
+
+  /// Whether the board has a radio, so the Network tool has something to
+  /// show.
+  bool get hasNetwork => load.ok && load.circuit != null && board.hasWifi;
   final Map<int, PinTrace> traces = {};
   final terminal = TerminalBuffer();
   final plot = PlotData();
@@ -319,6 +330,8 @@ class SimController extends ChangeNotifier {
             .add((pair[0] as List).cast<int>(), (pair[1] as List).cast<int>());
       }
     }
+    final networkNews = f['network'] is Map;
+    if (f['network'] case final Map n) network = n.cast<String, Object?>();
     if (f['measured'] case final String m) {
       measured = m;
       debugPrint('Simulator speed: $m');
@@ -331,6 +344,7 @@ class SimController extends ChangeNotifier {
         problems.length != oldProblems ||
         f.containsKey('serial') ||
         f.containsKey('measured') ||
+        networkNews ||
         !mapEquals(oldPins, pins) ||
         !_sameState(oldParts, parts);
     // The clock's digits change every frame; ten updates a second read
@@ -428,6 +442,27 @@ class SimController extends ChangeNotifier {
   void setProp(String part, String name, Object? value) =>
       _send({'op': SimOp.prop, 'part': part, 'name': name, 'value': value});
 
+  /// The simulated browser asks the board for [url]: a full address or a
+  /// path such as `/led?on=1` on whatever address the board has.
+  void fetch(String url) => _send({'op': SimOp.fetch, 'url': url});
+
+  /// Another device on the network publishes [payload] on [topic].
+  void publish(String topic, String payload) =>
+      _send({'op': SimOp.publish, 'topic': topic, 'payload': payload});
+
+  /// The simulated phone connects to the board over Bluetooth LE, or lets
+  /// go.
+  void bleConnect(bool connect) =>
+      _send({'op': SimOp.ble, 'action': connect ? 'connect' : 'disconnect'});
+
+  /// The phone writes [value] to [characteristic] (`service/char`).
+  void bleWrite(String characteristic, String value) => _send({
+    'op': SimOp.ble,
+    'action': 'write',
+    'characteristic': characteristic,
+    'value': value,
+  });
+
   /// Sends [text] to the program's serial input.
   void writeSerial(String text) => _send({'op': SimOp.serial, 'text': text});
 
@@ -455,12 +490,15 @@ class SimController extends ChangeNotifier {
   /// Lights the nets [pins] are on (`board.D9`, `r1.a`) in the drawing,
   /// or none when empty.
   void light(Iterable<String> pins) {
-    lit = {
-      for (final p in pins)
-        if (netOf(p) case final n?) n.index,
-    };
+    lit = netsOf(pins);
     notifyListeners();
   }
+
+  /// The indexes in [wiring] of the nets [pins] are on.
+  Set<int> netsOf(Iterable<String> pins) => {
+    for (final p in pins)
+      if (netOf(p) case final n?) n.index,
+  };
 
   void setProbe(ProbeTarget? target) {
     if (probe == target) return;

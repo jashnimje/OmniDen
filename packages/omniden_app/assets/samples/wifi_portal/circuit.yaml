@@ -1,0 +1,10 @@
+# The simulated test network takes the sketch's own placeholder name and password, so no real network is named. The board remembers it, so it joins without the setup page.
+format: 1
+title: Join Wi-Fi with a setup page
+board: esp32
+parts: []
+nets: []
+network:
+  wifi:
+    - {ssid: your-network-name, password: your-password, rssi: -52}
+  saved: your-network-name

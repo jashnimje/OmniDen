@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:omniden_sim/omniden_sim.dart'
-    show Simulation, loadCircuit, Severity, partKindById;
+    show Simulation, boardById, loadCircuit, Severity, partKindById;
 
 import 'api_error.dart';
 import 'command_args.dart';
@@ -13,6 +13,7 @@ import '../learn/lesson_check.dart';
 import '../learn/lesson_files.dart';
 import '../learn/lesson_progress.dart';
 import '../learn/lesson_validate.dart';
+import '../learn/scenes.dart';
 import '../learn/wire_steps.dart';
 
 /// Writes a compiled Uno or Nano program to the board on a port, through
@@ -67,6 +68,8 @@ class LearnCommands {
     'learn.export': export,
     'learn.import': import,
     'learn.doctor': doctor,
+    'learn.scene': scene,
+    'learn.trace': trace,
   };
 
   static String _now() => DateTime.now().toUtc().toIso8601String();
@@ -212,6 +215,136 @@ class LearnCommands {
     };
   }
 
+  /// `{}`, `{id}` or `{kind, args?, board?, values?}`: the scene kinds a
+  /// lesson can place, with their parameters; every scene lesson [id]
+  /// places, by section, with what each shows; or what one scene shows on
+  /// [board] (the Uno by default) with the line's [args] and the learner's
+  /// [values].
+  Future<Map<String, Object?>> scene(Map<String, Object?> args) async {
+    final kind = optStringArg(args, 'kind');
+    if (kind != null) {
+      if (!lessonSceneKinds.containsKey(kind)) {
+        throw ApiError(
+          'not_found',
+          'no scene $kind. Scenes: ${lessonSceneKinds.keys.join(', ')}',
+        );
+      }
+      final spec = LessonSceneSpec.fromJson({
+        'kind': kind,
+        'args': args['args'],
+      });
+      final board = optStringArg(args, 'board') ?? 'uno';
+      if (boardById(board) == null) {
+        throw ApiError('not_found', 'no board $board');
+      }
+      final values = args['values'] is Map
+          ? objectArg(args, 'values')
+          : const <String, Object?>{};
+      return {'scene': lessonSceneModel(spec, board: board, values: values)};
+    }
+    if (args['id'] == null) {
+      return {
+        'kinds': [for (final k in lessonSceneKinds.values) k.toJson()],
+      };
+    }
+    final l = _lesson(args);
+    return {
+      'lesson': l.id,
+      'scenes': [
+        for (final MapEntry(key: section, value: md) in l.sections.entries)
+          for (final s in lessonScenesIn(md))
+            {
+              'section': section,
+              'line': s.line,
+              ...s.toJson(),
+              'scene': lessonSceneKinds[s.kind]?.needsLesson ?? true
+                  ? null
+                  : lessonSceneModel(s, board: l.board, circuit: l.circuit),
+            },
+      ],
+    };
+  }
+
+  /// `{id, pins, exercise?, from_ms?, to_ms?, from_us?, to_us?, spi?,
+  /// frames?}`: the level changes on board [pins] (a list, or one pin)
+  /// while the lesson's program, or an exercise's answer, runs the way its
+  /// check runs, from the simulator's pin history: what a timing scene
+  /// draws. `from_us` and `to_us` give a window under a millisecond, `spi`
+  /// zooms on that byte the SPI hardware sends from `from_ms` on, and
+  /// `frames` adds the frames of LED colours sent in the window, and `ble`
+  /// the board's GATT table at the end of the run.
+  Future<Map<String, Object?>> trace(Map<String, Object?> args) async {
+    final l = _lesson(args);
+    final e = _exercise(l, args);
+    final raw = args['pins'];
+    final pins = switch (raw) {
+      final String one => [one],
+      final List many => [for (final p in many) '$p'],
+      _ => throw ApiError('invalid', 'pins names board pins, such as [D9]'),
+    };
+    final frames = args['frames'] == true;
+    final ble = args['ble'] == true;
+    if (pins.isEmpty && !frames && !ble) {
+      throw ApiError('invalid', 'pins names at least one pin');
+    }
+    if (!l.simulates) {
+      throw ApiError(
+        'unsupported',
+        'the simulator has no ${l.lacks.join(' or ')} yet, so ${l.id} '
+            'does not run here',
+      );
+    }
+    final board = boardById(l.board)!;
+    for (final p in pins) {
+      if (board.resolve(p)?.gpio == null) {
+        throw ApiError('invalid', '${board.name} has no pin $p');
+      }
+    }
+    final fromMs = optIntArg(args, 'from_ms') ?? 0;
+    final toMs = optIntArg(args, 'to_ms') ?? 2000;
+    if (fromMs < 0 || toMs <= fromMs || toMs > 90000) {
+      throw ApiError('invalid', 'from_ms and to_ms are a window up to 90000');
+    }
+    final fromUs = optIntArg(args, 'from_us');
+    final toUs = optIntArg(args, 'to_us');
+    if (fromUs != null || toUs != null) {
+      if (fromUs == null || toUs == null) {
+        throw ApiError('invalid', 'from_us and to_us go together');
+      }
+      if (fromUs < 0 || toUs <= fromUs || toUs > 90000000) {
+        throw ApiError(
+          'invalid',
+          'from_us and to_us are a window up to 90000000',
+        );
+      }
+    }
+    final spi = optIntArg(args, 'spi');
+    if (spi != null && spi < 1) {
+      throw ApiError('invalid', 'spi counts the bytes from 1');
+    }
+    final check = e?.check ?? l.check;
+    final circuit = e?.circuit ?? l.circuit;
+    final hex = e == null ? l.hex : e.answerHex;
+    final source = e?.answer ?? l.sketch;
+    final out = await Isolate.run(
+      () => traceLessonPins(
+        check,
+        circuit: circuit,
+        hex: hex,
+        source: source,
+        pins: pins,
+        fromMs: fromMs,
+        toMs: toMs,
+        fromUs: fromUs,
+        toUs: toUs,
+        spi: spi,
+        frames: frames,
+        ble: ble,
+      ),
+    );
+    return {'lesson': l.id, 'exercise': ?e?.number, ...out};
+  }
+
   /// `{id, port, exercise?}`: writes the lesson's program, or an exercise's
   /// answer, to the board on the USB [port], through the engine's flasher.
   Future<Map<String, Object?>> flash(Map<String, Object?> args) async {
@@ -292,6 +425,21 @@ class LearnCommands {
           board: board,
         ),
       );
+    } else if (optStringArg(args, 'hex') == null &&
+        !(boardById(l.board)?.hasChipModel ?? true)) {
+      // A board with no chip model runs its lessons from their source, as
+      // lesson_check does: the lesson's sketch, or the exercise's answer.
+      final circuit = e?.circuit ?? l.circuit;
+      final source = optStringArg(args, 'source') ?? e?.answer ?? l.sketch;
+      final board = l.board;
+      result = await Isolate.run(
+        () => runCheckOnInterpreter(
+          check,
+          circuit: circuit,
+          source: source,
+          board: board,
+        ),
+      );
     } else {
       final hex =
           optStringArg(args, 'hex') ??
@@ -331,7 +479,7 @@ class LearnCommands {
           progress.boardPassed ??= now;
         } else if (args['hex'] == null &&
             (args['source'] == null ||
-                _shippedHex(l, null, args['source'] as String?) != null)) {
+                sameCode(args['source']! as String, l.sketch))) {
           progress.simPassed ??= now;
         }
       }

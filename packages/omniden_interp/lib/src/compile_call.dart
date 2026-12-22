@@ -543,6 +543,17 @@ extension _Calls on Compiler {
         e.loc,
       );
     }
+    if (ty is NativeType) {
+      final nf = (ty.cls as NativeClass).fields[e.name];
+      if (nf != null) {
+        final g = obj.get;
+        return _fieldVal(
+          (s) => (g(s) as NativeObject).slots,
+          Field(e.name, nf.type(t), nf.slot),
+          e.loc,
+        );
+      }
+    }
     if (ty is NativeType || ty is StringType) {
       _typeErr(
         '${e.name} is a method, so it needs ( ) to be called, such as .${e.name}().',

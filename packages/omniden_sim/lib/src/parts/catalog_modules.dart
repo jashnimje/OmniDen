@@ -21,6 +21,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'pir',
     name: 'PIR motion sensor (HC-SR501)',
+    short: 'Motion sensor',
     pins: const [
       PinDef('vcc', _vcc, aliases: ['+', 'vin']),
       PinDef('out', _out, aliases: ['signal', 'sig'], highVolts: 3.3),
@@ -72,6 +73,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'npn_transistor',
     name: 'NPN transistor',
+    short: 'NPN',
     pins: const [
       PinDef('emitter', _p, aliases: ['e']),
       PinDef('base', _p, aliases: ['b']),
@@ -117,6 +119,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'relay_module',
     name: 'Relay module',
+    short: 'Relay module',
     pins: const [
       PinDef('vcc', _vcc, aliases: ['+', 'dc+']),
       PinDef('gnd', _gnd, aliases: ['-', 'dc-']),
@@ -157,6 +160,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'hc05',
     name: 'Bluetooth serial module (HC-05)',
+    short: 'HC-05',
     pins: const [
       PinDef('state', _out, highVolts: 3.3, optional: true),
       PinDef('rxd', _in, aliases: ['rx'], maxVolts: 3.6),
@@ -195,6 +199,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'shift_register_74hc595',
     name: '74HC595 shift register',
+    short: 'Shift reg',
     pins: const [
       PinDef('q1', _out, aliases: ['qb']),
       PinDef('q2', _out, aliases: ['qc']),
@@ -220,6 +225,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'ds18b20',
     name: 'DS18B20 temperature sensor',
+    short: 'Temp probe',
     pins: const [
       PinDef('gnd', _gnd, aliases: ['-']),
       PinDef('dq', PinRole.openDrain, aliases: ['data', 'out']),
@@ -266,6 +272,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'bme280',
     name: 'BME280 temperature, humidity and pressure sensor',
+    short: 'BME280',
     pins: const [
       PinDef('vcc', _vcc, aliases: ['vin']),
       PinDef('gnd', _gnd),
@@ -329,6 +336,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'ssd1306',
     name: 'OLED display (SSD1306)',
+    short: 'OLED',
     pins: const [
       PinDef('gnd', _gnd),
       PinDef('vcc', _vcc, aliases: ['vdd']),
@@ -359,6 +367,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'led_strip',
     name: 'LED strip (WS2812)',
+    short: 'LED strip',
     pins: const [
       PinDef('vcc', _vcc, aliases: ['vin', '5v', '+5v', '+']),
       PinDef('din', _in, aliases: ['data', 'di']),
@@ -374,6 +383,7 @@ final List<PartKind> moduleKinds = [
   PartKind(
     id: 'touch_pad',
     name: 'Touch pad',
+    short: 'Pad',
     pins: const [
       PinDef('pad', _p, aliases: ['a', 'touch']),
     ],

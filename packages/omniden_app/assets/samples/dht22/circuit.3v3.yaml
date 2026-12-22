@@ -1,0 +1,11 @@
+# On a 3.3 V board the DHT22 and its pull-up run from 3.3 V, so its data line never goes above what the pin takes.
+format: 1
+title: Temperature and humidity
+board: esp32
+parts:
+  - {id: dht, kind: dht22, label: DHT22, props: {pullup: false}}
+  - {id: r1, kind: resistor, label: 10k, props: {ohms: 10000}}
+nets:
+  - [board.3V3, dht.vcc, r1.a]
+  - [dht.data, r1.b, board.IO27]
+  - [dht.gnd, board.GND]

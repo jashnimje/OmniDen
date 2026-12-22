@@ -28,6 +28,7 @@ class CircuitView extends StatefulWidget {
     this.maxScale = 1.4,
     this.maxHeight = 0.55,
     this.readableScale = 1.0,
+    this.builtNets,
   });
 
   final SimController controller;
@@ -47,6 +48,10 @@ class CircuitView extends StatefulWidget {
   /// stay big enough to read on a short, wide screen. Only the width can
   /// make it smaller.
   final double readableScale;
+
+  /// Draws only the wires on these nets, as built so far: the wires of
+  /// steps 1 to n of a lesson's wiring. Null draws every wire.
+  final Set<int>? builtNets;
 
   @override
   State<CircuitView> createState() => _CircuitViewState();
@@ -157,6 +162,7 @@ class _CircuitViewState extends State<CircuitView> {
                                         _ => null,
                                       },
                                       litNets: _c.lit,
+                                      builtNets: widget.builtNets,
                                       textScaler: labelScale,
                                     ),
                                   ),

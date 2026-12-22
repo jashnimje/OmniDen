@@ -1,0 +1,11 @@
+# On a 3.3 V board the probe and its pull-up run from 3.3 V, so the one-wire line never goes above what the pin takes.
+format: 1
+title: DS18B20
+board: esp32
+parts:
+  - {id: probe, kind: ds18b20, label: DS18B20}
+  - {id: r1, kind: resistor, label: 4.7k, props: {ohms: 4700}}
+nets:
+  - [board.3V3, probe.vcc, r1.a]
+  - [probe.dq, r1.b, board.IO27]
+  - [probe.gnd, board.GND]

@@ -11,6 +11,7 @@ import '../core/problems.dart';
 import '../core/time.dart';
 import '../electrical/network.dart';
 import '../parts/catalog.dart';
+import '../parts/level_shifter.dart';
 import '../parts/part.dart';
 import '../parts/shift_register.dart';
 
@@ -179,6 +180,13 @@ class Wiring {
       _addTerminal(net, Terminal.board(g, null, 'board.$label'));
       net.terminals.add('board.$label');
     }
+    // The NodeMCU and the D1 mini scale A0 for the chip's 1 V ADC with
+    // 220 kOhm over 100 kOhm to ground, so the header pin is a 320 kOhm
+    // load, and a resistor in front of it stretches the range.
+    final a0 = pins[17], ground = rails[Rail.ground];
+    if (board.family.id == 'esp8266-3v3' && a0 != null && ground != null) {
+      network.addElement(Resistor('board.A0', a0.net, ground, 320000));
+    }
     for (final MapEntry(key: rail, value: net) in rails.entries) {
       _addTerminal(net, Terminal.board(null, rail, 'board.${_railName(rail)}'));
     }
@@ -223,8 +231,8 @@ class Wiring {
       final dev = p as I2cDevice;
       final ok =
           pinsI2c != null &&
-          netOf(p.id, sda.name) == pins[pinsI2c.$1]!.net &&
-          netOf(p.id, scl.name) == pins[pinsI2c.$2]!.net;
+          _busSide(netOf(p.id, sda.name)) == pins[pinsI2c.$1]!.net &&
+          _busSide(netOf(p.id, scl.name)) == pins[pinsI2c.$2]!.net;
       if (!ok) {
         final where = pinsI2c == null
             ? 'its I2C pins'
@@ -259,13 +267,37 @@ class Wiring {
     }
   }
 
+  /// The board side of a line that crosses a level shifter: a net on a
+  /// shifter channel's HV pin is the net on that channel's LV pin.
+  Net _busSide(Net n) {
+    for (final t in terminalsOf(n)) {
+      final part = t.part;
+      final name = t.pin?.name ?? '';
+      if (part is LevelShifterModel && RegExp(r'^hv[0-9]$').hasMatch(name)) {
+        return netOf(part.id, 'lv${name.substring(2)}');
+      }
+    }
+    return n;
+  }
+
   /// A shift register whose SER is on the board's MOSI and SRCLK on its
   /// SCK hears every byte the SPI hardware sends.
   void _attachSpi() {
     final pinsSpi = board.spi;
     if (pinsSpi == null) return;
-    final (mosi, _, sck, _) = pinsSpi;
+    final (mosi, miso, sck, _) = pinsSpi;
     for (final p in parts.values) {
+      // A chip with its own select line (the RC522) is on the bus when its
+      // MOSI, MISO and SCK reach the board's SPI pins.
+      if (p is SpiDevice && p is! ShiftRegisterModel) {
+        if (netOf(p.id, 'mosi') == pins[mosi]!.net &&
+            netOf(p.id, 'miso') == pins[miso]!.net &&
+            netOf(p.id, 'sck') == pins[sck]!.net) {
+          p.ctx.spi = spi;
+          spi.attach(p as SpiDevice);
+        }
+        continue;
+      }
       if (p is! ShiftRegisterModel) continue;
       if (netOf(p.id, 'ser') != pins[mosi]!.net ||
           netOf(p.id, 'srclk') != pins[sck]!.net) {

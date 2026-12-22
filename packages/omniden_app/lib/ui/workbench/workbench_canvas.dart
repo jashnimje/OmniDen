@@ -28,6 +28,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:omniden_sim/omniden_sim.dart';
 
@@ -157,9 +158,47 @@ class WorkbenchCanvas extends StatefulWidget {
   State<WorkbenchCanvas> createState() => WorkbenchCanvasState();
 }
 
+/// The view's zoom and pan. The bench's layers follow it as it changes, so
+/// a pan or a pinch builds nothing again and repaints only the marks.
+class BenchView extends ChangeNotifier {
+  double _scale = 1;
+  Offset _offset = Offset.zero;
+
+  double get scale => _scale;
+  Offset get offset => _offset;
+
+  set scale(double value) {
+    if (value == _scale) return;
+    _scale = value;
+    notifyListeners();
+  }
+
+  set offset(Offset value) {
+    if (value == _offset) return;
+    _offset = value;
+    notifyListeners();
+  }
+
+  /// The drawing to the view: the pan, then the zoom.
+  Matrix4 get matrix => Matrix4.identity()
+    ..translateByDouble(_offset.dx, _offset.dy, 0, 1)
+    ..scaleByDouble(_scale, _scale, 1, 1);
+}
+
 class WorkbenchCanvasState extends State<WorkbenchCanvas> {
-  double scale = 1;
-  Offset offset = Offset.zero;
+  /// The zoom and the pan, which the layers listen to.
+  final view = BenchView();
+
+  double get scale => view.scale;
+  set scale(double value) => view.scale = value;
+  Offset get offset => view.offset;
+  set offset(Offset value) => view.offset = value;
+
+  /// How many times the bench's layers were built, for the test that a pan
+  /// builds none of them.
+  @visibleForTesting
+  static int layerBuilds = 0;
+
   bool _fitted = false;
   Size _viewport = Size.zero;
 
@@ -259,6 +298,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
   @override
   void dispose() {
     _long?.cancel();
+    view.dispose();
     super.dispose();
   }
 
@@ -290,7 +330,6 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       _viewport.height / r.height,
     ).clamp(0.25, 3.0).toDouble();
     offset = _viewport.center(Offset.zero) - r.center * scale;
-    setState(() {});
   }
 
   /// Brings item [id] (a part, a wire, `board` or `breadboard`) into the
@@ -316,7 +355,6 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     final fits = min(_viewport.width / r.width, _viewport.height / r.height);
     if (scale > fits * 0.9) scale = (fits * 0.9).clamp(0.25, 6.0).toDouble();
     offset = _viewport.center(Offset.zero) - r.center * scale;
-    setState(() {});
   }
 
   void zoomBy(double factor, {Offset? around}) {
@@ -324,7 +362,6 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
     final at = toDrawing(focal);
     scale = (scale * factor).clamp(0.25, 6.0);
     offset = focal - at * scale;
-    setState(() {});
   }
 
   /// What is under the drawing point [at].
@@ -618,7 +655,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
         }
         if ((e.localPosition - _downAt).distance < dragDeadZone) return;
         _long?.cancel();
-        _magnifyAt = null;
+        if (_magnifyAt != null) setState(() => _magnifyAt = null);
         _clearAim();
         _startDrag(e.localPosition);
       case _Mode.dragPart:
@@ -630,9 +667,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       case _Mode.dragWire:
         _dragWire(e.localPosition);
       case _Mode.pan:
-        if (before != null) {
-          setState(() => offset += e.localPosition - before);
-        }
+        if (before != null) offset += e.localPosition - before;
       case _Mode.boxArmed || _Mode.box:
         setState(() {
           _mode = _Mode.box;
@@ -694,10 +729,8 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       }
     }
     _mode = _Mode.pan;
-    setState(() {
-      offset += local - _downAt;
-      _touched = const {};
-    });
+    offset += local - _downAt;
+    if (_touched.isNotEmpty) setState(() => _touched = const {});
   }
 
   /// A drag on something locked pans, and says why it did not move.
@@ -893,10 +926,13 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       }
       return;
     }
-    setState(() {
-      _magnifyAt = null;
-      if (e.kind != PointerDeviceKind.mouse) _touched = const {};
-    });
+    final untouch = e.kind != PointerDeviceKind.mouse && _touched.isNotEmpty;
+    if (_magnifyAt != null || untouch) {
+      setState(() {
+        _magnifyAt = null;
+        if (untouch) _touched = const {};
+      });
+    }
     switch (mode) {
       case _Mode.press:
         if (_pressed case final id?) _c.sim?.control(id, 'pressed', false);
@@ -1056,10 +1092,8 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       6.0,
     );
     final at = (_pinchFocal - _pinchOffset) / _pinchScale;
-    setState(() {
-      scale = next;
-      offset = focal - at * next;
-    });
+    scale = next;
+    offset = focal - at * next;
   }
 
   void _signal(PointerSignalEvent e) {
@@ -1070,7 +1104,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       if (zoom) {
         zoomBy(e.scrollDelta.dy < 0 ? 1.1 : 1 / 1.1, around: e.localPosition);
       } else {
-        setState(() => offset -= e.scrollDelta);
+        offset -= e.scrollDelta;
       }
     } else if (e is PointerScaleEvent) {
       zoomBy(e.scale, around: e.localPosition);
@@ -1084,7 +1118,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
   void _panZoomUpdate(PointerPanZoomUpdateEvent e) {
     final factor = e.scale / _panZoomScale;
     _panZoomScale = e.scale;
-    setState(() => offset += e.panDelta);
+    offset += e.panDelta;
     if ((factor - 1).abs() > 0.001) zoomBy(factor, around: e.localPosition);
   }
 
@@ -1118,6 +1152,7 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
             return ListenableBuilder(
               listenable: Listenable.merge([_c, ?sim?.drawing]),
               builder: (context, _) {
+                layerBuilds++;
                 final litNet = switch (sim?.probe) {
                   NetProbe(:final net) => net,
                   _ => null,
@@ -1152,85 +1187,82 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
                           // the layout changes, so a running circuit
                           // repaints just its parts.
                           if (_l != null)
-                            Positioned.fill(
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: WorkbenchBackPainter(
-                                    layout: _l!,
-                                    colors: colors,
-                                    text: text,
-                                    textScaler: simLabelScaler(context),
-                                    scale: scale,
-                                    offset: offset,
-                                    litNet: litNet,
-                                    litHoles: {..._touched, ..._legStrips()},
-                                    netTints: _netTints(),
-                                    wires: false,
-                                    doc: _c.doc,
-                                  ),
-                                ),
+                            _still(
+                              WorkbenchBackPainter(
+                                layout: _l!,
+                                colors: colors,
+                                text: text,
+                                textScaler: simLabelScaler(context),
+                                scale: 1,
+                                offset: Offset.zero,
+                                litNet: litNet,
+                                litHoles: {..._touched, ..._legStrips()},
+                                netTints: _netTints(),
+                                wires: false,
+                                doc: _c.doc,
                               ),
                             ),
                           if (_l != null && sim != null)
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: WorkbenchPainter(
-                                  back: false,
-                                  marks: false,
-                                  layout: _l!,
-                                  controller: _c,
-                                  sim: sim,
-                                  colors: colors,
-                                  text: text,
-                                  textScaler: simLabelScaler(context),
-                                  scale: scale,
-                                  offset: offset,
-                                ),
+                            _still(
+                              WorkbenchPainter(
+                                back: false,
+                                marks: false,
+                                layout: _l!,
+                                controller: _c,
+                                sim: sim,
+                                colors: colors,
+                                text: text,
+                                textScaler: simLabelScaler(context),
+                                scale: 1,
+                                offset: Offset.zero,
+                                // Repainted when the run or the document
+                                // changes, never for a pan or a pinch.
+                                still: true,
+                                repaint: Listenable.merge([_c, sim.drawing]),
                               ),
                             ),
                           // The wires over the parts, as jumpers run over
                           // them on a real board, on a layer painted again
                           // only when the view or the wiring changes.
                           if (_l != null)
-                            Positioned.fill(
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: WorkbenchBackPainter(
-                                    layout: _l!,
-                                    colors: colors,
-                                    text: text,
-                                    textScaler: simLabelScaler(context),
-                                    scale: scale,
-                                    offset: offset,
-                                    litNet: litNet,
-                                    board: false,
-                                    doc: _c.doc,
-                                  ),
-                                ),
+                            _still(
+                              WorkbenchBackPainter(
+                                layout: _l!,
+                                colors: colors,
+                                text: text,
+                                textScaler: simLabelScaler(context),
+                                scale: 1,
+                                offset: Offset.zero,
+                                litNet: litNet,
+                                board: false,
+                                doc: _c.doc,
                               ),
                             ),
+                          // The marks over it all, on a layer of their own,
+                          // painted again as the view moves.
                           Positioned.fill(
-                            child: CustomPaint(
-                              painter: _l == null || sim == null
-                                  ? null
-                                  : WorkbenchPainter(
-                                      back: false,
-                                      parts: false,
-                                      layout: _l!,
-                                      controller: _c,
-                                      sim: sim,
-                                      colors: colors,
-                                      text: text,
-                                      textScaler: simLabelScaler(context),
-                                      scale: scale,
-                                      offset: offset,
-                                      hover: _hover,
-                                      box: _box,
-                                      target: _target?.at,
-                                      targetShort: note?.short ?? false,
-                                      rubber: _rubber,
-                                      handles: !_wiring,
-                                    ),
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _l == null || sim == null
+                                    ? null
+                                    : WorkbenchPainter(
+                                        back: false,
+                                        parts: false,
+                                        layout: _l!,
+                                        controller: _c,
+                                        sim: sim,
+                                        colors: colors,
+                                        text: text,
+                                        textScaler: simLabelScaler(context),
+                                        view: view,
+                                        hover: _hover,
+                                        box: _box,
+                                        target: _target?.at,
+                                        targetShort: note?.short ?? false,
+                                        rubber: _rubber,
+                                        handles: !_wiring,
+                                      ),
+                              ),
                             ),
                           ),
                           if ((_magnifyAt, _magnified)
@@ -1276,6 +1308,18 @@ class WorkbenchCanvasState extends State<WorkbenchCanvas> {
       },
     );
   }
+
+  /// A still layer drawn once in drawing units and moved by the view's
+  /// pan and zoom as a whole, so a pan or a pinch neither builds nor
+  /// repaints it: the layer is only placed again.
+  Widget _still(CustomPainter painter) => Positioned(
+    left: 0,
+    top: 0,
+    child: _ViewPlaced(
+      view: view,
+      child: CustomPaint(size: _l!.size, painter: painter),
+    ),
+  );
 
   Map<String, int>? _netTints() {
     final doc = _c.doc;
@@ -1368,8 +1412,14 @@ class WorkbenchBackPainter extends CustomPainter {
   final Set<String> litHoles;
   final Map<String, int>? netTints;
 
+  /// How many times a still layer was painted, for the test that a pan
+  /// repaints none of them.
+  @visibleForTesting
+  static int paints = 0;
+
   @override
   void paint(Canvas canvas, Size size) {
+    paints++;
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
     canvas.scale(scale);
@@ -1423,8 +1473,9 @@ class WorkbenchPainter extends CustomPainter {
     required this.sim,
     required this.colors,
     required this.text,
-    required this.scale,
-    required this.offset,
+    this._scale = 1,
+    this._offset = Offset.zero,
+    this.view,
     this.hover,
     this.box,
     this.highlight,
@@ -1435,8 +1486,23 @@ class WorkbenchPainter extends CustomPainter {
     this.back = true,
     this.parts = true,
     this.marks = true,
+    this.still = false,
     this.textScaler = TextScaler.noScaling,
-  });
+    Listenable? repaint,
+  }) : super(repaint: repaint ?? view);
+
+  /// Repainted by its listenable rather than on every rebuild: the parts
+  /// layer, which a pan or a pinch only moves.
+  final bool still;
+
+  /// The view to paint at, read as it paints, so a pan or a pinch repaints
+  /// this layer without building it again; else [scale] and [offset] as
+  /// given.
+  final BenchView? view;
+  final double _scale;
+  final Offset _offset;
+  double get scale => view?.scale ?? _scale;
+  Offset get offset => view?.offset ?? _offset;
 
   /// Paints the parts, and what editing adds over them (the pin rings, the
   /// selection, the wire being drawn, the handles and the target). The
@@ -1468,8 +1534,6 @@ class WorkbenchPainter extends CustomPainter {
 
   /// The labels' text size ([simLabelScaler]).
   final TextScaler textScaler;
-  final double scale;
-  final Offset offset;
 
   /// The pointer, in view coordinates, for the wire being drawn.
   final Offset? hover;
@@ -1481,8 +1545,18 @@ class WorkbenchPainter extends CustomPainter {
   static const seatedColour = SimColors.pinSeated;
   static const openColour = SimColors.pinOpen;
 
+  /// How many times the parts layer was painted, as [WorkbenchBackPainter.paints].
+  @visibleForTesting
+  static int stillPaints = 0;
+
+  /// How many times the marks layer, which follows the view, was painted.
+  @visibleForTesting
+  static int marksPaints = 0;
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (still) stillPaints++;
+    if (view != null) marksPaints++;
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
     canvas.scale(scale);
@@ -1722,7 +1796,17 @@ class WorkbenchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(WorkbenchPainter old) => true;
+  bool shouldRepaint(WorkbenchPainter old) =>
+      !still ||
+      !old.still ||
+      !identical(old.layout, layout) ||
+      !identical(old.sim, sim) ||
+      !identical(old.controller.doc, controller.doc) ||
+      old.colors.palette != colors.palette ||
+      old.text != text ||
+      old.textScaler != textScaler ||
+      old.scale != scale ||
+      old.offset != offset;
 }
 
 /// A round view above the finger, drawn three times closer, with the pin
@@ -1800,4 +1884,65 @@ class _Magnifier extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A still layer placed by the view's pan and zoom, which it follows as
+/// [view] changes: only the transform of its own composited layer moves,
+/// so a pan or a pinch builds nothing and paints none of it again.
+class _ViewPlaced extends SingleChildRenderObjectWidget {
+  const _ViewPlaced({required this.view, required super.child});
+
+  final BenchView view;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderViewPlaced(view);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderViewPlaced r) =>
+      r.view = view;
+}
+
+class _RenderViewPlaced extends RenderProxyBox {
+  _RenderViewPlaced(this._view);
+
+  BenchView _view;
+
+  set view(BenchView value) {
+    if (identical(value, _view)) return;
+    if (attached) {
+      _view.removeListener(markNeedsCompositedLayerUpdate);
+      value.addListener(markNeedsCompositedLayerUpdate);
+    }
+    _view = value;
+    markNeedsCompositedLayerUpdate();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _view.addListener(markNeedsCompositedLayerUpdate);
+  }
+
+  @override
+  void detach() {
+    _view.removeListener(markNeedsCompositedLayerUpdate);
+    super.detach();
+  }
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  OffsetLayer updateCompositedLayer({
+    required covariant TransformLayer? oldLayer,
+  }) => (oldLayer ?? TransformLayer())..transform = _view.matrix;
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
+      transform.multiply(_view.matrix);
+
+  /// The drawing takes no touches itself: the bench's listener reads them.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
 }

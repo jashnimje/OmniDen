@@ -447,6 +447,51 @@ class NetworkWorld implements SimNetwork {
   @override
   void tcpClose(int handle) => _tcp.remove(handle);
 
+  // ------------------------------------------------- over-the-air updates
+
+  final List<(int, SimOtaUpload)> _uploads = [];
+
+  /// Whether the circuit's update was sent. A board restart keeps it, so
+  /// the restart the update causes does not send it again.
+  bool updateSent = false;
+
+  /// What the board's update listener did with each upload, oldest first:
+  /// `start`, `progress 26214/262144`, `end` or `error`.
+  final List<String> otaEvents = [];
+
+  /// A computer on the network sends the board a new sketch of [size]
+  /// bytes, to its ArduinoOTA listener on [port] (3232 on the ESP32 family,
+  /// 8266 on the ESP8266, 2040 on the Pico W; any port when null).
+  void sendUpdate({int size = 262144, String password = '', int? port}) {
+    _uploads.add((port ?? -1, SimOtaUpload(size: size, password: password)));
+    _note('a computer sends a $size byte update');
+  }
+
+  @override
+  SimOtaUpload? otaUpload(int port) {
+    final o = spec.ota;
+    if (o != null && !updateSent && _nowMs() >= o.atMs) {
+      updateSent = true;
+      sendUpdate(size: o.size, password: o.password);
+    }
+    if (!wifiConnected) return null;
+    final i = _uploads.indexWhere((u) => u.$1 == -1 || u.$1 == port);
+    if (i < 0) return null;
+    return _uploads.removeAt(i).$2;
+  }
+
+  @override
+  void otaReport(String event, {int done = 0, int total = 0}) {
+    final line = event == 'progress' ? 'progress $done/$total' : event;
+    otaEvents.add(line);
+    _note(switch (event) {
+      'start' => 'update of $total bytes starting',
+      'progress' => 'update ${done * 100 ~/ (total == 0 ? 1 : total)}%',
+      'end' => 'update in, board restarting',
+      _ => 'update refused: wrong password',
+    });
+  }
+
   /// What the app shows of the network.
   Map<String, Object?> get state => {
     'wifi': ssid,
@@ -457,7 +502,58 @@ class NetworkWorld implements SimNetwork {
     'listening': listening.toList()..sort(),
     'mqtt': mqttConnected,
     'log': log.length > 50 ? log.sublist(log.length - 50) : List.of(log),
+    if (otaEvents.isNotEmpty) 'ota': otaEvents.last,
   };
+}
+
+extension NetworkView on NetworkWorld {
+  /// A number that changes whenever [view] would, cheap enough to check
+  /// every frame.
+  int get version => Object.hash(
+    log.length,
+    log.isEmpty ? '' : log.last,
+    browser.history.length,
+    browser.history.where((r) => r.done).length,
+    broker?.log.length,
+    broker?.boardClient,
+    ble.notifications.length,
+    ble.connected,
+    ble.advert != null,
+    Object.hashAll((ble.state['characteristics']! as Map).values),
+  );
+
+  /// Everything a screen shows of the network: the board's Wi-Fi, the
+  /// browser's latest pages, the broker's latest messages and the phone's
+  /// view of the board's Bluetooth LE radio.
+  Map<String, Object?> view({int pages = 10, int messages = 40}) {
+    List<T> last<T>(List<T> l, int n) =>
+        l.length > n ? l.sublist(l.length - n) : List.of(l);
+    final b = broker;
+    return {
+      ...state,
+      'joined': wifiConnected,
+      'networks': [for (final w in spec.wifi) w.ssid],
+      'pages': [
+        for (final r in last(browser.history, pages))
+          {...r.toJson(), 'path': r.path},
+      ],
+      if (b != null)
+        'broker': {
+          'host': b.host,
+          'port': b.port,
+          'board': b.boardClient,
+          'filters': b.boardFilters.toList()..sort(),
+          'messages': [for (final m in last(b.log, messages)) m.toJson()],
+        },
+      'ble': {
+        ...ble.state,
+        'notifications': [
+          for (final (k, v) in last(ble.notifications, messages))
+            {'characteristic': k, 'value': String.fromCharCodes(v)},
+        ],
+      },
+    };
+  }
 }
 
 class _Tcp {

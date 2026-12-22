@@ -1,0 +1,10 @@
+# The simulated test network takes the sketch's own placeholder name and password. Eight seconds in, a computer on it sends the board a new sketch with the sketch's own update password, and the board takes it and restarts.
+format: 1
+title: Update over Wi-Fi
+board: esp32
+parts: []
+nets: []
+network:
+  wifi:
+    - {ssid: your-network-name, password: your-password, rssi: -52}
+  ota: {at_ms: 8000, size: 262144, password: change-me-123}

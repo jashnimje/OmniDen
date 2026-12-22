@@ -302,16 +302,34 @@ void main() {
       expect(exportDiagram(d).json, json);
     });
 
-    test('a part that does not fit the breadboard as it sits there gets a '
-        'wire from each pin, a second lead in a hole moves along its '
-        'strip, and a button\'s four legs all join', () {
+    test('a DIP chip seats across the centre channel, a second lead in a '
+        'hole moves along its strip, and a button\'s four legs all join', () {
       final i = importDiagram(_fixture('full_breadboard_s3'));
       final d = i.doc;
       expect(d.breadboard, 'full');
       expect(d.rails, 'continuous');
-      expect(d.seatsOf(d.part('sr1')!).values.every((h) => h == null), isTrue);
+      // Pins 1 to 8 along row f, 9 to 16 back along row e.
+      expect(d.seatsOf(d.part('sr1')!), {
+        'q1': 'f10',
+        'q2': 'f11',
+        'q3': 'f12',
+        'q4': 'f13',
+        'q5': 'f14',
+        'q6': 'f15',
+        'q7': 'f16',
+        'gnd': 'f17',
+        'q7s': 'e17',
+        'srclr': 'e16',
+        'srclk': 'e15',
+        'rclk': 'e14',
+        'oe': 'e13',
+        'ser': 'e12',
+        'q0': 'e11',
+        'vcc': 'e10',
+      });
       expect(d.seatsOf(d.part('btn1')!), {'a': 'e30', 'b': 'f30'});
-      expect(_codes(i), containsAll(['unseated', 'hole_moved']));
+      expect(_codes(i), contains('hole_moved'));
+      expect(_codes(i), isNot(contains('unseated')));
       final moved = d.wires.firstWhere((w) => w.from == const BoardEnd('8'));
       expect(moved.to, isNot(const HoleEnd('e30')));
       expect(d.bb.stripOf((moved.to as HoleEnd).hole), 'L30');

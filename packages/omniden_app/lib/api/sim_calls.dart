@@ -76,8 +76,10 @@ abstract final class SimCalls {
   /// circuit runs.
   static const program = 'sim.program';
 
-  /// `{id, hex?, sketch?, ms?}`: runs the circuit for a while and says
-  /// what it printed, its problems and how its pins moved.
+  /// `{id, hex?, sketch?, ms?, events?}`: runs the circuit for a while,
+  /// with serial lines, fetched pages, published messages and the phone's
+  /// Bluetooth LE part way (`events`, each `{at, do, ...}`), and says what
+  /// it printed, its problems, how its pins moved and its network.
   static const run = 'sim.run';
 
   static Json placeArgs(

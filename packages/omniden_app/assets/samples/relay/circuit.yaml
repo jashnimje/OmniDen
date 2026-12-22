@@ -1,11 +1,15 @@
-# The relay module is shown as its input: the LED inside it, which lights when the pin goes low and the relay is on.
+# The relay switches a lamp, shown as an LED, from the 3.3 V pin.
 format: 1
 title: Relay module
 board: uno
 parts:
-  - {id: r1, kind: resistor, label: 1k, props: {ohms: 1000}}
-  - {id: relay_in, kind: led, label: Relay on, props: {color: green}}
+  - {id: relay, kind: relay_module, label: Relay}
+  - {id: r1, kind: resistor, label: 220 Ohm, props: {ohms: 220}}
+  - {id: lamp, kind: led, label: Lamp, props: {color: yellow}}
 nets:
-  - [board.5V, r1.a]
-  - [r1.b, relay_in.anode]
-  - [relay_in.cathode, board.D2]
+  - [board.5V, relay.vcc]
+  - [relay.com, board.3V3]
+  - [relay.gnd, board.GND, lamp.cathode]
+  - [relay.in, board.D2]
+  - [relay.no, r1.a]
+  - [r1.b, lamp.anode]

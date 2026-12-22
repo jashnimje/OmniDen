@@ -4,6 +4,8 @@ library;
 
 import 'actuators.dart';
 import 'catalog_modules.dart';
+import 'catalog_radio.dart';
+import 'level_shifter.dart';
 import 'inputs.dart';
 import 'lcd.dart';
 import 'leds.dart';
@@ -18,6 +20,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'resistor',
     name: 'Resistor',
+    short: 'Resistor',
     pins: const [
       PinDef('a', _p, aliases: ['1']),
       PinDef('b', _p, aliases: ['2']),
@@ -37,6 +40,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'led',
     name: 'LED',
+    short: 'LED',
     pins: const [
       PinDef('anode', _p, aliases: ['+', 'a', 'long']),
       PinDef('cathode', _p, aliases: ['-', 'k', 'c', 'short']),
@@ -78,6 +82,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'rgb_led',
     name: 'RGB LED',
+    short: 'RGB LED',
     pins: const [
       PinDef('r', _p, aliases: ['red']),
       PinDef('g', _p, aliases: ['green']),
@@ -105,6 +110,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'button',
     name: 'Push button',
+    short: 'Button',
     pins: const [
       PinDef('a', _p, aliases: ['1']),
       PinDef('b', _p, aliases: ['2']),
@@ -128,6 +134,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'knob',
     name: 'Knob (potentiometer)',
+    short: 'Knob',
     pins: const [
       PinDef('a', _p, aliases: ['1']),
       PinDef('wiper', _p, aliases: ['w', '2']),
@@ -150,6 +157,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'light_sensor',
     name: 'Light sensor (photoresistor)',
+    short: 'Light sensor',
     pins: const [
       PinDef('a', _p, aliases: ['1']),
       PinDef('b', _p, aliases: ['2']),
@@ -196,6 +204,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'buzzer',
     name: 'Buzzer',
+    short: 'Buzzer',
     pins: const [
       PinDef('pos', _p, aliases: ['+']),
       PinDef('neg', _p, aliases: ['-']),
@@ -228,6 +237,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'servo',
     name: 'Servo',
+    short: 'Servo',
     pins: const [
       PinDef('signal', PinRole.input, aliases: ['sig', 'pwm']),
       PinDef('vcc', PinRole.power, aliases: ['+', 'v+']),
@@ -273,6 +283,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'lcd1602_i2c',
     name: '16x2 LCD with I2C backpack',
+    short: 'LCD 16x2',
     pins: const [
       PinDef('gnd', PinRole.ground),
       PinDef('vcc', PinRole.power),
@@ -297,6 +308,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'dht22',
     name: 'DHT22 temperature and humidity sensor',
+    short: 'DHT22',
     pins: const [
       PinDef('vcc', PinRole.power, aliases: ['+']),
       PinDef('data', PinRole.openDrain, aliases: ['out', 'sda']),
@@ -343,6 +355,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'hcsr04',
     name: 'HC-SR04 ultrasonic distance sensor',
+    short: 'Distance sensor',
     pins: const [
       PinDef('vcc', PinRole.power),
       PinDef('trig', PinRole.input),
@@ -383,6 +396,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'diode',
     name: 'Diode',
+    short: 'Diode',
     pins: const [
       PinDef('anode', _p, aliases: ['a', '+']),
       PinDef('cathode', _p, aliases: ['k', 'c', '-']),
@@ -398,8 +412,29 @@ final List<PartKind> partKinds = [
     create: DiodeModel.new,
   ),
   PartKind(
+    id: 'capacitor',
+    name: 'Capacitor',
+    short: 'Capacitor',
+    pins: const [
+      PinDef('a', _p, aliases: ['+', '1']),
+      PinDef('b', _p, aliases: ['-', '2']),
+    ],
+    props: const [
+      PropDef(
+        'farads',
+        PropType.number,
+        defaultValue: 100e-9,
+        min: 1e-12,
+        max: 1,
+        unit: 'F',
+      ),
+    ],
+    create: CapacitorModel.new,
+  ),
+  PartKind(
     id: 'motor',
     name: 'DC motor',
+    short: 'DC motor',
     pins: const [
       PinDef('a', _p, aliases: ['+', '1']),
       PinDef('b', _p, aliases: ['-', '2']),
@@ -429,6 +464,7 @@ final List<PartKind> partKinds = [
   PartKind(
     id: 'relay',
     name: 'Relay (bare)',
+    short: 'Relay',
     pins: const [
       PinDef('coil1', _p, aliases: ['coil+']),
       PinDef('coil2', _p, aliases: ['coil-']),
@@ -457,6 +493,8 @@ final List<PartKind> partKinds = [
     create: RelayModel.new,
   ),
   ...moduleKinds,
+  ...radioKinds,
+  levelShifterKind,
 ];
 
 /// The kinds by id, with the placeholder an import holds for a part with no

@@ -465,6 +465,15 @@ class Parser {
         throw unsupported('A union', _t.loc);
       } else if (named == null &&
           base == null &&
+          _peek().isPunct('::') &&
+          _peek(2).kind == TokKind.ident &&
+          nativeTypes.containsKey('$w::${_peek(2).text}')) {
+        // A type a library class declares inside itself, such as
+        // `MFRC522::MIFARE_Key`.
+        named = nativeTypes['$w::${_peek(2).text}'];
+        _i += 2;
+      } else if (named == null &&
+          base == null &&
           !unsignedSeen &&
           !signedSeen &&
           !shortSeen &&
@@ -1021,6 +1030,11 @@ class Parser {
     // `T(x)` and `T{x}` are expressions: a cast or a temporary object,
     // except `T (*name)(...)`, a function pointer.
     if (n.isPunct('(')) return _peek(2).isPunct('*');
+    if (n.isPunct('::') &&
+        _peek(2).kind == TokKind.ident &&
+        nativeTypes.containsKey('${t.text}::${_peek(2).text}')) {
+      return true;
+    }
     if (n.isPunct('{') || n.isPunct('::') || n.isPunct('.')) return false;
     return true;
   }

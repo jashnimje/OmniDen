@@ -110,12 +110,12 @@ void main() {
 
     test('a library with no model says so', () {
       final e = compileError(
-        '#include <IRremote.hpp>\nvoid setup() {}\nvoid loop() {}\n',
+        '#include <TM1637Display.h>\nvoid setup() {}\nvoid loop() {}\n',
       );
       expect(e.kind, SketchErrorKind.unsupported);
       expect(
         e.message,
-        contains('no model of the library behind <IRremote.hpp>'),
+        contains('no model of the library behind <TM1637Display.h>'),
       );
       expect(e.loc.line, 1);
     });

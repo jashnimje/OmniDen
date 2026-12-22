@@ -1,6 +1,14 @@
-# The 433 MHz modules have no model yet, so the program runs on the board alone.
+# A remote socket listens on 433 MHz: the board's code switches it on, and its handset's buttons send codes the board prints. The receiver runs from 3.3 V, which every board has.
 format: 1
 title: 433 MHz radio
 board: uno
-parts: []
-nets: []
+parts:
+  - {id: tx, kind: rf433_transmitter, label: Transmitter}
+  - {id: rx, kind: rf433_receiver, label: Receiver}
+  - {id: socket, kind: rf433_socket, label: Remote socket, props: {on_code: 5393, off_code: 5396}}
+nets:
+  - [board.D2, rx.data]
+  - [board.5V, tx.vcc]
+  - [board.GND, tx.gnd, rx.gnd]
+  - [board.3V3, rx.vcc]
+  - [board.D4, tx.data]

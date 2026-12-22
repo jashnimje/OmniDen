@@ -343,7 +343,16 @@ class BreadboardLayout {
     }
 
     Rect body;
-    if (on && points.length == 2) {
+    if (p.footprint.dip && points.length > 2) {
+      // A DIP chip: its body sits between its two rows of pins, over the
+      // centre channel when it is seated across it.
+      final centre = points.reduce((a, b) => a + b) / points.length.toDouble();
+      body = rect(
+        centre,
+        (p.footprint.length + 0.8) * pitch,
+        (dipRowGap - 1) * pitch,
+      );
+    } else if (on && points.length == 2) {
       // Two legs: the body between them, an LED's dome and a button's cap
       // standing up off the board beside the holes so the legs show.
       final (alongLen, acrossLen, lift) = switch (kind.id) {

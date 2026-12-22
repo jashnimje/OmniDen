@@ -44,8 +44,9 @@ class WireDraft {
 /// What the program for the circuit is: compiled HEX, or a sketch for the
 /// interpreter, and what to call it.
 ///
-/// The code pane (phase W2) edits [sketch] and sets it here; the run then
-/// takes it as it takes a sample's program now.
+/// Both can be there: a sample or a lesson keeps its source beside its
+/// compiled program, and the board decides which runs. Edited code is a
+/// sketch alone.
 class BenchProgram {
   const BenchProgram({this.hex, this.sketch, this.label});
 
@@ -288,7 +289,9 @@ class WorkbenchController extends ChangeNotifier {
       SimSource(
         circuit: c.toJsonString(),
         hex: program.hex,
-        sketch: program.hex == null ? program.sketch : null,
+        // Kept beside the compiled program: a board with no chip model
+        // runs the sketch.
+        sketch: program.sketch,
       ),
       host: host,
     );
@@ -462,7 +465,8 @@ class WorkbenchController extends ChangeNotifier {
   }
 
   /// Where a new [kind] near [at] goes: with every pin in a free hole of a
-  /// strip of its own when [at] is over the breadboard, else at [at].
+  /// strip of its own when [at] is over the breadboard, else on the open
+  /// ground nearest [at].
   static ({GridPoint at, int rot}) freeSpotNear(
     BenchDoc d,
     String kind,
@@ -479,7 +483,11 @@ class WorkbenchController extends ChangeNotifier {
         at.x <= Breadboard.right + near &&
         at.y >= bb.top - near &&
         at.y <= bb.bottom + near;
-    if (!over || offBoardKinds.contains(kind)) return (at: at, rot: 90);
+    // Off the breadboard a part lands on open ground near [at], never on
+    // top of another part.
+    ({GridPoint at, int rot}) open() =>
+        (at: openGroundNear(d, part, at), rot: 90);
+    if (!over || offBoardKinds.contains(kind)) return open();
     final holders = d.holeUse.holders;
     final strips = {for (final h in holders.keys) bb.stripOf(h)};
     // The ground each part's legs span, so a new part never lands across
@@ -517,7 +525,7 @@ class WorkbenchController extends ChangeNotifier {
         }
       }
     }
-    return best ?? (at: at, rot: 90);
+    return best ?? open();
   }
 
   /// Starts dragging [ids] (the board as `board`).
@@ -769,11 +777,25 @@ class WorkbenchController extends ChangeNotifier {
     }
   }
 
-  /// Sets the program the circuit runs.
-  Future<bool> setProgram({String? hex, String? lesson, String? label}) async {
+  /// Sets the program the circuit runs: compiled [hex], [sketch] source,
+  /// both (the board picks), or a [lesson]'s. With [run] the new program
+  /// starts at once, as Done in the code editor means run it.
+  Future<bool> setProgram({
+    String? hex,
+    String? sketch,
+    String? lesson,
+    String? label,
+    bool run = false,
+  }) async {
     final r = await client.call(
       SimCalls.program,
-      SimCalls.programArgs(id, hex: hex, lesson: lesson, label: label),
+      SimCalls.programArgs(
+        id,
+        hex: hex,
+        sketch: sketch,
+        lesson: lesson,
+        label: label,
+      ),
     );
     if (_disposed) return false;
     if (r['ok'] != true) {
@@ -790,6 +812,10 @@ class WorkbenchController extends ChangeNotifier {
       );
       _signature = '';
       _rebuild();
+      if (run) {
+        runStale = false;
+        sim?.run();
+      }
     }
     _notify();
     return true;

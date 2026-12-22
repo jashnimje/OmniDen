@@ -294,12 +294,21 @@ class SimCommands {
 
   // --------------------------------------------------------------- commands
 
-  /// `{}`: every circuit, the newest first.
+  /// The circuits projects hold, which the list of loose circuits leaves
+  /// out. Set by the engine.
+  Future<Set<String>> Function()? projectCircuits;
+
+  /// `{all?}`: every circuit not in a project, the newest first, or with
+  /// [all] every circuit.
   Future<Map<String, Object?>> list(Map<String, Object?> args) async {
     int n(String id) => int.tryParse(id.substring(1)) ?? 0;
+    final inProjects = args['all'] == true
+        ? const <String>{}
+        : await projectCircuits?.call() ?? const <String>{};
     // Times are kept to the second, so two made in one second go newest
     // made first.
     final rows = (await _db.select(_db.simCircuitRecords).get())
+      ..removeWhere((r) => inProjects.contains(r.id))
       ..sort((a, b) {
         final t = b.updatedAt.compareTo(a.updatedAt);
         if (t != 0) return t;
@@ -345,7 +354,7 @@ class SimCommands {
     return (
       circuit: e?.circuit ?? l.circuit,
       hex: l.hex,
-      sketch: l.hex == null ? l.sketch : null,
+      sketch: l.sketch,
       name: e == null ? l.title : '${l.title}: ${e.title}',
       from: e == null ? 'lesson ${l.id}' : 'lesson ${l.id} exercise $n',
     );
@@ -774,7 +783,7 @@ class SimCommands {
         p = {
           'label': ?optStringArg(args, 'label'),
           'hex': ?hex,
-          if (hex == null) 'sketch': ?sketch,
+          'sketch': ?sketch,
         };
       }
       await (_db.update(
@@ -790,9 +799,10 @@ class SimCommands {
     });
   }
 
-  /// `{id, hex?, sketch?, ms?}`: runs the circuit with a program for [ms]
-  /// of simulated time and says what it printed, what was wrong, and how
-  /// each wired pin moved.
+  /// `{id, hex?, sketch?, ms?, events?}`: runs the circuit with a program
+  /// for [ms] of simulated time, with [_events] part way, and says what it
+  /// printed, what was wrong, how each wired pin moved and, on a board with
+  /// a radio, its network.
   Future<Map<String, Object?>> run(Map<String, Object?> args) async {
     final o = await _load(_id(args));
     final ms = optIntArg(args, 'ms') ?? 1000;
@@ -806,6 +816,7 @@ class SimCommands {
       hex = stored?['hex'] as String?;
       sketch = stored?['sketch'] as String?;
     }
+    final events = _events(args['events'], ms);
     final circuit = o.session.doc.toCircuit().live;
     // A minute of simulated time can be minutes of work for a busy loop,
     // so it runs on an isolate of its own, and the engine keeps answering
@@ -817,10 +828,47 @@ class SimCommands {
     );
     if (wall < 1) throw ApiError('invalid', '$simWallArg is at least 1');
     return runIsolated(
-      () => runCircuit(circuit, hex: hex, sketch: sketch, ms: ms),
+      () =>
+          runCircuit(circuit, hex: hex, sketch: sketch, ms: ms, events: events),
       within: Duration(milliseconds: wall),
       what: 'The simulation',
     );
+  }
+
+  /// `events` of `sim.run`, each `{at, do, ...}`: `do` is `serial` with
+  /// `text`, `fetch` with `url`, `publish` with `topic` and `payload`, or
+  /// `connect`, `disconnect` or `write` (with `characteristic` and `value`)
+  /// for the phone over Bluetooth LE.
+  static List<Map<String, Object?>> _events(Object? raw, int ms) {
+    if (raw == null) return const [];
+    if (raw is! List) throw ApiError('invalid', 'events is a list');
+    const kinds = {
+      'serial': ['text'],
+      'fetch': ['url'],
+      'publish': ['topic', 'payload'],
+      'connect': <String>[],
+      'disconnect': <String>[],
+      'write': ['characteristic', 'value'],
+    };
+    return [
+      for (final e in raw)
+        if (e is! Map || e['at'] is! int || !kinds.containsKey(e['do']))
+          throw ApiError(
+            'invalid',
+            'each event is {at: ms, do: ${kinds.keys.join(' | ')}, ...}',
+          )
+        else if ((e['at'] as int) < 0 || (e['at'] as int) > ms)
+          throw ApiError(
+            'invalid',
+            'an event at ${e['at']} ms is outside the '
+                'run of $ms ms',
+          )
+        else if (kinds[e['do']]!.where((k) => e[k] == null).firstOrNull
+            case final k?)
+          throw ApiError('invalid', '${e['do']} needs $k')
+        else
+          e.cast<String, Object?>(),
+    ];
   }
 
   // ----------------------------------------------------------------- backup
@@ -920,10 +968,11 @@ Future<Map<String, Object?>> runCircuit(
   String? hex,
   String? sketch,
   required int ms,
+  List<Map<String, Object?>> events = const [],
 }) async {
   final Simulation sim;
   try {
-    sim = Simulation(circuit, hex: hex, sketch: hex == null ? sketch : null);
+    sim = Simulation(circuit, hex: hex, sketch: sketch);
   } on UnsupportedError catch (e) {
     throw ApiError('invalid', '${e.message}');
   } on FormatException catch (e) {
@@ -932,6 +981,21 @@ Future<Map<String, Object?>> runCircuit(
   sim.historyLimit = 1 << 22;
   final end = sim.timeNs + ms * nsPerMs;
   final serial = StringBuffer();
+  // What happens part way, in time order: a line typed into serial, a page
+  // fetched, a message published, the phone over Bluetooth LE.
+  final steps = [...events]
+    ..sort((a, b) => (a['at'] as int).compareTo(b['at'] as int));
+  final missed = <String>[];
+  for (final e in steps) {
+    final at = math.min((e['at'] as int) * nsPerMs, end);
+    if (sim.timeNs < at) sim.runUntilNs(at);
+    final what = '${e['do']}';
+    if (what == 'serial') {
+      sim.writeSerial('${e['text']}\n');
+    } else if (!sim.networkAction(what, e)) {
+      missed.add('At ${e['at']} ms, $what did not happen: ${_whyNot(what)}');
+    }
+  }
   if (sim.timeNs < end) sim.runUntilNs(end);
   serial.write(sim.serialText);
   final halted = sim.sketchError?.describe ?? sim.chip?.halted;
@@ -959,8 +1023,16 @@ Future<Map<String, Object?>> runCircuit(
     'parts': {for (final p in sim.wiring.parts.values) p.id: p.state},
     'halted': ?halted,
     'runs_on': sim.simulatorNote,
-    if (sim.circuit.network != null) 'network': sim.network.state,
+    if (sim.board.hasWifi || sim.circuit.network != null)
+      'network': sim.network.view(),
+    if (missed.isNotEmpty) 'missed': missed,
   };
   await sim.dispose();
   return jsonDecode(jsonEncode(result)) as Map<String, Object?>;
 }
+
+String _whyNot(String action) => switch (action) {
+  'publish' => 'the circuit has no MQTT broker.',
+  'connect' => 'the board is not advertising over Bluetooth LE.',
+  _ => 'the phone is not connected, or that characteristic takes no writes.',
+};

@@ -613,8 +613,13 @@ const diagramPartTypes = [
     null,
     otherPins: ['CLK', 'DT', 'SW', 'VCC', 'GND'],
   ),
-  DiagramPartType('wokwi-ir-receiver', null, otherPins: ['GND', 'VCC', 'DAT']),
-  DiagramPartType('wokwi-ir-remote', null),
+  DiagramPartType(
+    'wokwi-ir-receiver',
+    'ir_receiver',
+    pins: {'GND': 'gnd', 'VCC': 'vcc', 'DAT': 'out'},
+    export: true,
+  ),
+  DiagramPartType('wokwi-ir-remote', 'ir_remote', export: true),
 ];
 
 /// The board types by type id.

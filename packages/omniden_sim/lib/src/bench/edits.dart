@@ -334,7 +334,7 @@ abstract final class BenchCommands {
   };
 
   /// [part] in the first place on the breadboard where every pin is in a
-  /// free hole of its own strip, or below the breadboard.
+  /// free hole of its own strip, or on open ground below the breadboard.
   static BenchPart _freeSpot(BenchDoc doc, BenchPart part) {
     final b = doc.bb;
     final holders = doc.holeUse.holders;
@@ -357,7 +357,10 @@ abstract final class BenchCommands {
       b.bottom,
       doc.boardAt.y + benchBoardHeight(doc.boardSpec),
     );
-    return part.copyWith(at: GridPoint(doc.boardAt.x + 1, bottom + 4), rot: 90);
+    final turned = part.copyWith(rot: 90);
+    return turned.copyWith(
+      at: openGroundNear(doc, turned, GridPoint(doc.boardAt.x + 1, bottom + 4)),
+    );
   }
 
   static void _checkProps(String kind, Map<String, Object?> props) {
@@ -1135,4 +1138,77 @@ class BenchSession {
     done.add(e);
     return e;
   }
+}
+
+/// The ground [part] covers on the grid, its pins and its body: the pin
+/// row grown by the body's reach on both sides of it, as the drawing puts
+/// the body to one side or the other with the turn.
+({int l, int t, int r, int b}) partGround(BenchPart part) {
+  final pins = part.pins.values.toList();
+  final fp = part.footprint;
+  if (pins.isEmpty) {
+    return (
+      l: part.at.x,
+      t: part.at.y,
+      r: part.at.x + fp.along,
+      b: part.at.y + fp.across,
+    );
+  }
+  final l = pins.map((g) => g.x).reduce(min);
+  final r = pins.map((g) => g.x).reduce(max);
+  final t = pins.map((g) => g.y).reduce(min);
+  final b = pins.map((g) => g.y).reduce(max);
+  final reach = max(fp.along - fp.length, 0);
+  // The row runs along x when the part is turned 0 or 180 degrees.
+  final alongX = part.rot % 180 == 0;
+  return alongX
+      ? (l: l, t: t - fp.across, r: r + reach, b: b + fp.across)
+      : (l: l - fp.across, t: t, r: r + fp.across, b: b + reach);
+}
+
+/// The place nearest [at] where [part] lies on open ground: off the
+/// breadboard and the board, and clear of every other part by a step, so
+/// a part that has no free strip never lands on top of another one.
+GridPoint openGroundNear(BenchDoc doc, BenchPart part, GridPoint at) {
+  final bb = doc.bb;
+  final taken = [
+    for (final p in doc.parts)
+      if (p.id != part.id) partGround(p),
+    if (bb.present)
+      (l: Breadboard.left, t: bb.top, r: Breadboard.right, b: bb.bottom),
+    // The board as drawn, its corners and USB socket a little past its
+    // header.
+    (
+      l: doc.boardAt.x - 1,
+      t: doc.boardAt.y - 1,
+      r: doc.boardAt.x + benchBoardWidth + 1,
+      b: doc.boardAt.y + benchBoardHeight(doc.boardSpec) + 2,
+    ),
+  ];
+  bool clear(GridPoint spot) {
+    final g = partGround(part.copyWith(at: spot));
+    return !taken.any(
+      (o) =>
+          g.l <= o.r + 1 && o.l <= g.r + 1 && g.t <= o.b + 1 && o.t <= g.b + 1,
+    );
+  }
+
+  // Rings outward from [at], so the nearest open ground wins.
+  for (var ring = 0; ring <= 80; ring++) {
+    GridPoint? best;
+    var bestD = 1 << 30;
+    for (var dy = -ring; dy <= ring; dy++) {
+      for (var dx = -ring; dx <= ring; dx++) {
+        if (max(dx.abs(), dy.abs()) != ring) continue;
+        final spot = at + GridPoint(dx, dy);
+        final d = dx * dx + dy * dy;
+        if (d < bestD && clear(spot)) {
+          best = spot;
+          bestD = d;
+        }
+      }
+    }
+    if (best != null) return best;
+  }
+  return at;
 }

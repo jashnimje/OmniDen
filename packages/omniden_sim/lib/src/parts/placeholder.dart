@@ -18,6 +18,7 @@ String noModelYetFor(String type) => 'No model yet for $type';
 final placeholderKind = PartKind(
   id: placeholderKindId,
   name: 'No model yet',
+  short: 'No model',
   pins: const [],
   props: const [
     PropDef(

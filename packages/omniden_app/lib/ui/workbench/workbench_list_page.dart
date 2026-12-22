@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:omniden_sim/omniden_sim.dart' show boardById;
+import 'package:omniden_sim/omniden_sim.dart' show boardById, boards;
 
 import '../../api/sim_calls.dart';
 import '../../state/providers.dart';
@@ -31,8 +31,10 @@ final workbenchListProvider = FutureProvider.autoDispose<List<Json>>((
 /// itself before a circuit opens.
 const workbenchTitle = 'Workbench';
 
-/// Boards the workbench can run a program on.
-const workbenchBoards = {'uno': 'Uno', 'nano': 'Nano'};
+/// Boards the workbench can run a program on: every board the simulator
+/// has, the ones with a chip model running the compiled program and the
+/// rest running the sketch on the interpreter.
+final workbenchBoards = {for (final b in boards.values) b.id: b.name};
 
 /// Makes a circuit with [args] and opens it on the workbench.
 Future<void> openNewOnWorkbench(

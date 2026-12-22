@@ -1,6 +1,15 @@
-# The NFC reader has no model yet, so the program runs and finds no reader.
+# Tap the card on the reader and the board prints its UID.
 format: 1
 title: NFC reader
 board: uno
-parts: []
-nets: []
+parts:
+  - {id: reader, kind: rc522, label: RC522}
+  - {id: card, kind: rfid_card, label: Card, props: {uid: DE AD BE EF}}
+nets:
+  - [board.D10, reader.sda]
+  - [board.D13, reader.sck]
+  - [board.D11, reader.mosi]
+  - [board.D12, reader.miso]
+  - [board.D9, reader.rst]
+  - [board.3V3, reader.vcc]
+  - [board.GND, reader.gnd]

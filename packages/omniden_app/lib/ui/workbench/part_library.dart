@@ -1,6 +1,6 @@
-/// The parts the simulator models, searchable and grouped by kind. A tap
-/// drops a part in the middle of the view, already selected; a part can
-/// also be dragged out onto the bench.
+/// The parts the simulator models, searchable and grouped by kind, as
+/// tiles several to a row. A tap drops a part in the middle of the view,
+/// already selected; a part can also be dragged out onto the bench.
 library;
 
 import 'package:flutter/material.dart';
@@ -18,7 +18,11 @@ class LibraryEntry {
   final String words;
   final IconData icon;
 
+  /// The part's full name, for the tooltip, the screen reader and search.
   String get name => partKindById[kind]?.name ?? kind;
+
+  /// The part's short name, which its tile shows.
+  String get shortName => partKindById[kind]?.shortName ?? kind;
 }
 
 const libraryGroups = [
@@ -148,6 +152,12 @@ const libraryEntries = [
     Symbols.arrow_right_alt_rounded,
   ),
   LibraryEntry(
+    'capacitor',
+    'Passives',
+    'capacitor cap ceramic electrolytic farad decoupling filter',
+    Symbols.pause_rounded,
+  ),
+  LibraryEntry(
     'relay',
     'Switching',
     'relay switch coil',
@@ -172,10 +182,70 @@ const libraryEntries = [
     Symbols.view_week_rounded,
   ),
   LibraryEntry(
+    'level_shifter',
+    'Switching',
+    'logic level shifter converter bss138 3.3 v 5 v i2c',
+    Symbols.swap_horiz_rounded,
+  ),
+  LibraryEntry(
     'hc05',
     'Wireless',
     'hc-05 hc05 bluetooth serial module',
     Symbols.bluetooth_rounded,
+  ),
+  LibraryEntry(
+    'ir_led',
+    'Wireless',
+    'ir led infrared 940 nm emitter remote send',
+    Symbols.highlight_rounded,
+  ),
+  LibraryEntry(
+    'ir_receiver',
+    'Wireless',
+    'ir receiver infrared tsop38238 vs1838b remote',
+    Symbols.sensors_rounded,
+  ),
+  LibraryEntry(
+    'ir_remote',
+    'Wireless',
+    'ir remote control infrared handset nec rc5 sony',
+    Symbols.settings_remote_rounded,
+  ),
+  LibraryEntry(
+    'rf433_transmitter',
+    'Wireless',
+    '433 mhz rf transmitter fs1000a radio',
+    Symbols.cell_tower_rounded,
+  ),
+  LibraryEntry(
+    'rf433_receiver',
+    'Wireless',
+    '433 mhz rf receiver rxb6 radio',
+    Symbols.settings_input_antenna_rounded,
+  ),
+  LibraryEntry(
+    'rf433_socket',
+    'Wireless',
+    '433 mhz remote socket plug outlet handset rcswitch',
+    Symbols.power_rounded,
+  ),
+  LibraryEntry(
+    'rc522',
+    'Wireless',
+    'rfid nfc reader rc522 mfrc522 13.56 mhz spi',
+    Symbols.nfc_rounded,
+  ),
+  LibraryEntry(
+    'rfid_card',
+    'Wireless',
+    'rfid nfc card tag key fob mifare',
+    Symbols.credit_card_rounded,
+  ),
+  LibraryEntry(
+    'ld2410',
+    'Sensors',
+    'ld2410 mmwave radar presence human sensor',
+    Symbols.radar_rounded,
   ),
 ];
 
@@ -270,27 +340,31 @@ class _PartLibraryState extends State<PartLibrary> {
                       style: OmniText.captionOf(context),
                     ),
                   )
-                : ListView(
-                    // Rows and headers keep the panel's inset, so an icon
-                    // never touches its edge.
-                    padding: const EdgeInsets.fromLTRB(
-                      OmniGap.field,
-                      0,
-                      OmniGap.field,
-                      OmniGap.field,
-                    ),
-                    children: [
+                : CustomScrollView(
+                    key: const ValueKey('workbench-library-list'),
+                    slivers: [
                       // While searching, the best match comes first.
                       if (_search.text.trim().isNotEmpty)
-                        for (final e in found)
-                          _Entry(entry: e, onPick: widget.onPick)
+                        _grid(context, found)
                       else
                         for (final g in libraryGroups)
                           if (found.any((e) => e.group == g)) ...[
-                            OmniSectionHeader(g),
-                            for (final e in found.where((e) => e.group == g))
-                              _Entry(entry: e, onPick: widget.onPick),
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: OmniGap.field,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: OmniSectionHeader(g),
+                              ),
+                            ),
+                            _grid(context, [
+                              for (final e in found)
+                                if (e.group == g) e,
+                            ]),
                           ],
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: OmniGap.field),
+                      ),
                     ],
                   ),
           ),
@@ -298,6 +372,34 @@ class _PartLibraryState extends State<PartLibrary> {
       ),
     );
   }
+
+  /// The parts as tiles, several to a row, so a phone's short panel shows
+  /// a good few at once. Each tile grows with the text size.
+  Widget _grid(BuildContext context, List<LibraryEntry> entries) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final nameHeight = scaler.scale(OmniText.label.fontSize!) * _nameLines;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: OmniGap.field),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: _tileWidth * scaler.scale(1).clamp(1, 1.6),
+          mainAxisExtent:
+              OmniIconSize.standard + nameHeight * _lineHeight + _tilePadding,
+          mainAxisSpacing: OmniGap.inline,
+          crossAxisSpacing: OmniGap.inline,
+        ),
+        delegate: SliverChildListDelegate([
+          for (final e in entries) _Entry(entry: e, onPick: widget.onPick),
+        ]),
+      ),
+    );
+  }
+
+  /// A tile's widest, and what it holds besides its icon and name.
+  static const _tileWidth = 120.0;
+  static const _nameLines = 2;
+  static const _lineHeight = 1.3;
+  static const _tilePadding = OmniGap.item * 2 + OmniGap.inline;
 }
 
 class _Entry extends StatelessWidget {
@@ -309,12 +411,40 @@ class _Entry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = OmniPalette.of(context);
-    final row = OmniListRow(
-      key: ValueKey('workbench-part-${entry.kind}'),
-      icon: entry.icon,
-      title: entry.name,
-      divider: false,
-      onTap: () => onPick(entry.kind),
+    final row = Semantics(
+      button: true,
+      label: entry.name,
+      excludeSemantics: true,
+      child: Material(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(OmniRadii.field),
+        child: Tooltip(
+          message: entry.name,
+          child: InkWell(
+            key: ValueKey('workbench-part-${entry.kind}'),
+            borderRadius: BorderRadius.circular(OmniRadii.field),
+            onTap: () => onPick(entry.kind),
+            child: Padding(
+              padding: const EdgeInsets.all(OmniGap.inline),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(entry.icon, color: palette.accent),
+                  const SizedBox(height: OmniGap.inline),
+                  Text(
+                    entry.shortName,
+                    key: ValueKey('workbench-part-name-${entry.kind}'),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: OmniText.label.copyWith(color: palette.text),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
     // A short hold picks the part up, so the list still scrolls.
     return LongPressDraggable<String>(
@@ -335,7 +465,7 @@ class _Entry extends StatelessWidget {
               Icon(entry.icon, color: palette.onAccentSoft),
               const SizedBox(width: OmniGap.inline),
               Text(
-                entry.name,
+                entry.shortName,
                 style: OmniText.label.copyWith(color: palette.onAccentSoft),
               ),
             ],

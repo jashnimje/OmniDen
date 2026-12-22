@@ -45,7 +45,13 @@ class NativeClass {
     this.indexer,
     this.indexType,
     this.supers = const {},
+    this.fields = const {},
   });
+
+  /// Data members a sketch reads and writes with `.`, such as
+  /// `reader.uid.uidByte[0]`, by name. Their values live in the
+  /// instance's [NativeObject.slots].
+  final Map<String, NativeField> fields;
 
   /// `obj[i]` as a place to read and write, such as `EEPROM[i]`. The
   /// index is the call's only argument.
@@ -80,6 +86,27 @@ class NativeClass {
 
   late final NativeType type = NativeType(name, this);
 }
+
+/// A data member of a library class: its type, and its place in the
+/// instance's slots.
+class NativeField {
+  const NativeField(this.slot, this.type);
+
+  final int slot;
+  final CType Function(Types t) type;
+}
+
+/// An instance of a library class with data members, as a C++ struct
+/// keeps them: one slot each, in the order the class declares them.
+abstract class NativeObject {
+  List<Object?> get slots;
+}
+
+/// A byte array member's first value: [n] zero bytes.
+List<Object?> zeroBytes(int n) => List<Object?>.filled(n, 0);
+
+/// A library call's struct argument, passed as `&obj` or as `obj`.
+T nativeArg<T>(Object? v) => (v is Ptr ? v.read(null) : v) as T;
 
 /// A library the sketch can `#include`.
 class Library {

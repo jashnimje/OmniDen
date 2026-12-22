@@ -1,0 +1,15 @@
+# The LCD runs from 5 V, so SDA and SCL go through a level shifter: the board's side stays at 3.3 V.
+format: 1
+title: LCD over I2C
+board: esp32
+parts:
+  - {id: lcd, kind: lcd1602_i2c, label: LCD 16x2}
+  - {id: shifter, kind: level_shifter, label: Level shifter}
+nets:
+  - [lcd.gnd, board.GND, shifter.gnd]
+  - [lcd.vcc, board.5V, shifter.hv]
+  - [shifter.lv, board.3V3]
+  - [shifter.lv1, board.IO21]
+  - [shifter.hv1, lcd.sda]
+  - [shifter.lv2, board.IO22]
+  - [shifter.hv2, lcd.scl]

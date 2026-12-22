@@ -33,6 +33,7 @@ class BreadboardBackPainter extends CustomPainter {
     this.faintBreadboard = false,
     this.faintWires = const {},
     this.offWires = const {},
+    this.builtNets,
   });
 
   final BreadboardLayout layout;
@@ -72,6 +73,10 @@ class BreadboardBackPainter extends CustomPainter {
 
   /// The nets a wiring step lights; the other wires fade while any is.
   final Set<int> litNets;
+
+  /// The nets wired so far, for a step of a build: only their wires are
+  /// drawn. Null draws every wire.
+  final Set<int>? builtNets;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -326,6 +331,7 @@ class BreadboardBackPainter extends CustomPainter {
     };
     final signalIndex = <int, int>{};
     for (final w in layout.wires) {
+      if (builtNets case final built? when !built.contains(w.net)) continue;
       final off = offWires.contains(w.id);
       if (off || faintWires.contains(w.id)) {
         canvas.saveLayer(null, Paint()..color = SimColors.faint);
@@ -403,6 +409,7 @@ class BreadboardBackPainter extends CustomPainter {
       old.layout != layout ||
       old.litNet != litNet ||
       !setEquals(old.litNets, litNets) ||
+      !setEquals(old.builtNets, builtNets) ||
       !setEquals(old.litHoles, litHoles) ||
       !mapEquals(old.netTints, netTints) ||
       old.colors.palette != colors.palette ||

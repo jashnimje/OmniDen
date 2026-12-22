@@ -3,14 +3,20 @@ import '../core_lib.dart';
 import '../errors.dart';
 import '../natives.dart';
 import 'bme280.dart';
+import 'btstack.dart';
 import 'dht.dart';
 import 'eeprom.dart';
 import 'encoder.dart';
+import 'ir_esp8266.dart';
+import 'ir_remote.dart';
 import 'keypad.dart';
 import 'lcd_i2c.dart';
+import 'ld2410.dart';
+import 'mfrc522.dart';
 import 'neopixel.dart';
 import 'onewire.dart';
 import 'preferences.dart';
+import 'rc_switch.dart';
 import 'network.dart';
 import 'servo.dart';
 import 'ssd1306.dart';
@@ -35,6 +41,12 @@ List<Library> modelledLibraries(Board b) => [
   bme280Library,
   ssd1306Library,
   encoderLibrary,
+  irRemoteLibrary,
+  irEspLibrary,
+  rcSwitchLibrary,
+  mfrc522Library,
+  ld2410Library,
+  if (b.isRp2) btstackLibrary,
   if (b.isEsp32Family) esp32EncoderLibrary,
   if (b.isEsp32Family) preferencesLibrary,
   ...networkLibraries(b),

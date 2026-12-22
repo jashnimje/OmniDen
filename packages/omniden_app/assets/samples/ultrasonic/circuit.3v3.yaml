@@ -1,0 +1,14 @@
+# ECHO is a 5 V output, so a 1k and 2k divider brings it down to 3.3 V for the pin.
+format: 1
+title: Distance sensor
+board: esp32
+parts:
+  - {id: sonar, kind: hcsr04, label: HC-SR04, props: {distance_cm: 50}}
+  - {id: r1, kind: resistor, label: 1k, props: {ohms: 1000}}
+  - {id: r2, kind: resistor, label: 2k, props: {ohms: 2000}}
+nets:
+  - [sonar.vcc, board.5V]
+  - [sonar.trig, board.IO27]
+  - [sonar.echo, r1.a]
+  - [r1.b, board.IO26, r2.a]
+  - [r2.b, sonar.gnd, board.GND]

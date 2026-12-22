@@ -1,0 +1,6 @@
+# The beacon needs no wires: the network panel's phone hears its advert.
+format: 1
+title: Bluetooth presence beacon
+board: esp32
+parts: []
+nets: []

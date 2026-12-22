@@ -7,6 +7,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../bus/spi.dart' show SpiClocking;
 import '../core/chip.dart';
 import '../core/pins.dart';
 import 'cpu/cpu.dart';
@@ -126,7 +127,16 @@ class Atmega328p implements Chip {
     spi = AVRSPI(cpu, spiConfig, clockHz.round());
     spi.onTransfer = (mosi) {
       clock.syncTo(nowNs);
-      return io.spi.transfer(mosi);
+      final spcr = cpu.data[spiConfig.SPCR];
+      return io.spi.transfer(
+        mosi,
+        clocking: SpiClocking(
+          bitNs: (spi.clockDivider * 1e9 / clockHz).round(),
+          cpol: spcr & SPCR_CPOL != 0,
+          cpha: spcr & SPCR_CPHA != 0,
+          msbFirst: spcr & SPCR_DORD == 0,
+        ),
+      );
     };
 
     cpu.onSleep = () {

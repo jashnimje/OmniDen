@@ -156,6 +156,7 @@ class PartKind {
   const PartKind({
     required this.id,
     required this.name,
+    this.short,
     required this.pins,
     this.props = const [],
     this.controls = const [],
@@ -167,6 +168,15 @@ class PartKind {
 
   final String id;
   final String name;
+
+  /// A name a word or two long, for a library tile or a label on the
+  /// bench, where [name] does not fit. The full [name] stays for the
+  /// tooltip, the screen reader and the docs.
+  final String? short;
+
+  /// [short], else [name].
+  String get shortName => short ?? name;
+
   final List<PinDef> pins;
   final List<PropDef> props;
   final List<ControlDef> controls;

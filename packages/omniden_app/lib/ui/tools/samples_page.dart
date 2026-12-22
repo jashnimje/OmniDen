@@ -172,7 +172,7 @@ class _SamplePageState extends ConsumerState<SamplePage> {
       hero: OmniHeroCard(
         key: const ValueKey('sample-hero'),
         title: sampleBoards[_board]?.name ?? _board,
-        subtitle: canSimulate(_board)
+        subtitle: simulates(_board)
             ? 'Runs in the simulator below'
             : 'Install it on the board to run it',
         tone: HeroTone.plain,

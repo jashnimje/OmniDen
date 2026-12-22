@@ -160,7 +160,7 @@ class BenchPart {
             at +
             GridPoint(
               flip ? fp.length - fp.offsets[i] : fp.offsets[i],
-              0,
+              fp.rows?[i] ?? 0,
             ).rotated(rot),
     };
   }

@@ -152,3 +152,58 @@ class Browser {
     return world.mdnsName == null ? '0.0.0.0' : '${world.mdnsName}.local';
   }
 }
+
+/// A page as a browser shows its words: the head and the tags taken out,
+/// a line for each block, and the common entities read.
+String pageText(String html) {
+  var t = html
+      .replaceAll(
+        RegExp(
+          r'<(script|style|head)\b[^>]*>.*?</\1>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        '',
+      )
+      .replaceAll(
+        RegExp(
+          r'<(br|/p|/div|/h[1-6]|/li|/tr|/title)[^>]*>',
+          caseSensitive: false,
+        ),
+        '\n',
+      )
+      .replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '- ')
+      .replaceAll(RegExp(r'<[^>]*>'), '');
+  for (final MapEntry(:key, :value) in const {
+    '&nbsp;': ' ',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#39;': "'",
+    '&deg;': '°',
+    '&amp;': '&',
+  }.entries) {
+    t = t.replaceAll(key, value);
+  }
+  return t
+      .split('\n')
+      .map((l) => l.replaceAll(RegExp(r'[ \t]+'), ' ').trim())
+      .where((l) => l.isNotEmpty)
+      .join('\n');
+}
+
+/// The places a page leads to, as (words, address): each link, and each
+/// form, which the browser sends with its fields empty.
+List<(String, String)> pageLinks(String html) => [
+  for (final m in RegExp(
+    r'''<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>''',
+    caseSensitive: false,
+    dotAll: true,
+  ).allMatches(html))
+    (pageText(m.group(2)!).replaceAll('\n', ' '), m.group(1)!),
+  for (final m in RegExp(
+    r'''<form\s[^>]*action\s*=\s*["']([^"']+)["']''',
+    caseSensitive: false,
+  ).allMatches(html))
+    ('Send the form', m.group(1)!),
+];

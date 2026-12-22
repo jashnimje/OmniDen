@@ -10,6 +10,7 @@ import 'package:omniden_interp/omniden_interp.dart';
 
 import '../avr/atmega328p.dart';
 import '../boards/boards.dart';
+import '../bus/spi.dart';
 import '../bus/uart.dart';
 import '../circuit/circuit.dart';
 import '../circuit/validate.dart';
@@ -19,6 +20,7 @@ import '../core/pins.dart';
 import '../core/problems.dart';
 import '../core/time.dart';
 import '../network/network_world.dart';
+import '../parts/led_strip.dart';
 import '../parts/part.dart';
 import 'board_hal.dart';
 import 'checks.dart';
@@ -33,6 +35,47 @@ class PartUpdate {
   final String kind;
   final Map<String, Object?> state;
   final int time;
+}
+
+/// One byte the SPI hardware moved: when its first bit started, in
+/// nanoseconds since power-on, the byte each way, how it was clocked, and
+/// the board's bus pins it went out on.
+class SpiRecord {
+  const SpiRecord(
+    this.time,
+    this.mosi,
+    this.miso,
+    this.clocking, {
+    required this.answered,
+    required this.mosiGpio,
+    required this.misoGpio,
+    required this.sckGpio,
+  });
+
+  final int time;
+  final int mosi;
+  final int miso;
+  final SpiClocking clocking;
+
+  /// A selected device drove MISO. When none did, MISO floated and the
+  /// controller read 0xff.
+  final bool answered;
+  final int mosiGpio;
+  final int misoGpio;
+  final int sckGpio;
+
+  /// When its last bit ends.
+  int get end => time + 8 * clocking.bitNs;
+}
+
+/// One frame of LED colours sent on [gpio] at [time] (nanoseconds since
+/// power-on): the bytes in wire order, green, red and blue for each LED.
+class LedFrame {
+  const LedFrame(this.time, this.gpio, this.bytes);
+
+  final int time;
+  final int gpio;
+  final List<int> bytes;
 }
 
 class _Monitor implements UartEndpoint {
@@ -64,14 +107,16 @@ class Simulation {
   /// every board with no chip model runs, the ESP32 family among them, and
   /// the way edited code runs on a device with no compiler. A sketch that
   /// does not compile leaves the circuit running alone, with
-  /// [sketchError] saying why.
+  /// [sketchError] saying why. Given both, the compiled program runs where
+  /// the board has a chip model and the sketch everywhere else, so one
+  /// program follows a circuit from an Uno to an ESP32.
   Simulation(
     this.circuit, {
     String? hex,
     Uint8List? flash,
     List<int>? eeprom,
     this.sketch,
-  }) : _flash = flash ?? (hex == null ? null : parseIntelHex(hex)),
+  }) : _flash = _programFor(circuit.board, flash, hex, sketch),
        _eepromSeed = eeprom {
     final board = boardById(circuit.board);
     if (board == null) throw ArgumentError('Unknown board "${circuit.board}".');
@@ -108,8 +153,20 @@ class Simulation {
     loadCircuit(circuitText).orThrow,
     hex: hex,
     eeprom: eeprom,
-    sketch: hex == null ? sketch : null,
+    sketch: sketch,
   );
+
+  /// The compiled program to load on [board]'s chip: none when the board
+  /// has no chip model and a sketch can run instead.
+  static Uint8List? _programFor(
+    String board,
+    Uint8List? flash,
+    String? hex,
+    String? sketch,
+  ) {
+    if (sketch != null && boardById(board)?.chip == null) return null;
+    return flash ?? (hex == null ? null : parseIntelHex(hex));
+  }
 
   /// The sketch source run on the interpreter, when there is no program.
   final String? sketch;
@@ -130,7 +187,7 @@ class Simulation {
   /// How the code runs here, in a line for the app to show: the chip model,
   /// or "Runs your code, not the real chip. Timing and Wi-Fi are
   /// simulated."
-  String get simulatorNote => interpreted || sketch != null
+  String get simulatorNote => interpreted || (_flash == null && sketch != null)
       ? 'Runs your code, not the real chip. Timing and Wi-Fi are simulated.'
       : board.simulatorNote;
 
@@ -254,7 +311,112 @@ class Simulation {
     }
   }
 
+  /// Something else on the simulated network acts now, as the app's
+  /// Network tool and `omni sim run` make it: the browser fetches a page
+  /// (`fetch`, `{url, method?}`), another device publishes to the broker
+  /// (`publish`, `{topic, payload}`), or the phone over Bluetooth LE
+  /// connects, lets go or writes (`connect`, `disconnect`, `write`,
+  /// `{characteristic: 'service/char', value}`). False when it could not:
+  /// no broker, a board that does not advertise, or a characteristic that
+  /// takes no writes.
+  bool networkAction(String action, Map<String, Object?> a) {
+    final now = timeNs ~/ nsPerMs;
+    final phone = network.ble;
+    final (service, char) = switch ('${a['characteristic'] ?? ''}'.split('/')) {
+      [final s, final c] => (s, c),
+      _ => ('', ''),
+    };
+    switch (action) {
+      case 'fetch':
+        network.browser.fetch(
+          '${a['url'] ?? '/'}',
+          method: '${a['method'] ?? 'GET'}',
+          nowMs: now,
+        );
+        return true;
+      case 'publish':
+        final b = network.broker;
+        b?.publish('${a['topic']}', '${a['payload'] ?? ''}', timeMs: now);
+        return b != null;
+      case 'connect':
+        return phone.connect();
+      case 'disconnect':
+        phone.disconnect();
+        return true;
+      case 'write':
+        return phone.write(service, char, '${a['value'] ?? ''}'.codeUnits);
+    }
+    throw ArgumentError('No network action "$action".');
+  }
+
   void _build() => _rebuild(_eepromSeed);
+
+  /// Every byte the SPI hardware moved since power-on, oldest first.
+  final List<SpiRecord> spiLog = [];
+
+  /// Every frame of LED colours sent since power-on, oldest first.
+  final List<LedFrame> ledFrames = [];
+
+  /// When the SPI lines are free again after the last byte.
+  int _spiFreeAt = 0;
+
+  /// The byte-level SPI bus clocks its lines as the hardware would: the
+  /// clock and the data on MOSI, and MISO when a selected device answers,
+  /// go into the pin history, a bit at a time from when the byte starts.
+  /// Two bytes sent back to back on the interpreter, whose transfers take
+  /// no time, follow each other on the lines.
+  void _spiByte(int mosi, int miso, SpiClocking c, bool answered) {
+    final pins = board.spi;
+    if (pins == null) return;
+    final (mosiPin, misoPin, sckPin, _) = pins;
+    final start = clock.now > _spiFreeAt ? clock.now : _spiFreeAt;
+    final bit = c.bitNs;
+    _spiFreeAt = start + 8 * bit;
+    spiLog.add(
+      SpiRecord(
+        start,
+        mosi,
+        miso,
+        c,
+        answered: answered,
+        mosiGpio: mosiPin,
+        misoGpio: misoPin,
+        sckGpio: sckPin,
+      ),
+    );
+    final half = bit ~/ 2;
+    for (var i = 0; i < 8; i++) {
+      final shift = c.msbFirst ? 7 - i : i;
+      final t = start + i * bit;
+      // Mode 0 and 2 set the data half a bit before the clock's first
+      // edge; modes 1 and 3 change it on that edge.
+      final dataAt = t;
+      final lead = c.cpha ? t : t + half;
+      final trail = lead + half;
+      _record(mosiPin, dataAt, (mosi >> shift) & 1 == 1);
+      if (answered) _record(misoPin, dataAt, (miso >> shift) & 1 == 1);
+      _record(sckPin, lead, !c.cpol);
+      _record(sckPin, trail, c.cpol);
+    }
+    if (!answered) _record(misoPin, start, null);
+  }
+
+  /// A change on [gpio] at [time] that the hardware made on its own lines,
+  /// for the pin history: the drive and level it leaves, once per change.
+  void _record(int gpio, int time, bool? level) {
+    final h = _history[gpio];
+    if (h != null && h.isNotEmpty && h.last.level == level) return;
+    final volts = level == true ? board.family.volts : 0.0;
+    final drive = switch (level) {
+      true => Drive.high,
+      false => Drive.low,
+      null => Drive.floating,
+    };
+    _pinChanged(PinChange(time, gpio, drive, level, volts));
+  }
+
+  void _ledFrame(int gpio, List<int> bytes) =>
+      ledFrames.add(LedFrame(clock.now, gpio, bytes));
 
   void _pinChanged(PinChange c) {
     final h = _history.putIfAbsent(c.gpio, () => []);
@@ -373,6 +535,9 @@ class Simulation {
     _serialText.clear();
     _serialChunk.clear();
     _history.clear();
+    spiLog.clear();
+    ledFrames.clear();
+    _spiFreeAt = 0;
     _dirtyParts.clear();
     _rebuild(eeprom);
     network.remember(savedWifi);
@@ -397,6 +562,7 @@ class Simulation {
     for (final pin in wiring.pins.values) {
       pin.onChange = _pinChanged;
     }
+    wiring.spi.onTransfer = _spiByte;
     _checks = Checks(wiring)..runStatic();
     serial = UartBus()..attach(_Monitor(this));
     network = NetworkWorld(circuit.network, nowMs: () => clock.now ~/ nsPerMs);
@@ -413,6 +579,15 @@ class Simulation {
         ),
         eeprom: eeprom ?? _eepromSeed,
       );
+      // A strip decoding the program's own bits says when a frame lands.
+      for (final s in wiring.parts.values.whereType<LedStripModel>()) {
+        final din = wiring.netOf(s.id, 'din');
+        final gpio = wiring.pins.values
+            .where((p) => p.net == din)
+            .firstOrNull
+            ?.gpio;
+        if (gpio != null) s.onFrame = (bytes) => _ledFrame(gpio, bytes);
+      }
     }
     final compiled = _sketch;
     if (flash == null && compiled != null) {
@@ -426,7 +601,7 @@ class Simulation {
           nvs: nvs,
           network: network,
           monitor: _MonitorPort(serial),
-        ),
+        )..onLedFrame = _ledFrame,
         clock: clock,
       );
     }

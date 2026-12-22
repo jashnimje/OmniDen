@@ -9,6 +9,7 @@ import 'package:omniden_interp/omniden_interp.dart';
 
 import '../boards/boards.dart';
 import '../bus/pin_uart.dart';
+import '../bus/spi.dart';
 import '../core/pins.dart';
 import '../core/problems.dart';
 import '../core/time.dart';
@@ -47,6 +48,10 @@ class SimBoardHal implements BoardHal {
   @override
   final NetworkWorld network;
   final MonitorPort monitor;
+
+  /// Told of every frame of LED colours the sketch sends to a pin, whether
+  /// or not a strip is wired there (the on-board RGB LED has no part).
+  void Function(int pin, List<int> bytes)? onLedFrame;
 
   /// Told when the sketch starts a deep sleep or restarts.
   void Function(SleepWake wake)? onSleep;
@@ -316,12 +321,22 @@ class SimBoardHal implements BoardHal {
     for (final t in wiring.terminalsOf(p.net)) {
       if (t.part is TouchPadModel) pad = t.part as TouchPadModel;
     }
-    final touch = pad?.touch ?? 0;
-    if (_spec.touchRisesWithFinger) {
-      final base = pad == null ? 18000 : 26000;
+    return touchReading(_spec, pad: pad != null, touch: pad?.touch ?? 0);
+  }
+
+  /// What `touchRead` gives on [spec]'s touch pin: with a pad wired or a
+  /// bare pin, and a finger on it from 0 (none) to 1 (a firm touch). The
+  /// ESP32's count drops with a finger, the S3's rises.
+  static int touchReading(
+    BoardSpec spec, {
+    required bool pad,
+    required double touch,
+  }) {
+    if (spec.touchRisesWithFinger) {
+      final base = pad ? 26000 : 18000;
       return base + (50000 * touch).round();
     }
-    final base = pad == null ? 90 : 70;
+    final base = pad ? 70 : 90;
     return base - ((base - 12) * touch).round();
   }
 
@@ -533,7 +548,20 @@ class SimBoardHal implements BoardHal {
   }
 
   @override
-  int spiTransfer(int byte) => wiring.spi.transfer(byte);
+  int spiTransfer(int byte) => wiring.spi.transfer(byte, clocking: spiClocking);
+
+  /// How the sketch's SPI settings clock each byte: 1 MHz, mode 0 and the
+  /// highest bit first until it asks for others.
+  SpiClocking spiClocking = SpiClocking.standard;
+
+  @override
+  void spiSettings(int clockHz, {required bool msbFirst, required int mode}) =>
+      spiClocking = SpiClocking(
+        bitNs: clockHz <= 0 ? 1000 : (1e9 / clockHz).round(),
+        cpol: mode & 2 != 0,
+        cpha: mode & 1 != 0,
+        msbFirst: msbFirst,
+      );
 
   @override
   int eepromRead(int address) =>
@@ -558,6 +586,7 @@ class SimBoardHal implements BoardHal {
   /// pin takes them as its decoder would.
   @override
   void ledStripWrite(int pin, List<int> bytes) {
+    onLedFrame?.call(pin, List.unmodifiable(bytes));
     for (final s in _partsOn<LedStripModel>(pin)) {
       s.receive(bytes);
     }

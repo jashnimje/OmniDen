@@ -27,7 +27,8 @@ class SimSource {
   final String? hex;
   final String? sketch;
 
-  /// Whether the program runs on the interpreter rather than a chip model.
+  /// Whether only sketch source was given, so the program runs on the
+  /// interpreter whatever the board. With both, the board decides.
   bool get interpreted => hex == null && sketch != null;
 
   /// What the simulator leaves out or stands in for, in a line.
@@ -48,6 +49,17 @@ abstract final class SimOp {
 
   /// `{part, name, value}`: a part property while it runs.
   static const prop = 'prop';
+
+  /// `{url, method?}`: the simulated browser fetches a page from the board.
+  static const fetch = 'fetch';
+
+  /// `{topic, payload}`: a message to the simulated MQTT broker, as another
+  /// device on the network would send it.
+  static const publish = 'publish';
+
+  /// `{action: connect | disconnect | write, characteristic?, value?}`: the
+  /// simulated phone and the board's Bluetooth LE radio.
+  static const ble = 'ble';
 }
 
 /// How far one tap on Step runs.
@@ -68,7 +80,7 @@ class SimCore {
     : sim = Simulation.load(
         source.circuit,
         hex: source.hex,
-        sketch: source.interpreted ? source.sketch : null,
+        sketch: source.sketch,
       ) {
     _attach();
   }
@@ -169,8 +181,17 @@ class SimCore {
         _seedWatched();
       case SimOp.measure:
         _measured = measureSpeed(source);
+      case SimOp.fetch:
+        sim.networkAction('fetch', m);
+      case SimOp.publish:
+        sim.networkAction('publish', m);
+      case SimOp.ble:
+        sim.networkAction('${m['action']}', m);
     }
   }
+
+  /// The network as last sent, so a frame carries it only when it changed.
+  int? _networkSent;
 
   void _afterReset() {
     sim.pause();
@@ -284,6 +305,13 @@ class SimCore {
       f['measured'] = m;
       _measured = null;
     }
+    if (boardById(sim.circuit.board)?.hasWifi ?? false) {
+      final version = Object.hash(_epoch, sim.network.version);
+      if (version != _networkSent) {
+        _networkSent = version;
+        f['network'] = sim.network.view();
+      }
+    }
     return f;
   }
 
@@ -310,8 +338,8 @@ String measureSpeed(
   SimSource source, {
   Duration wall = const Duration(seconds: 1),
 }) {
-  if (source.interpreted) {
-    final core = SimCore(source);
+  final core = SimCore(source);
+  if (core.sim.chip == null) {
     final clock = Stopwatch()..start();
     while (clock.elapsed < wall && core._halted == null) {
       core._runTo(core.sim.timeNs + 5 * nsPerMs);
@@ -325,7 +353,7 @@ String measureSpeed(
     }
     return '${factor.toStringAsFixed(1)} x real time on the interpreter';
   }
-  final sim = Simulation.load(source.circuit, hex: source.hex);
+  final sim = core.sim;
   final clock = Stopwatch()..start();
   final startInstr = sim.chip?.instructions ?? 0;
   while (clock.elapsed < wall) {
@@ -336,7 +364,7 @@ String measureSpeed(
   final factor = sim.timeNs / (clock.elapsedMicroseconds * nsPerUs);
   final instr = (sim.chip?.instructions ?? 0) - startInstr;
   final mips = instr / clock.elapsedMicroseconds;
-  unawaited(sim.dispose());
+  unawaited(core.dispose());
   return '${factor.toStringAsFixed(1)} x real time, '
       '${mips.toStringAsFixed(0)} million instructions a second';
 }

@@ -1,0 +1,11 @@
+# On a 3.3 V board the divider runs from 3.3 V, the most its analog pin reads.
+format: 1
+title: Light sensor
+board: esp32
+parts:
+  - {id: ldr, kind: light_sensor, label: Light sensor}
+  - {id: r1, kind: resistor, label: 10k, props: {ohms: 10000}}
+nets:
+  - [board.3V3, ldr.a]
+  - [ldr.b, board.IO34, r1.a]
+  - [r1.b, board.GND]

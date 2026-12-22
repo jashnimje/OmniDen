@@ -71,6 +71,27 @@ class HttpSpec {
   };
 }
 
+/// A computer on the network sending the board a new sketch over the air,
+/// to its ArduinoOTA listener.
+class OtaSpec {
+  const OtaSpec({this.atMs = 5000, this.size = 262144, this.password = ''});
+
+  /// When it sends, in milliseconds from power-on.
+  final int atMs;
+
+  /// The new sketch's size in bytes.
+  final int size;
+
+  /// The password it gives, which the sketch's setPassword must match.
+  final String password;
+
+  Map<String, Object?> toJson() => {
+    'at_ms': atMs,
+    'size': size,
+    if (password.isNotEmpty) 'password': password,
+  };
+}
+
 /// The whole simulated network of a circuit.
 class NetworkSpec {
   const NetworkSpec({
@@ -79,7 +100,11 @@ class NetworkSpec {
     this.mqtt,
     this.http = const [],
     this.joinMs = 1500,
+    this.ota,
   });
+
+  /// The update a computer sends, if any.
+  final OtaSpec? ota;
 
   final List<WifiSpec> wifi;
 
@@ -98,6 +123,7 @@ class NetworkSpec {
     if (mqtt != null) 'mqtt': mqtt!.toJson(),
     if (http.isNotEmpty) 'http': [for (final h in http) h.toJson()],
     if (joinMs != 1500) 'join_ms': joinMs,
+    if (ota != null) 'ota': ota!.toJson(),
   };
 }
 
@@ -113,7 +139,14 @@ NetworkSpec? readNetworkSpec(Object? raw, List<CircuitIssue> issues) {
     return null;
   }
   for (final k in raw.keys) {
-    if (!const {'wifi', 'saved', 'mqtt', 'http', 'join_ms'}.contains(k)) {
+    if (!const {
+      'wifi',
+      'saved',
+      'mqtt',
+      'http',
+      'join_ms',
+      'ota',
+    }.contains(k)) {
       warn('network.$k', 'Unknown key "$k" is ignored.');
     }
   }
@@ -208,6 +241,21 @@ NetworkSpec? readNetworkSpec(Object? raw, List<CircuitIssue> issues) {
       }
     }
   }
+  OtaSpec? ota;
+  final o = raw['ota'];
+  if (o != null) {
+    final at = o is Map ? o['at_ms'] ?? 5000 : null;
+    final size = o is Map ? o['size'] ?? 262144 : null;
+    final pass = o is Map ? o['password'] ?? '' : null;
+    if (at is! int || at < 0 || size is! int || size < 1 || pass is! String) {
+      err(
+        'network.ota',
+        '"ota" is a map with at_ms, size and password: when a computer sends the board a new sketch.',
+      );
+    } else {
+      ota = OtaSpec(atMs: at, size: size, password: pass);
+    }
+  }
   final join = raw['join_ms'] ?? 1500;
   if (join is! int || join < 0 || join > 60000) {
     err('network.join_ms', 'join_ms is from 0 to 60000.');
@@ -218,5 +266,6 @@ NetworkSpec? readNetworkSpec(Object? raw, List<CircuitIssue> issues) {
     mqtt: mqtt,
     http: http,
     joinMs: join is int ? join : 1500,
+    ota: ota,
   );
 }

@@ -44,7 +44,11 @@ BenchDoc benchFromCircuit(Circuit c, {List<CircuitIssue>? issues}) {
     }
     points.add(p);
   }
-  final first = points.first, last = points.last;
+  // A DIP chip's row runs from pin 1 to pin n/2; the other row comes back
+  // beside it.
+  final dip = dipKinds.contains(kind.id) && points.length >= 4;
+  final first = points.first;
+  final last = dip ? points[points.length ~/ 2 - 1] : points.last;
   // A part with one pin (a touch pad) sits wherever its pin is.
   if (points.length == 1) return (at: first, rot: 0, span: null);
   final d = last - first;
@@ -83,8 +87,13 @@ BenchDoc benchFromCircuit(Circuit c, {List<CircuitIssue>? issues}) {
   for (final (i, def) in kind.pins.indexed) {
     if (part.pins[def.name] != points[i]) {
       throw BenchError(
-        'A ${kind.name.toLowerCase()}\'s pins sit one hole apart in a row, '
-        'so they do not fit those holes.',
+        dip
+            ? 'A ${kind.name.toLowerCase()} has two rows of pins three holes '
+                  'apart: pins 1 to ${points.length ~/ 2} along one row and '
+                  'the rest back along the other, across the centre channel, '
+                  'so they do not fit those holes.'
+            : 'A ${kind.name.toLowerCase()}\'s pins sit one hole apart in a '
+                  'row, so they do not fit those holes.',
       );
     }
   }

@@ -278,6 +278,10 @@ class BoardSpec {
   /// Whether a program runs on a full model of this board's chip.
   bool get hasChipModel => chip != null;
 
+  /// Whether the board has a radio, so a sketch on it joins the circuit's
+  /// simulated Wi-Fi: every board here but the AVR ones.
+  bool get hasWifi => family != avr5v;
+
   /// How the simulator runs code on this board, in a line the app shows
   /// beside the simulator.
   String get simulatorNote => hasChipModel
@@ -601,6 +605,7 @@ final _esp32s3 = BoardSpec(
   serialPins: (43, 44),
   adc: esp32s3Adc,
   touchPins: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  adc2Pins: _range(11, 20).toList(),
   touchRisesWithFinger: true,
 );
 

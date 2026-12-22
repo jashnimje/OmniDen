@@ -979,6 +979,10 @@ NativeFn _pgmRead(int bits) => _fn((c) {
   });
 });
 
+/// The pin behind interrupt number [num], for libraries that take one, or
+/// -1 when the board has no such interrupt.
+int interruptPinOf(Board b, int num) => _interruptPin(b, num);
+
 int _interruptPin(Board b, int num) {
   final ip = b.interruptPins;
   if (ip == null) return num;

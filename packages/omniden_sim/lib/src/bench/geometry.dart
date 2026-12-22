@@ -201,10 +201,20 @@ class Footprint {
     required this.along,
     required this.across,
     this.bendable = false,
+    this.rows,
   });
 
   /// Each pin's place along the part, in the kind's pin order.
   final List<int> offsets;
+
+  /// Each pin's place across the part, for a chip with two rows of pins
+  /// (a DIP): 0 for the row with pin 1, [dipRowGap] for the other. Null
+  /// when every pin is in one row.
+  final List<int>? rows;
+
+  /// A chip with two rows of pins, which sits across the breadboard's
+  /// centre channel.
+  bool get dip => rows != null;
 
   /// How far the body reaches along the pin row and away from it, in grid
   /// steps, for laying parts out without overlap.
@@ -214,7 +224,29 @@ class Footprint {
   /// Two legs that bend to any span, as a resistor's leads do.
   final bool bendable;
 
-  int get length => offsets.isEmpty ? 0 : offsets.last;
+  /// How many holes the pin row reaches, from its first pin to its last.
+  int get length => offsets.isEmpty ? 0 : offsets.reduce(max);
+}
+
+/// The rows of a DIP chip are 0.3 inch apart: three holes, so pins 1 to
+/// n/2 sit in row f and the rest in row e, across the centre channel.
+const dipRowGap = 3;
+
+/// Part kinds made as DIP chips, two rows of pins 0.1 inch apart along
+/// each row and 0.3 inch across: pin 1 at one end of the first row, the
+/// count running along it and back down the other.
+const dipKinds = {'shift_register_74hc595'};
+
+/// A DIP footprint of [n] pins: pins 1 to n/2 along the first row, then
+/// n/2 + 1 to n back along the second.
+Footprint dipFootprint(int n) {
+  final half = n ~/ 2;
+  return Footprint(
+    [for (var i = 0; i < n; i++) i < half ? i : n - 1 - i],
+    rows: [for (var i = 0; i < n; i++) i < half ? 0 : dipRowGap],
+    along: half,
+    across: dipRowGap,
+  );
 }
 
 /// The legs a two-pin part reaches across unless told otherwise, in holes
@@ -237,6 +269,12 @@ const offBoardKinds = {
   'relay',
   'relay_module',
   'led_strip',
+  // Held in the hand or plugged into the wall, not in the breadboard.
+  'ir_remote',
+  'rfid_card',
+  'rf433_socket',
+  'rc522',
+  'ld2410',
 };
 
 /// The footprint of [kind], with a two-pin part's legs [span] holes apart.
@@ -254,6 +292,7 @@ Footprint footprintOf(PartKind kind, {int? span}) {
       bendable: true,
     );
   }
+  if (dipKinds.contains(kind.id)) return dipFootprint(n);
   final offsets = [for (var i = 0; i < n; i++) i];
   final (along, across) = switch (kind.id) {
     'lcd1602_i2c' => (6, 17),
@@ -274,8 +313,15 @@ Footprint footprintOf(PartKind kind, {int? span}) {
     'touch_pad' => (2, 2),
     // A part with no model yet: a box with no pins, big enough to name it.
     'placeholder' => (6, 4),
-    // A 16-pin chip, its pins in order along one row.
-    'shift_register_74hc595' => (16, 3),
+    // The radio parts: a remote, a card and a socket have no pins.
+    'ir_receiver' => (3, 3),
+    'ir_remote' => (4, 8),
+    'rfid_card' => (6, 4),
+    'rf433_socket' => (6, 6),
+    'rf433_transmitter' => (3, 4),
+    'rf433_receiver' => (4, 8),
+    'rc522' => (8, 12),
+    'ld2410' => (5, 4),
     _ => (n, 3),
   };
   return Footprint(offsets, along: max(along, n), across: across);

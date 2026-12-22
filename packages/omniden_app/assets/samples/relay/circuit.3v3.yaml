@@ -1,0 +1,20 @@
+# The 5 V relay module's input would pull a 3.3 V pin up to 5 V, so the pin drives an NPN transistor that pulls IN low, with a 10k to keep it off while the board starts. The relay switches a lamp, shown as an LED, from the 3.3 V pin.
+format: 1
+title: Relay module
+board: esp32
+parts:
+  - {id: rb, kind: resistor, label: 1k, props: {ohms: 1000}}
+  - {id: rd, kind: resistor, label: 10k, props: {ohms: 10000}}
+  - {id: q1, kind: npn_transistor, label: 2N2222}
+  - {id: relay, kind: relay_module, label: Relay}
+  - {id: r1, kind: resistor, label: 220 Ohm, props: {ohms: 220}}
+  - {id: lamp, kind: led, label: Lamp, props: {color: yellow}}
+nets:
+  - [board.5V, relay.vcc]
+  - [relay.com, board.3V3]
+  - [relay.gnd, board.GND, lamp.cathode, q1.emitter, rd.b]
+  - [board.IO27, rb.a]
+  - [rb.b, q1.base, rd.a]
+  - [q1.collector, relay.in]
+  - [relay.no, r1.a]
+  - [r1.b, lamp.anode]

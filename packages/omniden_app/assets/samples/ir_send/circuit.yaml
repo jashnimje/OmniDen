@@ -1,6 +1,18 @@
-# The transistor and the IR LED have no model yet, so the program runs on the board alone.
+# An IR receiver sits beside the LED to show the code it hears. It runs from 3.3 V, which every board has.
 format: 1
 title: IR sender
 board: uno
-parts: []
-nets: []
+parts:
+  - {id: rb, kind: resistor, label: 1k, props: {ohms: 1000}}
+  - {id: q1, kind: npn_transistor, label: 2N2222}
+  - {id: ir, kind: ir_led, label: IR LED}
+  - {id: rl, kind: resistor, label: 100 Ohm, props: {ohms: 100}}
+  - {id: check, kind: ir_receiver, label: Receiver to check}
+nets:
+  - [board.3V3, check.vcc]
+  - [rl.b, ir.anode]
+  - [ir.cathode, q1.collector]
+  - [rb.b, q1.base]
+  - [q1.emitter, board.GND, check.gnd]
+  - [board.D3, rb.a]
+  - [board.5V, rl.a]

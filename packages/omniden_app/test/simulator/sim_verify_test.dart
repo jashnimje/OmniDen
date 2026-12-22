@@ -47,9 +47,12 @@ void main() {
 
     test('your own board first when the simulator runs it', () {
       final blink = _byId('blink');
-      // An ESP32 of yours does not simulate yet, so the Uno still wins.
-      expect(defaultSampleBoard(blink, const ['esp32']), 'uno');
-      expect(defaultSampleBoard(blink, const ['esp32', 'uno']), 'uno');
+      // An ESP32 of yours runs the sample's source on the interpreter, so
+      // it opens on your ESP32.
+      expect(defaultSampleBoard(blink, const ['esp32']), 'esp32');
+      expect(defaultSampleBoard(blink, const ['uno', 'esp32']), 'uno');
+      // A board the simulator has not got gives way to one it runs.
+      expect(defaultSampleBoard(blink, const ['teensy']), 'uno');
     });
 
     test('a sample with no board that simulates keeps its first board', () {

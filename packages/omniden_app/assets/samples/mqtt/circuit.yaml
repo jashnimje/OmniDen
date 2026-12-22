@@ -1,0 +1,15 @@
+# The simulated test network and broker take the sketch's own placeholder name, password and address, so no real network is named. Publish on or off to omniden/sample/led/set from the network panel.
+format: 1
+title: MQTT publish and subscribe
+board: esp32
+parts:
+  - {id: r1, kind: resistor, label: 220 Ohm, props: {ohms: 220}}
+  - {id: led1, kind: led, props: {color: green}}
+nets:
+  - [board.IO27, r1.a]
+  - [r1.b, led1.anode]
+  - [led1.cathode, board.GND]
+network:
+  wifi:
+    - {ssid: your-network-name, password: your-password, rssi: -52}
+  mqtt: {host: 192.168.1.10, port: 1883}

@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:args/command_runner.dart' show UsageException;
 import 'package:omniden_engine/omniden_engine.dart';
 import 'package:omniden_sim/omniden_sim.dart' show connectivityOf, loadCircuit;
 import 'package:test/test.dart';
@@ -309,4 +310,38 @@ void main() {
       expect(d['boardLayer'], isNull);
     },
   );
+
+  test('sim run takes what the Network tool and serial monitor do part '
+      'way, and prints what the network did', () async {
+    final made = await ok(['new', '--lesson', 'esp32-08']);
+    final id = '${(made['circuit']! as Map)['id']}';
+    final r = await ok([
+      'run',
+      id,
+      '--ms',
+      '5000',
+      '--serial',
+      '300:den-broker-1',
+      '--publish',
+      '4000:den/light/set=on',
+      '--fetch',
+      '4500:/',
+    ]);
+    final network = r['network']! as Map;
+    final broker = network['broker']! as Map;
+    expect([
+      for (final m in broker['messages']! as List) (m as Map)['payload'],
+    ], containsAllInOrder(['on', 'on']));
+    expect(network['pages'], hasLength(1));
+    await expectLater(
+      omni(['run', id, '--ble', '100:wave']),
+      throwsA(
+        isA<UsageException>().having(
+          (e) => e.message,
+          'message',
+          contains('--ble is MS:connect'),
+        ),
+      ),
+    );
+  });
 }

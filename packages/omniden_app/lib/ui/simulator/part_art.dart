@@ -66,6 +66,8 @@ void paintPart(
       _sonar(canvas, body, state, text);
     case 'diode':
       _diode(canvas, part);
+    case 'capacitor':
+      _capacitor(canvas, body);
     case 'motor':
       _motor(canvas, body, state);
     case 'ssd1306':
@@ -74,8 +76,28 @@ void paintPart(
       _strip(canvas, body, state);
     case 'pir':
       _pir(canvas, body, state);
+    case 'ir_led':
+      _irLed(canvas, body, state['lit'] == true);
+    case 'ir_receiver':
+      _irReceiver(canvas, body, state, text);
+    case 'ir_remote':
+      _irRemote(canvas, body, state);
+    case 'rf433_transmitter':
+      _rfModule(canvas, body, state['sending'] == true);
+    case 'rf433_receiver':
+      _rfModule(canvas, body, state['data'] == true);
+    case 'rf433_socket':
+      _socket(canvas, body, state['on'] == true);
+    case 'rc522':
+      _reader(canvas, body, state['card'] != null);
+    case 'rfid_card':
+      _card(canvas, body, state['tapped'] == true);
+    case 'ld2410':
+      _radar(canvas, body, state['out'] == true);
+    case 'level_shifter':
+      _shifter(canvas, body, state);
     default:
-      _module(canvas, body, part.kind.name, text);
+      _module(canvas, body, part.kind.shortName, text);
   }
 }
 
@@ -184,6 +206,17 @@ void _diode(Canvas canvas, PartPlace p) {
     Paint()..color = PartColors.diodeBand,
   );
   canvas.restore();
+}
+
+/// A ceramic disc capacitor: an orange disc between its legs.
+void _capacitor(Canvas canvas, Rect body) {
+  final r = min(body.width, body.height) / 2 + 2;
+  canvas.drawCircle(body.center, r, Paint()..color = PartColors.capacitor);
+  canvas.drawCircle(
+    body.center - Offset(r * 0.3, r * 0.3),
+    r * 0.25,
+    Paint()..color = PartColors.domeShine,
+  );
 }
 
 void _led(Canvas canvas, PartPlace p, Map<String, Object?> s) {
@@ -474,7 +507,36 @@ void _module(Canvas canvas, Rect body, String name, TextStyle t) {
     RRect.fromRectAndRadius(body, const Radius.circular(4)),
     Paint()..color = PartColors.module,
   );
-  _label(canvas, name, body.center, t.copyWith(color: PartColors.onPart));
+  // A long, narrow body, a DIP chip's, has its name along its length, as
+  // a chip prints it.
+  final along = body.height > 1.6 * body.width;
+  if (along) {
+    canvas
+      ..save()
+      ..translate(body.center.dx, body.center.dy)
+      ..rotate(-pi / 2)
+      ..translate(-body.center.dx, -body.center.dy);
+    body = Rect.fromCenter(
+      center: body.center,
+      width: body.height,
+      height: body.width,
+    );
+  }
+  // The name stays on the module's own board, cut short when it is long,
+  // so it never runs over the parts beside it.
+  final tp = TextPainter(
+    text: TextSpan(
+      text: name,
+      style: t.copyWith(color: PartColors.onPart),
+    ),
+    textDirection: TextDirection.ltr,
+    textAlign: TextAlign.center,
+    maxLines: body.height > 2.4 * (t.fontSize ?? 10) ? 2 : 1,
+    ellipsis: '\u2026',
+  )..layout(maxWidth: max(body.width - 4, 1));
+  tp.paint(canvas, body.center - Offset(tp.width / 2, tp.height / 2));
+  tp.dispose();
+  if (along) canvas.restore();
 }
 
 /// The 5 x 8 rows of a character on the LCD's own character set, for the
@@ -661,5 +723,240 @@ void _pir(Canvas canvas, Rect body, Map<String, Object?> s) {
   canvas.drawCircle(body.center, r, Paint()..color = PartColors.pirDome);
   if (s['out'] == true) {
     canvas.drawCircle(body.center, r * 0.35, Paint()..color = PartColors.pirOn);
+  }
+}
+
+/// An IR LED's dark lens, with the violet a camera sees while it is lit.
+void _irLed(Canvas canvas, Rect body, bool lit) {
+  final c = body.center;
+  final r = min(body.width, body.height) / 2;
+  if (lit) {
+    canvas.drawCircle(
+      c,
+      r * 1.4,
+      Paint()..color = PartColors.irGlow.withValues(alpha: 0.35),
+    );
+  }
+  canvas.drawCircle(c, r, Paint()..color = PartColors.irLens);
+  if (lit) canvas.drawCircle(c, r * 0.5, Paint()..color = PartColors.irGlow);
+  canvas.drawCircle(
+    c - Offset(r * 0.35, r * 0.35),
+    r * 0.25,
+    Paint()..color = PartColors.domeShine,
+  );
+}
+
+/// An IR receiver: a black case with its lens dome, lit while a burst
+/// arrives, and the last code it heard beneath.
+void _irReceiver(
+  Canvas canvas,
+  Rect body,
+  Map<String, Object?> s,
+  TextStyle t,
+) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.buzzer,
+  );
+  final r = min(body.width, body.height) * 0.3;
+  final lens = Offset(body.center.dx, body.top + body.height * 0.4);
+  canvas.drawCircle(lens, r, Paint()..color = PartColors.irLens);
+  if (s['receiving'] == true) {
+    canvas.drawCircle(lens, r * 0.5, Paint()..color = PartColors.irGlow);
+  }
+  final code = s['last_code'];
+  if (code is String) {
+    _label(
+      canvas,
+      code.split(' ').first,
+      Offset(body.center.dx, body.bottom - body.height * 0.15),
+      t.copyWith(color: PartColors.onPart),
+    );
+  }
+}
+
+/// A handheld remote: its keys in a grid, the held one lit.
+void _irRemote(Canvas canvas, Rect body, Map<String, Object?> s) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.buttonBase,
+  );
+  final face = body.deflate(min(body.width, body.height) * 0.12);
+  canvas.drawCircle(
+    Offset(face.center.dx, face.top),
+    face.width * 0.06,
+    Paint()..color = PartColors.irLens,
+  );
+  const rows = 7, cols = 3;
+  final cell = Size(face.width / cols, (face.height * 0.85) / rows);
+  final r = min(cell.width, cell.height) * 0.3;
+  final held = s['held'] != null;
+  for (var y = 0; y < rows; y++) {
+    for (var x = 0; x < cols; x++) {
+      final c = Offset(
+        face.left + cell.width * (x + 0.5),
+        face.top + face.height * 0.15 + cell.height * (y + 0.5),
+      );
+      canvas.drawCircle(c, r, Paint()..color = PartColors.knobFace);
+    }
+  }
+  if (held) {
+    canvas.drawCircle(
+      Offset(face.center.dx, face.top),
+      face.width * 0.06,
+      Paint()..color = PartColors.irGlow,
+    );
+  }
+}
+
+/// A 433 MHz module: a green board with its coil, and a light while it
+/// sends or hears the carrier.
+void _rfModule(Canvas canvas, Rect body, bool active) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.lcdBoard,
+  );
+  final r = min(body.width, body.height) * 0.18;
+  final coil = Offset(body.center.dx, body.top + body.height * 0.35);
+  canvas.drawCircle(
+    coil,
+    r,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.4
+      ..color = PartColors.coil,
+  );
+  canvas.drawCircle(
+    Offset(body.center.dx, body.bottom - body.height * 0.2),
+    r * 0.5,
+    Paint()..color = active ? PartColors.pirOn : PartColors.unlit,
+  );
+}
+
+/// A remote socket: a white case with its two holes, and its light on
+/// while it is switched on.
+void _socket(Canvas canvas, Rect body, bool on) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.socket,
+  );
+  final r = min(body.width, body.height) * 0.32;
+  final c = body.center;
+  canvas.drawCircle(
+    c,
+    r,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.12
+      ..color = PartColors.sonarRim,
+  );
+  for (final dx in [-0.4, 0.4]) {
+    canvas.drawCircle(
+      c + Offset(r * dx, 0),
+      r * 0.14,
+      Paint()..color = PartColors.socketHole,
+    );
+  }
+  canvas.drawCircle(
+    Offset(body.right - body.width * 0.15, body.top + body.height * 0.15),
+    r * 0.15,
+    Paint()..color = on ? PartColors.buttonPressed : PartColors.unlit,
+  );
+}
+
+/// The RC522: a blue board with its antenna loops, lit while a card is on
+/// it.
+void _reader(Canvas canvas, Rect body, bool card) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.module,
+  );
+  final loop = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.2
+    ..color = PartColors.coil;
+  for (var i = 0; i < 3; i++) {
+    final inset = min(body.width, body.height) * (0.12 + 0.07 * i);
+    canvas.drawRect(body.deflate(inset), loop);
+  }
+  if (card) {
+    canvas.drawCircle(
+      body.center,
+      min(body.width, body.height) * 0.1,
+      Paint()..color = PartColors.buttonPressed,
+    );
+  }
+}
+
+/// A card with its antenna coil, outlined while it is on the reader.
+void _card(Canvas canvas, Rect body, bool tapped) {
+  final card = RRect.fromRectAndRadius(body, _boardCorner);
+  canvas.drawRRect(card, Paint()..color = PartColors.socket);
+  canvas.drawRect(
+    body.deflate(min(body.width, body.height) * 0.2),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = PartColors.coil,
+  );
+  if (tapped) {
+    canvas.drawRRect(
+      card,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = PartColors.buttonPressed,
+    );
+  }
+}
+
+/// The LD2410: a small dark board with its antenna patches, and its light
+/// while OUT is high.
+void _radar(Canvas canvas, Rect body, bool out) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.buttonBase,
+  );
+  final w = body.width * 0.14, h = body.height * 0.22;
+  final patch = Paint()..color = PartColors.coil;
+  for (var i = 0; i < 3; i++) {
+    canvas.drawRect(
+      Rect.fromLTWH(
+        body.left + body.width * (0.15 + 0.25 * i),
+        body.top + body.height * 0.2,
+        w,
+        h,
+      ),
+      patch,
+    );
+  }
+  canvas.drawCircle(
+    Offset(body.center.dx, body.bottom - body.height * 0.22),
+    min(body.width, body.height) * 0.08,
+    Paint()..color = out ? PartColors.pirOn : PartColors.unlit,
+  );
+}
+
+/// A level shifter: a small board with a MOSFET per channel, each lit
+/// while its channel is pulled low.
+void _shifter(Canvas canvas, Rect body, Map<String, Object?> s) {
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(body, _boardCorner),
+    Paint()..color = PartColors.module,
+  );
+  final across = body.width >= body.height;
+  for (var i = 0; i < 4; i++) {
+    final f = (i + 0.5) / 4;
+    final c = across
+        ? Offset(body.left + body.width * f, body.center.dy)
+        : Offset(body.center.dx, body.top + body.height * f);
+    final size = min(body.width, body.height) * 0.3;
+    canvas.drawRect(
+      Rect.fromCenter(center: c, width: size, height: size),
+      Paint()
+        ..color = s['ch${i + 1}'] == 'low'
+            ? PartColors.buttonPressed
+            : PartColors.buzzer,
+    );
   }
 }

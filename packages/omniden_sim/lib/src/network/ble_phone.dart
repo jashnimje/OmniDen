@@ -129,5 +129,10 @@ class BlePhone implements SimBle {
     'characteristics': {
       for (final e in _values.entries) e.key: String.fromCharCodes(e.value),
     },
+    // What the phone may do with each: read, write, notify.
+    'props': {
+      for (final MapEntry(:key, value: (r, w, n)) in _props.entries)
+        key: [if (r) 'read', if (w) 'write', if (n) 'notify'],
+    },
   };
 }

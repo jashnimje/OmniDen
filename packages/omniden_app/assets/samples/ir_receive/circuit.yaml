@@ -1,6 +1,11 @@
-# The IR receiver has no model yet, so the program runs on the board alone and hears nothing.
+# Press a key on the remote and the receiver hands its code to the board. The receiver runs from 3.3 V, which every board has.
 format: 1
 title: IR receiver
 board: uno
-parts: []
-nets: []
+parts:
+  - {id: rx, kind: ir_receiver, label: IR receiver}
+  - {id: remote, kind: ir_remote, label: Remote}
+nets:
+  - [board.GND, rx.gnd]
+  - [board.3V3, rx.vcc]
+  - [board.D2, rx.out]

@@ -812,13 +812,91 @@ Command<int> simCommand() => _Group(
             'ms':
                 int.tryParse(ms) ??
                 (throw UsageException('--ms is a whole number', '')),
+          if (_runEvents(a) case final events when events.isNotEmpty)
+            'events': events,
         };
       },
-      usageLine: 'ID [--hex FILE | --sketch FILE] [--ms 1000]',
+      usageLine:
+          'ID [--hex FILE | --sketch FILE] [--ms 1000] [--serial MS:TEXT] '
+          '[--fetch MS:URL] [--publish MS:TOPIC=PAYLOAD] '
+          '[--ble MS:connect | MS:write:SERVICE/CHAR=VALUE]',
       options: (p) {
         _programOptions(p);
-        p.addOption('ms', help: 'Simulated milliseconds, 1000 by default.');
+        p
+          ..addOption('ms', help: 'Simulated milliseconds, 1000 by default.')
+          ..addMultiOption(
+            'serial',
+            help: 'At MS, type TEXT into the serial monitor, with Enter.',
+            splitCommas: false,
+          )
+          ..addMultiOption(
+            'fetch',
+            help: 'At MS, the browser opens URL, or a path on the board.',
+            splitCommas: false,
+          )
+          ..addMultiOption(
+            'publish',
+            help: 'At MS, another device publishes PAYLOAD on TOPIC.',
+            splitCommas: false,
+          )
+          ..addMultiOption(
+            'ble',
+            help:
+                'At MS, the phone connects, disconnects, or writes VALUE to '
+                'SERVICE/CHAR.',
+            splitCommas: false,
+          );
       },
     ),
   ],
 );
+
+/// The `--serial`, `--fetch`, `--publish` and `--ble` steps of `sim run`,
+/// each `MS:WHAT`, as `sim.run` events.
+List<Map<String, Object?>> _runEvents(ArgResults a) {
+  (int, String) split(String option, String v) {
+    final colon = v.indexOf(':');
+    final at = colon < 0 ? null : int.tryParse(v.substring(0, colon));
+    if (at == null) {
+      throw UsageException('--$option is MS:..., such as 2000:$v', '');
+    }
+    return (at, v.substring(colon + 1));
+  }
+
+  (String, String) pair(String option, String v) {
+    final eq = v.indexOf('=');
+    if (eq <= 0) throw UsageException('--$option needs NAME=VALUE', '');
+    return (v.substring(0, eq), v.substring(eq + 1));
+  }
+
+  return [
+    for (final v in a.multiOption('serial'))
+      if (split('serial', v) case (final at, final text))
+        {'at': at, 'do': 'serial', 'text': text},
+    for (final v in a.multiOption('fetch'))
+      if (split('fetch', v) case (final at, final url))
+        {'at': at, 'do': 'fetch', 'url': url},
+    for (final v in a.multiOption('publish'))
+      if (split('publish', v) case (final at, final rest))
+        if (pair('publish', rest) case (final topic, final payload))
+          {'at': at, 'do': 'publish', 'topic': topic, 'payload': payload},
+    for (final v in a.multiOption('ble'))
+      if (split('ble', v) case (final at, final rest)) _ble(at, rest, pair),
+  ];
+}
+
+Map<String, Object?> _ble(
+  int at,
+  String rest,
+  (String, String) Function(String option, String v) pair,
+) {
+  if (rest == 'connect' || rest == 'disconnect') return {'at': at, 'do': rest};
+  if (!rest.startsWith('write:')) {
+    throw UsageException(
+      '--ble is MS:connect, MS:disconnect or MS:write:SERVICE/CHAR=VALUE',
+      '',
+    );
+  }
+  final (char, value) = pair('ble', rest.substring(6));
+  return {'at': at, 'do': 'write', 'characteristic': char, 'value': value};
+}

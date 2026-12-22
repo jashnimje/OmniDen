@@ -301,10 +301,16 @@ void main() {
 
     final other = await open('other');
     addTearDown(other.close);
-    await call('sim.new', {'name': 'Mine'}, other);
+    // The backup's own c1, here and renamed: made at the same moment, so a
+    // second import takes it over by id. A c1 made here in the same second
+    // would too, but whether two calls share a second depends on the
+    // machine's speed, so the test does not lean on it.
+    await call('config.import', {'backup': backup}, other);
+    await call('sim.rename', {'id': id, 'name': 'Mine'}, other);
     await call('config.import', {'backup': backup}, other);
     var list = (await call('sim.list', const {}, other))['circuits'] as List;
     expect(list, hasLength(1), reason: 'the backup c1 replaced mine by id');
+    expect((list.single as Map)['name'], 'Blink');
     final shown = circuitOf(await call('sim.show', {'id': id}, other));
     expect(
       netLines(shown),

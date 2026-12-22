@@ -64,6 +64,44 @@ void main() {
     expect(find.byKey(const ValueKey('command-bar')), findsNothing);
   });
 
+  testWidgets('on a tablet the rail\'s destinations carry the bottom bar\'s '
+      'keys, and a tap on each by its key opens that tab', (tester) async {
+    await pumpApp(tester, engine);
+    final phoneKeys = [
+      for (final d
+          in tester
+              .widget<NavigationBar>(find.byKey(const ValueKey('shell-tabs')))
+              .destinations)
+        d.key,
+    ];
+    expect(phoneKeys, [
+      for (final t in ShellTab.values) ValueKey('tab-${t.name}'),
+    ]);
+    // A tablet in landscape: 1280 x 800 dp.
+    tester.view
+      ..physicalSize = const Size(2560, 1600)
+      ..devicePixelRatio = 2;
+    await tester.pumpAndSettle();
+    final rail = find.byKey(const ValueKey('shell-rail'));
+    expect(rail, findsOneWidget);
+    expect(find.byKey(const ValueKey('shell-tabs')), findsNothing);
+    // From the last tab back to the first, so every tap changes the tab.
+    for (final t in ShellTab.values.reversed) {
+      final key = find.descendant(
+        of: rail,
+        matching: find.byKey(ValueKey('tab-${t.name}')),
+      );
+      expect(key, findsOneWidget, reason: t.name);
+      expect(phoneKeys, contains(ValueKey('tab-${t.name}')));
+      await tester.tap(key);
+      await tester.pumpAndSettle();
+      expect(shellOf(tester).tab, t, reason: t.name);
+      expect(tester.widget<NavigationRail>(rail).selectedIndex, t.index);
+      // The selected destination keeps its key on its filled icon.
+      expect(tester.widget<Icon>(key).fill, 1, reason: t.name);
+    }
+  });
+
   testWidgets('each tab root has its own button, and Settings none', (
     tester,
   ) async {

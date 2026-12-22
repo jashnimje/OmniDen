@@ -731,7 +731,9 @@ void main() {
     for (final k in moduleKinds) {
       final fp = footprintOf(k);
       expect(fp.offsets.length, k.pins.length, reason: k.id);
-      expect(fp.along, greaterThanOrEqualTo(k.pins.length), reason: k.id);
+      // A DIP chip's body runs the length of one of its two rows.
+      final row = fp.dip ? k.pins.length ~/ 2 : k.pins.length;
+      expect(fp.along, greaterThanOrEqualTo(row), reason: k.id);
       expect(partKindById[k.id], same(k));
     }
     expect(offBoardKinds, containsAll(['relay_module', 'led_strip']));

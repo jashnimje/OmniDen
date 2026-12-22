@@ -483,10 +483,16 @@ class _OmniShellState extends ConsumerState<OmniShell> {
         ),
         groupAlignment: -0.9,
         destinations: [
+          // A rail destination takes no key, so its icon carries the bottom
+          // bar's: the rail shows one of the two icons at a time.
           for (final t in ShellTab.values)
             NavigationRailDestination(
-              icon: Icon(shellTabs[t]!.icon),
-              selectedIcon: Icon(shellTabs[t]!.icon, fill: 1),
+              icon: Icon(key: ValueKey('tab-${t.name}'), shellTabs[t]!.icon),
+              selectedIcon: Icon(
+                key: ValueKey('tab-${t.name}'),
+                shellTabs[t]!.icon,
+                fill: 1,
+              ),
               label: Text(shellTabs[t]!.label),
             ),
         ],

@@ -63,6 +63,10 @@ abstract class BoardHal {
   /// One SPI byte out, the byte that came back in.
   int spiTransfer(int byte);
 
+  /// The bus settings `SPI.beginTransaction` asks for: the clock in Hz,
+  /// the bit order and the mode, 0 to 3. Bytes after it are clocked so.
+  void spiSettings(int clockHz, {required bool msbFirst, required int mode});
+
   int eepromRead(int address);
   void eepromWrite(int address, int value);
 
@@ -344,6 +348,27 @@ abstract class SimNetwork {
 
   /// The board's Bluetooth LE radio, with a simulated phone as its peer.
   SimBle get ble;
+
+  // --------------------------------------------------- over-the-air updates
+
+  /// The next sketch a computer on the network sends to the board's update
+  /// listener on [port], or null while none waits. Taking it removes it.
+  SimOtaUpload? otaUpload(int port);
+
+  /// What happened to an upload: `start`, `progress`, `end` or `error`,
+  /// for the network log.
+  void otaReport(String event, {int done = 0, int total = 0});
+}
+
+/// A new sketch sent over the network to the board's ArduinoOTA listener.
+class SimOtaUpload {
+  const SimOtaUpload({required this.size, this.password = ''});
+
+  /// The image's size in bytes.
+  final int size;
+
+  /// The password the sender gives, checked against the sketch's own.
+  final String password;
 }
 
 /// A network a scan finds.

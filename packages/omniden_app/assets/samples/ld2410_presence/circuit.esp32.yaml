@@ -1,0 +1,12 @@
+# Turn on Someone in the room on the radar and OUT goes high; its serial port reports how far away the person is.
+format: 1
+title: Presence sensor
+board: esp32
+parts:
+  - {id: radar, kind: ld2410, label: LD2410}
+nets:
+  - [board.5V, radar.vcc]
+  - [board.GND, radar.gnd]
+  - [board.IO27, radar.out]
+  - [board.IO16, radar.tx]
+  - [board.IO17, radar.rx]

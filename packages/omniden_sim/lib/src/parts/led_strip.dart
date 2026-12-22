@@ -37,6 +37,12 @@ class LedStripModel extends PartModel {
   /// A low this long latches the frame.
   static const latchNs = 50 * nsPerUs;
 
+  /// The WS2812B datasheet's bit timing at 800 kHz: each bit is 1.25 us,
+  /// high for 0.4 us for a 0 and 0.8 us for a 1, then low for the rest.
+  static const bitNs = 1250;
+  static const zeroHighNs = 400;
+  static const oneHighNs = 800;
+
   int get count => (prop('count') as num).toInt();
 
   @override
@@ -101,8 +107,13 @@ class LedStripModel extends PartModel {
     _latch();
   }
 
+  /// Told of each frame the strip decodes from the bits on its data line,
+  /// for the runner's record of frames.
+  void Function(List<int> bytes)? onFrame;
+
   void _latch() {
     if (_incoming.isEmpty) return;
+    onFrame?.call(List.unmodifiable(_incoming));
     receive(_incoming);
     _incoming.clear();
     _bits = 0;

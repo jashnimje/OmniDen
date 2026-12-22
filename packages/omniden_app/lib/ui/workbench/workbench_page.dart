@@ -21,10 +21,12 @@ import '../simulator/logic_view.dart';
 import '../simulator/part_names.dart';
 import '../simulator/sim_controller.dart';
 import '../simulator/sim_host.dart';
+import '../simulator/sim_network.dart';
 import '../simulator/sim_panels.dart';
 import '../simulator/simulator_page.dart' show SimMeter, SimSerialPanel;
 import '../tools/plotter.dart';
 import 'accessible_wiring.dart';
+import 'bench_code.dart';
 import 'diagram_sheet.dart';
 import 'layers_panel.dart';
 import 'part_library.dart';
@@ -33,6 +35,7 @@ import 'program_sheet.dart';
 import 'workbench_canvas.dart';
 import 'workbench_controller.dart';
 import 'workbench_list_page.dart' show workbenchBoards, workbenchTitle;
+import '../projects/make_project_entry.dart';
 
 /// Where the workbench's simulator runs; tests use [LocalSimHost.new].
 final workbenchSimHostProvider = Provider<SimHostFactory>(
@@ -42,7 +45,7 @@ final workbenchSimHostProvider = Provider<SimHostFactory>(
 /// What the panel beside or under the bench shows.
 enum BenchPanel { none, parts, tools, layers }
 
-enum _Tool { serial, plotter, logic, meter }
+enum _Tool { serial, plotter, logic, meter, network }
 
 /// Builds the code pane beside the bench. The code pane is phase W2: it
 /// edits the circuit's sketch and hands it to [WorkbenchController] as its
@@ -68,6 +71,10 @@ class WorkbenchPage extends ConsumerStatefulWidget {
 class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
   /// How much of a phone's height a panel under the bench takes.
   static const _panelShare = 0.42;
+
+  /// The bench's height from which it has room for the problem banner and
+  /// the tool hint as well as the drawing.
+  static const _roomyBench = 420.0;
 
   late final WorkbenchController _c = WorkbenchController(
     client: ref.read(engineClientProvider),
@@ -244,6 +251,8 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         if (p != null && mounted) await showPartProps(context, _c, p);
       case 'delete':
         if (await _c.deleteSelection() && mounted) _announce('Deleted.');
+      case 'layers':
+        _setPanel(BenchPanel.layers);
     }
   }
 
@@ -385,6 +394,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 icon: const Icon(OmniIcons.more),
                 onSelected: (v) => switch (v) {
                   'program' => unawaited(showProgramSheet(context, ref, _c)),
+                  'code' => unawaited(editBenchCode(context, _c)),
                   'wire-list' => unawaited(showAccessibleWiring(context, _c)),
                   'rename' => unawaited(_rename()),
                   'board' => unawaited(_chooseBoard()),
@@ -400,6 +410,9 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                   'layers' => _setPanel(BenchPanel.layers),
                   'paste' => unawaited(_c.paste()),
                   importCircuitMenu => unawaited(importCircuit(context, ref)),
+                  makeProjectMenu => unawaited(
+                    makeProjectOf(context, ref, widget.id),
+                  ),
                   exportDiagramMenu => unawaited(
                     exportDiagramJson(context, ref, widget.id, _c.name),
                   ),
@@ -435,6 +448,11 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                       ),
                     ),
                   const PopupMenuItem(
+                    key: ValueKey('workbench-more-code'),
+                    value: 'code',
+                    child: Text('Edit the code'),
+                  ),
+                  const PopupMenuItem(
                     key: ValueKey('workbench-more-program'),
                     value: 'program',
                     child: Text('Choose the program'),
@@ -461,6 +479,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                     child: Text('Fit to the screen'),
                   ),
                   ...diagramMenuItems(),
+                  makeProjectMenuItem(),
                 ],
               ),
             ],
@@ -535,22 +554,32 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         );
         // A problem shows above the bench, never over the drawing: the
         // bench gives up the room and keeps its middle in view.
-        final bench = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ValueListenableBuilder<int>(
-              valueListenable: _c.simChanged,
-              builder: (context, _, _) => switch (_c.sim) {
-                final sim? when _panel != BenchPanel.tools => ListenableBuilder(
-                  listenable: sim.drawing,
-                  builder: (context, _) => _problemStrip(context, sim),
-                ),
-                _ => const SizedBox.shrink(),
-              },
-            ),
-            Expanded(child: canvas),
-            _toolSwitch(context),
-          ],
+        // A bench made short (the keyboard up under the parts' search, a
+        // phone on its side) keeps the drawing and the tool switch, and
+        // leaves the banner and the hint out until there is room.
+        final bench = LayoutBuilder(
+          builder: (context, room) {
+            final roomy = room.maxHeight >= _roomyBench;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (roomy)
+                  ValueListenableBuilder<int>(
+                    valueListenable: _c.simChanged,
+                    builder: (context, _, _) => switch (_c.sim) {
+                      final sim? when _panel != BenchPanel.tools =>
+                        ListenableBuilder(
+                          listenable: sim.drawing,
+                          builder: (context, _) => _problemStrip(context, sim),
+                        ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
+                Expanded(child: canvas),
+                _toolSwitch(context, hint: roomy),
+              ],
+            );
+          },
         );
         final panel = switch (_panel) {
           BenchPanel.none => null,
@@ -667,6 +696,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         if (!phone) ...[
           _barAction('flip', Symbols.swap_horiz_rounded, 'Flip'),
           _barAction('duplicate', Symbols.content_copy_rounded, 'Duplicate'),
+          _layersToggle(),
         ],
         if (parts.length == 1)
           _barAction('props', Symbols.tune_rounded, 'Properties'),
@@ -688,12 +718,19 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 value: 'duplicate',
                 child: Text('Duplicate'),
               ),
+              // Layers stays in reach while a part is selected on a phone.
+              PopupMenuItem(
+                key: ValueKey('workbench-bar-layers'),
+                value: 'layers',
+                child: Text('Layers'),
+              ),
             ],
           ),
       ];
-    } else if (_c.doc?.parts.isEmpty ?? false) {
+    } else if ((_c.doc?.parts.isEmpty ?? false) && _c.program.isEmpty) {
       // An empty bench has one thing to do first, and with the parts open
-      // the bar says how.
+      // the bar says how. A program that needs no parts (the built-in LED)
+      // keeps its run controls.
       leading = _panel == BenchPanel.parts
           ? Text(
               // Short, so at large text it stays out of the parts' way.
@@ -789,6 +826,20 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         ),
       );
     }
+    // Code that did not compile or stopped on an error: the line and the
+    // way back into the editor.
+    if (sim.sketchProblem case final e?) {
+      return Padding(
+        padding: OmniInset.pagePadding(context)
+            .copyWith(top: OmniGap.inline, bottom: OmniGap.inline),
+        child: OmniBanner.error(
+          'The code did not run. ${e.describe}',
+          key: const ValueKey('workbench-code-problem'),
+          actionLabel: 'Edit the code',
+          onAction: () => unawaited(editBenchCode(context, _c)),
+        ),
+      );
+    }
     // A drawing that cannot work as wired comes before what the run finds.
     final split = _c.notes.where((n) => n.warning).firstOrNull;
     if (split != null && _hidNote != split.message) {
@@ -837,7 +888,7 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
 
   /// Move or Wire: what a finger on the bench does, always in view under
   /// it, so a drag never makes a wire by surprise.
-  Widget _toolSwitch(BuildContext context) => Padding(
+  Widget _toolSwitch(BuildContext context, {bool hint = true}) => Padding(
     padding: OmniInset.pagePadding(context)
         .copyWith(top: OmniGap.inline, bottom: OmniGap.inline),
     child: Column(
@@ -846,19 +897,20 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
         // What a finger does in the tool that is on, beside the switch
         // rather than over the drawing. It is there in both tools, so the
         // bench never jumps as a wire starts or a tool changes.
-        Padding(
-          padding: const EdgeInsets.only(bottom: OmniGap.inline),
-          child: Text(
-            _c.tool == BenchTool.wire
-                ? 'Tap a pin or a hole to start a wire. Drag to look around.'
-                : 'Tap to select. Drag a part to move it, or drag to look '
-                      'around.',
-            key: const ValueKey('workbench-tool-hint'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: OmniText.captionOf(context),
+        if (hint)
+          Padding(
+            padding: const EdgeInsets.only(bottom: OmniGap.inline),
+            child: Text(
+              _c.tool == BenchTool.wire
+                  ? 'Tap a pin or a hole to start a wire. Drag to look around.'
+                  : 'Tap to select. Drag a part to move it, or drag to look '
+                        'around.',
+              key: const ValueKey('workbench-tool-hint'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: OmniText.captionOf(context),
+            ),
           ),
-        ),
         _toolSegments(context),
       ],
     ),
@@ -949,19 +1001,6 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
       child: ListView(
         padding: OmniInset.card,
         children: [
-          OmniListGroup(
-            children: [
-              OmniListRow(
-                key: const ValueKey('workbench-tools-program'),
-                icon: Symbols.code_rounded,
-                title: _c.program.label ?? 'Program',
-                subtitle: 'What the board runs',
-                chevron: true,
-                onTap: () => unawaited(showProgramSheet(context, ref, _c)),
-              ),
-            ],
-          ),
-          const SizedBox(height: OmniGap.item),
           ListenableBuilder(
             listenable: sim.drawing,
             builder: (context, _) => Column(
@@ -970,7 +1009,10 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 SimControls(controller: sim),
                 SimProblems(controller: sim),
                 if (sim.sketchProblem case final e?)
-                  OmniBanner.error('The code did not run. ${e.describe}')
+                  OmniBanner.error(
+                    'The code did not run. ${e.describe}',
+                    key: const ValueKey('workbench-tools-code-problem'),
+                  )
                 else if (sim.halted case final why?)
                   OmniBanner.warning('The program stopped: $why'),
                 _WiringNotes(notes: _c.notes),
@@ -979,29 +1021,39 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
           ),
           const SizedBox(height: OmniGap.item),
           SimToolPicker<_Tool>(
-            segments: const [
-              OmniSegment(
+            segments: [
+              const OmniSegment(
                 _Tool.serial,
                 'Serial',
                 key: ValueKey('workbench-tool-serial'),
               ),
-              OmniSegment(
+              const OmniSegment(
                 _Tool.plotter,
                 'Plotter',
                 key: ValueKey('workbench-tool-plotter'),
               ),
-              OmniSegment(
+              const OmniSegment(
                 _Tool.logic,
                 'Logic',
                 key: ValueKey('workbench-tool-logic'),
               ),
-              OmniSegment(
+              const OmniSegment(
                 _Tool.meter,
                 'Meter',
                 key: ValueKey('workbench-tool-meter'),
               ),
+              if (sim.hasNetwork)
+                const OmniSegment(
+                  _Tool.network,
+                  'Network',
+                  key: ValueKey('workbench-tool-network'),
+                ),
             ],
-            selected: _tool,
+            // A tool the board has not got (Network on an Uno) shows
+            // the serial monitor instead.
+            selected: _tool == _Tool.network && !sim.hasNetwork
+                ? _Tool.serial
+                : _tool,
             onChanged: (t) => setState(() {
               _tool = t;
               if (t != _Tool.meter) sim.setProbe(null);
@@ -1009,7 +1061,10 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
           ),
           const SizedBox(height: OmniGap.item),
           switch (_tool) {
-            _Tool.serial => SimSerialPanel(controller: sim),
+            _Tool.network when sim.hasNetwork => SimNetworkPanel(
+              controller: sim,
+            ),
+            _Tool.serial || _Tool.network => SimSerialPanel(controller: sim),
             _Tool.plotter => ListenableBuilder(
               listenable: sim.drawing,
               builder: (context, _) => Plotter(data: sim.plot),
@@ -1024,6 +1079,27 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
               ],
             ),
           },
+          // What the board runs, and its code, under the instruments that
+          // read it.
+          const SizedBox(height: OmniGap.item),
+          const OmniSectionHeader('Program'),
+          OmniListGroup(
+            children: [
+              OmniListRow(
+                key: const ValueKey('workbench-tools-program'),
+                icon: Symbols.code_rounded,
+                title: _c.program.label ?? 'No program yet',
+                subtitle: 'Pick a lesson\'s or a sample\'s program',
+                chevron: true,
+                onTap: () => unawaited(showProgramSheet(context, ref, _c)),
+              ),
+            ],
+          ),
+          const SizedBox(height: OmniGap.inline),
+          ListenableBuilder(
+            listenable: sim.drawing,
+            builder: (context, _) => BenchCodeCard(controller: _c, sim: sim),
+          ),
         ],
       ),
     );
@@ -1043,6 +1119,10 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
               key: ValueKey('workbench-board-$id'),
               value: id,
               title: name,
+              subtitle: boardById(id)!.hasChipModel
+                  ? 'Runs the compiled program on a model of the chip'
+                  : 'Runs your code on the interpreter, with simulated '
+                        'Wi-Fi',
               icon: Symbols.developer_board_rounded,
             ),
         ]),

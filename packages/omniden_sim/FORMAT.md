@@ -212,6 +212,14 @@ Pins `anode` (`a`, `+`), `cathode` (`k`, `c`, `-`).
 
 - `model`: `1n4007` (default, 0.7 V), `1n4148` (0.62 V), `1n5819` (0.3 V).
 
+### capacitor
+
+A capacitor, such as the 100 nF that sits beside a chip's power pins. Pins `a` (`+`, `1`), `b` (`-`, `2`). The simulator solves steady DC, where a charged capacitor passes no current, so it joins nothing: it is there so the drawing and the build carry it.
+
+- `farads`: 100 nF by default.
+
+State: `farads`, `volts`.
+
 ### motor
 
 A small DC motor. Pins `a` (`+`, `1`), `b` (`-`, `2`).
@@ -322,6 +330,72 @@ A touch pad on one of the board's touch pins: a bare copper pad or a wire end. P
 
 Controls: `touched` (toggle), `strength` (range). State: `touched`, `strength`, `touch` (the strength while touched, else 0).
 
+### ir_led
+
+An infrared LED, 940 nm. Pins `anode` (`+`, `a`, `long`) and `cathode` (`-`, `k`, `c`, `short`). It lights while more than 1 mA flows, and its light reaches every `ir_receiver` in the circuit. A pin cannot drive one hard enough for a useful range, so the samples switch it through an `npn_transistor` from 5 V.
+
+- `vf`: forward voltage, 1.2 V by default. `max_ma`: 100 by default.
+
+State: `lit`, `current_ma`, `flashes` (how many times it has lit, which counts the carrier's cycles).
+
+### ir_receiver
+
+An IR receiver module (TSOP38238, VS1838B). Pins `out` (`data`, `dat`, `s`, `signal`), `gnd` (`-`), `vcc` (`+`, `vs`). Needs 2.5 to 5.5 V. OUT has a 30 kOhm pull-up to VCC and goes low while light flashing at the carrier arrives from an `ir_led` or an `ir_remote`, 100 us after the light starts and 100 us after it stops, so each burst keeps its length. It decodes what it hears, NEC, RC5 and Sony, so the drawing shows the last code. State: `out`, `receiving`, `last_code` (such as `NEC address 0x0 command 0x45`), `codes`, `powered`.
+
+### ir_remote
+
+A handheld IR remote with the 21 keys of the common mini remote. It has no pins: its keys send to every `ir_receiver` in the circuit.
+
+- `protocol`: `nec` (default), `rc5` or `sony` (12 bits).
+- `address`: the device address its codes carry, 0 by default.
+
+Controls: one momentary control per key, `ch_minus`, `ch`, `ch_plus`, `prev`, `next`, `play`, `vol_minus`, `vol_plus`, `eq`, `0` to `9`, `100_plus` and `200_plus`, each sending its NEC command (`ch_minus` is 0x45, `vol_plus` 0x15, `1` 0x0C). Holding a key sends the repeats a real remote does: NEC's short repeat frame every 110 ms, a whole RC5 frame every 114 ms or Sony frame every 45 ms. `send` (text) sends one command in hex, such as `0x45`. State: `held`, `protocol`, `address`, `sent`.
+
+### rf433_transmitter
+
+A 433 MHz on-off keyed transmitter (FS1000A). Pins `data` (`atad`, `din`, `in`), `vcc` (`+`), `gnd` (`-`). Needs 3 to 12 V. It sends the carrier while DATA is high, and every `rf433_receiver` and `rf433_socket` in the circuit hears it. State: `sending`, `bursts`.
+
+### rf433_receiver
+
+A 433 MHz receiver (RXB6, XY-MK-5V). Pins `vcc` (`+`), `data` (`dout`, `out`), `gnd` (`-`). Needs 3 to 5.5 V. DATA drives VCC while it hears a carrier and 0 V otherwise, 20 us behind the air. It decodes what it hears the way the RCSwitch library does, so the drawing shows the last code. State: `data`, `last_code`, `last_bits`, `last_protocol`.
+
+### rf433_socket
+
+A remote-controlled mains socket and its handset. It has no pins. It switches on when it hears `on_code` and off at `off_code` on 433 MHz, from its handset or from a board's transmitter.
+
+- `on_code`: 5393 by default. `off_code`: 5396 by default. `bits`: 24 by default.
+- `protocol`: the pulse timing, 1 to 12, numbered as RCSwitch numbers them (1 is 350 us pulses with a 1:31 sync).
+
+Controls: `press_on` and `press_off` (momentary): the handset sends that code ten times. State: `on`, `switches`, `on_code`, `off_code`.
+
+### rc522
+
+An RC522 RFID reader: an MFRC522 on SPI. Pins `sda` (`ss`, `nss`, `cs`), `sck` (`clk`), `mosi`, `miso`, `irq`, `gnd`, `rst` (`nrstpd`, `reset`), `vcc` (`3.3v`, `3v3`). Needs 2.5 to 3.6 V. MOSI, MISO and SCK go to the board's SPI pins, and SDA is its select line. RST low holds it powered down, and its rise resets it.
+
+It answers at register level as the chip does: the 64-byte FIFO, the command register (Idle, Mem, CalcCRC, Transceive, MFAuthent, SoftReset), the interrupt bits, the CRC coprocessor, the timer that ends a wait for a card (25 ms as the MFRC522 library sets it), the antenna bits and VersionReg (0x92, version 2.0), so the library compiled for the Uno and the interpreter's port of it both read cards. It reads the first `rfid_card` in the circuit that is `tapped`. State: `powered`, `antenna`, `card` (the UID of the card on it), `transceives`.
+
+### rfid_card
+
+A MIFARE Classic 1K card: 16 sectors of four 16-byte blocks, every sector's key A and key B FF FF FF FF FF FF from new. It has no pins.
+
+- `uid`: its 4-byte ID in hex, `DE AD BE EF` by default. Block 0 holds it with its BCC, SAK 0x08 and ATQA 0x0004.
+
+It answers REQA and WUPA, the cascade level 1 anticollision and select, HLTA, and, after a key A or key B authentication of a block's sector, READ, WRITE, INCREMENT, DECREMENT, RESTORE and TRANSFER, with the 4-bit ACK or NAK. Block 0 cannot be written, and a sector trailer reads back with key A as zeros. Crypto1, the cipher on the air, is left out: the MFRC522 deciphers in its own hardware, so no sketch sees it, while its MFCrypto1On bit and the effects of a wrong key are modelled. Control: `tapped` (toggle: the card is held on the reader; taking it off sends it back to idle). State: `tapped`, `uid`, `reads`, `writes`, `block1`.
+
+### ld2410
+
+An HLK-LD2410 24 GHz presence radar. Pins `vcc` (`5v`), `gnd`, `tx`, `rx`, `out` (`io`, `ot2`). Needs 4.5 to 5.5 V; TX, RX and OUT are 3.3 V logic. OUT is high while it senses someone, and stays high `hold_s` after they go.
+
+- `baud`: its serial speed, 256000 by default.
+- `distance`: where the person is, 0 to 600 cm, 150 by default.
+- `hold_s`: the no-one duration, 5 s by default.
+
+Ten times a second TX sends a data frame (the target state, the moving and the still target's distance and energy, the detection distance), or an engineering frame with each gate's energies once engineering mode is on. On RX it takes the configuration commands of its serial protocol: enter and leave configuration mode, read the firmware version (V1.02.22062416), read the configuration, set the maximum gates and the no-one duration, set a gate's sensitivity, start and end engineering mode, factory reset and restart, each answered with an acknowledgement frame. Controls: `person` (toggle: someone is in the room), `walking` (toggle: moving, else sitting still), `distance` (range). State: `person`, `walking`, `distance_cm`, `out`, `config_mode`, `engineering`, `frames`, `rx_errors`, `powered`.
+
+### level_shifter
+
+A 4-channel bidirectional logic level shifter, the BSS138 module. Pins `lv` (`3v3`), `hv` (`5v`), `gnd`, and `lv1` to `lv4` with `hv1` to `hv4`, one pair per channel. Each channel has a 10 kOhm pull-up to LV on its low side and to HV on its high side, and pulling either side low pulls the other low too, so a 3.3 V board's pin never sees the 5 V side. A part whose SDA and SCL reach the board's I2C pins through two channels is on the board's bus. State: `ch1` to `ch4` (`high` or `low`), `supplied`.
+
 ## Network
 
 A board on the interpreter joins a simulated network. The circuit says what is on it:
@@ -346,6 +420,7 @@ network:
 | `mqtt` | The broker: `host` (`broker.local` by default, also reached at 192.168.1.2), `port` (1883), and `user` and `password` when it wants them. |
 | `http` | The answers of the web servers on the network: `url`, `method` (`GET`), `status` (200), `body` and `content_type` (`text/plain`). A request for anything else is refused. |
 | `join_ms` | 0 to 60000, 1500 by default. |
+| `ota` | A computer on the network sending the board a new sketch: `at_ms` (when, 5000 by default), `size` (bytes, 262144 by default) and `password` (the one it gives). The board's ArduinoOTA takes it a step each `handle()`: start, ten progress reports, end, then a restart. A password that is not the sketch's `setPassword` gets the error callback with `OTA_AUTH_ERROR` (0). |
 
 What the board sees:
 
@@ -356,6 +431,7 @@ What the board sees:
 - **HTTPClient and WiFiClient** reach the `http` answers. TCP gets a full HTTP reply and then closes.
 - **MQTT**: the board connects, publishes and subscribes, with `+` and `#` in topics and retained messages. A lesson or the app watches every message and publishes to the board.
 - **Bluetooth LE** has a simulated phone: it sees the board's advert, connects, reads and writes characteristics and receives notifications.
+- **Over-the-air updates** arrive from the `ota` key, or from `sendUpdate` on the network, and the network log shows each step.
 
 ## Layout hints
 
@@ -414,7 +490,7 @@ Positions are on a grid of 0.1 inch, one hole pitch. x runs right and y runs dow
 
 On a part, one of:
 
-- `seat`: the hole each pin is in, `{anode: f16, cathode: f17}`. The pins go in a straight line along a row or down a column. A two-pin part's legs reach any number of holes; the pins of a part with more sit one hole apart.
+- `seat`: the hole each pin is in, `{anode: f16, cathode: f17}`. The pins go in a straight line along a row or down a column. A two-pin part's legs reach any number of holes; the pins of a part with more sit one hole apart. A DIP chip (the 74HC595) has two rows of pins three holes apart, 0.3 inch: pins 1 to n/2 along one row and the rest back along the other, so it seats across the centre channel with one row in e and the other in f, either way round.
 - `at`: where the part's first pin is, `{x: -10, y: 40}`, for a part off the breadboard. `rot` turns it 0, 90, 180 or 270 degrees clockwise about that pin, and `span` sets how many holes a two-pin part's legs reach when it is not the kind's own (4 for a resistor or diode, 2 for a button, buzzer or motor, 1 for the rest).
 
 `flip: true` mirrors a part's pins along their row, so its two ends swap holes. `layout.board_at` is where the board's top left corner sits.
@@ -491,13 +567,15 @@ The workbench reads and writes the diagram.json format online microcontroller si
 | DS18B20 | `ds18b20`, with its pull-up on | `VCC`, `DQ`, `GND` | `temperature` |
 | SSD1306 (both types) | `ssd1306` | `GND`, `VCC` or `VIN`, `SCL` or `CLK`, `SDA` or `DATA` | `i2cAddress` |
 | LED strip, NeoPixel, LED ring | `led_strip` | `VDD`, `DIN`, `VSS` (`VCC`, `GND` on the ring) | `pixels` to `count` |
+| IR receiver | `ir_receiver` | `GND`, `VCC`, `DAT` to `out` | none |
+| IR remote | `ir_remote` | none | none |
 
-Where the format's default differs from ours, an import sets the property to the format's: a potentiometer starts at 0, an RGB LED's common pin is the anode, a relay module switches on high, and so on. Mega, ATtiny85, the other ESP32 chips and the STM32 boards have no board model here. The slide switch, 7-segment display, TM1637 display, keypad, rotary encoder, IR receiver and remote, parallel 16x2 LCD and 20x4 LCD have no part model yet. Each is a row in the table with its pins listed, ready for its kind. The BME280, NPN transistor, HC-05, diode, motor, bare relay and touch pad have no type in the format's reference, so an export leaves them out.
+Where the format's default differs from ours, an import sets the property to the format's: a potentiometer starts at 0, an RGB LED's common pin is the anode, a relay module switches on high, and so on. Mega, ATtiny85, the other ESP32 chips and the STM32 boards have no board model here. The slide switch, 7-segment display, TM1637 display, keypad, rotary encoder, parallel 16x2 LCD and 20x4 LCD have no part model yet. Each is a row in the table with its pins listed, ready for its kind. The BME280, NPN transistor, HC-05, diode, motor, bare relay, touch pad, IR LED, the 433 MHz parts, the RC522, the RFID card and the LD2410 have no type in the format's reference, so an export leaves them out.
 
 ### Import
 
 - **Positions:** pixels become grid steps of 9.6 pixels (96 to the inch). With a breadboard, the format draws it across and the workbench upright, so the two axes swap and each part keeps its side of it. A part that is not seated is moved right of the breadboard, so none of its pins lands in a hole by chance.
-- **Seats:** a connection from a part pin to a breadboard hole with an empty colour or the `$bb` route step is a seat. A part whose every pin has one is seated in those holes. A part whose holes do not fit (a DIP chip across the channel) sits beside the breadboard with a wire from each pin to its hole. A pushbutton's second leg on each contact is a wire to its hole.
+- **Seats:** a connection from a part pin to a breadboard hole with an empty colour or the `$bb` route step is a seat. A part whose every pin has one is seated in those holes. A DIP chip seated across the channel seats there. A part whose holes do not fit sits beside the breadboard with a wire from each pin to its hole. A pushbutton's second leg on each contact is a wire to its hole.
 - **Holes:** a hole here holds one lead, so a second lead in a hole goes in the next free hole of the same strip, which joins the same. A full breadboard's rails are one strip end to end.
 - **Wires:** each other connection is a wire. Its colour maps to ours (gold to yellow, violet and magenta to purple, gray to grey, cyan to blue), and an empty colour makes it hidden. Its route steps become bends: those before `*` from the first pin, those after it from the second pin in reverse, and a corner where they meet.
 - **Unknown parts:** a type with no model becomes a placeholder part that keeps its JSON, shows "No model yet for TYPE", joins nothing, and is written back unchanged. A connection to one, to a pin with no match here, or to `$serialMonitor` is kept as it came and not drawn.

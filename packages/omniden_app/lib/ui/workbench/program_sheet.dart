@@ -12,7 +12,8 @@ import '../../state/providers.dart' show showMessage;
 import '../../tools/samples/sample_index.dart';
 import '../design/design.dart';
 import '../learn/learn_data.dart';
-import '../simulator/sample_simulator.dart' show canSimulate, sampleHexAsset;
+import '../simulator/sample_simulator.dart'
+    show canSimulate, sampleHexAsset, sampleBoardFor;
 import '../tools/tool_providers.dart';
 import 'workbench_controller.dart';
 
@@ -44,18 +45,28 @@ class _ProgramSheetState extends ConsumerState<_ProgramSheet> {
     if (ok) Navigator.of(context).pop();
   }
 
+  /// A sample's source, with its compiled program where there is one for
+  /// the board, so it runs on every board it is written for.
   Future<void> _sample(Sample s) => _pick(() async {
     final board = _c.doc?.board ?? 'uno';
-    final String hex;
-    try {
-      hex = await ref
-          .read(sampleBundleProvider)
-          .loadString(sampleHexAsset(s, board));
-    } on Object {
+    final bundle = ref.read(sampleBundleProvider);
+    Future<String?> load(String asset) async {
+      try {
+        return await bundle.loadString(asset);
+      } on Object {
+        return null;
+      }
+    }
+
+    final sketch = await load(s.asset);
+    final hex = canSimulate(board)
+        ? await load(sampleHexAsset(s, sampleBoardFor(board)))
+        : null;
+    if (sketch == null && hex == null) {
       showMessage('The ${s.title} sample has no program for this board.');
       return false;
     }
-    return _c.setProgram(hex: hex, label: 'Sample: ${s.title}');
+    return _c.setProgram(hex: hex, sketch: sketch, label: 'Sample: ${s.title}');
   });
 
   @override
@@ -64,9 +75,11 @@ class _ProgramSheetState extends ConsumerState<_ProgramSheet> {
     final samples = ref.watch(samplesProvider).value ?? const <Sample>[];
     final lessonsLoad = ref.watch(learnListProvider);
     final lessons = lessonsLoad.value;
+    // Every sample written for the board: compiled on a board with a chip
+    // model, its source on the interpreter elsewhere.
     final runnable = [
       for (final s in samples)
-        if (s.boards.contains(board) && canSimulate(board)) s,
+        if (s.boards.contains(sampleBoardFor(board))) s,
     ];
     final current = _c.program.label;
     return OmniSheet(

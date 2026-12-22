@@ -563,8 +563,11 @@ class _Importer {
           ? const Layering(hidden: true)
           : Layering.none,
     );
+    // A board with no model is said once, as the board the circuit could
+    // not open on, and not again as a second board.
+    _Entry? unknownBoard;
     if (board == null) {
-      final other = entries
+      final other = unknownBoard = entries
           .where((e) => diagramBoardByType.containsKey(e.type))
           .firstOrNull;
       warnings.add(
@@ -597,6 +600,7 @@ class _Importer {
         extraBoard:
             diagramBoardByType.containsKey(e.type) ||
             diagramBreadboardByType.containsKey(e.type),
+        said: e == unknownBoard,
       );
     }
 
@@ -684,7 +688,8 @@ class _Importer {
     return DiagramImport(doc, warnings);
   }
 
-  void _addPart(_Entry e, {required bool extraBoard}) {
+  /// [said] is an entry whose warning is given already.
+  void _addPart(_Entry e, {required bool extraBoard, bool said = false}) {
     final id = _ourId(e.id);
     ourIdOf[e.id] = id;
     final attrs = e.attrs;
@@ -694,7 +699,9 @@ class _Importer {
     final layer = e.hidden ? const Layering(hidden: true) : Layering.none;
     if (!known) {
       row = null;
-      if (extraBoard) {
+      if (said) {
+        // Kept for export, as its warning says.
+      } else if (extraBoard) {
         warnings.add(
           DiagramWarning(
             'extra_board',

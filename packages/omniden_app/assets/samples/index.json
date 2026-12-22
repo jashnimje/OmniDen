@@ -611,10 +611,11 @@
       "id": "relay",
       "title": "Switch a relay",
       "summary": "Switches a relay on and off every five seconds or on command.",
-      "about": "Drives the IN pin of a relay module, which switches a separate circuit such as a lamp. It shows active low outputs, which many relay modules use, and taking commands from the serial monitor. Test with a low voltage load first, as mains wiring is dangerous, and on a 3.3 V board use a 3.3 V module if a 5 V one does not switch reliably.",
+      "about": "Drives the IN pin of a relay module, which switches a separate circuit such as a lamp. It shows active low outputs, which many relay modules use, and taking commands from the serial monitor. Test with a low voltage load first, as mains wiring is dangerous, and on a 3.3 V board switch IN through the NPN transistor, as the module's input pulls the pin up to 5 V.",
       "category": "Outputs",
       "parts": [
-        "A 1 channel 5 V relay module (or a solid state relay)"
+        "A 1 channel 5 V relay module (or a solid state relay)",
+        "A 2N2222 NPN transistor, a 1k and a 10k resistor (for the 3.3 V boards)"
       ],
       "libraries": [],
       "boards": [
@@ -632,13 +633,17 @@
             "to": "5v"
           },
           {
-            "part": "Relay IN",
+            "part": "Relay GND",
+            "to": "gnd"
+          },
+          {
+            "part": "Transistor base, through the 1k resistor",
             "to": {
               "gpio": 27
             }
           },
           {
-            "part": "Relay GND",
+            "part": "Transistor emitter, and the 10k from its base",
             "to": "gnd"
           }
         ],
@@ -648,13 +653,17 @@
             "to": "5v"
           },
           {
-            "part": "Relay IN",
+            "part": "Relay GND",
+            "to": "gnd"
+          },
+          {
+            "part": "Transistor base, through the 1k resistor",
             "to": {
               "gpio": 14
             }
           },
           {
-            "part": "Relay GND",
+            "part": "Transistor emitter, and the 10k from its base",
             "to": "gnd"
           }
         ],
@@ -664,13 +673,17 @@
             "to": "5v"
           },
           {
-            "part": "Relay IN",
+            "part": "Relay GND",
+            "to": "gnd"
+          },
+          {
+            "part": "Transistor base, through the 1k resistor",
             "to": {
               "gpio": 15
             }
           },
           {
-            "part": "Relay GND",
+            "part": "Transistor emitter, and the 10k from its base",
             "to": "gnd"
           }
         ],

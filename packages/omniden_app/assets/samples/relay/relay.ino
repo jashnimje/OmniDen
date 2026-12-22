@@ -16,9 +16,16 @@ const int RELAY_PIN = 2;
 #error "Add the relay pin for this board"
 #endif
 
-// Set to false for a module (or a solid state relay) that switches on
-// when IN is HIGH.
+// Most 5 V modules switch on when IN is LOW, and their input pulls IN
+// up to 5 V, more than a 3.3 V pin takes. So on a 3.3 V board the pin
+// drives an NPN transistor whose collector pulls IN low: the relay is on
+// while the pin is HIGH. Set this to false too for a solid state relay
+// that switches on when IN is HIGH.
+#if defined(ARDUINO_AVR_UNO)
 const bool RELAY_ACTIVE_LOW = true;
+#else
+const bool RELAY_ACTIVE_LOW = false;
+#endif
 const unsigned long TOGGLE_MS = 5000;
 
 bool relayOn = false;

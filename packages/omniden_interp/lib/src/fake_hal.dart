@@ -211,6 +211,13 @@ class FakeHal implements BoardHal {
   @override
   int spiTransfer(int byte) => spi?.call(byte) ?? 0xFF;
 
+  /// The SPI settings the sketch asked for last, as (Hz, MSB first, mode).
+  (int, bool, int)? spiClock;
+
+  @override
+  void spiSettings(int clockHz, {required bool msbFirst, required int mode}) =>
+      spiClock = (clockHz, msbFirst, mode);
+
   @override
   int eepromRead(int address) => eeprom[address];
 
@@ -622,6 +629,26 @@ class FakeNetwork implements SimNetwork {
 
   @override
   final FakeBle ble = FakeBle();
+
+  /// Uploads waiting for the board's update listener, by port.
+  final Map<int, List<SimOtaUpload>> otaUploads = {};
+
+  /// What the board reported of its uploads, as `start`, `progress 50/100`.
+  final List<String> otaEvents = [];
+
+  /// Sends the board a new sketch on [port].
+  void sendOta(int port, SimOtaUpload upload) =>
+      (otaUploads[port] ??= []).add(upload);
+
+  @override
+  SimOtaUpload? otaUpload(int port) {
+    final q = otaUploads[port];
+    return q == null || q.isEmpty ? null : q.removeAt(0);
+  }
+
+  @override
+  void otaReport(String event, {int done = 0, int total = 0}) =>
+      otaEvents.add(event == 'progress' ? '$event $done/$total' : event);
 }
 
 class _FakeTcp {

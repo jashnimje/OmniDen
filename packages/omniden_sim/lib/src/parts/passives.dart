@@ -31,6 +31,22 @@ class ResistorModel extends PartModel {
   };
 }
 
+/// A capacitor, such as the 100 nF beside every chip. The simulator solves
+/// steady DC, where a charged capacitor passes no current, so it joins
+/// nothing: it holds the voltage across its legs and draws nothing.
+class CapacitorModel extends PartModel {
+  CapacitorModel(super.spec, super.kind);
+
+  @override
+  void addElements() {}
+
+  @override
+  Map<String, Object?> get state => {
+    'farads': number('farads'),
+    'volts': net('a').voltage - net('b').voltage,
+  };
+}
+
 class DiodeModel extends PartModel {
   DiodeModel(super.spec, super.kind);
 

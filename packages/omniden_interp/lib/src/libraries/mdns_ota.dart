@@ -1,4 +1,5 @@
 import '../board.dart';
+import '../hal.dart';
 import '../natives.dart';
 import '../runtime.dart';
 import 'network.dart';
@@ -7,8 +8,10 @@ import 'network.dart';
 ///
 /// `MDNS.begin("name")` makes the board answer `name.local` on the
 /// simulated network. ArduinoOTA starts its own mDNS name the way the cores
-/// do, and listens for an upload that never comes: the simulator has no
-/// computer to send one, so its callbacks are kept and never run.
+/// do and listens for uploads: when the simulated network sends one, each
+/// handle() call moves it on a step, running the sketch's start, progress
+/// and end callbacks in order, and the board restarts once it is in. A
+/// wrong password runs the error callback with OTA_AUTH_ERROR instead.
 
 class MdnsModel {
   MdnsModel(this.m);
@@ -66,13 +69,70 @@ class OtaModel {
   final Machine m;
   int port;
   String hostname = '';
+  String password = '';
   bool started = false;
-  final List<CompiledFunction> callbacks = [];
+  bool rebootOnSuccess = true;
+
+  /// The sketch's callbacks, by name: start, end, progress, error.
+  final Map<String, CompiledFunction> callbacks = {};
+
+  SimOtaUpload? _upload;
+  int _done = 0;
+  _OtaStep _step = _OtaStep.idle;
+
+  /// How many progress reports an upload makes, and the time between them.
+  static const steps = 10;
+  static const stepUs = 150000;
+
+  void _call(String name, [List<Object?> args = const []]) {
+    final fn = callbacks[name];
+    if (fn != null) m.callUser(fn, args);
+  }
+
+  /// One step of an upload, from handle().
+  void handle() {
+    if (!started) return;
+    final net = m.hal.network;
+    switch (_step) {
+      case _OtaStep.idle:
+        final up = net.otaUpload(port);
+        if (up == null) return;
+        if (password.isNotEmpty && up.password != password) {
+          net.otaReport('error');
+          _call('error', [0]);
+          return;
+        }
+        _upload = up;
+        _done = 0;
+        _step = _OtaStep.receiving;
+        net.otaReport('start', total: up.size);
+        _call('start');
+      case _OtaStep.receiving:
+        final total = _upload!.size;
+        m.advance(stepUs);
+        _done += (total + steps - 1) ~/ steps;
+        if (_done >= total) {
+          _done = total;
+          _step = _OtaStep.ending;
+        }
+        net.otaReport('progress', done: _done, total: total);
+        _call('progress', [_done, total]);
+      case _OtaStep.ending:
+        net.otaReport('end', done: _done, total: _done);
+        _step = _OtaStep.rebooting;
+        _call('end');
+      case _OtaStep.rebooting:
+        _step = _OtaStep.idle;
+        if (rebootOnSuccess) m.hal.restart();
+    }
+  }
 }
+
+enum _OtaStep { idle, receiving, ending, rebooting }
 
 OtaModel _ota(Object? o) => o as OtaModel;
 
-NativeFn _otaCallback(int params) => NativeFn((c) {
+NativeFn _otaCallback(String name, int params) => NativeFn((c) {
   c.need(1);
   final self = c.selfEv;
   final fn = c.function(0);
@@ -81,7 +141,7 @@ NativeFn _otaCallback(int params) => NativeFn((c) {
       'This ArduinoOTA callback takes $params argument${params == 1 ? '' : 's'}.',
     );
   }
-  return voidCall(c, (s) => _ota(self(s)).callbacks.add(fn));
+  return voidCall(c, (s) => _ota(self(s)).callbacks[name] = fn);
 });
 
 final _otaClass = NativeClass(
@@ -104,14 +164,24 @@ final _otaClass = NativeClass(
       final port = c.u16(0);
       return voidCall(c, (s) => _ota(self(s)).port = port(s) as int);
     }),
-    'setPassword': NativeFn((c) => voidCall(c, (_) {})),
+    'setPassword': NativeFn((c) {
+      c.need(1);
+      final self = c.selfEv;
+      final pw = c.text(0);
+      return voidCall(c, (s) => _ota(self(s)).password = pw(s) as String);
+    }),
     'setPasswordHash': NativeFn((c) => voidCall(c, (_) {})),
     'setMdnsEnabled': NativeFn((c) => voidCall(c, (_) {})),
-    'setRebootOnSuccess': NativeFn((c) => voidCall(c, (_) {})),
-    'onStart': _otaCallback(0),
-    'onEnd': _otaCallback(0),
-    'onProgress': _otaCallback(2),
-    'onError': _otaCallback(1),
+    'setRebootOnSuccess': NativeFn((c) {
+      c.need(1);
+      final self = c.selfEv;
+      final on = c.boolean(0);
+      return voidCall(c, (s) => _ota(self(s)).rebootOnSuccess = on(s) == 1);
+    }),
+    'onStart': _otaCallback('start', 0),
+    'onEnd': _otaCallback('end', 0),
+    'onProgress': _otaCallback('progress', 2),
+    'onError': _otaCallback('error', 1),
     'begin': NativeFn((c) {
       c.need(0, 1);
       final self = c.selfEv;
@@ -123,7 +193,10 @@ final _otaClass = NativeClass(
         o.started = true;
       });
     }),
-    'handle': NativeFn((c) => voidCall(c, (_) {})),
+    'handle': NativeFn(waits: true, (c) {
+      final self = c.selfEv;
+      return voidCall(c, (s) => _ota(self(s)).handle());
+    }),
     'end': NativeFn((c) {
       final self = c.selfEv;
       return voidCall(c, (s) => _ota(self(s)).started = false);

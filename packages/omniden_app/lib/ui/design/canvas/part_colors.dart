@@ -88,6 +88,22 @@ abstract final class PartColors {
   static const pirDome = Color(0xFFF2F2EE);
   static const pirOn = Color(0xFFE5484D);
 
+  /// A ceramic capacitor's orange disc.
+  static const capacitor = Color(0xFFE0A030);
+
+  // Infrared: the dark lens of an IR LED and a receiver, and the violet a
+  // phone camera shows when the light is on.
+  static const irLens = Color(0xFF2B1B3A);
+  static const irGlow = Color(0xFFC77DFF);
+
+  /// The copper of a reader's or a card's antenna coil and a radar's
+  /// patches.
+  static const coil = Color(0xFFC98A3D);
+
+  /// A mains socket's white case and its dark holes.
+  static const socket = Color(0xFFF7F7F2);
+  static const socketHole = Color(0xFF3A3F44);
+
   /// White printing on a part's own board.
   static const onPart = Color(0xFFFFFFFF);
 

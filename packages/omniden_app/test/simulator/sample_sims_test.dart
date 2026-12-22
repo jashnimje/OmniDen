@@ -91,9 +91,8 @@ void main() {
     });
   }
 
-  testWidgets('Simulate opens the block, and other boards say it is coming', (
-    tester,
-  ) async {
+  testWidgets('Simulate opens the block on the Uno and on the ESP32, whose '
+      'source runs on the interpreter', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -114,12 +113,18 @@ void main() {
       ),
     );
     await tester.pumpWidget(page('esp32'));
-    expect(find.byKey(const ValueKey('sample-sim-coming')), findsOneWidget);
-    expect(
-      find.textContaining('Simulator for this board is coming.'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('sample-simulate')), findsNothing);
+    expect(find.byKey(const ValueKey('sample-sim-coming')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sample-simulate')));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('simulator-block')), findsOneWidget);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 17));
+    }
+    expect(find.byKey(const ValueKey('sim-breadboard')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
 
     await tester.pumpWidget(page('uno'));
     await tester.tap(find.byKey(const ValueKey('sample-simulate')));

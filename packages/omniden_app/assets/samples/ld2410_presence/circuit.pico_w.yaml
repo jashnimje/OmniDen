@@ -1,0 +1,12 @@
+# Turn on Someone in the room on the radar and OUT goes high; its serial port reports how far away the person is.
+format: 1
+title: Presence sensor
+board: pico_w
+parts:
+  - {id: radar, kind: ld2410, label: LD2410}
+nets:
+  - [board.VBUS, radar.vcc]
+  - [board.GND, radar.gnd]
+  - [board.GP15, radar.out]
+  - [board.GP9, radar.tx]
+  - [board.GP8, radar.rx]
