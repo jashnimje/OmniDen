@@ -56,6 +56,10 @@ What hurts is **current through the body**. These are the rough effects of a mai
 
 The voltage drives that current through the body's resistance, by Ohm's law. Inside, the body is salty water, about 500 to 1000 Ohm from hand to hand. Nearly all the resistance is in the dry outer layer of skin. At 5 V or 12 V that layer holds, and a dry hand-to-hand path is many kOhm: 12 V / 10000 Ohm = 1.2 mA, barely felt. That is why 12 V is the voltage to prove a build on.
 
+### Scene: ohms-law (volts: 12, ohms: 10k)
+
+The resistor stands for a dry hand-to-hand path at 12 V. Slide R down to 1k, a wet or cut hand, and the current climbs tenfold at the same voltage. Mains pushes about twenty times harder again, past what this drawing goes to.
+
 At mains voltage the skin's outer layer breaks down within moments, and sweat, a wet hand, a cut or a firm grip on metal lower it further. What is left is about 1 to 2 kOhm: 230 V / 2000 Ohm = 115 mA and 230 V / 1000 Ohm = 230 mA. Even at 120 V that is 60 to 120 mA. Every one of those is at least twice the 30 mA at which the heart is at risk, and most are past the 50 to 100 mA that can stop it. **Dry skin is not protection.**
 
 Mains also does not need you to touch two wires. One of its wires is joined to the earth at the supply, so touching only the live wire, while standing on a floor, closes the loop through you and the ground under your feet.
@@ -72,6 +76,10 @@ The four rules:
 2. Prove every relay build on a 12 V load first.
 3. A mains build needs a proper enclosure, a fuse and rated wire.
 4. An electrician checks it before it is switched on.
+
+### Scene: mains-safety
+
+The same four rules, as what never to do. The drawing has nothing to slide and no voltage to set, because nothing in this track is ever wired to mains.
 
 ## Wire
 
@@ -98,7 +106,11 @@ Run it and open the serial monitor: the four rules appear. The simulator has no 
 
 ## Build
 
-Flash the sketch and open the serial monitor at 9600 baud. Read each rule as it appears. Then look at the relay module from the kit: find the contact rating printed on the relay, and the screw terminals marked COM, NO and NC, where a load would go. For now and until the capstone stage, the only load those terminals see is a 12 V or 5 V one.
+Flash the sketch and open the serial monitor at 9600 baud. Read each rule as it appears. Then look at the relay module from the kit: find the contact rating printed on the relay, and the screw terminals marked COM, NO and NC, where a load would go.
+
+### Scene: relay (volts: 5, on: yes, diode: yes)
+
+The coil is the module's 5 V side: its current makes a magnet that pulls the contact closed. The contact joins COM to NO, and it is the only part the printed rating covers. For now and until the capstone stage, the only load those terminals see is a 12 V or 5 V one.
 
 ## Try it
 

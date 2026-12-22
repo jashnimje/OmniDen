@@ -93,7 +93,13 @@ The RISC-V core changes nothing in the sketch itself. The compiler turns the sam
 - IO10 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode) -> GND.
 
-On the ESP32 this LED was on IO23. GPIO 10 is free on the C3: not strapping (2, 8 and 9), not flash (12 to 17), not USB (18 and 19) and not serial (20 and 21). The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator, as it did on the ESP32.
+### Scene: pinout (board: esp32, pins: IO23)
+
+On the ESP32 this LED was on IO23, lit here on the ESP32's header.
+
+### Scene: pinout
+
+On the C3 there is no GPIO 23, and the LED moves to IO10. GPIO 10 is free on the C3: not strapping (2, 8 and 9), not flash (12 to 17), not USB (18 and 19) and not serial (20 and 21). Compare the marks on the two headers: the boot and serial pins sit on different numbers on each chip. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator, as it did on the ESP32.
 
 ## Code
 

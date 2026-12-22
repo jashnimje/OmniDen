@@ -1,6 +1,13 @@
-# The 74HC595 sits in row a, each output's 1 kOhm resistor crosses the
-# centre channel in the output's own column, and its LED runs from row j
-# to the ground rail.
+# The 74HC595 straddles the centre channel in columns 10 to 17, turned
+# so its notch is at the right: pins 1 to 8 (Q1 to Q7, then GND) run right
+# to left along row e, and pins 9 to 16 left to right along row f. Q7 to
+# Q1 then sit in order from the left. The row of LEDs reads Q7 to Q0 like
+# the printed pattern, with the chip in the middle of it: Q7 to Q5 to its
+# left and Q4 to Q0 to its right, so each jumper is short. Each LED's
+# 1 kOhm resistor crosses the channel in its own column and the LED runs
+# from row j to the ground rail. Q0 comes out on the bottom row, so its
+# jumper runs along row g and its resistor lies along row h. The 100 nF
+# capacitor sits across the bottom rails beside the wire from VCC.
 format: 1
 title: SPI drives eight LEDs through a 74HC595
 board: uno
@@ -11,94 +18,108 @@ parts:
   - id: sr
     kind: shift_register_74hc595
     label: 74HC595
-    seat: {q1: a1, q2: a2, q3: a3, q4: a4, q5: a5, q6: a6, q7: a7, gnd: a8, q7s: a9, srclr: a10, srclk: a11, rclk: a12, oe: a13, ser: a14, q0: a15, vcc: a16}
-  - id: r0
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e15, b: f15}
-  - id: led0
-    kind: led
-    label: LED on Q0
-    props: {color: red}
-    seat: {anode: j15, cathode: y15}
-  - id: r1
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e1, b: f1}
-  - id: led1
-    kind: led
-    label: LED on Q1
-    props: {color: red}
-    seat: {anode: j1, cathode: y1}
-  - id: r2
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e2, b: f2}
-  - id: led2
-    kind: led
-    label: LED on Q2
-    props: {color: red}
-    seat: {anode: j2, cathode: y2}
-  - id: r3
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e3, b: f3}
-  - id: led3
-    kind: led
-    label: LED on Q3
-    props: {color: red}
-    seat: {anode: j3, cathode: y3}
-  - id: r4
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e4, b: f4}
-  - id: led4
-    kind: led
-    label: LED on Q4
-    props: {color: red}
-    seat: {anode: j4, cathode: y4}
-  - id: r5
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e5, b: f5}
-  - id: led5
-    kind: led
-    label: LED on Q5
-    props: {color: red}
-    seat: {anode: j5, cathode: y5}
-  - id: r6
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e6, b: f6}
-  - id: led6
-    kind: led
-    label: LED on Q6
-    props: {color: red}
-    seat: {anode: j6, cathode: y6}
+    seat: {q1: e17, q2: e16, q3: e15, q4: e14, q5: e13, q6: e12, q7: e11, gnd: e10, q7s: f10, srclr: f11, srclk: f12, rclk: f13, oe: f14, ser: f15, q0: f16, vcc: f17}
+  - id: c1
+    kind: capacitor
+    label: 100 nF
+    props: {farads: 100e-9}
+    seat: {a: z18, b: y18}
   - id: r7
     kind: resistor
     label: 1 kOhm
     props: {ohms: 1000}
-    seat: {a: e7, b: f7}
+    seat: {a: e3, b: f3}
   - id: led7
     kind: led
     label: LED on Q7
     props: {color: red}
+    seat: {anode: j3, cathode: y3}
+  - id: r6
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e5, b: f5}
+  - id: led6
+    kind: led
+    label: LED on Q6
+    props: {color: red}
+    seat: {anode: j5, cathode: y5}
+  - id: r5
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e7, b: f7}
+  - id: led5
+    kind: led
+    label: LED on Q5
+    props: {color: red}
     seat: {anode: j7, cathode: y7}
+  - id: r4
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e20, b: f20}
+  - id: led4
+    kind: led
+    label: LED on Q4
+    props: {color: red}
+    seat: {anode: j20, cathode: y20}
+  - id: r3
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e22, b: f22}
+  - id: led3
+    kind: led
+    label: LED on Q3
+    props: {color: red}
+    seat: {anode: j22, cathode: y22}
+  - id: r2
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e24, b: f24}
+  - id: led2
+    kind: led
+    label: LED on Q2
+    props: {color: red}
+    seat: {anode: j24, cathode: y24}
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e26, b: f26}
+  - id: led1
+    kind: led
+    label: LED on Q1
+    props: {color: red}
+    seat: {anode: j26, cathode: y26}
+  - id: r0
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: h29, b: h28}
+  - id: led0
+    kind: led
+    label: LED on Q0
+    props: {color: red}
+    seat: {anode: j28, cathode: y28}
 wires:
-  - {id: w1, from: board.5V, to: w20, color: red}
-  - {id: w2, from: board.GND, to: y20, color: black}
-  - {id: w3, from: b16, to: w16, color: red}
-  - {id: w4, from: b10, to: w10, color: red}
-  - {id: w5, from: b8, to: y8, color: black}
-  - {id: w6, from: b13, to: y13, color: black}
-  - {id: w7, from: board.D11, to: b14, color: yellow}
-  - {id: w8, from: board.D13, to: b11, color: green}
-  - {id: w9, from: board.D10, to: b12, color: blue}
+  - {id: w1, from: board.5V, to: z1, color: red}
+  - {id: w2, from: board.GND, to: y1, color: black}
+  - {id: w3, from: board.GND, to: x1, color: black}
+  - {id: w4, from: a10, to: x10, color: black}
+  - {id: w5, from: j11, to: z11, color: red}
+  - {id: w6, from: j14, to: y14, color: black}
+  - {id: w7, from: j17, to: z17, color: red}
+  - {id: w8, from: board.D13, to: j12, color: green}
+  - {id: w9, from: board.D10, to: j13, color: blue}
+  - {id: w10, from: board.D11, to: j15, color: yellow}
+  - {id: w11, from: a11, to: a3, color: orange, bends: [[6, 10], [6, 2]]}
+  - {id: w12, from: a12, to: a5, color: orange, bends: [[5, 11], [5, 4]]}
+  - {id: w13, from: a13, to: a7, color: orange, bends: [[4, 12], [4, 6]]}
+  - {id: w14, from: a14, to: a20, color: orange, bends: [[2, 13], [2, 19]]}
+  - {id: w15, from: a15, to: a22, color: orange, bends: [[4, 14], [4, 21]]}
+  - {id: w16, from: a16, to: a24, color: orange, bends: [[5, 15], [5, 23]]}
+  - {id: w17, from: a17, to: a26, color: orange, bends: [[6, 16], [6, 25]]}
+  - {id: w18, from: g16, to: g29, color: orange}

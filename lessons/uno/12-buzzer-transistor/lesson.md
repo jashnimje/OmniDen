@@ -58,6 +58,10 @@ The ratio between them is the transistor's **gain**, called hFE, around 100 for 
 
 The base needs a **base resistor**. The base behaves like a diode to the emitter: once it is about 0.7 V above GND, it takes as much current as it is given, so without a resistor the pin would be shorted to GND through the base. With 1 kOhm, the current is (5 V - 0.7 V) / 1000 Ohm = 4.3 mA, well inside the pin's 20 mA.
 
+### Scene: transistor (base: 1k, load: 16)
+
+The drawing has this lesson's 1 kOhm base resistor and the buzzer's 16 Ohm coil. Turn the pin off and watch the load current drop to zero. Turn it on again: the pin gives only the base current, 4.2 mA here because the pin's own 25 Ohm takes about 0.1 V, and the coil's 282 mA comes from the 5 V supply.
+
 A coil adds one more problem. Current in a coil does not like to stop. When the transistor switches off, the coil pushes its current on for a moment, and with nowhere to go it raises the collector to tens of volts, beyond the 40 V a PN2222A can take. A **flyback diode** across the coil gives that current a path back round to 5 V. Its stripe (the cathode) faces the supply, so while the buzzer is on the diode blocks and does nothing. Only the kick at switch-off passes through it, and the collector never goes more than about 0.7 V above 5 V.
 
 ### Good practice
@@ -94,6 +98,10 @@ tone(BUZZER_PIN, BEEP_HZ, BEEP_MS);
 
 The code is lesson 11's: the pin makes the square wave and the transistor copies it onto the buzzer at a much higher current. 2700 Hz sits near a small magnetic buzzer's resonance, where it is loudest.
 
+### Scene: timing (pins: D8, from_ms: 195, to_ms: 205)
+
+Pin 8 in the lesson's own run, 10 ms around the end of the first beep. Each period of a 2700 Hz tone lasts 1 / 2700 = 0.37 ms. At 200 ms the beep ends and the pin stays low.
+
 ```cpp
 Serial.println("Beep");
 delay(BEEP_MS + GAP_MS);
@@ -103,7 +111,7 @@ Prints a line for each beep, then waits for the beep and the gap after it, one b
 
 ## Simulate
 
-The circuit has every part: pin 8 drives the transistor's base through the 1 kOhm resistor, the buzzer sits between 5V and the collector, and the flyback diode lies across the buzzer. Run it and tap the transistor: while the pin is high its base takes about 4.3 mA and it is saturated, fully on, with about 0.5 V from collector to emitter at the buzzer's 300 mA, so the buzzer gets about 4.5 V of the 5 V. The pin's own current stays near 4.3 mA, well under its 20 mA rating.
+The circuit has every part: pin 8 drives the transistor's base through the 1 kOhm resistor, the buzzer sits between 5V and the collector, and the flyback diode lies across the buzzer. Run it and tap the transistor: while the pin is high its base takes about 4.3 mA and it is saturated, fully on, with about 0.5 V from collector to emitter. The simulator treats the coil as its plain 16 Ohm, so it shows the worst case, about 4.5 V / 16 Ohm = 280 mA, far more than a real buzzer on a tone draws. The pin's own current stays near 4.3 mA, well under its 20 mA rating.
 
 To see why the transistor is needed, move the buzzer's - leg to GND and its + leg to pin 8 in the circuit: the simulator flags a coil straight on a pin. Take the base resistor out and join pin 8 to the base directly, and it flags the pin's current instead.
 

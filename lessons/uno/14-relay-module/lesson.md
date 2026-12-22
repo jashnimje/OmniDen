@@ -64,6 +64,10 @@ Its top carries the ratings, such as `10A 250VAC` and `10A 30VDC`: the most curr
 
 The coil of a 5 V relay is about 70 Ohm, so it takes 5 V / 70 Ohm = 71 mA, far over a pin's 20 mA. A **transistor** does the heavy lifting: a small current from the pin into its base lets the big coil current through, as lesson 12 did for the buzzer. When the transistor turns off, the coil's magnetic field collapses and pushes the current on for a moment, and the coil's voltage jumps as high as it needs to, easily tens of volts. A **flyback diode** across the coil, pointing back to the coil's + side, gives that current a loop to die away in, so the spike never reaches the transistor.
 
+### Scene: relay (volts: 5, coil: 70)
+
+The coil takes its 71 mA and pulls the contact closed. Turn the coil off with the diode in place: the kick is held to 5.7 V. Then take the diode out and turn it off again to see the spike the transistor would get.
+
 A **relay module** has all of this on one small board: the relay, the transistor, the flyback diode, a small LED that shows when the relay is on, and an **optocoupler**. The optocoupler is an LED and a light sensor in one sealed package. The board lights the LED, the light switches the sensor, and the sensor turns on the transistor, so the input side reaches the coil side by light alone.
 
 ### The deeper idea
@@ -117,6 +121,10 @@ On for a second, then off for a second. A relay's contacts are rated for about 1
 ## Simulate
 
 The module sits beside the breadboard with the LED on its NO contact. Run it and watch the module: each time pin 7 goes LOW, its input LED lights, the coil takes about 71 mA from 5V, not from the pin, and 10 ms later the contact closes and the LED on it lights. Pin 7 itself only sinks the input's couple of milliamps. When pin 7 goes HIGH the contact opens again.
+
+### Scene: timing (pins: D7, from_ms: 0, to_ms: 2600)
+
+Pin 7 in the lesson's run. It is LOW, relay on, for the first second, then HIGH, relay off, for the next. Low means on because the input is active low.
 
 The check expects pin 7 LOW while the relay is on and HIGH while it is off. On the real board it also asks whether the relay clicks and the LED on its contacts lights.
 

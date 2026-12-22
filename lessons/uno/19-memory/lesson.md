@@ -40,6 +40,10 @@ The ATmega328P on the Uno has three memories, each built for a different job:
 - **SRAM, 2 KB:** holds the variables while the sketch runs. It is fast and can be written any number of times, and it forgets everything when the power goes or the board resets. 2048 bytes is not much: one `int` is 2 of them.
 - **EEPROM, 1 KB:** 1024 bytes that the sketch itself can write, and that keep their values with the power off. It suits settings and counters. Each byte wears out after about 100 000 writes, and one write takes about 3.3 ms.
 
+### Scene: memory-map (globals: 192)
+
+The three memories side by side. Switch to to-scale to see how small 2 KB of SRAM is next to 32 KB of flash: a sixteenth. The 192 bytes of globals are what the compiler reports for this lesson, below.
+
 `EEPROM.read(address)` reads one byte, from address 0 to 1023, and `EEPROM.write(address, value)` writes one. A byte that was never written reads 255, because erasing a cell sets all eight of its bits to 1. So the boot counter treats 255 as "never started", adds one, and writes it back.
 
 Text in quotes is part of the program, so it starts out in flash, but the program's startup code copies every piece of text into RAM when the board starts, so `print` can find it there. Wrapping it in `F()` tells `print` to read it straight from flash instead, and that RAM stays free.
@@ -47,7 +51,7 @@ Text in quotes is part of the program, so it starts out in flash, but the progra
 ### Good practice
 
 - Keep fixed text in flash with `F()`, and avoid `String` objects that grow and shrink on a board with 2 KB of RAM.
-- Write EEPROM only when the value has changed, since each cell wears out after about 100,000 writes.
+- Write EEPROM only when the value has changed, since each cell wears out after about 100 000 writes.
 
 ### The deeper idea
 

@@ -49,7 +49,7 @@ The USB cable carries text both ways. In lesson 01 the board sent lines to the s
 
 Text arrives one **character** (one letter, digit or symbol) at a time. The board keeps characters it has not read yet in a **receive buffer** that holds 64 of them. `Serial.available()` says how many are waiting, and `Serial.read()` takes the oldest one out. So the sketch checks for characters on every pass of `loop()`, and adds each one to a line of its own.
 
-When you press Enter, the monitor sends the text and then a **newline**, the character written `'\n'`. That is how the sketch knows a command is complete. Set the monitor's line ending to newline. Some send `'\r'` (carriage return) before the newline; the sketch skips it.
+When you press Enter, the monitor sends the text and then a **newline**, the character written `'\n'`. That is how the sketch knows a command is complete. Set the monitor's line ending to newline. Some monitors send `'\r'` (carriage return) before the newline, and the sketch skips it.
 
 The line is kept in a **char array**, a row of characters in memory, ended by a `'\0'` (a zero byte) that marks where the text stops. `strcmp(line, "on")` compares it with a fixed text and gives 0 when they are the same. One `if` per command, and an `else` at the end for anything the sketch does not know, which it says back so a typo is easy to spot.
 
@@ -60,7 +60,13 @@ The line is kept in a **char array**, a row of characters in memory, ended by a 
 
 ### The deeper idea
 
-At 9600 baud each character takes 10 bits on the wire (a start bit, 8 data bits and a stop bit), so about 960 characters arrive each second, about 1 ms each. `on` plus the newline is in the buffer about 3 ms after you press Enter, long before you could notice.
+At 9600 baud each character takes 10 bits on the wire.
+
+### Scene: serial (byte: o, baud: 9600)
+
+This is the letter o of `on` as one **frame**. Count the bits: a start bit, 8 data bits lowest first, and a stop bit make 10, each about 104 microseconds long.
+
+So about 960 characters arrive each second, about 1 ms each. `on` plus the newline is in the buffer about 3 ms after you press Enter, long before you could notice.
 
 `Serial.readString()` would also read text, but it waits until nothing new has come in for a whole second, so every command would feel slow. Building the line yourself acts the moment the newline lands.
 
@@ -109,6 +115,10 @@ The command `on` lights the LED and says so. `off` is the same with `LOW`, and a
 Run it, then type `on` in the serial panel and send it. The LED lights and the panel shows `LED on`. Send `off`, then send `ON` in capitals: the board replies `Unknown command: ON`, because `strcmp` counts capitals as different letters.
 
 The check types `on` at 0.5 s and `off` at 1.5 s, and reads pin 9 before (low), between (high) and after (low).
+
+### Scene: timing (pins: D9, from_ms: 0, to_ms: 2500)
+
+Pin 9 during the check: low until `on` lands just after 0.5 s, high until `off` lands just after 1.5 s, then low again.
 
 ## Build
 

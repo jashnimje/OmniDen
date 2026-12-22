@@ -52,7 +52,17 @@ Every hole has a letter and a number. The five holes with the same number on one
 
 Down the middle runs the **centre channel**, a groove with no metal across it. Nothing joins across it: e10 and f10 sit either side of it and are not joined. A part whose legs must not touch, such as a chip or a button, straddles the channel so each leg gets its own strip.
 
-Along the two long edges run the **rails**: long strips marked + and -, usually with a red line by the + rail and a blue line by the - rail. Each rail runs the length of the board. One wire from the Uno's `5V` to a + rail, and one from `GND` to a - rail, give every part on the board a supply within reach. On many full-size boards each rail is **split** in the middle: the two halves are separate strips, and a gap in the red or blue line often marks the place. Before you trust a new board, check with the meter's continuity setting whether the two ends of a rail beep, and if they do not, bridge the split with a short wire.
+### Scene: breadboard (size: half, hole: a10)
+
+Hole a10 lights its strip: a10 to e10, and nothing past the channel. Pick f10 and the other strip of five lights instead, f10 to j10.
+
+Along the two long edges run the **rails**: long strips marked + and -, usually with a red line by the + rail and a blue line by the - rail. Each rail runs the length of the board. One wire from the Uno's `5V` to a + rail, and one from `GND` to a - rail, give every part on the board a supply within reach.
+
+On many full-size boards each rail is **split** in the middle: the two halves are separate strips, and a gap in the red or blue line often marks the place.
+
+### Scene: breadboard (size: full, rails: split, hole: w5)
+
+Hole w5 is on a rail of a full-size board, and the lit holes stop at the gap half way down. Switch the rails to continuous to see a board whose rails run end to end. Before you trust a new board, check with the meter's continuity setting whether the two ends of a rail beep, and if they do not, bridge the split with a short wire.
 
 A **short circuit** is a path with almost no resistance. When one strip of five holds both legs of a part, the current takes the strip instead of the part, and the part is shorted out.
 

@@ -50,9 +50,17 @@ This lesson puts the track together into one device you would leave running: a *
 
 The **BME280** measures temperature, humidity and air pressure. Its breakout board has its own regulator and 10 kOhm pull-ups on SDA and SCL, and it answers on I2C at 0x76 (or 0x77 with its address pad changed). It works out each reading from raw numbers with calibration values stored in the chip, and the library does that sum for you. Air pressure is in pascals: about 101,325 Pa at sea level, which is 1013.25 hectopascals (hPa), the unit weather maps use.
 
-The **OLED** is a 128 by 64 pixel screen with an SSD1306 controller, on I2C at 0x3C. Its library draws into a copy of the screen in the ESP32's RAM, 1,024 bytes (128 x 64 pixels, 8 to a byte), and `display()` sends the whole copy over I2C at once. Text size 1 letters are 6 by 8 pixels, so 21 fit on a line; size 2 doubles them.
+The **OLED** is a 128 by 64 pixel screen with an SSD1306 controller, on I2C at 0x3C. Its library draws into a copy of the screen in the ESP32's RAM, 1,024 bytes (128 x 64 pixels, 8 to a byte), and `display()` sends the whole copy over I2C at once. Text size 1 letters are 6 by 8 pixels, so 21 fit on a line. Size 2 doubles them.
 
 Both parts sit on the same two wires. The ESP32's I2C pins are IO21 (SDA) and IO22 (SCL), and each message starts with the address it is for, so each part answers only to its own. Both run on 3.3 V here, so nothing needs a level shifter.
+
+### Scene: i2c (address: 0x76, rw: read)
+
+The start, then 0x76 and the read bit, then the BME280 pulls SDA low to answer, the ack. The OLED at 0x3C hears the same address and stays quiet. Switch the ack off: that silence is what `bme.begin()` sees when nothing answers at 0x76.
+
+### Scene: mqtt (topic: den/station/temperature, payload: 23.4)
+
+Each reading goes to the broker once, on a topic of its own, and the broker hands it to whoever subscribed: a phone to the temperature alone, a hub to everything under `den/`.
 
 Three timers run in `loop()`, none of them with `delay()`: the screen every 2 seconds, MQTT every 10, and a retry when Wi-Fi or the broker has dropped. The loop keeps coming round, so a reconnect never freezes the screen, and an update from lesson 13 could still get in.
 
@@ -78,6 +86,10 @@ The BME280 warms itself a little while it measures, and the ESP32 beside it warm
 - OLED VCC -> 3V3. OLED GND -> GND.
 - BME280 SDA and OLED SDA -> IO21.
 - BME280 SCL and OLED SCL -> IO22.
+
+### Scene: pinout
+
+IO21 and IO22, the I2C pins, are lit with 3V3 and GND.
 
 Check the order of the pins printed on each board before wiring: OLED boards come with VCC and GND either way round. The two SDA pins share one breadboard strip and the two SCL pins another, so each bus line is one net. The station takes about 20 mA more from the 3.3 V supply than the board alone, well inside what its regulator gives.
 

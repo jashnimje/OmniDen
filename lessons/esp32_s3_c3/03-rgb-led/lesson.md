@@ -70,6 +70,10 @@ Exercise 3 adds a strip of 8:
 
 GPIO 5 is not a strapping pin, not a flash pin and not a USB pin, so it is free for an output. The strip's data has an arrow printed along it: wire DIN, the end the arrows point away from.
 
+### Scene: pinout (pins: GPIO38 GPIO5)
+
+GPIO 38, the board LED's data line, and GPIO 5, the strip's, are lit. Neither carries a mark, unlike the boot, PSRAM and USB pins.
+
 ## Code
 
 ```cpp
@@ -92,6 +96,10 @@ Serial.printf("LED: %s #%06lX\n", name, (unsigned long)rgb.getPixelColor(0));
 `getPixelColor` hands back what the library holds for the LED. `%06lX` prints it in hex, six digits with leading zeros.
 
 ## Simulate
+
+### Scene: ws2812 (pin: GPIO38, frame: 1, led: 1)
+
+The first frame of the lesson's run, from what the sketch sent on GPIO 38: red at 40 of 255. The LED takes green first, then red, then blue, highest bit first, so red 40 (0x28, 00101000) is the middle byte. Each bit is 1.25 us: a 1 high for 0.8 us and a 0 for 0.4 us. A low of 50 us after the last bit shows the colour.
 
 Run it, and the serial monitor shows `RGB LED on GPIO 38`, then red, green and blue in turn, with their hex. The simulator runs your code, not the real chip: it does not draw the LED on the board, so the serial line is how you see what the sketch sent. In exercise 3 the strip is a part in the circuit, and it shows its colours.
 

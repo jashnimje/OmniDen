@@ -51,6 +51,10 @@ Both sensors measure the pad's **capacitance**, how much charge it holds. A fing
 
 So a sketch that tests `touchRead(pin) < 40` works on the ESP32 and never fires on the S3. The test has to go the right way for the chip, and the number has to suit the pad. This lesson measures the pad's reading with nothing on it, its **baseline**, when the board starts, and counts a touch above half as much again: 26000 + 13000 = 39000 in the simulator.
 
+### Scene: touch (touched: yes, threshold: 150)
+
+The S3's pad reads 26000 with nothing on it and 76000 under a firm finger. Half as much again as the baseline is 39000, so the touch passes it. The same threshold the ESP32 way round, 67 %, would never be passed, because the S3's number goes up.
+
 ### Good practice
 
 - Set the touch threshold from the pad's own baseline at start-up, never from a number copied from another board, pad or wire.
@@ -71,7 +75,9 @@ The chip can also watch a pad by itself. `touchAttachInterrupt(pin, function, th
 - GPIO 17 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode) -> GND.
 
-GPIO 4 is touch channel T4. GPIO 17 is not a touch pin, a strapping pin or a flash pin, so it is free for the LED. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator.
+### Scene: pinout
+
+GPIO 4 and GPIO 17 are lit. GPIO 4 is touch channel T4. GPIO 17 is not a touch pin, a strapping pin or a flash pin, so it is free for the LED. GPIO 3 is marked as a boot pin, the one touch channel to pass over. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator.
 
 ## Code
 
@@ -100,6 +106,10 @@ As in the Uno's toggle lesson, the LED changes only on the way into a touch, so 
 Run it. The serial monitor shows `Baseline: 26000, threshold: 39000`. Turn on Touched on the pad and the LED comes on; turn it off and on again and the LED goes off. Lower the pad's Strength to 0.2 and touch it: the reading only reaches 36000, under the threshold, and nothing happens, like a fingertip that only brushes the pad.
 
 The simulator runs your code, not the real chip, and a real pad reads different numbers. The check touches the pad twice and reads GPIO 17 before, between and after.
+
+### Scene: timing (pins: GPIO17, from_ms: 0, to_ms: 1900)
+
+This is the check's run. The pad is touched at 500 ms and 1100 ms and let go at 800 ms and 1400 ms. GPIO 17 goes high at the first touch and low at the second, and letting go changes nothing.
 
 ## Build
 

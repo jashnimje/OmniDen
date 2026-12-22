@@ -75,6 +75,10 @@ Run it on this circuit and each press flips the LED seven times. Four flips whil
 
 **Debouncing** is the fix: when the reading changes, wait until the contacts have settled, then read again and trust only that. This sketch waits 30 ms, three times the simulator's 10 ms of bounce.
 
+### Scene: bounce (bounce_ms: 10, debounce_ms: 30)
+
+The top line is the simulator's button chattering for 10 ms on a press and on a release. The bottom line is the debounced one: it changes once, after the contacts have held still for 30 ms. Drag the debounce below 10 ms and watch the bounces get through.
+
 ### Good practice
 
 - Debounce every mechanical contact: a button, a switch, a reed switch. Accept a change only once it has held still for a few milliseconds.
@@ -131,6 +135,14 @@ Only the edge from up to down flips the LED. `!ledOn` means "not ledOn", so on b
 Run it, press the button and let go: the LED comes on and stays on. Press again and it goes off. Then paste in the version without debounce from the Learn section and run it: the LED switches when you let go, not when you press. Set the button's `bounce_ms` to 0 in the circuit and that version works, because a perfect button never bounces. Put it back to 10 before you go on.
 
 The check presses at 0.5 s and 1.7 s, holding each press 0.4 s. The LED must be on while the first press is held (0.7 s) and after it (1.3 s), rise exactly once between 0.4 s and 1.6 s, and be off during and after the second press.
+
+### Scene: timing (pins: D2 D9, from_ms: 0, to_ms: 3000)
+
+The whole check: pin 2 drops for each press, and pin 9 goes high at the first press and low at the second. Letting go changes nothing.
+
+### Scene: timing (pins: D2 D9, from_ms: 490, to_ms: 560)
+
+The first press, close up. Pin 2 chatters for its first 10 ms, and pin 9 rises once, about 30 ms after the first change, when the sketch reads again.
 
 ## Build
 

@@ -5,8 +5,11 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'package:omniden_engine/omniden_engine.dart' show isLessonSceneLine;
+
 import '../design/design.dart';
 import 'code_view.dart';
+import 'illustrations/lesson_scene.dart';
 
 /// [markdown] split at its `###` headings: the text before the first, then
 /// each heading with its text.
@@ -17,7 +20,8 @@ List<({String? heading, String body})> markdownParts(String markdown) {
   var inCode = false;
   for (final line in markdown.split('\n')) {
     if (line.trimLeft().startsWith('```')) inCode = !inCode;
-    if (!inCode && line.startsWith('### ')) {
+    // A scene line is a drawing in the text, not a heading.
+    if (!inCode && line.startsWith('### ') && !isLessonSceneLine(line)) {
       parts.add((heading: heading, body: body.toString().trim()));
       body.clear();
       heading = line.substring(4).trim();
@@ -33,13 +37,17 @@ List<({String? heading, String body})> markdownParts(String markdown) {
 }
 
 class LessonMarkdown extends StatelessWidget {
-  const LessonMarkdown(this.markdown, {super.key, this.sketch});
+  const LessonMarkdown(this.markdown, {super.key, this.sketch, this.codeBlock});
 
   final String markdown;
 
   /// The whole sketch the code blocks come from: each block is then
   /// numbered as its lines are numbered in the sketch.
   final String? sketch;
+
+  /// Wraps each code block, given its lines and its place among the
+  /// blocks: the Code section makes a block a tap that lights what it does.
+  final Widget Function(List<String> code, int index, Widget block)? codeBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +56,8 @@ class LessonMarkdown extends StatelessWidget {
     final list = <(bool, String)>[];
     final code = <String>[];
     var inCode = false;
+    var scenes = 0;
+    var codes = 0;
 
     void flushPara() {
       if (para.isEmpty) return;
@@ -88,7 +98,7 @@ class LessonMarkdown extends StatelessWidget {
       final line = raw.trimRight();
       if (line.trimLeft().startsWith('```')) {
         if (inCode) {
-          blocks.add(_block(code));
+          blocks.add(_wrap(code, codes++));
           code.clear();
         } else {
           flushPara();
@@ -106,6 +116,10 @@ class LessonMarkdown extends StatelessWidget {
       if (line.isEmpty) {
         flushPara();
         flushList();
+      } else if (isLessonSceneLine(line)) {
+        flushPara();
+        flushList();
+        blocks.add(LessonSceneView(line: line.trim(), index: scenes++));
       } else if (line.startsWith('#')) {
         flushPara();
         flushList();
@@ -126,7 +140,7 @@ class LessonMarkdown extends StatelessWidget {
         para.add(line.trim());
       }
     }
-    if (inCode && code.isNotEmpty) blocks.add(_block(code));
+    if (inCode && code.isNotEmpty) blocks.add(_wrap(code, codes++));
     flushPara();
     flushList();
     return Column(
@@ -138,6 +152,11 @@ class LessonMarkdown extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  Widget _wrap(List<String> code, int index) {
+    final b = _block(code);
+    return codeBlock?.call(List.of(code), index, b) ?? b;
   }
 
   /// A code block, numbered from where it sits in [sketch].

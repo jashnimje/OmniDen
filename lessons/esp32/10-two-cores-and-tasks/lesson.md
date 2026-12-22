@@ -56,6 +56,10 @@ The ESP32 also has two **cores**, two processors on one chip. Core 0 runs the Wi
 
 A task gives its core away only when it waits. `vTaskDelay(pdMS_TO_TICKS(250))` means "I have nothing to do for 250 ms, let the others run". `pdMS_TO_TICKS` turns milliseconds into the system's **ticks**, which are 1 ms each on the ESP32. Unlike `delay()` on the Uno, waiting like this wastes nothing: the core does the other tasks' work meanwhile. When two tasks are ready at once, the one with the higher **priority** number goes first, so the button task gets priority 2 to answer quickly.
 
+### Scene: cores (tasks: blink button)
+
+Each block is a task running. Core 0 shares its time between the Wi-Fi radio and the blink task, and core 1 between `loop()` and the button task. Each block ends where its task waits, and the gaps are the core with nothing to do.
+
 Tasks must not grab the same thing at the same time. Two tools keep them apart:
 
 - A **queue** hands values from one task to another, in order. The button task puts each press in the queue and goes straight back to watching, and `loop()` takes them out when it is ready. `xQueueReceive` waits up to the time given for something to arrive.
@@ -144,6 +148,10 @@ xSemaphoreGive(serialLock);
 ## Simulate
 
 Run it. The serial monitor says which core each task runs on, and the LED blinks twice a second. Press the button: `Press 1` appears and the blink does not miss a beat. Change `BLINK_MS` to 100 and the blink speeds up while the presses still come through, because each task waits on its own.
+
+### Scene: timing (pins: IO23 IO33, from_ms: 0, to_ms: 2500)
+
+The check's run: IO33 goes low for each press, at 0.8 s and 1.6 s, and IO23 keeps switching every 250 ms straight through both.
 
 The simulator runs the tasks taking turns on one interpreter, not on two real cores, so the timing is simulated. A task only hands over when it waits, so a task that never waits stops the whole simulation, where on the real board it would stop its own core and the watchdog would restart the chip. The simulator does not model the watchdog: try that part on the real board. The check presses the button twice and reads the serial port for both start-up lines and `Press 1` and `Press 2`.
 

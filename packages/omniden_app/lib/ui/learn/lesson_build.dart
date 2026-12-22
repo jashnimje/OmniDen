@@ -18,6 +18,10 @@ import 'learn_data.dart';
 import 'lesson_page.dart';
 import 'lesson_text.dart';
 
+/// Whether the engine's flasher can write a lesson for [board]: the Uno and
+/// the Nano, as `learn.flash` takes.
+bool lessonFlashes(String board) => board == 'uno' || board == 'nano';
+
 class LessonBuildSection extends StatelessWidget {
   const LessonBuildSection({super.key, required this.lesson});
 
@@ -29,12 +33,20 @@ class LessonBuildSection extends StatelessWidget {
     return OmniFlow(
       children: [
         LessonCard(children: [LessonMarkdown(l.sections['Build'] ?? '')]),
-        OmniButton(
-          key: const ValueKey('lesson-install'),
-          label: 'Install on board',
-          icon: OmniIcons.upload,
-          onPressed: () => showLessonBuildSheet(context, lesson: l),
-        ),
+        if (lessonFlashes(l.board))
+          OmniButton(
+            key: const ValueKey('lesson-install'),
+            label: 'Install on board',
+            icon: OmniIcons.upload,
+            onPressed: () => showLessonBuildSheet(context, lesson: l),
+          )
+        else
+          OmniBanner.info(
+            'The app writes programs to the Uno and Nano only. Upload this '
+            'sketch to the ${lessonBoardName(l.board)} from a computer, as the '
+            'steps above say.',
+            key: const ValueKey('lesson-install-elsewhere'),
+          ),
         if (l.boardPassed)
           Text(
             'This check passed on the board.',

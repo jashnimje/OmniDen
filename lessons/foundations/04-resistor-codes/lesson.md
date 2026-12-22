@@ -55,7 +55,15 @@ A resistor is too small to print its value on, so it wears coloured **bands**. E
 
 A **4-band** resistor reads digit, digit, multiplier, tolerance. Brown black orange gold is 1, 0, then times 1000: 10000 Ohm, 10 kOhm, at 5 %.
 
+### Scene: resistor-bands (ohms: 10k, tolerance: 5)
+
+The bands come from the value. 10 kOhm is the digits 1 and 0 and a multiplier of 1000, so brown, black, orange, then gold for 5 %. Slide the value and the bands follow: 4k7 is yellow violet red, the lesson's other resistor. Switch to 5 bands to see the extra digit.
+
 A **5-band** resistor adds a third digit for more precision: digit, digit, digit, multiplier, tolerance. Brown black black red brown is 1, 0, 0, times 100: 10000 Ohm again, at 1 %.
+
+### Scene: resistor-bands (ohms: 10k, bands: 5, tolerance: 1)
+
+The same 10 kOhm on 5 bands, at 1 %: brown black black red, then brown for the tolerance. At 1 % it may be anything from 9.9 kOhm to 10.1 kOhm, where the 4-band one at 5 % may be 9.5 kOhm to 10.5 kOhm.
 
 The **tolerance** band says how far the real value may be from the printed one. It usually stands a little apart from the others, and is often gold or silver, which no first band can be. Hold the resistor with the tolerance band on the right and read from the left.
 
@@ -66,6 +74,10 @@ Bands are easy to misread: red and orange, brown and red, and violet and blue lo
 A divider is two resistors in series across the supply. One current flows through both, I = 5 V / (R1 + R2), and each takes a share of the voltage in proportion to its resistance. The voltage at the middle, across the lower resistor R2, is:
 
 V = 5 V x R2 / (R1 + R2) = 5 x 4.7 / (10 + 4.7) = 5 x 4.7 / 14.7 = 1.60 V
+
+### Scene: divider (r1: 10k, r2: 4k7)
+
+Out sits at 1.60 V, 32 % of the supply. Slide R2 down to 470 Ohm, a multiplier band read one step low, and Out falls to about 0.22 V. Slide R1 down to 1k and Out climbs to about 4.1 V.
 
 Tolerance moves that answer. At the worst, the 4.7 kOhm is 5 % low (4465 Ohm) and the 10 kOhm 5 % high (10500 Ohm): 5 x 4465 / 14965 = 1.49 V. The other way round: 5 x 4935 / 14435 = 1.71 V. Any reading from 1.49 V to 1.71 V means the bands were read right. A misread band is a factor of ten out, or a wrong digit, which lands far outside that range.
 
@@ -85,7 +97,9 @@ Serial.print("volts: ");
 Serial.println(volts, 2);
 ```
 
-The ADC turns 1.60 V into about 327, and 327 x 5.0 / 1023 = 1.60 V. Two decimal places is as fine as the ADC can tell: one step is 5 V / 1023 = 0.005 V.
+### Scene: adc (volts: 1.6, board: uno)
+
+The ADC turns 1.60 V into about 327, and 327 x 5.0 / 1023 = 1.60 V. Two decimal places is as fine as the ADC can tell: one step is about 0.005 V.
 
 ## Simulate
 

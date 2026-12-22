@@ -51,6 +51,10 @@ The ESP32-C3 is the smallest and cheapest chip of the family. It keeps the Wi-Fi
 
 One core still runs **tasks**. Lesson 10 of the ESP32 track put two tasks on two cores; on the C3 every task shares the one, and each `vTaskDelay` hands the core to the others while it waits. Here the blink is a task, and `loop()` reads the knob at the same time.
 
+### Scene: cores (cores: 1, tasks: blink knob)
+
+The one core takes turns: the blink task runs until its `vTaskDelay`, then `loop()` reads the knob, then the core is idle until one of them is due again.
+
 The C3 has GPIO 0 to 21, fewer than the ESP32's 34, and each has a job to know about:
 
 - **Flash pins, GPIO 12 to 17.** They run the flash chip, as 6 to 11 do on the ESP32. The DevKitM-1 does not bring them out.
@@ -61,6 +65,10 @@ The C3 has GPIO 0 to 21, fewer than the ESP32's 34, and each has a job to know a
 - **No DAC and no touch.** `dacWrite` and `touchRead` do not exist for the C3, and a sketch that calls them does not compile.
 
 That leaves GPIO 0, 1, 3, 4, 5, 6, 7 and 10 free for anything, which is enough for most single-job boards. This lesson uses IO10 for the LED and IO3 for the knob.
+
+### Scene: pinout
+
+IO10 and IO3 are lit, with 3V3 and GND for the knob. The boot pins 2, 8 and 9, USB on 18 and 19 and the serial pins 20 and 21 are marked. The flash pins 12 to 17 are not on the header at all.
 
 ### Good practice
 
@@ -104,9 +112,19 @@ Serial.printf("mV: %d\n", analogReadMilliVolts(KNOB_PIN));
 
 The widest range, 0 to about 2.5 V, then the reading in millivolts, which the plotter graphs as `mV`.
 
+### Scene: adc (volts: 1.65, atten: 11db)
+
+The knob in the middle puts 1.65 V on IO3, which reads 2703 of 4095. Slide the voltage past 2.5 V and the reading sticks at the top. Try the narrower attenuations to see how little each one reads.
+
 ## Simulate
 
-Run it. The serial monitor shows `Chip: ESP32-C3, 1 core, 160 MHz`, then `Blink task on core 0`, then about `mV: 1650` twice a second while the LED blinks. Turn the knob all the way up and the reading stops at 2500 mV, though the wiper is at 3.3 V. Then change `KNOB_PIN` to 9 and run it again: the simulator warns that IO9 is a boot pin, and a knob turned down there would hold it low at start-up.
+Run it. The serial monitor shows `Chip: ESP32-C3, 1 core, 160 MHz`, then `Blink task on core 0`, then about `mV: 1650` twice a second while the LED blinks.
+
+### Scene: timing (pins: IO10, from_ms: 0, to_ms: 1800)
+
+The blink task holds IO10 high for 250 ms and low for 250 ms, while `loop()` prints a reading every 500 ms on the same core.
+
+Turn the knob all the way up and the reading stops at 2500 mV, though the wiper is at 3.3 V. Then change `KNOB_PIN` to 9 and run it again: the simulator warns that IO9 is a boot pin, and a knob turned down there would hold it low at start-up.
 
 The simulator runs your code, not the real chip, and its timing is approximate. The check plots `mV` with the knob in the middle and wants three readings from 1550 to 1750.
 

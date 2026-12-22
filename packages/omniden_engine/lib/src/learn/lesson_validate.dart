@@ -6,6 +6,7 @@ library;
 import 'package:omniden_sim/omniden_sim.dart';
 
 import 'lesson.dart';
+import 'scenes.dart';
 
 /// Kinds of part a check can read a current from.
 const _currentKinds = {'resistor', 'led', 'diode', 'motor'};
@@ -79,6 +80,25 @@ List<LessonIssue> validateLesson(
   if (l.next != null && set.byId[l.next] == null) {
     issue('lesson.md', 'next names ${l.next}, which is not a lesson.');
   }
+  for (final MapEntry(key: section, value: md) in l.sections.entries) {
+    for (final line in lessonSceneLinesIn(md)) {
+      for (final why in lessonSceneLineProblems(
+        line,
+        board: l.board,
+        circuit: l.circuit,
+      )) {
+        issue('lesson.md', '$section: "$line": $why');
+      }
+      final kind = lessonSceneKinds[parseLessonSceneLine(line)?.kind];
+      if (!l.simulates && kind != null && kind.needsLesson) {
+        issue(
+          'lesson.md',
+          '$section: "$line": a ${kind.id} scene runs the lesson, which '
+              'needs ${l.needs.join(', ')} the simulator does not model.',
+        );
+      }
+    }
+  }
   final circuit = _circuit(l.circuit, l.board, 'circuit.yaml', issue);
   _checkRefs(l.check, circuit, l.simulates, 'lesson.md: check', issue);
   // Boards with no chip model run their sketch on the interpreter, so
@@ -143,7 +163,58 @@ Circuit? _circuit(
       'The circuit is for ${c.board}, but the lesson is for $board.',
     );
   }
+  for (final why in dipStraddleProblems(c)) {
+    issue(where, why);
+  }
   return c;
+}
+
+/// What is wrong with how [c] seats its DIP chips: each must straddle the
+/// breadboard's centre channel, one row of pins in row e and the other in
+/// row f, or two of its pins share a strip and short together. A chip
+/// with no breadboard, or hung off it on wires, is not seated, which is
+/// also a problem when the circuit has a breadboard.
+List<String> dipStraddleProblems(Circuit c) {
+  if (!c.parts.any((p) => dipKinds.contains(p.kind))) return const [];
+  final doc = benchFromCircuit(c);
+  if (!doc.bb.present) return const [];
+  final out = <String>[];
+  for (final p in doc.parts) {
+    if (!dipKinds.contains(p.kind)) continue;
+    final holes = doc.seatsOf(p);
+    final rows = {
+      for (final h in holes.values)
+        if (h != null) Breadboard.parseHole(h)?.$1,
+    };
+    final half = p.partKind.pins.length ~/ 2;
+    final pins = p.partKind.pins;
+    final firstRow = {
+      for (final d in pins.take(half))
+        if (holes[d.name] case final h?) Breadboard.parseHole(h)?.$1,
+    };
+    final secondRow = {
+      for (final d in pins.skip(half))
+        if (holes[d.name] case final h?) Breadboard.parseHole(h)?.$1,
+    };
+    final straddles =
+        !holes.values.contains(null) &&
+        rows.length == 2 &&
+        rows.containsAll(const ['e', 'f']) &&
+        firstRow.length == 1 &&
+        secondRow.length == 1;
+    if (!straddles) {
+      final where = holes.values.contains(null)
+          ? 'is not seated in the breadboard'
+          : 'sits in row${rows.length == 1 ? '' : 's'} '
+                '${(rows.toList()..sort()).join(' and ')}';
+      out.add(
+        'The ${p.partKind.name} ${p.id} $where. A DIP chip straddles the '
+        'centre channel, one row of pins in row e and the other in row f, '
+        'so no two of its pins share a strip.',
+      );
+    }
+  }
+  return out;
 }
 
 void _hexLoads(String hex, String where, void Function(String, String) issue) {

@@ -326,6 +326,12 @@ void main() {
       );
       await _tap(tester, 'lesson-wire-next');
       expect(find.text('Step 1 of 3: pin 2 -> Button -> GND'), findsOneWidget);
+      // Each step's picture draws only the wires built so far.
+      Set<int>? built() =>
+          tester.widget<CircuitView>(find.byType(CircuitView).first).builtNets;
+      final first = built();
+      expect(first, isNotNull);
+      expect(first, isNotEmpty);
       // Next sits under the breadboard, so the wire it lights is in view.
       final drawing = tester.getRect(find.byType(CircuitView).first);
       final next = tester.getRect(_key('lesson-wire-next'));
@@ -340,6 +346,60 @@ void main() {
         tester.getSemantics(_key('lesson-wire-step-1')),
         isSemantics(isSelected: true),
       );
+      expect(built()!.containsAll(first!), isTrue);
+      expect(built()!.length, greaterThan(first.length));
+      await _done(tester);
+    });
+
+    testWidgets('a lesson with scenes: the drawing in Learn follows its '
+        'controls, a wiring step has its numbered picture, and an explained '
+        'block lights its pins', (tester) async {
+      final engine = _engine();
+      await _pumpLesson(tester, engine, 'uno-06');
+      // Learn draws the pull-up the text explains.
+      await _reach(tester, _key('scene-pull-0'));
+      String reads() => tester
+          .widget<Text>(
+            find.descendant(
+              of: _key('scene-readout-pull-0'),
+              matching: find.byType(Text),
+            ),
+          )
+          .textSpan!
+          .toPlainText();
+      expect(reads(), contains('HIGH'));
+      await _tap(tester, 'scene-control-pull-pressed');
+      expect(reads(), contains('LOW'));
+      // Wire: each step has its number on the picture, and a chip per step.
+      await _reach(tester, _key('lesson-wire-chip-2'));
+      await _tap(tester, 'lesson-wire-chip-2');
+      expect(_key('lesson-wire-badge-2'), findsOneWidget);
+      expect(find.textContaining('Step 2 of 3'), findsOneWidget);
+      // Code: a tap on an explained block lights its pins on the circuit.
+      final link = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('code-link-note-'),
+      );
+      await _reach(tester, link.first);
+      final index = (tester.widget(link.first).key! as ValueKey<String>).value
+          .split('-')
+          .last;
+      expect(_key('code-link-view-$index'), findsNothing);
+      await _tap(tester, 'code-link-note-$index');
+      expect(_key('code-link-view-$index'), findsOneWidget);
+      expect(find.textContaining('Lit on the circuit: D'), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('an ESP32 lesson names its own board and offers no install '
+        'the flasher cannot do', (tester) async {
+      final engine = _engine();
+      await _pumpLesson(tester, engine, 'esp32-02');
+      expect(find.text('ESP32 DevKitC board'), findsOneWidget);
+      await _reach(tester, _key('lesson-install-elsewhere'));
+      expect(_key('lesson-install-elsewhere'), findsOneWidget);
+      expect(_key('lesson-install'), findsNothing);
       await _done(tester);
     });
 

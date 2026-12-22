@@ -56,6 +56,10 @@ PSRAM matters for anything big:
 
 PSRAM is not turned on by itself. In the board settings, PSRAM must be set to the module's kind, OPI PSRAM for the N16R8. With it on, the board's usual memory calls take large blocks from PSRAM, and `ps_malloc()` asks for PSRAM on purpose. With it off, or on a module without it, the sketch gets 0 and must cope.
 
+### Scene: psram-map (buffer: 153600, psram: yes)
+
+The 153,600-byte frame buffer with PSRAM on is bigger than 16 KB, so the board's memory calls put it in PSRAM: that is the board settings' default, which keeps small blocks in the faster internal SRAM. Turn PSRAM off and it fits nowhere: the simulator's largest free internal block is 110,592 bytes. Slide the buffer under that to see it land in the internal SRAM.
+
 **The simulator does not model PSRAM.** `ESP.getPsramSize()` reads 0 in it, as on a module with no PSRAM, and its interpreter has no `malloc()`, `ps_malloc()` or `new`. So this lesson's sketch makes no buffers: it asks how much memory there is and works out where each buffer would go. On a real N16R8 the same sketch finds the 8 MB.
 
 ### Good practice

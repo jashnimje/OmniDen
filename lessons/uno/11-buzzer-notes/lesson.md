@@ -51,7 +51,7 @@ Buzzers come in two kinds that look almost the same:
 - An **active** buzzer has a small oscillator inside. Give it plain DC, 5 V that just stays on, and it beeps at its own fixed pitch, often around 2.3 kHz. `digitalWrite(pin, HIGH)` makes it sound, through a transistor when it draws more than a pin should give. It cannot play a tune.
 - A **passive** buzzer has no oscillator. Plain DC moves it once and it clicks. To hear a note, the pin has to switch it on and off at that note's frequency. It can play any note.
 
-To tell them apart, touch the buzzer's legs to 5V and GND for one second, long leg (or the + mark) to 5V. A steady beep means active, a single click means passive. An active one is often sealed with black resin underneath; a passive one usually shows a green circuit board.
+To tell them apart, touch the buzzer's legs to 5V and GND for one second, long leg (or the + mark) to 5V. A steady beep means active, a single click means passive. An active one is often sealed with black resin underneath, and a passive one usually shows a green circuit board.
 
 This lesson uses a passive **piezo** buzzer: a thin disc of crystal that bends when a voltage is across it. It takes almost no current, so it can go straight on a pin.
 
@@ -70,7 +70,7 @@ A piezo is loudest near its own **resonant** frequency, usually 2 to 4 kHz. Low 
 - Pin 8 -> buzzer + (the long leg, or the leg by the + mark).
 - Buzzer - -> GND.
 
-`tone()` works on any pin. Pin 8 is a plain digital pin, which leaves the PWM pins free for LEDs. A piezo takes well under 1 mA, so it needs no resistor in the simulator. On a real board, some builders put a 100 Ohm resistor in series to soften the small current spike each time the pin flips; it makes the sound a little quieter.
+`tone()` works on any pin. Pin 8 is a plain digital pin, which leaves the PWM pins free for LEDs. A piezo takes well under 1 mA, so it needs no resistor in the simulator. On a real board, some builders put a 100 Ohm resistor in series to soften the small current spike each time the pin flips. It makes the sound a little quieter.
 
 ## Code
 
@@ -82,6 +82,14 @@ const unsigned int NOTE_A5 = 880;
 ```
 
 Note names as constants make the tune readable. A5 is twice A4's frequency: going up one octave always doubles it.
+
+### Scene: timing (pins: D8, from_ms: 100, to_ms: 110)
+
+10 ms of pin 8 during the first note, A4 at 440 Hz: about four and a half cycles, each high for half the cycle and low for the other half.
+
+### Scene: timing (pins: D8, from_ms: 1300, to_ms: 1310)
+
+10 ms of the last note, A5 at 880 Hz. Twice as many cycles fit in the same time: one octave up.
 
 ```cpp
 tone(BUZZER_PIN, NOTE_A4, NOTE_MS);

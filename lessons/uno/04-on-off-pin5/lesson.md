@@ -44,6 +44,10 @@ Pin 5 has a `~` next to its number on the board. That mark means the pin can mak
 
 `digitalWrite(5, HIGH)` and `digitalWrite(5, LOW)` work on pin 5 exactly as they did on pin 4. `analogWrite(5, level)` is what pin 4 could not do: `analogWrite(5, 64)` keeps the pin high 64 / 255 of the time, about 25 %, and the LED glows at about a quarter of its full light.
 
+### Scene: pwm (duty: 25%, hz: 977)
+
+Three cycles of pin 5 at `analogWrite(5, 64)`. One cycle lasts about 1 ms, and the pin is high for the first quarter of it. A meter would read the average, about 1.25 V. Drag the duty to see the high time grow.
+
 Not every PWM pin runs at the same speed. Pins 5 and 6 switch about 980 times a second, and pins 3, 9, 10 and 11 about 490 times a second. An LED looks the same at either speed, because both are far too fast for an eye to see. The speed matters later, for a buzzer or a motor.
 
 ### The deeper idea
@@ -85,7 +89,12 @@ Stops the PWM and puts the pin at 0 V.
 
 ## Simulate
 
-Run it. The LED is full, then dim, then off, one second each, and the serial panel prints `Full`, `Quarter` and `Off`. Try `QUARTER` at 10 and at 200 and watch the dim step change.
+Run it. The LED is full, then dim, then off, one second each, and the serial panel prints `Full`, `Quarter` and `Off`.
+
+### Scene: timing (pins: D5, from_ms: 1500, to_ms: 1510)
+
+10 ms of the quarter step from the run itself: about 10 short pulses, each high a quarter of its cycle. This is what the check measures.
+ Try `QUARTER` at 10 and at 200 and watch the dim step change.
 
 The check reads pin 5 high at 0.5 s and low at 2.5 s. In the quarter step, from 1.1 s to 1.9 s, the pin must be high 20 % to 30 % of the time and switch 900 to 1060 times a second, which is timer 0's 977 Hz. A 16 MHz Uno or Nano is within a fraction of a percent of that.
 

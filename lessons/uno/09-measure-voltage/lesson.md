@@ -43,7 +43,13 @@ quiz:
 
 The pins so far were digital: high or low, nothing between. Pins A0 to A5 can also measure a voltage. Inside the chip is an **ADC**, an analog-to-digital converter, which turns the voltage on a pin into a number. `analogRead(A0)` returns that number.
 
-The Uno's ADC is **10-bit**: it splits 0 to 5 V into 2 to the power 10 = 1024 steps, numbered 0 to 1023. One step is 5 V / 1024 = 4.88 mV, about 4.9 mV. 0 V reads 0, 2.5 V reads 512, and anything from 4.995 V up reads 1023. To turn the number back into volts, multiply by the size of a step:
+The Uno's ADC is **10-bit**: it splits 0 to 5 V into 2 to the power 10 = 1024 steps, numbered 0 to 1023. One step is 5 V / 1024 = 4.88 mV, about 4.9 mV. 0 V reads 0, 2.5 V reads 512, and anything from 4.995 V up reads 1023.
+
+### Scene: adc (volts: 2.5)
+
+Drag the voltage on the pin and watch the reading follow it, one step for every 4.9 mV.
+
+To turn the number back into volts, multiply by the size of a step:
 
 ```text
 volts = reading x 5.0 / 1024
@@ -56,6 +62,10 @@ Vout = 5 V x R_bottom / (R_top + R_bottom)
 ```
 
 With 10 kOhm on top and 10 kOhm below, Vout = 5 V x 10 / 20 = 2.50 V. The current through both is 5 V / 20000 Ohm = 0.25 mA, so the divider wastes almost nothing.
+
+### Scene: divider (volts: 5, r1: 10k, r2: 10k)
+
+R1 is the top resistor and R2 the bottom one, and the point between them goes to A0. Drag either one and watch the middle move: a bigger bottom resistor takes a bigger share of the 5 V.
 
 ### The deeper idea
 

@@ -58,6 +58,10 @@ Topics are levels split by `/`. Plan them like folders: the room, the thing, the
 
 A subscriber can use two wildcards: `+` for exactly one level (`den/+/state`) and `#` for everything below (`den/#`).
 
+### Scene: mqtt (topic: den/light/state, payload: on)
+
+A phone subscribes to `den/light/state` and a hub to `den/#`, which takes in that topic too. The board publishes `on` once, to the broker only, and the broker hands a copy to each.
+
 Two features make the states trustworthy. A **retained** message is kept by the broker, the last one on each topic, and handed straight to anyone who subscribes later. The board publishes its state retained, so a phone that opens an hour later still learns the light is on. A **last will** is a message the board leaves with the broker when it connects: if the board vanishes without saying goodbye, the broker publishes it for the board. Here the will is `offline` on `den/light/online`, retained, and the board publishes `online` there each time it connects, so that topic always tells the truth.
 
 The broker wants a user name and a password. The password is kept out of the sketch, as the Wi-Fi password was in lesson 6: the first time, the board asks for it on the serial monitor and keeps it in its flash with the Preferences library, which lesson 12 covers in full.
@@ -119,6 +123,10 @@ No `while` waiting for the broker: one try every 5 s, and `loop()` keeps running
 ## Simulate
 
 Run it. The serial monitor asks for the broker password. The check types `den-broker-1`, the simulated broker's password, and the board keeps it. The board connects and publishes `online`, then the light's state, `off`. The check then publishes `on` and `off` to `den/light/set`: the LED follows each one, and the board answers on `den/light/state`. Run it again with a wrong password and the board prints `Broker said 5`, the broker refusing it, and tries again every 5 s.
+
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 4500)
+
+IO23 over the check's run: the check publishes `on` at 3 s and the LED lights, then `off` at 3.5 s and it goes out.
 
 The simulator runs your code, not the real chip: the Wi-Fi and the broker are simulated. The check watches `den/light/#` for `online`, `off`, `on` and `off` from the board, in that order.
 

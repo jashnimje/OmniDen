@@ -45,6 +45,10 @@ quiz:
 
 Every numbered pin on the Uno can be a digital output: `digitalWrite` puts it at 5 V or 0 V. Only six of them, the ones marked `~` (3, 5, 6, 9, 10, 11), can also make **PWM**, the fast on and off switching that fades an LED. The rest, such as pin 4, are **digital-only**: fully on or fully off, nothing in between.
 
+### Scene: pinout (pins: D4)
+
+Pin 4 is the lit one. It has no `~` beside its number on the board, so it has no PWM.
+
 The LED from lesson 02 moves to pin 4 here. `digitalWrite(4, HIGH)` lights it and `digitalWrite(4, LOW)` puts it out, the same as on pin 9.
 
 `analogWrite` still compiles on pin 4, and it does not fade. The board's core library checks whether the pin has a timer behind it. Pin 4 has none, so the core rounds: a level below 128 writes `LOW`, and 128 and up writes `HIGH`. So `analogWrite(4, 100)` leaves the LED off, and `analogWrite(4, 200)` turns it fully on. No error, no warning, just the wrong brightness, which is why it pays to know which pins are which.
@@ -82,7 +86,12 @@ delay(ON_MS);
 
 ## Simulate
 
-Run it. The LED is on for a second, off for a second, and the serial panel prints `LED on` and `LED off` in turn. Then change one `digitalWrite(LED_PIN, HIGH)` to `analogWrite(LED_PIN, 100)` and run it again: the LED never lights. Change 100 to 200 and it is fully on, not dim.
+Run it. The LED is on for a second, off for a second, and the serial panel prints `LED on` and `LED off` in turn.
+
+### Scene: timing (pins: D4, from_ms: 0, to_ms: 3000)
+
+Pin 4 over the check's 3 s: one flat second high, one flat second low, then high again. Nothing switches inside the on time.
+ Then change one `digitalWrite(LED_PIN, HIGH)` to `analogWrite(LED_PIN, 100)` and run it again: the LED never lights. Change 100 to 200 and it is fully on, not dim.
 
 The check reads pin 4 at 0.5 s (high), 1.5 s (low) and 2.5 s (high again), and checks the pin stays high the whole time from 0.1 s to 0.9 s, with no PWM switching hidden in the on time.
 

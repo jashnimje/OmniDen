@@ -57,9 +57,21 @@ A **multimeter** measures volts, current and resistance, one at a time. The dial
 
 **Volts across a part.** Voltage is always between two points, so the probes go one on each side of the part, with the power on. Red on the side nearer `5V` gives a positive reading. Nothing is unplugged.
 
+### Scene: meter (measure: volts, volts: 5, ohms: 220)
+
+The probes go one each side of the resistor, red on the 5V side, with the power on. Switch to amps and the loop opens between the resistor and the LED for the meter to close it, with the red lead moved to mA. Switch to ohms and the power goes off and one leg comes out.
+
 **Current in series.** Current is what flows through a point, so the meter has to become part of the loop. Power off, red lead to mA, open the loop at one place, put the probes in the gap, power on. On current the meter has almost no resistance, so the loop works as if it were a wire.
 
+### Scene: loop (volts: 5, ohms: 220, color: red, closed: yes)
+
+This is the lesson's loop. The two voltage readouts are what the probes read across the resistor and across the LED, and they add up to the 5 V supply. The current is what the meter reads in a gap in the loop. Open the switch, as you open the loop before a current reading, and the current is 0 everywhere until the meter closes the gap.
+
 **Resistance with the power off.** The meter sends its own tiny current and measures the voltage it makes. Any other voltage in the circuit spoils that, and so do other parts joined across the one you measure. Power off and lift one leg out.
+
+### Scene: meter (measure: ohms, ohms: 220)
+
+On ohms the meter reads the 220 Ohm resistor itself, because the power is off and nothing else is joined across it.
 
 **Continuity** is the beep setting. With the power off, it beeps when the two probes are joined by almost no resistance. It finds a broken jumper wire, a strip that is not joined, or two holes that are joined when they should not be.
 

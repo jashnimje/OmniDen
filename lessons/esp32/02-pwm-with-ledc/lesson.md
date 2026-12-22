@@ -46,6 +46,10 @@ The ESP32 has a PWM block of its own, **LEDC** (named for LED control, though it
 - The **frequency**: how many periods a second. Above about 100 Hz an LED looks steady to the eye, 1 kHz or more keeps it steady on a phone camera too, and 20 kHz or more is above hearing, which matters for a motor or a coil that hums.
 - The **resolution**: how many steps the duty has. 8 bits give 256 steps, 10 bits give 1024, and 13 bits give 8192 for the smoothest fade.
 
+### Scene: pwm (duty: 25, hz: 5000, board: esp32)
+
+This is the lesson's 5 kHz: one period every 200 us (microseconds, millionths of a second). At 25 % duty the pin is high for the first 50 us of each one, and the average is 3.3 V x 0.25 = 0.82 V. Slide the duty and watch the high time grow.
+
 The two pull against each other. The timer counts an 80 MHz clock, and each period needs a full count of the steps. At 5 kHz there are 80,000,000 / 5,000 = 16,000 ticks in a period, so the steps must fit in 16,000: 13 bits (8192) do and 14 bits (16,384) do not. In general the most bits is the largest whole number of bits whose steps fit in 80 MHz divided by the frequency. 1 kHz fits 16 bits, 20 kHz fits 11.
 
 In the ESP32 boards package from version 3, one call sets it all up: `ledcAttach(pin, frequency, bits)` picks a free channel, sets its timer and joins it to the pin. It returns false when the pair does not fit. `ledcWrite(pin, duty)` then sets the duty, from 0 to 2 to the power of bits. `analogWrite` still works too, at 1 kHz and 8 bits, for sketches carried over from the Uno.
@@ -68,7 +72,11 @@ Channels share timers in pairs, so two channels on one timer have one frequency.
 - IO18 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode) -> GND.
 
-IO18 is one of the free pins from lesson 1. At full duty the LED takes about 5.7 mA in the simulator, (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA on paper, and at half duty its average current is half that.
+IO18 is one of the free pins from lesson 1. At full duty the LED takes about 5.7 mA in the simulator, (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA on paper.
+
+### Scene: pwm-brightness (duty: 50, hz: 5000, ohms: 220, board: esp32)
+
+At half duty the LED is on half of each 200 us period, so its average current is half the full 5.7 mA, 2.9 mA. Slide the duty to see the average follow.
 
 ## Code
 
@@ -102,7 +110,11 @@ for (int duty = 0; duty <= MAX_DUTY; duty++) {
 
 Run it and the LED fades up and down. Open the logic view on IO18 and zoom in: the pin switches 5000 times a second, and the share of each period it spends high grows and shrinks. Then set `PWM_BITS` to 14 and run it again: `ledcAttach` says no, as the sum above says, and the LED stays dark.
 
-The check reads IO18 three times: dim (high less than a third of the time) in the first fifth of a second, bright (more than 70 %) near the top of the fade, and 5000 Hz in between.
+### Scene: timing (pins: IO18, from_ms: 250, to_ms: 260)
+
+Ten milliseconds of the check's run, a quarter of a second into the fade up: 50 periods of 200 us, each high about a quarter of the time, as the duty has climbed to about 62 of 255.
+
+The check reads IO18 three times: dim (high less than a third of the time) from 0.1 to 0.3 s, bright (more than 70 %) from 0.8 to 1.2 s near the top of the fade, and 5000 Hz in between.
 
 ## Build
 

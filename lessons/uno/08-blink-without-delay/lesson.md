@@ -107,6 +107,10 @@ Run it and watch both LEDs blink at their own rates. Then see what blocking does
 
 The check runs for 4.5 s and counts how often each pin goes high between 0.25 s and 4.25 s: pin 9 should rise about once a second and pin 10 about 2.5 times a second.
 
+### Scene: timing (pins: D9 D10, from_ms: 0, to_ms: 2000)
+
+The first 2 s of the run. Pin 9 changes every 500 ms and pin 10 every 200 ms, each on its own clock, and neither waits for the other.
+
 ## Build
 
 Wire both LEDs, flash the lesson and watch them. If one LED never lights, turn it round: the long leg goes to the resistor. If one blinks at the wrong rate, check which pin its resistor is on.

@@ -73,7 +73,8 @@ The output drives the pin both high and low, so the pin needs no pull-up: `pinMo
 - Sensor `VCC` -> 5V.
 - Sensor `GND` -> GND.
 - Sensor `OUT` -> pin 2.
-- Pin 9 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND.
+- Pin 9 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
 
 The sensor runs from the board's 5V pin, not from an output pin. It draws well under 1 mA. Any free digital pin would do. Pin 2 is one of the two pins (2 and 3) that can also fire an interrupt, which a later lesson uses.
 
@@ -113,6 +114,10 @@ The LED follows the sensor, and a line is printed only when it changes, the same
 The sensor sits on the bench with its own controls. Run the simulation and watch the serial monitor: the warm-up line, then `Ready` a minute later, because the simulated sensor also holds its output low for its first minute. Then turn on Motion on the sensor. The LED lights and `Motion` appears. Turn it off, and 3 s later, the time the pot is set to, the output falls, the LED goes out and `Still` appears.
 
 The check does the same: it waits out the warm-up, moves in front of the sensor at 61 s, keeps still from 62 s, and reads the serial port for the warm-up line, `Ready`, `Motion` and `Still`. On the real board you wave a hand instead.
+
+### Scene: timing (pins: D2 D9, from_ms: 60000, to_ms: 67000)
+
+Seconds 60 to 67 of the check. The sensor's output on pin 2 goes high at 61 s, when the motion starts, and stays high until 3 s after it stops at 62 s. Pin 9 follows it, so the LED is on from 61 s to 65 s.
 
 ## Build
 

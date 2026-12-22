@@ -265,7 +265,11 @@ quiz:
 
 The ESP32 is a different kind of board from the Uno. It has two processor cores at 240 MHz where the Uno has one at 16 MHz, 520 KB of RAM where the Uno has 2 KB, and Wi-Fi and Bluetooth built in. The program lives in a 4 MB flash chip beside it. The board in this track is the DevKitC: the ESP32 module, a USB socket with a USB-to-serial chip, a 3.3 V regulator and two buttons.
 
-The big change for the pins is the voltage. The ESP32 runs at **3.3 V**, so a pin set HIGH gives 3.3 V, not 5 V, and a pin reads HIGH above about 2.5 V (0.75 x 3.3 V). Its pins take 3.6 V at most. 5 V on a pin, from a 5 V sensor or an Uno, can damage it in one go. Foundations lesson 6 showed the two ways down: a divider of two resistors for a signal that only goes into the ESP32, or a level shifter chip for a signal that goes both ways.
+The big change for the pins is the voltage. The ESP32 runs at **3.3 V**, so a pin set HIGH gives 3.3 V, not 5 V, and a pin reads HIGH above about 2.5 V (0.75 x 3.3 V). Its pins take 3.6 V at most. 5 V on a pin, from a 5 V sensor or an Uno, can damage it in one go.
+
+### Scene: level-shift (mode: direct)
+
+Switch from direct to divider and to shifter. Straight in, the pin gets the full 5 V. A 1 kOhm and 2 kOhm divider brings it to 5 x 2 / 3 = 3.33 V, still read as HIGH. A divider suits a signal that only goes into the ESP32, and a level shifter chip one that goes both ways, as Foundations lesson 6 showed.
 
 Not every pin is free to use:
 
@@ -274,7 +278,9 @@ Not every pin is free to use:
 - **Input-only pins, GPIO 34 to 39.** They can read, but cannot drive anything, and they have no pull-up or pull-down inside.
 - **The serial pins, GPIO 1 and 3.** TX and RX carry the USB serial link, as pins 0 and 1 do on the Uno.
 
-That leaves plenty of free pins: 4, 13, 14, 16 to 19, 21 to 23, 25 to 27, 32 and 33. This lesson uses IO23.
+### Scene: pinout
+
+IO23, the pin this lesson uses, is lit. The pins marked flash and boot are the ones to leave alone. That leaves plenty of free pins: 4, 13, 14, 16 to 19, 21 to 23, 25 to 27, 32 and 33.
 
 The two buttons do jobs you do not get on the Uno. **EN** is reset. **BOOT** is GPIO 0: hold it while pressing EN and the chip waits for a new program. During an upload the USB chip on the DevKitC presses both for you, so you only need them when an upload will not start.
 
@@ -290,7 +296,11 @@ The two buttons do jobs you do not get on the Uno. **EN** is reset. **BOOT** is 
 
 Every start-up has a reason, and `esp_reset_reason()` gives it: power on (which pressing EN also gives), a restart from the sketch, waking from deep sleep, a crash, a **watchdog** or a **brown-out**. A watchdog is a timer that restarts the chip when the program stops coming round, as lesson 10 shows. A brown-out is the supply dipping too low for the chip to run safely: the chip restarts itself rather than run wrong. The usual cause is the Wi-Fi radio drawing a burst of current from a weak USB cable or supply, which lesson 6 deals with.
 
-The pin's output resistance matters more at 3.3 V. The ESP32's pin has about 33 Ohm inside it, so the LED here takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, less than half what the same resistor gave on the Uno. For a brighter LED a 100 Ohm resistor gives about 11 mA, still inside the pin's 20 mA rating.
+The pin's output resistance matters more at 3.3 V. The ESP32's pin has about 33 Ohm inside it, so the LED here takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, less than half what the same resistor gave on the Uno.
+
+### Scene: led-resistor (ohms: 220, board: esp32)
+
+The drawing uses the simulator's LED, which drops 1.86 V, so it shows 5.7 mA. Slide the resistor down to 100 Ohm for a brighter LED: (3.3 V - 1.8 V) / (100 + 33 Ohm) = 11 mA on paper and 10.5 mA in the drawing, still inside the pin's 20 mA rating.
 
 ## Wire
 
@@ -336,7 +346,9 @@ The blink is the Uno's, unchanged: `pinMode`, `digitalWrite` and `delay` work th
 
 Run it. The LED on IO23 blinks, and the serial monitor shows the chip, its cores and speed, the flash size, and `Started by: power on`. Then try what the simulator warns about: change `LED_PIN` to 34 and run it again, and it flags IO34 as input only. Change it to 12 and it warns that IO12 is a boot pin.
 
-The simulator runs your code, not the real chip, and its timing is approximate. The check reads IO23 for half a second high, half a second low, and two more rising edges in the next two seconds.
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 2600)
+
+This is the check's run of IO23: high for half a second, low for half a second, over and over. The check reads it high at 0.25 s, low at 0.75 s, and counts two more rising edges from 0.2 s to 2.6 s. The simulator runs your code, not the real chip, so its timing is approximate.
 
 ## Build
 
@@ -719,6 +731,10 @@ The ESP32 has a PWM block of its own, **LEDC** (named for LED control, though it
 - The **frequency**: how many periods a second. Above about 100 Hz an LED looks steady to the eye, 1 kHz or more keeps it steady on a phone camera too, and 20 kHz or more is above hearing, which matters for a motor or a coil that hums.
 - The **resolution**: how many steps the duty has. 8 bits give 256 steps, 10 bits give 1024, and 13 bits give 8192 for the smoothest fade.
 
+### Scene: pwm (duty: 25, hz: 5000, board: esp32)
+
+This is the lesson's 5 kHz: one period every 200 us (microseconds, millionths of a second). At 25 % duty the pin is high for the first 50 us of each one, and the average is 3.3 V x 0.25 = 0.82 V. Slide the duty and watch the high time grow.
+
 The two pull against each other. The timer counts an 80 MHz clock, and each period needs a full count of the steps. At 5 kHz there are 80,000,000 / 5,000 = 16,000 ticks in a period, so the steps must fit in 16,000: 13 bits (8192) do and 14 bits (16,384) do not. In general the most bits is the largest whole number of bits whose steps fit in 80 MHz divided by the frequency. 1 kHz fits 16 bits, 20 kHz fits 11.
 
 In the ESP32 boards package from version 3, one call sets it all up: `ledcAttach(pin, frequency, bits)` picks a free channel, sets its timer and joins it to the pin. It returns false when the pair does not fit. `ledcWrite(pin, duty)` then sets the duty, from 0 to 2 to the power of bits. `analogWrite` still works too, at 1 kHz and 8 bits, for sketches carried over from the Uno.
@@ -741,7 +757,11 @@ Channels share timers in pairs, so two channels on one timer have one frequency.
 - IO18 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode) -> GND.
 
-IO18 is one of the free pins from lesson 1. At full duty the LED takes about 5.7 mA in the simulator, (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA on paper, and at half duty its average current is half that.
+IO18 is one of the free pins from lesson 1. At full duty the LED takes about 5.7 mA in the simulator, (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA on paper.
+
+### Scene: pwm-brightness (duty: 50, hz: 5000, ohms: 220, board: esp32)
+
+At half duty the LED is on half of each 200 us period, so its average current is half the full 5.7 mA, 2.9 mA. Slide the duty to see the average follow.
 
 ## Code
 
@@ -775,7 +795,11 @@ for (int duty = 0; duty <= MAX_DUTY; duty++) {
 
 Run it and the LED fades up and down. Open the logic view on IO18 and zoom in: the pin switches 5000 times a second, and the share of each period it spends high grows and shrinks. Then set `PWM_BITS` to 14 and run it again: `ledcAttach` says no, as the sum above says, and the LED stays dark.
 
-The check reads IO18 three times: dim (high less than a third of the time) in the first fifth of a second, bright (more than 70 %) near the top of the fade, and 5000 Hz in between.
+### Scene: timing (pins: IO18, from_ms: 250, to_ms: 260)
+
+Ten milliseconds of the check's run, a quarter of a second into the fade up: 50 periods of 200 us, each high about a quarter of the time, as the duty has climbed to about 62 of 255.
+
+The check reads IO18 three times: dim (high less than a third of the time) from 0.1 to 0.3 s, bright (more than 70 %) from 0.8 to 1.2 s near the top of the fade, and 5000 Hz in between.
 
 ## Build
 
@@ -1133,6 +1157,10 @@ The Uno's `analogRead` gives 10 bits, 0 to 1023, for 0 to 5 V. The ESP32's conve
 | 6 dB | 0.15 V | 2.2 V |
 | 11 dB, the default | 0.15 V | 3.1 V |
 
+### Scene: adc (volts: 1.65, atten: 11db, board: esp32)
+
+The knob in the middle gives 1.65 V. At 11 dB that is (1.65 - 0.15) / (3.1 - 0.15) x 4096 = 2082. Pick 0db and the same 1.65 V pins the reading at 4095, because that range ends at 1.1 V.
+
 Between the two ends the reading climbs in a nearly straight line. Near the ends it flattens: anything under about 0.15 V reads 0, and anything from about 3.1 V to 3.3 V reads 4095. A knob turned all the way does not reach the last few millivolts.
 
 A smaller range spreads the 4096 steps over fewer volts. At 11 dB one step is (3.1 - 0.15) / 4096 = 0.72 mV. At 0 dB it is 1.0 / 4096 = 0.24 mV, three times finer for a signal under 1.1 V.
@@ -1148,6 +1176,10 @@ The ESP32 has two converters. **ADC1** is on GPIO 32 to 39. **ADC2** is on GPIO 
 - Read volts with `analogReadMilliVolts`, which allows for each chip's calibration.
 - Bring any voltage above 3.1 V into range with a divider, worked out at the highest voltage it can reach.
 - Average a few readings. A real ESP32 reading wanders by a few counts from one read to the next.
+
+### Scene: divider (volts: 5, r1: 10k, r2: 10k)
+
+Two 10 kOhm resistors halve the 5V pin to 2.5 V, inside the 11 dB range. Slide the volts up: past 6.2 V the middle passes 3.1 V and the reading stops at the top.
 
 ### The deeper idea
 
@@ -1187,7 +1219,7 @@ Both numbers, named, so the serial plotter draws them as two lines.
 
 ## Simulate
 
-Run it with the knob in the middle: it prints `raw: 2082, mV: 1650`. That is (1.65 - 0.15) / (3.1 - 0.15) x 4096 = 2082 on the raw count, and 1650 mV. Turn the knob all the way down and mV stops at 150, the bottom of the range. Turn it all the way up and it stops at 3100 with raw at 4095, though the wiper is at 3.3 V. Change `ADC_11db` to `ADC_0db` and the middle of the knob reads 4095: 1.65 V is above the 1.1 V that range ends at.
+Run it with the knob in the middle: it prints `raw: 2082, mV: 1650`. That is the 2082 the drawing in Learn works out, and 1650 mV. Turn the knob all the way down and mV stops at 150, the bottom of the range. Turn it all the way up and it stops at 3100 with raw at 4095, though the wiper is at 3.3 V. Change `ADC_11db` to `ADC_0db` and the middle of the knob reads 4095: 1.65 V is above the 1.1 V that range ends at.
 
 The check reads mV in the plotter and wants five or more values from 1600 to 1700. The simulator runs your code, not the real chip: its converter is the straight line in the table, and a real one wanders a little and bends near the ends.
 
@@ -1550,6 +1582,10 @@ The chip measures it by charging and discharging the pin over and over for a fix
 
 The count with nothing touching changes with the length of the wire, the size of the pad and the air, so a sketch that hard-codes a threshold works on one build only. This one reads the pad a few times at start-up, while nobody touches it, and takes that as the **baseline**. A touch is any reading below two thirds of it.
 
+### Scene: touch (touched: yes, threshold: 67)
+
+The pad reads 70 with nothing on it and 12 under a firm finger, from 1 s to 2 s. Two thirds of 70 is 47, so the touch passes the threshold. Slide the threshold down below 17 % and even a firm touch never passes it.
+
 A touch is then handled like a button. The sketch keeps whether the pad was touched last time, and toggles the LED only on the change from not touched to touched, as lesson 7 of the Uno track did for a button.
 
 The touch pins are:
@@ -1561,6 +1597,10 @@ The touch pins are:
 | T4, T5 | 13, 12 | 12 is a strapping pin |
 | T6, T7 | 14, 27 | free |
 | T8, T9 | 33, 32 | free |
+
+### Scene: pinout
+
+IO4 (T0) and IO23 are lit. Four of the touch pins, GPIO 0, 2, 12 and 15, are marked as boot pins to leave free.
 
 ### Good practice
 
@@ -1609,7 +1649,9 @@ The LED changes only on the edge, the moment a touch starts. Holding a finger th
 
 Run it. The serial monitor shows `Baseline: 70, threshold: 46`. Turn on Touched on the pad and the LED comes on. Turn it off, then on again, and the LED goes off. Lower the pad's Strength to 0.5, a lighter touch: it reads 41, still under 46, so it counts. At 0.2 it reads 58, a brush that does not.
 
-The check touches the pad twice, at 0.5 s and 1.3 s, and reads IO23 low before, high between the touches and low after the second.
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 2000)
+
+The check touches the pad twice, at 0.5 s and 1.3 s. IO23 goes high at the first touch and low at the second, and letting go in between changes nothing. The check reads it low at 0.4 s, high at 1.0 and 1.2 s, and low at 1.8 s.
 
 ## Build
 
@@ -1894,7 +1936,11 @@ quiz:
 
 ## Learn
 
-PWM, from lesson 2, does not make a voltage in between. The pin is at 3.3 V or at 0 V, and only the average over many switches is in between. An LED or a motor smooths that out, but a circuit that measures the voltage sees it jump.
+PWM, from lesson 2, does not make a voltage in between.
+
+### Scene: pwm (duty: 50, hz: 5000, board: esp32)
+
+At 50 % the pin is at 3.3 V half the time and 0 V the rest. Only the average is 1.65 V. An LED or a motor smooths that out, but a circuit that measures the voltage sees it jump.
 
 A **DAC**, a digital-to-analog converter, makes the voltage itself: a steady level that stays put. The ESP32 has two, on GPIO 25 and 26. Each takes 8 bits, a number from 0 to 255, and gives about:
 
@@ -1902,9 +1948,21 @@ V = 3.3 V x value / 256
 
 So each step is 3.3 / 256 = 12.9 mV, 128 gives 1.65 V, and 255 gives 3.29 V, the top. `dacWrite(25, 128)` sets it, and the pin holds that voltage until the next `dacWrite`.
 
-The DAC is **weak**: it gives only a small current. It is meant to feed an input, such as an ADC pin, an amplifier or a comparator, which takes almost no current. A load pulls its voltage down: the simulator puts 1 kOhm behind it, so a 10 kOhm resistor to GND turns 1.65 V into 1.65 x 10 / 11 = 1.5 V. The real one is weak too, and its datasheet promises no current at all.
+### Scene: dac (shape: steady, value: 128)
+
+dacWrite with 128 holds the pin at 1.65 V, a flat line. Slide the value to see the level move in steps of 12.9 mV.
+
+The DAC is **weak**: it gives only a small current. It is meant to feed an input, such as an ADC pin, an amplifier or a comparator, which takes almost no current. A load pulls its voltage down. The simulator puts 1 kOhm behind it, so with a 10 kOhm resistor to GND the two make a divider:
+
+### Scene: divider (volts: 1.65, r1: 1k, r2: 10k)
+
+R1 is the 1 kOhm inside the DAC and R2 the 10 kOhm load, so the pin drops from 1.65 V to 1.65 x 10 / 11 = 1.5 V. Slide R2 up to see a light load leave the voltage almost where it was. The real DAC is weak too, and its datasheet promises no current at all.
 
 To see what the DAC gives, this lesson feeds it straight into IO34, an ADC1 input, with one jumper, and reads it back. That also shows where the ADC stops: the DAC's 0 V reads as 150 mV and its 3.29 V as 3100 mV, the ends of the ADC's 11 dB range.
+
+### Scene: adc (volts: 3.29, atten: 11db, board: esp32)
+
+The DAC's top, 3.29 V, is past the 3.1 V the ADC reads at 11 dB, so the reading sticks at 4095. Slide the volts down to 3.1 V and below to see it come off the end.
 
 ### Good practice
 
@@ -1916,6 +1974,10 @@ To see what the DAC gives, this lesson feeds it straight into IO34, an ADC1 inpu
 ### The deeper idea
 
 A waveform is a list of DAC values played out in time. A triangle is a count up and back down. A sine wave comes from a table of 32 or 64 values worked out once from `sin()`, played out with a fixed delay between them. 32 values every 0.5 ms make one cycle in 16 ms, 62.5 Hz. The ESP32 can play values far faster than `delay` allows, which is how it plays speech and simple sound through an amplifier.
+
+### Scene: dac (shape: sine, points: 32, step_ms: 0.5)
+
+Two cycles of the 32-value sine: 16 ms each, 62.5 Hz. Each value is held until the next, so the wave is a staircase of 12.9 mV steps. Switch to triangle for the count up and back down.
 
 The DAC and PWM on one pin do not mix: attaching LEDC to GPIO 25 takes the pin from the DAC, and `dacDisable(25)` hands it back to the rest of the chip.
 
@@ -2422,13 +2484,21 @@ quiz:
 
 ## Learn
 
-The ESP32 has a Wi-Fi radio inside it. In **station mode** it joins a network the way a phone does: it finds the **access point** (the router, by its network name, the **SSID**), gives the password, and gets an address on the home network by **DHCP**, the router handing out addresses such as 192.168.1.100. From then on anything on the same Wi-Fi can talk to it, and the next lessons do just that.
+The ESP32 has a Wi-Fi radio inside it. In **station mode** it joins a network the way a phone does: it finds the **access point** (the router, by its network name, the **SSID**), gives the password, and gets an address on the home network by **DHCP**, the router handing out addresses. From then on anything on the same Wi-Fi can talk to it, and the next lessons do just that.
+
+### Scene: wifi-join (ssid: Home, name: den-light, mdns: no)
+
+Read it top to bottom: the board scans and hears Home, joins with the password, and asks the router for an address. Which address is the router's choice, so it differs from one network to the next: the simulator's router gives this board 192.168.1.100. A name the board gives itself on the network comes in lesson 7.
 
 Joining needs the password, and the easy way is to type it into the sketch. That is the habit to avoid. A sketch gets copied, shared and put online, and the password goes with it. This sketch never holds it. It uses the WiFiManager library: the first time the board starts, it finds no saved network and opens a network of its own, **Den-Setup**. A phone joins Den-Setup, a setup page opens, and you pick the home network and type its password there. The chip saves them in its own flash, joins, and closes Den-Setup. Every start after that it joins the saved network straight away.
 
 A network does not stay up for ever. The router restarts, someone moves it, the signal fades. A board that only joins in `setup()` sits offline until someone presses EN. So `loop()` keeps watching `WiFi.status()`. When it is no longer `WL_CONNECTED` the sketch waits, then calls `WiFi.begin()` with no name, which rejoins the saved network. If that fails it waits twice as long before the next try, up to a minute, so a router that is off for an hour is not asked every few seconds.
 
 The signal strength is the **RSSI**, in **dBm**: decibels compared with one milliwatt. Every reading is negative, and nearer zero is stronger. -50 dBm is excellent, around -60 is good, -70 is fair and below -80 is about where a link starts to drop. Every 10 dB down is a tenth of the power, so -80 dBm brings a tenth of what -70 does.
+
+### Scene: rssi (at_m: 2, metres: 10)
+
+The lesson's network reads -58 dBm in the simulator. Taking that as the reading 2 m from the router, in open air the signal falls by 6 dB each time the distance doubles, so at 10 m it is about -72 dBm, past fair. Walls and floors take more.
 
 ### Good practice
 
@@ -2488,9 +2558,13 @@ Three cases in `loop()`: just rejoined, just lost, and lost long enough to try a
 
 ## Simulate
 
-Run it. The serial monitor says it is opening Den-Setup, because the simulated board has no saved network yet. The check plays the phone: after a second it opens the setup page's save address with the network Home and its password. The board joins, the LED lights, and the board prints its address, 192.168.1.100, and its signal, -58 dBm. Type `drop` in the serial monitor. The sketch leaves the network, as if the router had restarted. The LED goes out, and five seconds later the board rejoins by itself.
+Run it. The serial monitor says it is opening Den-Setup, because the simulated board has no saved network yet. The check plays the phone: after a second it opens the setup page's save address with the network Home and its password. The board joins, the LED lights, and the board prints its address, 192.168.1.100, and its signal, -58 dBm. Type `drop` in the serial monitor. The sketch leaves the network, as if the router had restarted. The LED goes out, and five seconds later the board tries again by itself.
 
-The `drop` command is only there because the simulator has no router to switch off. The simulator runs your code, not the real chip: joining takes a fixed 1.5 s, and Wi-Fi is simulated. The check reads the serial port for the join, the address, the signal, the loss, the rejoin and the line that says it is back.
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 14000)
+
+IO23 is the status LED over the check's run. It comes on at about 2.5 s, once the board has joined, and goes off when `drop` leaves the network at 6 s. The board tries again five seconds later, and the simulated join takes a fixed 1.5 s, so the LED is back on at about 12.5 s.
+
+The `drop` command is only there because the simulator has no router to switch off. The simulator runs your code, not the real chip, and its Wi-Fi is simulated. The check reads the serial port for the join, the address, the signal, the loss, the rejoin and the line that says it is back.
 
 ## Build
 
@@ -3054,9 +3128,13 @@ quiz:
 
 The board is on the Wi-Fi from lesson 6. Now it answers. A **web server** listens on **port 80**, the door every browser knocks on by default. A browser sends a **request** naming a **path**, such as `/` or `/on`, and the server sends back a **response**: a **status** number (200 for fine, 404 for no such page, 303 for go elsewhere), a **content type** that says what follows (`text/html` for a page, `text/plain` for plain text), and the body.
 
+### Scene: web-request (path: /, host: den-light.local)
+
+The browser asks den-light.local for the path `/`. The board answers with the status 200, the type `text/html`, and the page itself.
+
 The WebServer library does the talking. Each `server.on("/path", function)` says which function answers which path, and `server.onNotFound` answers everything else with 404. A function answers with `server.send(status, type, body)`. The page itself is a string of **HTML**, the text with tags such as `<h1>` for a heading and `<a href="/on">` for a link that a browser draws.
 
-Nobody wants to type 192.168.1.100. **mDNS** lets the board give itself a name on the home network: `MDNS.begin("den-light")`, and phones and computers find it at `den-light.local`. It needs no router setting. Any device on the network asks "who is den-light?" and the board answers with its address.
+Nobody wants to type an address such as 192.168.1.100. **mDNS** lets the board give itself a name on the home network: `MDNS.begin("den-light")`, and phones and computers find it at `den-light.local`. It needs no router setting. Any device on the network asks "who is den-light?" and the board answers with its address.
 
 The page switches the LED with two links, `/on` and `/off`. Their functions set the LED, then answer 303 with `Location: /`, which sends the browser straight back to the main page. The address bar then shows `/`, and a refresh only reads the page rather than switching the light again.
 
@@ -3119,7 +3197,11 @@ Every request waits until this runs, so `loop()` does almost nothing else.
 
 Run it. The serial monitor prints the board's address and its name, den-light.local. In the simulator's browser, open `/` and the page says the light is off. Open `/on`: the LED lights and the browser lands back on the page. Try `/nope` for the 404.
 
-The simulator runs your code, not the real chip: the browser and the network are simulated. The check opens `/on` at 2.5 s, then the main page by its name at 3 s, and wants the heading and "The light is on."
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 4000)
+
+IO23 over the check's run: low until the check opens `/on` at 2.5 s, then high. At 3 s the check opens the main page by its name and wants the heading and "The light is on."
+
+The simulator runs your code, not the real chip: the browser and the network are simulated.
 
 ## Build
 
@@ -3906,6 +3988,10 @@ Topics are levels split by `/`. Plan them like folders: the room, the thing, the
 
 A subscriber can use two wildcards: `+` for exactly one level (`den/+/state`) and `#` for everything below (`den/#`).
 
+### Scene: mqtt (topic: den/light/state, payload: on)
+
+A phone subscribes to `den/light/state` and a hub to `den/#`, which takes in that topic too. The board publishes `on` once, to the broker only, and the broker hands a copy to each.
+
 Two features make the states trustworthy. A **retained** message is kept by the broker, the last one on each topic, and handed straight to anyone who subscribes later. The board publishes its state retained, so a phone that opens an hour later still learns the light is on. A **last will** is a message the board leaves with the broker when it connects: if the board vanishes without saying goodbye, the broker publishes it for the board. Here the will is `offline` on `den/light/online`, retained, and the board publishes `online` there each time it connects, so that topic always tells the truth.
 
 The broker wants a user name and a password. The password is kept out of the sketch, as the Wi-Fi password was in lesson 6: the first time, the board asks for it on the serial monitor and keeps it in its flash with the Preferences library, which lesson 12 covers in full.
@@ -3967,6 +4053,10 @@ No `while` waiting for the broker: one try every 5 s, and `loop()` keeps running
 ## Simulate
 
 Run it. The serial monitor asks for the broker password. The check types `den-broker-1`, the simulated broker's password, and the board keeps it. The board connects and publishes `online`, then the light's state, `off`. The check then publishes `on` and `off` to `den/light/set`: the LED follows each one, and the board answers on `den/light/state`. Run it again with a wrong password and the board prints `Broker said 5`, the broker refusing it, and tries again every 5 s.
+
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 4500)
+
+IO23 over the check's run: the check publishes `on` at 3 s and the LED lights, then `off` at 3.5 s and it goes out.
 
 The simulator runs your code, not the real chip: the Wi-Fi and the broker are simulated. The check watches `den/light/#` for `online`, `off`, `on` and `off` from the board, in that order.
 
@@ -4479,7 +4569,18 @@ Bluetooth LE works in two stages. First the board **advertises**: several times 
 - A **characteristic** is one value in it, with **properties** that say what the phone may do: read it, write it, or be **notified** when it changes.
 - Each service and characteristic has a **UUID**, a 128-bit number written as 32 hex digits, that the phone looks for. Standard ones (heart rate, battery level) have short official numbers. A made-up device like this one picks random UUIDs once and keeps them.
 
-This board has two characteristics. The LED one can be written: the phone writes `1` or `0`, and `onWrite()` switches the LED. The button one can be read and notifies: each time the button changes, the board sets its value to `down` or `up` and calls `notify()`, and the phone gets the new value at once. A phone only gets notifications after it switches them on, by writing to the characteristic's **2902 descriptor**, which is why the sketch adds one.
+### Scene: gatt
+
+This board's own table, from a run of the lesson: one service with its two characteristics, and what a phone may do with each.
+
+### Scene: ble (name: Den Button, value: 1)
+
+Top to bottom: the board advertises Den Button over and over, a phone connects, writes `1`, and the board notifies the phone. In this lesson the write goes to one characteristic and the notifications come from another:
+
+- The LED one can be written: the phone writes `1` or `0`, and `onWrite()` switches the LED.
+- The button one can be read and notifies: each time the button changes, the board sets its value to `down` or `up` and calls `notify()`, and the phone gets the new value at once.
+
+A phone only gets notifications after it switches them on, by writing to the characteristic's **2902 descriptor**, which is why the sketch adds one.
 
 ### Good practice
 
@@ -4503,7 +4604,11 @@ Advertising is how the radio saves power. A board that only advertises wakes its
 
 The button uses the pin's own pull-up, so pressed reads LOW, as in the Uno's lesson 6. IO33 is a free pin that is not read at boot.
 
-A blue LED drops about 2.9 V, so on 3.3 V only about 0.4 V is left for the resistor and the pin. With 68 Ohm the LED takes (3.3 V - 2.9 V) / (68 + 33 + 15 Ohm) = 3.4 mA in the simulator, where 33 Ohm is the pin and 15 Ohm the LED's own resistance. A real blue LED drops a little less at so small a current, so it takes a few milliamps more. The 220 Ohm resistor of a red LED would let through only about 1.5 mA.
+A blue LED drops about 2.9 V, so on 3.3 V only about 0.4 V is left for the resistor and the pin. With 68 Ohm the LED takes (3.3 V - 2.9 V) / (68 + 33 + 15 Ohm) = 3.4 mA in the simulator, where 33 Ohm is the pin and 15 Ohm the LED's own resistance.
+
+### Scene: led-resistor (ohms: 68, color: blue, board: esp32)
+
+Slide the resistor up to 220 Ohm, the one a red LED uses, and the blue LED gets only about 1.5 mA. A real blue LED drops a little less at so small a current, so it takes a few milliamps more than the drawing shows.
 
 ## Code
 
@@ -4990,6 +5095,10 @@ The ESP32 also has two **cores**, two processors on one chip. Core 0 runs the Wi
 
 A task gives its core away only when it waits. `vTaskDelay(pdMS_TO_TICKS(250))` means "I have nothing to do for 250 ms, let the others run". `pdMS_TO_TICKS` turns milliseconds into the system's **ticks**, which are 1 ms each on the ESP32. Unlike `delay()` on the Uno, waiting like this wastes nothing: the core does the other tasks' work meanwhile. When two tasks are ready at once, the one with the higher **priority** number goes first, so the button task gets priority 2 to answer quickly.
 
+### Scene: cores (tasks: blink button)
+
+Each block is a task running. Core 0 shares its time between the Wi-Fi radio and the blink task, and core 1 between `loop()` and the button task. Each block ends where its task waits, and the gaps are the core with nothing to do.
+
 Tasks must not grab the same thing at the same time. Two tools keep them apart:
 
 - A **queue** hands values from one task to another, in order. The button task puts each press in the queue and goes straight back to watching, and `loop()` takes them out when it is ready. `xQueueReceive` waits up to the time given for something to arrive.
@@ -5078,6 +5187,10 @@ xSemaphoreGive(serialLock);
 ## Simulate
 
 Run it. The serial monitor says which core each task runs on, and the LED blinks twice a second. Press the button: `Press 1` appears and the blink does not miss a beat. Change `BLINK_MS` to 100 and the blink speeds up while the presses still come through, because each task waits on its own.
+
+### Scene: timing (pins: IO23 IO33, from_ms: 0, to_ms: 2500)
+
+The check's run: IO33 goes low for each press, at 0.8 s and 1.6 s, and IO23 keeps switching every 250 ms straight through both.
 
 The simulator runs the tasks taking turns on one interpreter, not on two real cores, so the timing is simulated. A task only hands over when it waits, so a task that never waits stops the whole simulation, where on the real board it would stop its own core and the watchdog would restart the chip. The simulator does not model the watchdog: try that part on the real board. The check presses the button twice and reads the serial port for both start-up lines and `Press 1` and `Press 2`.
 
@@ -5652,7 +5765,15 @@ The budget for a weather sensor that wakes every 10 minutes and stays awake 2 se
 - average: (240 + 6) / 600 = 0.41 mA
 - a 2000 mAh battery: 2000 / 0.41 = 4880 hours, about 203 days
 
-That is for the bare ESP32. A DevKitC board asleep still powers its 3.3 V regulator, which alone takes about 5 mA, plus the USB chip and the power LED. The asleep line becomes 598 s x 5 mA = 2990 mA s, the average (240 + 2990) / 600 = 5.4 mA, and the battery lasts 2000 / 5.4 = 370 hours, about 15 days. The sleep was the same, and the board threw the savings away. A battery build uses a bare module or a board made for low power, with a regulator that takes a few microamps. Plan on less than the sum too, as the regulator wastes some and a cell loses some charge on its own.
+### Scene: deep-sleep (awake_ms: 2000, sleep_s: 598, awake_ma: 120, sleep_ua: 10, battery_mah: 2000)
+
+The tall block is the 2 s awake, the long flat line the 598 s asleep. Slide the sleep shorter and watch the average climb and the battery life fall.
+
+That is for the bare ESP32. A DevKitC board asleep still powers its 3.3 V regulator, which alone takes about 5 mA, plus the USB chip and the power LED. The asleep line becomes 598 s x 5 mA = 2990 mA s, the average (240 + 2990) / 600 = 5.4 mA, and the battery lasts 2000 / 5.4 = 370 hours, about 15 and a half days.
+
+### Scene: deep-sleep (awake_ms: 2000, sleep_s: 598, awake_ma: 120, sleep_ua: 5000, battery_mah: 2000)
+
+The same cycle with the DevKitC's 5 mA asleep. The sleep was the same, and the board threw the savings away. A battery build uses a bare module or a board made for low power, with a regulator that takes a few microamps. Plan on less than the sum too, as the regulator wastes some and a cell loses some charge on its own.
 
 A lithium polymer cell (LiPo) gives 4.2 V when full and about 3.7 V most of the way down, and is flat at about 3.0 V. The ESP32 needs 3.3 V, so the cell feeds it through a regulator that still works with only a little more in than out (a low-dropout regulator). A protected cell has a small circuit that cuts it off when it is shorted or run too flat.
 
@@ -5697,6 +5818,10 @@ Two wake sources, the button going low and 5 seconds passing, and whichever come
 ## Simulate
 
 Run it. The green LED flashes every 5 seconds and the serial monitor counts the boots, each woken by the timer. Press the button while the board sleeps and it wakes at once, woken by the button. Take out the loop that waits for the button to come up, and hold the button down: the board wakes over and over while it is held, as the real one does.
+
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 8000)
+
+The check's run: IO23 lights for 0.2 s on each wake, at power-on and again about 5 s later when the timer wakes it. The check presses the button at 7 s, and the third flash comes at once, with no wait for the timer.
 
 The simulator does not model the current, so the budget is worked out by hand. It runs your code, not the real chip, and its timing is approximate: its `millis()` goes on counting through a sleep, where the real chip starts again from about 0 on each wake, so the sketch does not print it. The check waits through one timer wake, presses the button at 7 s, and reads the serial port for the power-on, timer and button lines.
 
@@ -6222,6 +6347,10 @@ quiz:
 
 A variable lives in RAM and is gone when the power goes. On the Uno, lesson 19 kept values in the EEPROM, a small memory that keeps them with the power off. The ESP32 has no EEPROM. It keeps lasting values in its **flash**, the same 4 MB chip that holds the program, in a part of it set aside for settings.
 
+### Scene: memory-map (board: esp32)
+
+The ESP32 on the DevKitC has 4 MB of flash, 520 KB of SRAM inside the chip (its datasheet's figure), and no PSRAM on its WROOM-32 module. The settings part is 20 KB of the flash: five pages of 4 KB, the NVS row. Switch to to-scale to see how small it is beside the rest of the flash.
+
 The **Preferences** library is how a sketch uses that part. It keeps values by name:
 
 - `prefs.begin("lamp", false)` opens a **namespace** called `lamp`. A namespace is a group of keys that belongs to one sketch or one job, so two sketches never overwrite each other. `false` opens it to write as well as read.
@@ -6244,6 +6373,10 @@ This is also the right home for a setting typed in once, such as the board's nam
 ### The deeper idea
 
 The settings part of the flash is 20 KB on the usual layout: five pages of 4 KB. The library never rewrites a value in place. Each `put` adds a new entry to the end of the current page and marks the old one as no longer used, and a page is erased only once every entry on it is used up. That spreads the wear over all five pages. A page holds 126 entries, so the five pages take about 630 writes before each has been erased once, and with 100,000 erases each they take about 63 million writes. Written once a second, that is about 2 years. Written in every pass of `loop()`, about a thousand times a second, it is under a day. Written when a person presses a button, it is longer than the board will live.
+
+### Scene: nvs (writes: 630)
+
+630 writes fill all five pages, 126 entries each, and none has been erased yet. Slide the writes past 630 and page 1 is erased and filled again, then page 2, and so on, so the wear spreads over all five.
 
 A value in Preferences is out of the sketch, but not secret from someone holding the board: the flash can be read back over USB. The chip can encrypt its flash for that, which is beyond this track.
 
@@ -6275,7 +6408,11 @@ Each press steps the level from 0 to 4 and back to 0, sets the LED, and keeps th
 ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
 ```
 
-Turns the level into a PWM duty from 0 to 255, as in lesson 2: level 2 is 127, half brightness.
+Turns the level into a PWM duty from 0 to 255, as in lesson 2: level 2 is 2 x 255 / 4 = 127, half brightness.
+
+### Scene: pwm (duty: 50, hz: 5000, board: esp32)
+
+Level 2 on the pin: high for half of each 200 us period. Slide the duty to 0, 25, 75 and 100 % for levels 0, 1, 3 and 4.
 
 ## Simulate
 
@@ -6285,7 +6422,7 @@ The simulator keeps Preferences across a reset, as the real flash does, but does
 
 ## Build
 
-Install the ESP32 boards package if you have not yet; the Preferences library comes with it. Wire it, flash the lesson and open the serial monitor at 115200 baud. Press the button a few times, then unplug the board and plug it in again.
+Install the ESP32 boards package if you have not yet. The Preferences library comes with it. Wire it, flash the lesson and open the serial monitor at 115200 baud. Press the button a few times, then unplug the board and plug it in again.
 
 - If the level is always 2 after a restart, check that `prefs.begin` has `false`, which opens the namespace to write, and that `putInt` runs.
 - Flashing a new sketch does not wipe the settings, so an old value can surprise you. Exercise 3 adds a way to wipe them.
@@ -6810,9 +6947,17 @@ quiz:
 
 ## Learn
 
-Once a board is in a box on the wall, plugging in a USB cable for every change gets old fast. An **over-the-air update**, OTA for short, sends the new program over Wi-Fi instead. The ArduinoOTA library listens on port 3232, announces the board on the network by its name (`den-light.local`, as in lesson 7), and lets the computer upload to it as if it were plugged in.
+Once a board is in a box on the wall, plugging in a USB cable for every change gets old fast. An **over-the-air update**, OTA for short, sends the new program over Wi-Fi instead. The ArduinoOTA library listens on port 3232, announces the board on the network by its name, and lets the computer upload to it as if it were plugged in.
+
+### Scene: wifi-join (ssid: Home, name: den-light)
+
+The last step is the one OTA needs: the board tells the network it is `den-light.local`, as in lesson 7. That name is how the computer finds the board and lists it as a port.
 
 The flash is cut into **partitions**, named parts with a job each, listed in a **partition table** near the start of the flash. The usual table on a 4 MB board has two slots for programs, app0 and app1, of 1.25 MB each, a part for files, and small parts for Preferences and for a note saying which slot to boot. An update is written into the slot that is not running. Only when the whole program has arrived and its checksum matches does the board change the note and restart into the new slot. A write cut short by a power cut or a dropped Wi-Fi leaves the old program untouched. That is why a program can be at most 1.25 MB on that table: the other half is kept free for the next one.
+
+### Scene: ota (step: 1, confirms: yes)
+
+The usual table on a 4 MB board: settings 20 KB, the boot note 8 KB, app0 and app1 of 1.25 MB each, 1.375 MB for files and 64 KB for a crash log. Step through an update: app1 is written while app0 runs, the boot note changes, and app1 starts on trial. Turn off "The new program says it works" and step 5 rolls back to app0.
 
 **Rollback** goes one step further. With it turned on in the bootloader, the new program starts as "on trial". It must say it works, for example once it has joined Wi-Fi, before the next restart. If it crashes first, the bootloader goes back to the old slot.
 
@@ -6831,7 +6976,7 @@ A password keeps strangers on the Wi-Fi from sending a program. It does not prov
 
 The password is not sent as it is. The board sends a random number, the computer mixes it with the password and sends back the hash, and the board does the same sum with the hash it holds. Someone listening on the Wi-Fi sees neither the password nor a reply they could use twice. The hash used is MD5, which a computer can guess a short password from quickly, so the password should be long.
 
-`ESP.getFreeSketchSpace()` gives the size of the slot that is free for the next program. On a real DevKitC with the usual partition table that is 1,310,720 bytes, 1.25 MB; the simulator gives 1,024,000.
+`ESP.getFreeSketchSpace()` gives the size of the slot that is free for the next program. On a real DevKitC with the usual partition table that is 1,310,720 bytes, 1.25 MB. The simulator gives 1,024,000.
 
 ## Wire
 
@@ -7528,9 +7673,17 @@ This lesson puts the track together into one device you would leave running: a *
 
 The **BME280** measures temperature, humidity and air pressure. Its breakout board has its own regulator and 10 kOhm pull-ups on SDA and SCL, and it answers on I2C at 0x76 (or 0x77 with its address pad changed). It works out each reading from raw numbers with calibration values stored in the chip, and the library does that sum for you. Air pressure is in pascals: about 101,325 Pa at sea level, which is 1013.25 hectopascals (hPa), the unit weather maps use.
 
-The **OLED** is a 128 by 64 pixel screen with an SSD1306 controller, on I2C at 0x3C. Its library draws into a copy of the screen in the ESP32's RAM, 1,024 bytes (128 x 64 pixels, 8 to a byte), and `display()` sends the whole copy over I2C at once. Text size 1 letters are 6 by 8 pixels, so 21 fit on a line; size 2 doubles them.
+The **OLED** is a 128 by 64 pixel screen with an SSD1306 controller, on I2C at 0x3C. Its library draws into a copy of the screen in the ESP32's RAM, 1,024 bytes (128 x 64 pixels, 8 to a byte), and `display()` sends the whole copy over I2C at once. Text size 1 letters are 6 by 8 pixels, so 21 fit on a line. Size 2 doubles them.
 
 Both parts sit on the same two wires. The ESP32's I2C pins are IO21 (SDA) and IO22 (SCL), and each message starts with the address it is for, so each part answers only to its own. Both run on 3.3 V here, so nothing needs a level shifter.
+
+### Scene: i2c (address: 0x76, rw: read)
+
+The start, then 0x76 and the read bit, then the BME280 pulls SDA low to answer, the ack. The OLED at 0x3C hears the same address and stays quiet. Switch the ack off: that silence is what `bme.begin()` sees when nothing answers at 0x76.
+
+### Scene: mqtt (topic: den/station/temperature, payload: 23.4)
+
+Each reading goes to the broker once, on a topic of its own, and the broker hands it to whoever subscribed: a phone to the temperature alone, a hub to everything under `den/`.
 
 Three timers run in `loop()`, none of them with `delay()`: the screen every 2 seconds, MQTT every 10, and a retry when Wi-Fi or the broker has dropped. The loop keeps coming round, so a reconnect never freezes the screen, and an update from lesson 13 could still get in.
 
@@ -7556,6 +7709,10 @@ The BME280 warms itself a little while it measures, and the ESP32 beside it warm
 - OLED VCC -> 3V3. OLED GND -> GND.
 - BME280 SDA and OLED SDA -> IO21.
 - BME280 SCL and OLED SCL -> IO22.
+
+### Scene: pinout
+
+IO21 and IO22, the I2C pins, are lit with 3V3 and GND.
 
 Check the order of the pins printed on each board before wiring: OLED boards come with VCC and GND either way round. The two SDA pins share one breadboard strip and the two SCL pins another, so each bus line is one net. The station takes about 20 mA more from the 3.3 V supply than the board alone, well inside what its regulator gives.
 
@@ -7995,6 +8152,10 @@ The pins to leave alone are not the ESP32's:
 - **Flash and PSRAM.** The flash uses pins the module keeps inside. On a module with 8 MB of octal PSRAM, such as the N16R8, GPIO 35, 36 and 37 also run the PSRAM.
 - **The serial pins, GPIO 43 and 44.**
 
+### Scene: pinout (pins: GPIO4)
+
+GPIO 4, this lesson's LED pin, is lit. Every pin in the list above carries a mark on the header: the boot pins 0, 3, 45 and 46, the PSRAM pins 35 to 37, USB on 19 and 20, and the serial pins 43 and 44.
+
 ### Good practice
 
 - Wait for the native port with a time limit, never with `while (!Serial)` alone: a board on a charger has no computer and would wait for ever.
@@ -8047,7 +8208,13 @@ The count uses `millis()`, as lesson 8 of the Uno track did, so the loop stays f
 
 ## Simulate
 
-Run it. The serial monitor shows `Chip: ESP32-S3, 2 cores, 240 MHz`, then the seconds, and the LED on GPIO 4 blinks with them. The simulator has no USB CDC On Boot setting, so it prints the line for GPIO 43 and 44. Move the wire from GPIO 4 to GPIO 19, change `LED_PIN` to 19 and run it again: the simulator warns that GPIO 19 is one of the chip's own USB lines.
+Run it. The serial monitor shows `Chip: ESP32-S3, 2 cores, 240 MHz`, then the seconds, and the LED on GPIO 4 blinks with them.
+
+### Scene: timing (pins: GPIO4, from_ms: 0, to_ms: 2500)
+
+GPIO 4 goes high at `Seconds: 1` and low at `Seconds: 2`, a second each, set by the `millis()` count in `loop()`.
+
+The simulator has no USB CDC On Boot setting, so it prints the line for GPIO 43 and 44. Move the wire from GPIO 4 to GPIO 19, change `LED_PIN` to 19 and run it again: the simulator warns that GPIO 19 is one of the chip's own USB lines.
 
 The simulator runs your code, not the real chip, and its timing is approximate. The check reads the serial port for the chip line, either Serial line, and `Seconds: 1` and `Seconds: 2`.
 
@@ -8326,6 +8493,10 @@ PSRAM matters for anything big:
 - a camera picture, or a long reply from a web service
 
 PSRAM is not turned on by itself. In the board settings, PSRAM must be set to the module's kind, OPI PSRAM for the N16R8. With it on, the board's usual memory calls take large blocks from PSRAM, and `ps_malloc()` asks for PSRAM on purpose. With it off, or on a module without it, the sketch gets 0 and must cope.
+
+### Scene: psram-map (buffer: 153600, psram: yes)
+
+The 153,600-byte frame buffer with PSRAM on is bigger than 16 KB, so the board's memory calls put it in PSRAM: that is the board settings' default, which keeps small blocks in the faster internal SRAM. Turn PSRAM off and it fits nowhere: the simulator's largest free internal block is 110,592 bytes. Slide the buffer under that to see it land in the internal SRAM.
 
 **The simulator does not model PSRAM.** `ESP.getPsramSize()` reads 0 in it, as on a module with no PSRAM, and its interpreter has no `malloc()`, `ps_malloc()` or `new`. So this lesson's sketch makes no buffers: it asks how much memory there is and works out where each buffer would go. On a real N16R8 the same sketch finds the 8 MB.
 
@@ -8720,6 +8891,10 @@ Exercise 3 adds a strip of 8:
 
 GPIO 5 is not a strapping pin, not a flash pin and not a USB pin, so it is free for an output. The strip's data has an arrow printed along it: wire DIN, the end the arrows point away from.
 
+### Scene: pinout (pins: GPIO38 GPIO5)
+
+GPIO 38, the board LED's data line, and GPIO 5, the strip's, are lit. Neither carries a mark, unlike the boot, PSRAM and USB pins.
+
 ## Code
 
 ```cpp
@@ -8742,6 +8917,10 @@ Serial.printf("LED: %s #%06lX\n", name, (unsigned long)rgb.getPixelColor(0));
 `getPixelColor` hands back what the library holds for the LED. `%06lX` prints it in hex, six digits with leading zeros.
 
 ## Simulate
+
+### Scene: ws2812 (pin: GPIO38, frame: 1, led: 1)
+
+The first frame of the lesson's run, from what the sketch sent on GPIO 38: red at 40 of 255. The LED takes green first, then red, then blue, highest bit first, so red 40 (0x28, 00101000) is the middle byte. Each bit is 1.25 us: a 1 high for 0.8 us and a 0 for 0.4 us. A low of 50 us after the last bit shows the colour.
 
 Run it, and the serial monitor shows `RGB LED on GPIO 38`, then red, green and blue in turn, with their hex. The simulator runs your code, not the real chip: it does not draw the LED on the board, so the serial line is how you see what the sketch sent. In exercise 3 the strip is a part in the circuit, and it shows its colours.
 
@@ -9176,6 +9355,10 @@ The ESP32-C3 is the smallest and cheapest chip of the family. It keeps the Wi-Fi
 
 One core still runs **tasks**. Lesson 10 of the ESP32 track put two tasks on two cores; on the C3 every task shares the one, and each `vTaskDelay` hands the core to the others while it waits. Here the blink is a task, and `loop()` reads the knob at the same time.
 
+### Scene: cores (cores: 1, tasks: blink knob)
+
+The one core takes turns: the blink task runs until its `vTaskDelay`, then `loop()` reads the knob, then the core is idle until one of them is due again.
+
 The C3 has GPIO 0 to 21, fewer than the ESP32's 34, and each has a job to know about:
 
 - **Flash pins, GPIO 12 to 17.** They run the flash chip, as 6 to 11 do on the ESP32. The DevKitM-1 does not bring them out.
@@ -9186,6 +9369,10 @@ The C3 has GPIO 0 to 21, fewer than the ESP32's 34, and each has a job to know a
 - **No DAC and no touch.** `dacWrite` and `touchRead` do not exist for the C3, and a sketch that calls them does not compile.
 
 That leaves GPIO 0, 1, 3, 4, 5, 6, 7 and 10 free for anything, which is enough for most single-job boards. This lesson uses IO10 for the LED and IO3 for the knob.
+
+### Scene: pinout
+
+IO10 and IO3 are lit, with 3V3 and GND for the knob. The boot pins 2, 8 and 9, USB on 18 and 19 and the serial pins 20 and 21 are marked. The flash pins 12 to 17 are not on the header at all.
 
 ### Good practice
 
@@ -9229,9 +9416,19 @@ Serial.printf("mV: %d\n", analogReadMilliVolts(KNOB_PIN));
 
 The widest range, 0 to about 2.5 V, then the reading in millivolts, which the plotter graphs as `mV`.
 
+### Scene: adc (volts: 1.65, atten: 11db)
+
+The knob in the middle puts 1.65 V on IO3, which reads 2703 of 4095. Slide the voltage past 2.5 V and the reading sticks at the top. Try the narrower attenuations to see how little each one reads.
+
 ## Simulate
 
-Run it. The serial monitor shows `Chip: ESP32-C3, 1 core, 160 MHz`, then `Blink task on core 0`, then about `mV: 1650` twice a second while the LED blinks. Turn the knob all the way up and the reading stops at 2500 mV, though the wiper is at 3.3 V. Then change `KNOB_PIN` to 9 and run it again: the simulator warns that IO9 is a boot pin, and a knob turned down there would hold it low at start-up.
+Run it. The serial monitor shows `Chip: ESP32-C3, 1 core, 160 MHz`, then `Blink task on core 0`, then about `mV: 1650` twice a second while the LED blinks.
+
+### Scene: timing (pins: IO10, from_ms: 0, to_ms: 1800)
+
+The blink task holds IO10 high for 250 ms and low for 250 ms, while `loop()` prints a reading every 500 ms on the same core.
+
+Turn the knob all the way up and the reading stops at 2500 mV, though the wiper is at 3.3 V. Then change `KNOB_PIN` to 9 and run it again: the simulator warns that IO9 is a boot pin, and a knob turned down there would hold it low at start-up.
 
 The simulator runs your code, not the real chip, and its timing is approximate. The check plots `mV` with the knob in the middle and wants three readings from 1550 to 1750.
 
@@ -9634,6 +9831,10 @@ Both sensors measure the pad's **capacitance**, how much charge it holds. A fing
 
 So a sketch that tests `touchRead(pin) < 40` works on the ESP32 and never fires on the S3. The test has to go the right way for the chip, and the number has to suit the pad. This lesson measures the pad's reading with nothing on it, its **baseline**, when the board starts, and counts a touch above half as much again: 26000 + 13000 = 39000 in the simulator.
 
+### Scene: touch (touched: yes, threshold: 150)
+
+The S3's pad reads 26000 with nothing on it and 76000 under a firm finger. Half as much again as the baseline is 39000, so the touch passes it. The same threshold the ESP32 way round, 67 %, would never be passed, because the S3's number goes up.
+
 ### Good practice
 
 - Set the touch threshold from the pad's own baseline at start-up, never from a number copied from another board, pad or wire.
@@ -9654,7 +9855,9 @@ The chip can also watch a pad by itself. `touchAttachInterrupt(pin, function, th
 - GPIO 17 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode) -> GND.
 
-GPIO 4 is touch channel T4. GPIO 17 is not a touch pin, a strapping pin or a flash pin, so it is free for the LED. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator.
+### Scene: pinout
+
+GPIO 4 and GPIO 17 are lit. GPIO 4 is touch channel T4. GPIO 17 is not a touch pin, a strapping pin or a flash pin, so it is free for the LED. GPIO 3 is marked as a boot pin, the one touch channel to pass over. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator.
 
 ## Code
 
@@ -9683,6 +9886,10 @@ As in the Uno's toggle lesson, the LED changes only on the way into a touch, so 
 Run it. The serial monitor shows `Baseline: 26000, threshold: 39000`. Turn on Touched on the pad and the LED comes on; turn it off and on again and the LED goes off. Lower the pad's Strength to 0.2 and touch it: the reading only reaches 36000, under the threshold, and nothing happens, like a fingertip that only brushes the pad.
 
 The simulator runs your code, not the real chip, and a real pad reads different numbers. The check touches the pad twice and reads GPIO 17 before, between and after.
+
+### Scene: timing (pins: GPIO17, from_ms: 0, to_ms: 1900)
+
+This is the check's run. The pad is touched at 500 ms and 1100 ms and let go at 800 ms and 1400 ms. GPIO 17 goes high at the first touch and low at the second, and letting go changes nothing.
 
 ## Build
 
@@ -10066,7 +10273,13 @@ The RISC-V core changes nothing in the sketch itself. The compiler turns the sam
 - IO10 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode) -> GND.
 
-On the ESP32 this LED was on IO23. GPIO 10 is free on the C3: not strapping (2, 8 and 9), not flash (12 to 17), not USB (18 and 19) and not serial (20 and 21). The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator, as it did on the ESP32.
+### Scene: pinout (board: esp32, pins: IO23)
+
+On the ESP32 this LED was on IO23, lit here on the ESP32's header.
+
+### Scene: pinout
+
+On the C3 there is no GPIO 23, and the LED moves to IO10. GPIO 10 is free on the C3: not strapping (2, 8 and 9), not flash (12 to 17), not USB (18 and 19) and not serial (20 and 21). Compare the marks on the two headers: the boot and serial pins sit on different numbers on each chip. The LED takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, about 5.7 mA in the simulator, as it did on the ESP32.
 
 ## Code
 
@@ -10731,9 +10944,17 @@ Current only flows round a **closed loop**: out of the `5V` pin, through every p
 
 An **LED** (light-emitting diode) lets current through one way only, from its long leg (the **anode**) to its short leg (the **cathode**). Once current flows, the LED holds a nearly fixed voltage across itself, its **forward voltage**: about 2 V for a red LED. Above that it lets almost any current through, so on its own across 5 V it would burn out in a moment. The resistor in the loop takes the rest of the voltage and sets the current.
 
+### Scene: loop (volts: 5, ohms: 330, color: red, closed: yes)
+
+This is the lesson's loop with a switch in it. Open the switch: the current stops in every part at once and the LED goes dark. Close it, and the two voltage readouts add up to the 5 V supply. The drawing uses the simulator's red LED, which takes a little under 2 V.
+
 ### The deeper idea
 
-The loop shares out the 5 V. The LED takes its 2 V, so the resistor has 5 V - 2 V = 3 V across it. A resistor's current is its voltage divided by its resistance, so 3 V / 330 Ohm = 0.0091 A, which is 9.1 mA. The same current flows through the LED, because there is only one path. The next lessons put a name to that sum: Ohm's law.
+The loop shares out the 5 V. The LED takes its 2 V, so the resistor has 5 V - 2 V = 3 V across it. A resistor's current is its voltage divided by its resistance.
+
+### Scene: ohms-law (volts: 3, ohms: 330)
+
+3 V / 330 Ohm = 0.0091 A, which is 9.1 mA. The same current flows through the LED, because there is only one path. Slide the resistance up and the current falls. The next lessons put a name to that sum: Ohm's law.
 
 ## Wire
 
@@ -11504,7 +11725,17 @@ Every hole has a letter and a number. The five holes with the same number on one
 
 Down the middle runs the **centre channel**, a groove with no metal across it. Nothing joins across it: e10 and f10 sit either side of it and are not joined. A part whose legs must not touch, such as a chip or a button, straddles the channel so each leg gets its own strip.
 
-Along the two long edges run the **rails**: long strips marked + and -, usually with a red line by the + rail and a blue line by the - rail. Each rail runs the length of the board. One wire from the Uno's `5V` to a + rail, and one from `GND` to a - rail, give every part on the board a supply within reach. On many full-size boards each rail is **split** in the middle: the two halves are separate strips, and a gap in the red or blue line often marks the place. Before you trust a new board, check with the meter's continuity setting whether the two ends of a rail beep, and if they do not, bridge the split with a short wire.
+### Scene: breadboard (size: half, hole: a10)
+
+Hole a10 lights its strip: a10 to e10, and nothing past the channel. Pick f10 and the other strip of five lights instead, f10 to j10.
+
+Along the two long edges run the **rails**: long strips marked + and -, usually with a red line by the + rail and a blue line by the - rail. Each rail runs the length of the board. One wire from the Uno's `5V` to a + rail, and one from `GND` to a - rail, give every part on the board a supply within reach.
+
+On many full-size boards each rail is **split** in the middle: the two halves are separate strips, and a gap in the red or blue line often marks the place.
+
+### Scene: breadboard (size: full, rails: split, hole: w5)
+
+Hole w5 is on a rail of a full-size board, and the lit holes stop at the gap half way down. Switch the rails to continuous to see a board whose rails run end to end. Before you trust a new board, check with the meter's continuity setting whether the two ends of a rail beep, and if they do not, bridge the split with a short wire.
 
 A **short circuit** is a path with almost no resistance. When one strip of five holds both legs of a part, the current takes the strip instead of the part, and the part is shorted out.
 
@@ -12639,6 +12870,10 @@ Work in volts, amps and ohms, then turn amps into milliamps by multiplying by 10
 
 A worked example: an LED on 5 V with a 2 V drop and a 470 Ohm resistor. The resistor takes 5 V - 2 V = 3 V, so I = 3 V / 470 Ohm = 0.0064 A, which is 6.4 mA. That is safe for the LED (rated 20 mA) and would be safe for an Uno pin too (rated 20 mA, 40 mA at most).
 
+### Scene: ohms-law (volts: 3, ohms: 470)
+
+The drawing works the same sum. Slide R to about 1k and the current roughly halves. Slide V up and it climbs in step.
+
 The Uno can check that sum itself. Its pin `A0` is an **analog input**: `analogRead(A0)` measures the voltage on it and gives a number from 0 for 0 V to 1023 for 5 V. Put `A0` on the junction between the resistor and the LED, and it reads the LED's voltage. The resistor has the rest, 5 V minus that, across it, and Ohm's law gives the current.
 
 ### The deeper idea
@@ -12661,7 +12896,11 @@ The ADC (analog-to-digital converter) on the Uno measures against its own 5 V su
 float junctionVolts = analogRead(SENSE_PIN) * SUPPLY_VOLTS / 1023.0;
 ```
 
-Turns the 0 to 1023 reading back into volts. With 2.0 V on `A0` the reading is about 409, and 409 x 5.0 / 1023 = 2.0 V.
+Turns the 0 to 1023 reading back into volts.
+
+### Scene: adc (volts: 2, board: uno)
+
+With 2.0 V on `A0` the reading is about 409, and the sketch turns it back: 409 x 5.0 / 1023 = 2.0 V. Slide the voltage and watch the reading follow, one step for every 5 mV or so.
 
 ```cpp
 float resistorVolts = SUPPLY_VOLTS - junctionVolts;
@@ -13862,7 +14101,15 @@ A resistor is too small to print its value on, so it wears coloured **bands**. E
 
 A **4-band** resistor reads digit, digit, multiplier, tolerance. Brown black orange gold is 1, 0, then times 1000: 10000 Ohm, 10 kOhm, at 5 %.
 
+### Scene: resistor-bands (ohms: 10k, tolerance: 5)
+
+The bands come from the value. 10 kOhm is the digits 1 and 0 and a multiplier of 1000, so brown, black, orange, then gold for 5 %. Slide the value and the bands follow: 4k7 is yellow violet red, the lesson's other resistor. Switch to 5 bands to see the extra digit.
+
 A **5-band** resistor adds a third digit for more precision: digit, digit, digit, multiplier, tolerance. Brown black black red brown is 1, 0, 0, times 100: 10000 Ohm again, at 1 %.
+
+### Scene: resistor-bands (ohms: 10k, bands: 5, tolerance: 1)
+
+The same 10 kOhm on 5 bands, at 1 %: brown black black red, then brown for the tolerance. At 1 % it may be anything from 9.9 kOhm to 10.1 kOhm, where the 4-band one at 5 % may be 9.5 kOhm to 10.5 kOhm.
 
 The **tolerance** band says how far the real value may be from the printed one. It usually stands a little apart from the others, and is often gold or silver, which no first band can be. Hold the resistor with the tolerance band on the right and read from the left.
 
@@ -13873,6 +14120,10 @@ Bands are easy to misread: red and orange, brown and red, and violet and blue lo
 A divider is two resistors in series across the supply. One current flows through both, I = 5 V / (R1 + R2), and each takes a share of the voltage in proportion to its resistance. The voltage at the middle, across the lower resistor R2, is:
 
 V = 5 V x R2 / (R1 + R2) = 5 x 4.7 / (10 + 4.7) = 5 x 4.7 / 14.7 = 1.60 V
+
+### Scene: divider (r1: 10k, r2: 4k7)
+
+Out sits at 1.60 V, 32 % of the supply. Slide R2 down to 470 Ohm, a multiplier band read one step low, and Out falls to about 0.22 V. Slide R1 down to 1k and Out climbs to about 4.1 V.
 
 Tolerance moves that answer. At the worst, the 4.7 kOhm is 5 % low (4465 Ohm) and the 10 kOhm 5 % high (10500 Ohm): 5 x 4465 / 14965 = 1.49 V. The other way round: 5 x 4935 / 14435 = 1.71 V. Any reading from 1.49 V to 1.71 V means the bands were read right. A misread band is a factor of ten out, or a wrong digit, which lands far outside that range.
 
@@ -13892,7 +14143,9 @@ Serial.print("volts: ");
 Serial.println(volts, 2);
 ```
 
-The ADC turns 1.60 V into about 327, and 327 x 5.0 / 1023 = 1.60 V. Two decimal places is as fine as the ADC can tell: one step is 5 V / 1023 = 0.005 V.
+### Scene: adc (volts: 1.6, board: uno)
+
+The ADC turns 1.60 V into about 327, and 327 x 5.0 / 1023 = 1.60 V. Two decimal places is as fine as the ADC can tell: one step is about 0.005 V.
 
 ## Simulate
 
@@ -14662,9 +14915,21 @@ A **multimeter** measures volts, current and resistance, one at a time. The dial
 
 **Volts across a part.** Voltage is always between two points, so the probes go one on each side of the part, with the power on. Red on the side nearer `5V` gives a positive reading. Nothing is unplugged.
 
+### Scene: meter (measure: volts, volts: 5, ohms: 220)
+
+The probes go one each side of the resistor, red on the 5V side, with the power on. Switch to amps and the loop opens between the resistor and the LED for the meter to close it, with the red lead moved to mA. Switch to ohms and the power goes off and one leg comes out.
+
 **Current in series.** Current is what flows through a point, so the meter has to become part of the loop. Power off, red lead to mA, open the loop at one place, put the probes in the gap, power on. On current the meter has almost no resistance, so the loop works as if it were a wire.
 
+### Scene: loop (volts: 5, ohms: 220, color: red, closed: yes)
+
+This is the lesson's loop. The two voltage readouts are what the probes read across the resistor and across the LED, and they add up to the 5 V supply. The current is what the meter reads in a gap in the loop. Open the switch, as you open the loop before a current reading, and the current is 0 everywhere until the meter closes the gap.
+
 **Resistance with the power off.** The meter sends its own tiny current and measures the voltage it makes. Any other voltage in the circuit spoils that, and so do other parts joined across the one you measure. Power off and lift one leg out.
+
+### Scene: meter (measure: ohms, ohms: 220)
+
+On ohms the meter reads the 220 Ohm resistor itself, because the power is off and nothing else is joined across it.
 
 **Continuity** is the beep setting. With the power off, it beeps when the two probes are joined by almost no resistance. It finds a broken jumper wire, a strip that is not joined, or two holes that are joined when they should not be.
 
@@ -15839,7 +16104,15 @@ Inside every chip pin is a **protection diode** to the chip's own supply. A diod
 
 So a 5 V signal into a 3.3 V pin always goes through a **level shifter**. For a signal going one way, from 5 V down to 3.3 V, a voltage divider is enough: 1 kOhm on top and 2 kOhm below give 5 V x 2 / 3 = 3.33 V. The same divider protects the HC-05's RX pin later, in the Uno track.
 
+### Scene: level-shift (mode: divider, r1: 1k, r2: 2k)
+
+With the divider the 3.3 V pin gets 3.33 V, under the 3.6 V it takes, and still reads HIGH. Switch to direct and the pin gets the whole 5 V. Switch to shifter and a level-shifter module gives the pin its own 3.3 V high.
+
 The other direction needs no divider. A 3.3 V output into an Uno pin is safe, and the Uno reads it as `HIGH`: the ATmega328P reads anything above 0.6 x 5 V = 3.0 V as high.
+
+### Scene: input-thresholds (volts: 3.3)
+
+The Uno reads anything below 0.3 x 5 V = 1.5 V as LOW and anything above 0.6 x 5 V = 3.0 V as HIGH. A 3.3 V output lands in the HIGH band. Between 1.5 V and 3.0 V the pin may read either, so a signal must never sit there. Slide the voltage past 5.5 V to see where the pin is damaged.
 
 ### Good practice
 
@@ -15888,6 +16161,10 @@ The check wants three readings of `volts`, each from 3.15 V to 3.5 V. Resistors 
 Wire the three resistors, flash the sketch and open the serial plotter. Measure `A0` to `GND` with the meter as well. If you have only 2.2 kOhm to hand, 1 kOhm over 2.2 kOhm gives 5 x 2.2 / 3.2 = 3.44 V, which is still safe.
 
 If `volts` reads about 1.67, the divider is upside down: the 1 kOhm is at the bottom and the 2 kOhm at the top. Swap them before this divider ever goes near a 3.3 V board.
+
+### Scene: divider (r1: 1k, r2: 2k)
+
+Set R1 to 2k and R2 to 1k, the upside-down divider, and Out drops from 3.33 V to 1.67 V.
 
 When the real 3.3 V board arrives, measure the divider's output with the meter before you connect it. That habit saves boards.
 
@@ -16841,6 +17118,10 @@ Pick a working current well inside the ratings. About 10 mA is bright enough for
 
 The board has a datasheet too. The ATmega328P's absolute maximum is 40 mA on any one I/O pin, and 200 mA through its VCC and GND pins together. Its DC characteristics give the output voltage at 20 mA, so 20 mA per pin is the number to design to. A blue LED at 8.6 mA is well inside both.
 
+### Scene: led-resistor (ohms: 220, color: blue, board: uno)
+
+Here the blue LED is lit from an Uno pin, as in exercise 2, with the pin's 20 mA rating beside the current. Slide the resistor down and watch the current pass 20 mA, then 40 mA: that is the resistor rounded down far too far. The drawing uses the simulator's pin and blue LED: the pin sags to 4.8 V under load and the LED takes 3.02 V, so it shows 8.1 mA where the datasheet sum gives 8.6 mA.
+
 ### Good practice
 
 - Design to the rated current, 20 mA a pin, not the absolute maximum of 40 mA.
@@ -16867,7 +17148,7 @@ On a real board this gives about 8.6 mA.
 Serial.println("1.9 V across 220 Ohm is 8.6 mA, under the LED's 20 mA.");
 ```
 
-The `5V` pin lights the LED. The sketch prints the sum: the resistor has 5 V - 3.1 V = 1.9 V across it. Its last two lines make pin 9 a 5 V output, ready for exercise 2, so you can try a pin as the supply without writing any code. The Uno track's first lesson explains them.
+The `5V` pin lights the LED. The sketch prints the sum: the resistor has 5 V - 3.1 V = 1.9 V across it, and 1.9 V / 220 Ohm = 8.6 mA. Its last two lines make pin 9 a 5 V output, ready for exercise 2, so you can try a pin as the supply without writing any code. The Uno track's first lesson explains them.
 
 ## Simulate
 
@@ -17467,6 +17748,10 @@ What hurts is **current through the body**. These are the rough effects of a mai
 
 The voltage drives that current through the body's resistance, by Ohm's law. Inside, the body is salty water, about 500 to 1000 Ohm from hand to hand. Nearly all the resistance is in the dry outer layer of skin. At 5 V or 12 V that layer holds, and a dry hand-to-hand path is many kOhm: 12 V / 10000 Ohm = 1.2 mA, barely felt. That is why 12 V is the voltage to prove a build on.
 
+### Scene: ohms-law (volts: 12, ohms: 10k)
+
+The resistor stands for a dry hand-to-hand path at 12 V. Slide R down to 1k, a wet or cut hand, and the current climbs tenfold at the same voltage. Mains pushes about twenty times harder again, past what this drawing goes to.
+
 At mains voltage the skin's outer layer breaks down within moments, and sweat, a wet hand, a cut or a firm grip on metal lower it further. What is left is about 1 to 2 kOhm: 230 V / 2000 Ohm = 115 mA and 230 V / 1000 Ohm = 230 mA. Even at 120 V that is 60 to 120 mA. Every one of those is at least twice the 30 mA at which the heart is at risk, and most are past the 50 to 100 mA that can stop it. **Dry skin is not protection.**
 
 Mains also does not need you to touch two wires. One of its wires is joined to the earth at the supply, so touching only the live wire, while standing on a floor, closes the loop through you and the ground under your feet.
@@ -17483,6 +17768,10 @@ The four rules:
 2. Prove every relay build on a 12 V load first.
 3. A mains build needs a proper enclosure, a fuse and rated wire.
 4. An electrician checks it before it is switched on.
+
+### Scene: mains-safety
+
+The same four rules, as what never to do. The drawing has nothing to slide and no voltage to set, because nothing in this track is ever wired to mains.
 
 ## Wire
 
@@ -17509,7 +17798,11 @@ Run it and open the serial monitor: the four rules appear. The simulator has no 
 
 ## Build
 
-Flash the sketch and open the serial monitor at 9600 baud. Read each rule as it appears. Then look at the relay module from the kit: find the contact rating printed on the relay, and the screw terminals marked COM, NO and NC, where a load would go. For now and until the capstone stage, the only load those terminals see is a 12 V or 5 V one.
+Flash the sketch and open the serial monitor at 9600 baud. Read each rule as it appears. Then look at the relay module from the kit: find the contact rating printed on the relay, and the screw terminals marked COM, NO and NC, where a load would go.
+
+### Scene: relay (volts: 5, on: yes, diode: yes)
+
+The coil is the module's 5 V side: its current makes a magnet that pulls the contact closed. The contact joins COM to NO, and it is the only part the printed rating covers. For now and until the capstone stage, the only load those terminals see is a 12 V or 5 V one.
 
 ## Try it
 
@@ -18084,7 +18377,15 @@ The lessons so far built one circuit each. This one is about how to build any ci
 
 A safe build has an order. Unplug the board. Wire the rails first, plug in, and measure them: about 5 V between the + and - rails, and nothing else on the board yet. Unplug again, put the parts in, check the wiring against the plan hole by hole, and only then plug in. Every change after that starts with unplugging.
 
+### Scene: build-order (step: 1)
+
+Step through the build. The board is unplugged at every step that moves a wire or a part, and plugged in only to measure the rails and to run the finished circuit. At step 3 the meter should read about 5 V between the rails.
+
 When it does not work, **measure before you change anything**. A meter reading turns a guess into a fact: the rail voltage, then the volts across each part in the loop. A red LED that is lit has about 2 V across it. One that reads 0 V is shorted or has no current, and one that reads minus 5 V with the red probe on its long leg is in backwards.
+
+### Scene: loop (volts: 5, ohms: 330, color: red, closed: yes)
+
+Closed, the readouts are what a working loop measures: about 2 V across the LED and the rest across the resistor. Open the switch, a loose wire, and both parts read 0 V. The whole 5 V then sits across the gap, which is where the meter finds the fault.
 
 Then change **one thing at a time**, and check after each change. When a big circuit fails, **divide and conquer**: check the half nearest the supply first, and if that half is right, the fault is in the other half. Each check halves what is left, so even 16 places to look take only 4 checks.
 
@@ -18885,9 +19186,17 @@ A **sketch** is the program you write for the board. Every sketch has two parts.
 
 A **pin** is one of the numbered metal sockets along the edge of the board. The chip on the board, the ATmega328P, can set each pin to 5 V or to 0 V. `pinMode(13, OUTPUT)` tells the chip that pin 13 drives something. `digitalWrite(13, HIGH)` puts 5 V on it and `digitalWrite(13, LOW)` puts 0 V on it. The Uno already has a small LED wired to pin 13 on the board, marked **L**, so this lesson needs no parts at all.
 
+### Scene: pinout (pins: D13)
+
+Pin 13 is the lit one. The L LED is joined to it on the board, so it is the only pin this sketch drives. Pins 0 and 1 carry the USB serial link, so leave them free.
+
 `delay(500)` makes the chip wait 500 milliseconds (ms), half a second, doing nothing else. On, wait, off, wait, and `loop()` starts again: that is a blink.
 
 The board can also send text back to the computer over the USB cable. `Serial.begin(9600)` starts that link at 9600 **baud**, which means 9600 bits a second. `Serial.println("text")` sends a line. The **serial monitor** on the computer shows those lines, as long as it is set to the same 9600 baud.
+
+### Scene: serial (byte: H, baud: 9600)
+
+This is the letter H of `Hello`, one **frame** on the wire: a start bit, the eight bits of the letter lowest first, then a stop bit. At 9600 baud each bit lasts about 104 microseconds. A monitor set to another speed cuts the line up at the wrong times and shows nonsense.
 
 ### Good practice
 
@@ -18936,6 +19245,10 @@ Serial.println(blinks);
 ## Simulate
 
 Run it. The L LED on the drawn board blinks once a second, and the serial panel shows `Hello from the Uno.` and then a new `Blink` line for each blink. Change `ON_MS` to 100 and run it again: the LED gives a short flash and a long gap.
+
+### Scene: timing (pins: D13, from_ms: 0, to_ms: 2500)
+
+The L LED's pin, drawn from the run: high for `ON_MS` (500 ms), then low for `OFF_MS` (500 ms), so each blink takes one second.
 
 The check runs the sketch for 2.5 s and looks for the hello line, then `Blink 1` (printed at 1 s) and `Blink 2` (at 2 s).
 
@@ -19529,7 +19842,15 @@ An **LED** (light-emitting diode) lets current through one way only. Current goe
 
 An LED does not limit its own current. Once the voltage across a red LED reaches about 2 V, a little more voltage makes a lot more current flow. A pin gives 5 V, so on its own the LED would pull as much as the pin can push, well past the pin's 40 mA limit. A **resistor** in series sets the current instead. The LED takes its 2 V, the resistor gets the other 3 V, and Ohm's law (current = voltage / resistance) gives (5 V - 2 V) / 220 Ohm = 13.6 mA. That is bright, and inside the pin's rated 20 mA.
 
-Fading needs a trick. A digital pin is only ever at 5 V or 0 V. **PWM** (pulse-width modulation) switches the pin on and off hundreds of times a second, too fast for an eye to see, and changes how long it stays on in each cycle. That share of on time is the **duty cycle**. At 25 % duty the LED gets a quarter of the light, and the eye sees a dim LED, not a flicker. `analogWrite(9, level)` sets it: level 0 is always off, 255 always on, and 64 is about 25 %.
+### Scene: led-resistor (ohms: 220, color: red)
+
+The drawing works the loop out the way the simulator does. The pin's own 25 Ohm lets it sag to about 4.7 V, and the LED takes about 1.9 V, so it reads 12.5 mA, a little under the paper sum. Slide the resistor down and watch the current pass the pin's 20 mA rating.
+
+Fading needs a trick. A digital pin is only ever at 5 V or 0 V. **PWM** (pulse-width modulation) switches the pin on and off hundreds of times a second, too fast for an eye to see, and changes how long it stays on in each cycle. That share of on time is the **duty cycle**. `analogWrite(9, level)` sets it: level 0 is always off, 255 always on, and 64 is about 25 %.
+
+### Scene: pwm-brightness (duty: 25%, hz: 490, ohms: 220)
+
+At 25 % duty the pin is on a quarter of each cycle, so the LED gets a quarter of the light and the eye sees it dim, not flickering. Drag the duty and watch the brightness and the average current follow.
 
 Only some pins can do PWM. They are marked `~` on the board: 3, 5, 6, 9, 10 and 11 on the Uno.
 
@@ -19579,7 +19900,16 @@ Steps the duty from 0 to 255 in steps of 5. That is 52 levels, each held for 20 
 
 ## Simulate
 
-Run it and watch the LED: three blinks, then a smooth glow up and down. Then set the resistor to 1 Ohm in the circuit and run it again. Now (5 V - 1.8 V) / (25 + 1 + 10) Ohm = 89 mA flows, and the simulator flags the LED and the pin for too much current. Set it back to 220 Ohm before you go on.
+Run it and watch the LED: three blinks, then a smooth glow up and down.
+
+### Scene: timing (pins: D9, from_ms: 0, to_ms: 1800)
+
+Pin 9 over the first 1.8 s of the run: three blinks of 300 ms high and 300 ms low.
+
+### Scene: timing (pins: D9, from_ms: 2300, to_ms: 2320)
+
+20 ms in the middle of the fade up. The pin is still only ever high or low, about 10 cycles of 2 ms, each high for about half the cycle at this point of the fade.
+ Then set the resistor to 1 Ohm in the circuit and run it again. Now (5 V - 1.8 V) / (25 + 1 + 10) Ohm = 89 mA flows, and the simulator flags the LED and the pin for too much current. Set it back to 220 Ohm before you go on.
 
 The check counts three rising edges on pin 9 in the first 1.75 s, reads the third blink on at 1.35 s and off at 1.65 s, then reads the fade up (1.8 s to 2.84 s). It must be high about half that time, since the levels climb evenly from 0 to 255, and switch at 450 to 530 times a second, which is pin 9's 490 Hz PWM. At 3.95 s, after the fade down, the pin must be low.
 
@@ -20195,6 +20525,10 @@ quiz:
 
 Every numbered pin on the Uno can be a digital output: `digitalWrite` puts it at 5 V or 0 V. Only six of them, the ones marked `~` (3, 5, 6, 9, 10, 11), can also make **PWM**, the fast on and off switching that fades an LED. The rest, such as pin 4, are **digital-only**: fully on or fully off, nothing in between.
 
+### Scene: pinout (pins: D4)
+
+Pin 4 is the lit one. It has no `~` beside its number on the board, so it has no PWM.
+
 The LED from lesson 02 moves to pin 4 here. `digitalWrite(4, HIGH)` lights it and `digitalWrite(4, LOW)` puts it out, the same as on pin 9.
 
 `analogWrite` still compiles on pin 4, and it does not fade. The board's core library checks whether the pin has a timer behind it. Pin 4 has none, so the core rounds: a level below 128 writes `LOW`, and 128 and up writes `HIGH`. So `analogWrite(4, 100)` leaves the LED off, and `analogWrite(4, 200)` turns it fully on. No error, no warning, just the wrong brightness, which is why it pays to know which pins are which.
@@ -20232,7 +20566,12 @@ delay(ON_MS);
 
 ## Simulate
 
-Run it. The LED is on for a second, off for a second, and the serial panel prints `LED on` and `LED off` in turn. Then change one `digitalWrite(LED_PIN, HIGH)` to `analogWrite(LED_PIN, 100)` and run it again: the LED never lights. Change 100 to 200 and it is fully on, not dim.
+Run it. The LED is on for a second, off for a second, and the serial panel prints `LED on` and `LED off` in turn.
+
+### Scene: timing (pins: D4, from_ms: 0, to_ms: 3000)
+
+Pin 4 over the check's 3 s: one flat second high, one flat second low, then high again. Nothing switches inside the on time.
+ Then change one `digitalWrite(LED_PIN, HIGH)` to `analogWrite(LED_PIN, 100)` and run it again: the LED never lights. Change 100 to 200 and it is fully on, not dim.
 
 The check reads pin 4 at 0.5 s (high), 1.5 s (low) and 2.5 s (high again), and checks the pin stays high the whole time from 0.1 s to 0.9 s, with no PWM switching hidden in the on time.
 
@@ -20884,6 +21223,10 @@ Pin 5 has a `~` next to its number on the board. That mark means the pin can mak
 
 `digitalWrite(5, HIGH)` and `digitalWrite(5, LOW)` work on pin 5 exactly as they did on pin 4. `analogWrite(5, level)` is what pin 4 could not do: `analogWrite(5, 64)` keeps the pin high 64 / 255 of the time, about 25 %, and the LED glows at about a quarter of its full light.
 
+### Scene: pwm (duty: 25%, hz: 977)
+
+Three cycles of pin 5 at `analogWrite(5, 64)`. One cycle lasts about 1 ms, and the pin is high for the first quarter of it. A meter would read the average, about 1.25 V. Drag the duty to see the high time grow.
+
 Not every PWM pin runs at the same speed. Pins 5 and 6 switch about 980 times a second, and pins 3, 9, 10 and 11 about 490 times a second. An LED looks the same at either speed, because both are far too fast for an eye to see. The speed matters later, for a buzzer or a motor.
 
 ### The deeper idea
@@ -20925,7 +21268,12 @@ Stops the PWM and puts the pin at 0 V.
 
 ## Simulate
 
-Run it. The LED is full, then dim, then off, one second each, and the serial panel prints `Full`, `Quarter` and `Off`. Try `QUARTER` at 10 and at 200 and watch the dim step change.
+Run it. The LED is full, then dim, then off, one second each, and the serial panel prints `Full`, `Quarter` and `Off`.
+
+### Scene: timing (pins: D5, from_ms: 1500, to_ms: 1510)
+
+10 ms of the quarter step from the run itself: about 10 short pulses, each high a quarter of its cycle. This is what the check measures.
+ Try `QUARTER` at 10 and at 200 and watch the dim step change.
 
 The check reads pin 5 high at 0.5 s and low at 2.5 s. In the quarter step, from 1.1 s to 1.9 s, the pin must be high 20 % to 30 % of the time and switch 900 to 1060 times a second, which is timer 0's 977 Hz. A 16 MHz Uno or Nano is within a fraction of a percent of that.
 
@@ -21881,7 +22229,7 @@ The USB cable carries text both ways. In lesson 01 the board sent lines to the s
 
 Text arrives one **character** (one letter, digit or symbol) at a time. The board keeps characters it has not read yet in a **receive buffer** that holds 64 of them. `Serial.available()` says how many are waiting, and `Serial.read()` takes the oldest one out. So the sketch checks for characters on every pass of `loop()`, and adds each one to a line of its own.
 
-When you press Enter, the monitor sends the text and then a **newline**, the character written `'\n'`. That is how the sketch knows a command is complete. Set the monitor's line ending to newline. Some send `'\r'` (carriage return) before the newline; the sketch skips it.
+When you press Enter, the monitor sends the text and then a **newline**, the character written `'\n'`. That is how the sketch knows a command is complete. Set the monitor's line ending to newline. Some monitors send `'\r'` (carriage return) before the newline, and the sketch skips it.
 
 The line is kept in a **char array**, a row of characters in memory, ended by a `'\0'` (a zero byte) that marks where the text stops. `strcmp(line, "on")` compares it with a fixed text and gives 0 when they are the same. One `if` per command, and an `else` at the end for anything the sketch does not know, which it says back so a typo is easy to spot.
 
@@ -21892,7 +22240,13 @@ The line is kept in a **char array**, a row of characters in memory, ended by a 
 
 ### The deeper idea
 
-At 9600 baud each character takes 10 bits on the wire (a start bit, 8 data bits and a stop bit), so about 960 characters arrive each second, about 1 ms each. `on` plus the newline is in the buffer about 3 ms after you press Enter, long before you could notice.
+At 9600 baud each character takes 10 bits on the wire.
+
+### Scene: serial (byte: o, baud: 9600)
+
+This is the letter o of `on` as one **frame**. Count the bits: a start bit, 8 data bits lowest first, and a stop bit make 10, each about 104 microseconds long.
+
+So about 960 characters arrive each second, about 1 ms each. `on` plus the newline is in the buffer about 3 ms after you press Enter, long before you could notice.
 
 `Serial.readString()` would also read text, but it waits until nothing new has come in for a whole second, so every command would feel slow. Building the line yourself acts the moment the newline lands.
 
@@ -21941,6 +22295,10 @@ The command `on` lights the LED and says so. `off` is the same with `LOW`, and a
 Run it, then type `on` in the serial panel and send it. The LED lights and the panel shows `LED on`. Send `off`, then send `ON` in capitals: the board replies `Unknown command: ON`, because `strcmp` counts capitals as different letters.
 
 The check types `on` at 0.5 s and `off` at 1.5 s, and reads pin 9 before (low), between (high) and after (low).
+
+### Scene: timing (pins: D9, from_ms: 0, to_ms: 2500)
+
+Pin 9 during the check: low until `on` lands just after 0.5 s, high until `off` lands just after 1.5 s, then low again.
 
 ## Build
 
@@ -22627,6 +22985,10 @@ A push button only joins its two legs while you press it. Wire one leg to pin 2 
 
 The fix is a **pull-up resistor**: a weak resistor from the pin to 5 V. With the button open, the pull-up holds the pin at 5 V, so it reads `HIGH`. With the button pressed, the button joins the pin straight to GND, which wins easily over the weak resistor, so it reads `LOW`. The ATmega328P has a pull-up of about 35 kOhm inside every pin, and `pinMode(2, INPUT_PULLUP)` switches it on, so you need no resistor of your own.
 
+### Scene: pull (mode: up, ohms: 35k, pressed: no)
+
+Press the button in the drawing and the pin drops from 5 V to 0 V, so `digitalRead` goes from `HIGH` to `LOW`. Switch the mode to none and let go: with nothing holding it, the pin floats.
+
 That makes the button **active low**: pressed is `LOW`. It feels backwards at first, and it is the most common way to wire a button.
 
 ### Good practice
@@ -22636,7 +22998,7 @@ That makes the button **active low**: pressed is `LOW`. It feels backwards at fi
 
 ### The deeper idea
 
-While the button is held, current flows from 5 V through the pull-up and the button to GND. By Ohm's law that is 5 V / 35000 Ohm = 0.14 mA, so the pull-up costs almost nothing. A stronger pull-up (a smaller resistor) resists noise better and wastes more current; 10 kOhm is a common choice on a long wire.
+While the button is held, current flows from 5 V through the pull-up and the button to GND. By Ohm's law that is 5 V / 35000 Ohm = 0.14 mA, so the pull-up costs almost nothing. A stronger pull-up (a smaller resistor) resists noise better and wastes more current. 10 kOhm is a common choice on a long wire.
 
 ## Wire
 
@@ -22645,7 +23007,7 @@ While the button is held, current flows from 5 V through the pull-up and the but
 - Pin 9 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode, the flat side of the rim) -> GND.
 
-Put the button across the middle gap of the breadboard, so its legs are in different strips. A four-legged button joins its legs in pairs: use two legs on opposite corners and you always get the switching pair.
+Each leg of the button you use needs a strip of its own, or the button is shorted out. The drawn button has two legs in two strips. A real four-legged button sits best across the middle gap of the breadboard. It joins its legs in pairs, so use two legs on opposite corners and you always get the switching pair.
 
 The LED takes (5 V - 2 V) / 220 Ohm = 13.6 mA on paper, about 12 mA on a real board, which is inside the pin's 20 mA rating.
 
@@ -22669,6 +23031,10 @@ digitalWrite(LED_PIN, pressed ? HIGH : LOW);
 Run it, then hold the button down. The LED lights while it is held. Turn the pull-up off (change `INPUT_PULLUP` to `INPUT`) and run it again: the simulator flags pin 2 as a floating input, because nothing holds it at a level while the button is open.
 
 The check presses the button at 0.5 s, lets go at 1 s, and reads pin 9 before, during and after.
+
+### Scene: timing (pins: D2 D9, from_ms: 0, to_ms: 1500)
+
+Pin 2 sits high and drops low while the check holds the button, from 0.5 s to 1 s. Pin 9 does the opposite at the same moments: that is active low turned the right way round by `pressed`.
 
 ## Build
 
@@ -23618,6 +23984,10 @@ Run it on this circuit and each press flips the LED seven times. Four flips whil
 
 **Debouncing** is the fix: when the reading changes, wait until the contacts have settled, then read again and trust only that. This sketch waits 30 ms, three times the simulator's 10 ms of bounce.
 
+### Scene: bounce (bounce_ms: 10, debounce_ms: 30)
+
+The top line is the simulator's button chattering for 10 ms on a press and on a release. The bottom line is the debounced one: it changes once, after the contacts have held still for 30 ms. Drag the debounce below 10 ms and watch the bounces get through.
+
 ### Good practice
 
 - Debounce every mechanical contact: a button, a switch, a reed switch. Accept a change only once it has held still for a few milliseconds.
@@ -23674,6 +24044,14 @@ Only the edge from up to down flips the LED. `!ledOn` means "not ledOn", so on b
 Run it, press the button and let go: the LED comes on and stays on. Press again and it goes off. Then paste in the version without debounce from the Learn section and run it: the LED switches when you let go, not when you press. Set the button's `bounce_ms` to 0 in the circuit and that version works, because a perfect button never bounces. Put it back to 10 before you go on.
 
 The check presses at 0.5 s and 1.7 s, holding each press 0.4 s. The LED must be on while the first press is held (0.7 s) and after it (1.3 s), rise exactly once between 0.4 s and 1.6 s, and be off during and after the second press.
+
+### Scene: timing (pins: D2 D9, from_ms: 0, to_ms: 3000)
+
+The whole check: pin 2 drops for each press, and pin 9 goes high at the first press and low at the second. Letting go changes nothing.
+
+### Scene: timing (pins: D2 D9, from_ms: 490, to_ms: 560)
+
+The first press, close up. Pin 2 chatters for its first 10 ms, and pin 9 rises once, about 30 ms after the first change, when the sketch reads again.
 
 ## Build
 
@@ -24542,6 +24920,10 @@ Read the clock once at the top of `loop()`, so both tests use the same time. Whe
 Run it and watch both LEDs blink at their own rates. Then see what blocking does: add `delay(500);` as the last line of `loop()` and run it again. The green LED slows down to the red one's pace, because its test now only gets a turn once every half second.
 
 The check runs for 4.5 s and counts how often each pin goes high between 0.25 s and 4.25 s: pin 9 should rise about once a second and pin 10 about 2.5 times a second.
+
+### Scene: timing (pins: D9 D10, from_ms: 0, to_ms: 2000)
+
+The first 2 s of the run. Pin 9 changes every 500 ms and pin 10 every 200 ms, each on its own clock, and neither waits for the other.
 
 ## Build
 
@@ -25593,7 +25975,13 @@ quiz:
 
 The pins so far were digital: high or low, nothing between. Pins A0 to A5 can also measure a voltage. Inside the chip is an **ADC**, an analog-to-digital converter, which turns the voltage on a pin into a number. `analogRead(A0)` returns that number.
 
-The Uno's ADC is **10-bit**: it splits 0 to 5 V into 2 to the power 10 = 1024 steps, numbered 0 to 1023. One step is 5 V / 1024 = 4.88 mV, about 4.9 mV. 0 V reads 0, 2.5 V reads 512, and anything from 4.995 V up reads 1023. To turn the number back into volts, multiply by the size of a step:
+The Uno's ADC is **10-bit**: it splits 0 to 5 V into 2 to the power 10 = 1024 steps, numbered 0 to 1023. One step is 5 V / 1024 = 4.88 mV, about 4.9 mV. 0 V reads 0, 2.5 V reads 512, and anything from 4.995 V up reads 1023.
+
+### Scene: adc (volts: 2.5)
+
+Drag the voltage on the pin and watch the reading follow it, one step for every 4.9 mV.
+
+To turn the number back into volts, multiply by the size of a step:
 
 ```text
 volts = reading x 5.0 / 1024
@@ -25606,6 +25994,10 @@ Vout = 5 V x R_bottom / (R_top + R_bottom)
 ```
 
 With 10 kOhm on top and 10 kOhm below, Vout = 5 V x 10 / 20 = 2.50 V. The current through both is 5 V / 20000 Ohm = 0.25 mA, so the divider wastes almost nothing.
+
+### Scene: divider (volts: 5, r1: 10k, r2: 10k)
+
+R1 is the top resistor and R2 the bottom one, and the point between them goes to A0. Drag either one and watch the middle move: a bigger bottom resistor takes a bigger share of the 5 V.
 
 ### The deeper idea
 
@@ -26711,7 +27103,8 @@ The output drives the pin both high and low, so the pin needs no pull-up: `pinMo
 - Sensor `VCC` -> 5V.
 - Sensor `GND` -> GND.
 - Sensor `OUT` -> pin 2.
-- Pin 9 -> 220 Ohm resistor -> LED long leg; LED short leg -> GND.
+- Pin 9 -> 220 Ohm resistor -> LED long leg (the anode).
+- LED short leg (the cathode) -> GND.
 
 The sensor runs from the board's 5V pin, not from an output pin. It draws well under 1 mA. Any free digital pin would do. Pin 2 is one of the two pins (2 and 3) that can also fire an interrupt, which a later lesson uses.
 
@@ -26751,6 +27144,10 @@ The LED follows the sensor, and a line is printed only when it changes, the same
 The sensor sits on the bench with its own controls. Run the simulation and watch the serial monitor: the warm-up line, then `Ready` a minute later, because the simulated sensor also holds its output low for its first minute. Then turn on Motion on the sensor. The LED lights and `Motion` appears. Turn it off, and 3 s later, the time the pot is set to, the output falls, the LED goes out and `Still` appears.
 
 The check does the same: it waits out the warm-up, moves in front of the sensor at 61 s, keeps still from 62 s, and reads the serial port for the warm-up line, `Ready`, `Motion` and `Still`. On the real board you wave a hand instead.
+
+### Scene: timing (pins: D2 D9, from_ms: 60000, to_ms: 67000)
+
+Seconds 60 to 67 of the check. The sensor's output on pin 2 goes high at 61 s, when the motion starts, and stays high until 3 s after it stops at 62 s. Pin 9 follows it, so the LED is on from 61 s to 65 s.
 
 ## Build
 
@@ -27397,7 +27794,7 @@ Buzzers come in two kinds that look almost the same:
 - An **active** buzzer has a small oscillator inside. Give it plain DC, 5 V that just stays on, and it beeps at its own fixed pitch, often around 2.3 kHz. `digitalWrite(pin, HIGH)` makes it sound, through a transistor when it draws more than a pin should give. It cannot play a tune.
 - A **passive** buzzer has no oscillator. Plain DC moves it once and it clicks. To hear a note, the pin has to switch it on and off at that note's frequency. It can play any note.
 
-To tell them apart, touch the buzzer's legs to 5V and GND for one second, long leg (or the + mark) to 5V. A steady beep means active, a single click means passive. An active one is often sealed with black resin underneath; a passive one usually shows a green circuit board.
+To tell them apart, touch the buzzer's legs to 5V and GND for one second, long leg (or the + mark) to 5V. A steady beep means active, a single click means passive. An active one is often sealed with black resin underneath, and a passive one usually shows a green circuit board.
 
 This lesson uses a passive **piezo** buzzer: a thin disc of crystal that bends when a voltage is across it. It takes almost no current, so it can go straight on a pin.
 
@@ -27416,7 +27813,7 @@ A piezo is loudest near its own **resonant** frequency, usually 2 to 4 kHz. Low 
 - Pin 8 -> buzzer + (the long leg, or the leg by the + mark).
 - Buzzer - -> GND.
 
-`tone()` works on any pin. Pin 8 is a plain digital pin, which leaves the PWM pins free for LEDs. A piezo takes well under 1 mA, so it needs no resistor in the simulator. On a real board, some builders put a 100 Ohm resistor in series to soften the small current spike each time the pin flips; it makes the sound a little quieter.
+`tone()` works on any pin. Pin 8 is a plain digital pin, which leaves the PWM pins free for LEDs. A piezo takes well under 1 mA, so it needs no resistor in the simulator. On a real board, some builders put a 100 Ohm resistor in series to soften the small current spike each time the pin flips. It makes the sound a little quieter.
 
 ## Code
 
@@ -27428,6 +27825,14 @@ const unsigned int NOTE_A5 = 880;
 ```
 
 Note names as constants make the tune readable. A5 is twice A4's frequency: going up one octave always doubles it.
+
+### Scene: timing (pins: D8, from_ms: 100, to_ms: 110)
+
+10 ms of pin 8 during the first note, A4 at 440 Hz: about four and a half cycles, each high for half the cycle and low for the other half.
+
+### Scene: timing (pins: D8, from_ms: 1300, to_ms: 1310)
+
+10 ms of the last note, A5 at 880 Hz. Twice as many cycles fit in the same time: one octave up.
 
 ```cpp
 tone(BUZZER_PIN, NOTE_A4, NOTE_MS);
@@ -28359,6 +28764,10 @@ The ratio between them is the transistor's **gain**, called hFE, around 100 for 
 
 The base needs a **base resistor**. The base behaves like a diode to the emitter: once it is about 0.7 V above GND, it takes as much current as it is given, so without a resistor the pin would be shorted to GND through the base. With 1 kOhm, the current is (5 V - 0.7 V) / 1000 Ohm = 4.3 mA, well inside the pin's 20 mA.
 
+### Scene: transistor (base: 1k, load: 16)
+
+The drawing has this lesson's 1 kOhm base resistor and the buzzer's 16 Ohm coil. Turn the pin off and watch the load current drop to zero. Turn it on again: the pin gives only the base current, 4.2 mA here because the pin's own 25 Ohm takes about 0.1 V, and the coil's 282 mA comes from the 5 V supply.
+
 A coil adds one more problem. Current in a coil does not like to stop. When the transistor switches off, the coil pushes its current on for a moment, and with nowhere to go it raises the collector to tens of volts, beyond the 40 V a PN2222A can take. A **flyback diode** across the coil gives that current a path back round to 5 V. Its stripe (the cathode) faces the supply, so while the buzzer is on the diode blocks and does nothing. Only the kick at switch-off passes through it, and the collector never goes more than about 0.7 V above 5 V.
 
 ### Good practice
@@ -28395,6 +28804,10 @@ tone(BUZZER_PIN, BEEP_HZ, BEEP_MS);
 
 The code is lesson 11's: the pin makes the square wave and the transistor copies it onto the buzzer at a much higher current. 2700 Hz sits near a small magnetic buzzer's resonance, where it is loudest.
 
+### Scene: timing (pins: D8, from_ms: 195, to_ms: 205)
+
+Pin 8 in the lesson's own run, 10 ms around the end of the first beep. Each period of a 2700 Hz tone lasts 1 / 2700 = 0.37 ms. At 200 ms the beep ends and the pin stays low.
+
 ```cpp
 Serial.println("Beep");
 delay(BEEP_MS + GAP_MS);
@@ -28404,7 +28817,7 @@ Prints a line for each beep, then waits for the beep and the gap after it, one b
 
 ## Simulate
 
-The circuit has every part: pin 8 drives the transistor's base through the 1 kOhm resistor, the buzzer sits between 5V and the collector, and the flyback diode lies across the buzzer. Run it and tap the transistor: while the pin is high its base takes about 4.3 mA and it is saturated, fully on, with about 0.5 V from collector to emitter at the buzzer's 300 mA, so the buzzer gets about 4.5 V of the 5 V. The pin's own current stays near 4.3 mA, well under its 20 mA rating.
+The circuit has every part: pin 8 drives the transistor's base through the 1 kOhm resistor, the buzzer sits between 5V and the collector, and the flyback diode lies across the buzzer. Run it and tap the transistor: while the pin is high its base takes about 4.3 mA and it is saturated, fully on, with about 0.5 V from collector to emitter. The simulator treats the coil as its plain 16 Ohm, so it shows the worst case, about 4.5 V / 16 Ohm = 280 mA, far more than a real buzzer on a tone draws. The pin's own current stays near 4.3 mA, well under its 20 mA rating.
 
 To see why the transistor is needed, move the buzzer's - leg to GND and its + leg to pin 8 in the circuit: the simulator flags a coil straight on a pin. Take the base resistor out and join pin 8 to the base directly, and it flags the pin's current instead.
 
@@ -29724,21 +30137,25 @@ The backpack carries a **PCF8574**, a chip that turns two wires into eight outpu
 
 Every device on the bus has its own 7-bit **address**. The board starts each message with an address, and only the device with that address answers. A PCF8574 backpack is usually at **0x27**. One with the PCF8574A chip is at **0x3F**. The `0x` means the number is written in hexadecimal: 0x27 is 39 and 0x3F is 63.
 
-When you are not sure of an address, an **I2C scanner** finds it: it calls every address from 1 to 126 in turn and prints the ones that answer. The lesson's sketch runs one before it touches the screen, so a wrong address shows up at once.
+### Scene: i2c (address: 0x27, rw: write)
+
+The board starts a message to 0x27: SDA falls while SCL is high, then the seven address bits go out highest first, one per SCL tick, then a 0 for write. On the ninth tick the backpack pulls SDA low to answer, the ACK. Turn the answer off to see the NACK that an empty address gives.
+
+When you are not sure of an address, an **I2C scanner** finds it: it calls every address from 1 to 126 in turn and prints the ones that answer with an ACK. The lesson's sketch runs one before it touches the screen, so a wrong address shows up at once.
 
 A **library** is code someone else wrote for a part, ready to include. The LiquidCrystal I2C library knows how to drive an HD44780 through a PCF8574, so the sketch only says what text goes where.
 
 ### Good practice
 
 - Keep I2C wires short, under about 30 cm on a breadboard, and the two bus wires together.
-- I2C needs pull-up resistors on SDA and SCL. This backpack has them; a bare chip needs about 4.7 kOhm on each line, once on the bus.
+- I2C needs pull-up resistors on SDA and SCL. This backpack has them. A bare chip needs about 4.7 kOhm on each line, once on the bus.
 - Check the answer of every call that can fail: the scanner only prints an address when `Wire.endTransmission()` returns 0, which means a device replied.
 
 ### The deeper idea
 
 The PCF8574's eight outputs drive the display's control lines and four of its data lines. Each character goes over as two 4-bit halves, and each half takes three short I2C messages of two bytes each, about 0.2 ms apiece, so one character takes about 1.3 ms at the bus's standard 100 kHz. That is fast enough for text, too slow to redraw the whole screen hundreds of times a second.
 
-I2C devices only ever pull a line low; a **pull-up resistor** on each line pulls it back high. The backpack has its own, usually 4.7 kOhm to 5 V, so you add none.
+I2C devices only ever pull a line low. A **pull-up resistor** on each line pulls it back high. The backpack has its own, usually 4.7 kOhm to 5 V, so you add none.
 
 The three small pads marked A0, A1 and A2 on the backpack set the low three bits of the address. All open gives 0x27 (or 0x3F). Bridging a pad with solder sets that bit to 0, so two displays can share one bus at, say, 0x27 and 0x26.
 
@@ -29751,7 +30168,9 @@ The display's logic needs 4.5 to 5.5 V, so it runs from the 5V pin. Its backligh
 - LCD `SDA` -> A4.
 - LCD `SCL` -> A5.
 
-On the Uno, the I2C bus lives on A4 (SDA) and A5 (SCL); no other pins can do it in hardware. An Uno R3 also has pins marked SDA and SCL near AREF; they are the same two signals, so either place works.
+### Scene: pinout
+
+On the Uno, the I2C bus lives on A4 (SDA) and A5 (SCL), the two lit signal pins. No other pins can do it in hardware. An Uno R3 also has pins marked SDA and SCL near AREF. They are the same two signals, so either place works.
 
 Before any of this compiles, install the library: open your upload tool's library manager, search for LiquidCrystal I2C and install version 1.1.2, the one these lessons are built with.
 
@@ -29775,7 +30194,11 @@ Wire.beginTransmission(address);
 if (Wire.endTransmission() == 0) {
 ```
 
-The scanner. `endTransmission` sends the address and returns 0 when a device answers it. The sketch prints each one it finds as `I2C device at 0x27`.
+The scanner. `endTransmission` sends the address and returns 0 when a device answers it with an ACK. The sketch prints each one it finds as `I2C device at 0x27`.
+
+### Scene: i2c (address: 0x3F, ack: no)
+
+The scanner calling 0x3F on this bus. Nothing has that address, so nothing pulls SDA low on the ninth tick: a NACK, and `endTransmission` returns 2 instead of 0, so the scanner prints nothing for it.
 
 ```cpp
 lcd.init();
@@ -30760,6 +31183,10 @@ Its top carries the ratings, such as `10A 250VAC` and `10A 30VDC`: the most curr
 
 The coil of a 5 V relay is about 70 Ohm, so it takes 5 V / 70 Ohm = 71 mA, far over a pin's 20 mA. A **transistor** does the heavy lifting: a small current from the pin into its base lets the big coil current through, as lesson 12 did for the buzzer. When the transistor turns off, the coil's magnetic field collapses and pushes the current on for a moment, and the coil's voltage jumps as high as it needs to, easily tens of volts. A **flyback diode** across the coil, pointing back to the coil's + side, gives that current a loop to die away in, so the spike never reaches the transistor.
 
+### Scene: relay (volts: 5, coil: 70)
+
+The coil takes its 71 mA and pulls the contact closed. Turn the coil off with the diode in place: the kick is held to 5.7 V. Then take the diode out and turn it off again to see the spike the transistor would get.
+
 A **relay module** has all of this on one small board: the relay, the transistor, the flyback diode, a small LED that shows when the relay is on, and an **optocoupler**. The optocoupler is an LED and a light sensor in one sealed package. The board lights the LED, the light switches the sensor, and the sensor turns on the transistor, so the input side reaches the coil side by light alone.
 
 ### The deeper idea
@@ -30813,6 +31240,10 @@ On for a second, then off for a second. A relay's contacts are rated for about 1
 ## Simulate
 
 The module sits beside the breadboard with the LED on its NO contact. Run it and watch the module: each time pin 7 goes LOW, its input LED lights, the coil takes about 71 mA from 5V, not from the pin, and 10 ms later the contact closes and the LED on it lights. Pin 7 itself only sinks the input's couple of milliamps. When pin 7 goes HIGH the contact opens again.
+
+### Scene: timing (pins: D7, from_ms: 0, to_ms: 2600)
+
+Pin 7 in the lesson's run. It is LOW, relay on, for the first second, then HIGH, relay off, for the next. Low means on because the input is active low.
 
 The check expects pin 7 LOW while the relay is on and HIGH while it is off. On the real board it also asks whether the relay clicks and the LED on its contacts lights.
 
@@ -31931,7 +32362,15 @@ The **HC-05** is a Bluetooth module that acts as a serial cable without the cabl
 
 The Uno has one built-in serial port, on pins 0 and 1, and USB already uses it for uploads and the serial monitor. **SoftwareSerial** makes a second serial port on any two pins in code: it times each bit itself, which is fine at 9600 baud. Here pin 10 listens to the HC-05 and pin 11 talks to it.
 
+### Scene: serial (byte: o, baud: 9600)
+
+The letter o, the first byte of `on`, as it arrives on pin 10. At 9600 baud each bit lasts 1 / 9600 s = 104 us. A whole frame is a start bit, eight data bits lowest first and a stop bit, so it takes 10 x 104 us = 1.04 ms. SoftwareSerial has to sample every one of those bits at the right moment in code.
+
 The HC-05 runs at 3.3 V inside. Its TXD gives 3.3 V for HIGH, and the Uno reads anything above 0.6 x 5 V = 3.0 V as HIGH, so TXD goes straight to pin 10. The other way needs care: pin 11 gives 5 V, and RXD is a 3.3 V input that 5 V can damage. A **voltage divider**, two resistors in series from the pin to GND, gives RXD the voltage at their middle: 5 V x 2 kOhm / (1 kOhm + 2 kOhm) = 3.33 V. It draws 5 V / 3 kOhm = 1.7 mA while pin 11 is HIGH, and nothing while it is LOW.
+
+### Scene: level-shift (mode: divider, r1: 1k, r2: 2k)
+
+The divider with the lesson's 1 kOhm from pin 11 and 2 kOhm to GND. Switch to direct to see RXD get the full 5 V, the wiring the safety note forbids.
 
 ### Good practice
 
@@ -31991,13 +32430,17 @@ if (command == "on") {
 
 The HC-05 sits on the bench with a simulated phone behind it. Run the simulation, turn on Connected on the module, and send `on` from its phone box: the module passes the bytes out of its TXD pin at 9600 baud, SoftwareSerial on pin 10 reads them, and the LED lights. The module's received text shows `LED on`, the answer that came back over pin 11 and the divider. The sketch takes commands from the USB serial monitor too, so typing `on` and `off` there works as well. Put the meter's probes on the divider's middle and GND: it reads 3.31 V, a little under 3.33 V because the pin's own 25 Ohm sits on top of the 1 kOhm. Wire pin 11 straight to RXD instead and the simulator flags the 5 V on the module's 3.3 V input.
 
+### Scene: timing (pins: D10 D9, from_ms: 498, to_ms: 508)
+
+10 ms of the check's run, as the phone sends `on` at 500 ms. `on` with its newline is three bytes, three frames on pin 10 of 1.04 ms each. Once the newline is in, `loop()` runs the command and pin 9 goes high.
+
 The check connects the phone, sends `on` and then `off`, and reads the serial port for `Bluetooth LED ready.`, `LED on` and `LED off`. On the real board you send them from the phone.
 
 ## Build
 
 Wire the divider first and check its middle with the meter before the HC-05 goes in: about 3.3 V with the sketch running. Then fit the module, flash the lesson, and open the serial monitor at 9600 baud. The HC-05's LED blinks fast.
 
-On the phone, pair with the module, called HC-05 unless someone renamed it; the PIN is 1234 on most modules, or 0000. Open the Omni Den app's Bluetooth terminal, connect to the module, and send `on`. The LED lights and the terminal answers `LED on`. If nothing comes back, check the two data wires: TXD goes to pin 10, the pin that listens, and RXD goes to the divider's middle. If the sketch prints `Bluetooth LED ready.` but the phone gets garbage, the module's data speed was changed: check it with `AT+UART?` in exercise 2.
+On the phone, pair with the module, called HC-05 unless someone renamed it. The PIN is 1234 on most modules, or 0000. Open the Omni Den app's Bluetooth terminal, connect to the module, and send `on`. The LED lights and the terminal answers `LED on`. If nothing comes back, check the two data wires: TXD goes to pin 10, the pin that listens, and RXD goes to the divider's middle. If the sketch prints `Bluetooth LED ready.` but the phone gets garbage, the module's data speed was changed: check it with `AT+UART?` in exercise 2.
 
 ## Try it
 
@@ -33734,6 +34177,10 @@ None of the states waits. The siren swaps notes by checking `millis()`, as in le
 - Pin 8 -> passive buzzer + (the longer leg, or the side marked +). Buzzer - -> GND.
 - LCD GND -> GND. LCD VCC -> 5V. LCD SDA -> A4. LCD SCL -> A5.
 
+### Scene: pinout
+
+The five signal pins this alarm uses, lit on the header: pin 2 for the PIR, pin 3 for the button, pin 8 for the buzzer, and A4 and A5 for the LCD. The PIR and the LCD share the 5V pin, and everything shares GND.
+
 The HC-SR501 runs on 4.5 to 20 V, so 5 V suits it, and its output is 3.3 V when it sees movement. The Uno counts anything above 0.6 x 5 V = 3.0 V as HIGH, so 3.3 V reads HIGH with a little room to spare. The PIR drives its output both ways, so pin 2 needs no pull-up.
 
 The button uses the pin's own pull-up, as in lesson 06. `tone()` uses timer 2, which also makes the PWM on pins 3 and 11. Pin 3 is only read here, so the two do not clash. A piezo buzzer draws almost nothing from pin 8. A magnetic buzzer, a small coil you can hear rattle at low notes, takes too much current for a pin: drive that kind through the transistor from lesson 12. The LCD's backlight takes about 20 to 30 mA from the 5V pin, not from an I/O pin.
@@ -33783,7 +34230,11 @@ if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
 
 ## Simulate
 
-Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed". Turn on Motion on the PIR and it shows "MOTION!" and the buzzer plays its two-note siren. Press again for "Alarm off". The simulated sensor warms up in a second here so the run stays short; the real one takes about a minute, and its output can go HIGH on its own while it does. Unwire the PIR's OUT and pin 2 floats: the simulator reads it as noise and the alarm goes off with nobody in the room, which is lesson 06's floating input at work.
+Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed". Turn on Motion on the PIR and it shows "MOTION!" and the buzzer plays its two-note siren. Press again for "Alarm off". The simulated sensor warms up in a second here so the run stays short. The real one takes about a minute, and its output can go HIGH on its own while it does. Unwire the PIR's OUT and pin 2 floats: the simulator reads it as noise and the alarm goes off with nobody in the room, which is lesson 06's floating input at work.
+
+### Scene: timing (pins: D3 D2 D8, from_ms: 1000, to_ms: 5000)
+
+The check's run, one lane per pin. Pin 3 drops at 1500 ms, a press: idle -> armed. Pin 2 rises at 2500 ms, the PIR sees movement: armed -> triggered, and pin 8 fills with the siren's notes. Pin 3 drops again at 4000 ms: triggered -> idle, and pin 8 goes quiet. The PIR's output stays high for a while after the movement stops, and nothing happens, because idle ignores it.
 
 The check arms the alarm, moves in front of the sensor, and stops the siren with the button, and reads the serial port for `State: idle`, `State: armed`, `State: triggered` and `State: idle`, in that order.
 
@@ -34873,6 +35324,8 @@ C++ never checks an index while the program runs. `LED_PINS[5]` reads the 2 byte
 - Pin 7 -> 220 Ohm resistor -> LED 5 long leg.
 - Every LED short leg (the cathode) -> GND.
 
+### Scene: pinout
+
 Pins 3 to 7 sit side by side on the header, so the LEDs on the breadboard line up in the same order as the array. Pins 0 and 1 are left free because they carry the USB serial link.
 
 Each LED takes (5 V - 2 V) / 220 Ohm = 13.6 mA on paper, about 12 mA on a real board, inside the pin's 20 mA rating. Only one is on at a time, so the board never gives more than that one current. Put each resistor across the middle gap of the breadboard and the LED in the strip below it, so each LED has its own path back to the GND rail.
@@ -34906,6 +35359,10 @@ for (int i = 0; i < LED_COUNT; i++) {
 `loop()` walks the index from 0 to 4, giving each LED 200 ms. When the `for` ends, `loop()` starts again and so does the chase.
 
 ## Simulate
+
+### Scene: timing (pins: D3 D4 D5 D6 D7, from_ms: 0, to_ms: 1300)
+
+The five pins in the lesson's run, one lane each, in the array's order. Each is high for its 200 ms step, `showOnly(0)` to `showOnly(4)`, and at 1000 ms the chase starts again on pin 3. No two lanes are ever high at once.
 
 Run it and watch the light run from the LED on pin 3 to the one on pin 7, then jump back to the start. Change `STEP_MS` to 50 and run it again to see a fast chase, then try changing the order of the numbers in `LED_PINS` without touching anything else.
 
@@ -35841,7 +36298,11 @@ The compiler likes to keep a variable in one of the chip's registers while a loo
 - Pin 2 -> one leg of the button.
 - The button's other leg -> GND.
 
-Pin 2 is used because it is one of the two interrupt pins. The pin's own pull-up holds it at 5 V while the button is open, so a press is a clean fall from HIGH to LOW. Holding the button costs 5 V / 35 kOhm = 0.14 mA. Put the button across the middle gap and use two legs on opposite corners, as in lesson 06.
+Pin 2 is used because it is one of the two interrupt pins. The pin's own pull-up holds it at 5 V while the button is open, so a press is a clean fall from HIGH to LOW. Put the button across the middle gap and use two legs on opposite corners, as in lesson 06.
+
+### Scene: pull (mode: up, ohms: 35k)
+
+The pin's own pull-up, about 35 kOhm inside the chip. Press the button: the pin falls from HIGH to LOW, the FALLING edge the interrupt waits for. Holding it costs 5 V / 35 kOhm = 0.14 mA.
 
 ## Code
 
@@ -35878,11 +36339,19 @@ It prints only when the count moved, then spends half a second busy. A press dur
 
 Run it and press the button a few times, quickly, while the sketch sits in its `delay`. Every press is counted, even though `loop()` looks at the count only twice a second. Then swap the interrupt for polling to see the difference: delete the `attachInterrupt` line, and in `loop()` add `if (digitalRead(BUTTON_PIN) == LOW) presses++;` before the copy. Quick presses go missing.
 
+### Scene: timing (pins: D2, from_ms: 0, to_ms: 1800)
+
+Pin 2 in the check's run. It falls at 200, 700 and 1200 ms, three presses of 100 ms each, and each fall runs `onPress()` at once. `loop()` only looks at the count every 500 ms, when its `delay` ends, so each press shows up on the serial monitor a little later.
+
 The check presses the button three times, each for 100 ms and all of them inside a `delay`, and expects `presses: 1`, `presses: 2` and `presses: 3` in order. The simulated button has clean contacts.
 
 ## Build
 
 Wire the button, flash the lesson, and open the serial monitor at 9600 baud. Press slowly, once a second. If nothing counts, check that the button is on pin 2, not pin 1 or 3. If one press counts as two or three, the contacts are **bouncing**: a real button's metal springs make and break contact several times in the first few milliseconds, and an interrupt is fast enough to see every one. Exercise 3 fixes that in the routine.
+
+### Scene: bounce (bounce_ms: 20)
+
+A button that chatters for 20 ms each way, like the one in exercise 3. Every fall in the top lane would run the routine and count a press. A 20 ms wait leaves one press and one release. Slide the wait below 20 ms and watch one press count more than once.
 
 ## Try it
 
@@ -36673,6 +37142,10 @@ The ATmega328P on the Uno has three memories, each built for a different job:
 - **SRAM, 2 KB:** holds the variables while the sketch runs. It is fast and can be written any number of times, and it forgets everything when the power goes or the board resets. 2048 bytes is not much: one `int` is 2 of them.
 - **EEPROM, 1 KB:** 1024 bytes that the sketch itself can write, and that keep their values with the power off. It suits settings and counters. Each byte wears out after about 100 000 writes, and one write takes about 3.3 ms.
 
+### Scene: memory-map (globals: 192)
+
+The three memories side by side. Switch to to-scale to see how small 2 KB of SRAM is next to 32 KB of flash: a sixteenth. The 192 bytes of globals are what the compiler reports for this lesson, below.
+
 `EEPROM.read(address)` reads one byte, from address 0 to 1023, and `EEPROM.write(address, value)` writes one. A byte that was never written reads 255, because erasing a cell sets all eight of its bits to 1. So the boot counter treats 255 as "never started", adds one, and writes it back.
 
 Text in quotes is part of the program, so it starts out in flash, but the program's startup code copies every piece of text into RAM when the board starts, so `print` can find it there. Wrapping it in `F()` tells `print` to read it straight from flash instead, and that RAM stays free.
@@ -36680,7 +37153,7 @@ Text in quotes is part of the program, so it starts out in flash, but the progra
 ### Good practice
 
 - Keep fixed text in flash with `F()`, and avoid `String` objects that grow and shrink on a board with 2 KB of RAM.
-- Write EEPROM only when the value has changed, since each cell wears out after about 100,000 writes.
+- Write EEPROM only when the value has changed, since each cell wears out after about 100 000 writes.
 
 ### The deeper idea
 
@@ -36909,9 +37382,16 @@ void loop() {
 }
 ''',
   'uno/20-spi-shift-register/circuit.yaml': r'''
-# The 74HC595 sits in row a, each output's 1 kOhm resistor crosses the
-# centre channel in the output's own column, and its LED runs from row j
-# to the ground rail.
+# The 74HC595 straddles the centre channel in columns 10 to 17, turned
+# so its notch is at the right: pins 1 to 8 (Q1 to Q7, then GND) run right
+# to left along row e, and pins 9 to 16 left to right along row f. Q7 to
+# Q1 then sit in order from the left. The row of LEDs reads Q7 to Q0 like
+# the printed pattern, with the chip in the middle of it: Q7 to Q5 to its
+# left and Q4 to Q0 to its right, so each jumper is short. Each LED's
+# 1 kOhm resistor crosses the channel in its own column and the LED runs
+# from row j to the ground rail. Q0 comes out on the bottom row, so its
+# jumper runs along row g and its resistor lies along row h. The 100 nF
+# capacitor sits across the bottom rails beside the wire from VCC.
 format: 1
 title: SPI drives eight LEDs through a 74HC595
 board: uno
@@ -36922,97 +37402,111 @@ parts:
   - id: sr
     kind: shift_register_74hc595
     label: 74HC595
-    seat: {q1: a1, q2: a2, q3: a3, q4: a4, q5: a5, q6: a6, q7: a7, gnd: a8, q7s: a9, srclr: a10, srclk: a11, rclk: a12, oe: a13, ser: a14, q0: a15, vcc: a16}
-  - id: r0
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e15, b: f15}
-  - id: led0
-    kind: led
-    label: LED on Q0
-    props: {color: red}
-    seat: {anode: j15, cathode: y15}
-  - id: r1
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e1, b: f1}
-  - id: led1
-    kind: led
-    label: LED on Q1
-    props: {color: red}
-    seat: {anode: j1, cathode: y1}
-  - id: r2
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e2, b: f2}
-  - id: led2
-    kind: led
-    label: LED on Q2
-    props: {color: red}
-    seat: {anode: j2, cathode: y2}
-  - id: r3
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e3, b: f3}
-  - id: led3
-    kind: led
-    label: LED on Q3
-    props: {color: red}
-    seat: {anode: j3, cathode: y3}
-  - id: r4
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e4, b: f4}
-  - id: led4
-    kind: led
-    label: LED on Q4
-    props: {color: red}
-    seat: {anode: j4, cathode: y4}
-  - id: r5
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e5, b: f5}
-  - id: led5
-    kind: led
-    label: LED on Q5
-    props: {color: red}
-    seat: {anode: j5, cathode: y5}
-  - id: r6
-    kind: resistor
-    label: 1 kOhm
-    props: {ohms: 1000}
-    seat: {a: e6, b: f6}
-  - id: led6
-    kind: led
-    label: LED on Q6
-    props: {color: red}
-    seat: {anode: j6, cathode: y6}
+    seat: {q1: e17, q2: e16, q3: e15, q4: e14, q5: e13, q6: e12, q7: e11, gnd: e10, q7s: f10, srclr: f11, srclk: f12, rclk: f13, oe: f14, ser: f15, q0: f16, vcc: f17}
+  - id: c1
+    kind: capacitor
+    label: 100 nF
+    props: {farads: 100e-9}
+    seat: {a: z18, b: y18}
   - id: r7
     kind: resistor
     label: 1 kOhm
     props: {ohms: 1000}
-    seat: {a: e7, b: f7}
+    seat: {a: e3, b: f3}
   - id: led7
     kind: led
     label: LED on Q7
     props: {color: red}
+    seat: {anode: j3, cathode: y3}
+  - id: r6
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e5, b: f5}
+  - id: led6
+    kind: led
+    label: LED on Q6
+    props: {color: red}
+    seat: {anode: j5, cathode: y5}
+  - id: r5
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e7, b: f7}
+  - id: led5
+    kind: led
+    label: LED on Q5
+    props: {color: red}
     seat: {anode: j7, cathode: y7}
+  - id: r4
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e20, b: f20}
+  - id: led4
+    kind: led
+    label: LED on Q4
+    props: {color: red}
+    seat: {anode: j20, cathode: y20}
+  - id: r3
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e22, b: f22}
+  - id: led3
+    kind: led
+    label: LED on Q3
+    props: {color: red}
+    seat: {anode: j22, cathode: y22}
+  - id: r2
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e24, b: f24}
+  - id: led2
+    kind: led
+    label: LED on Q2
+    props: {color: red}
+    seat: {anode: j24, cathode: y24}
+  - id: r1
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: e26, b: f26}
+  - id: led1
+    kind: led
+    label: LED on Q1
+    props: {color: red}
+    seat: {anode: j26, cathode: y26}
+  - id: r0
+    kind: resistor
+    label: 1 kOhm
+    props: {ohms: 1000}
+    seat: {a: h29, b: h28}
+  - id: led0
+    kind: led
+    label: LED on Q0
+    props: {color: red}
+    seat: {anode: j28, cathode: y28}
 wires:
-  - {id: w1, from: board.5V, to: w20, color: red}
-  - {id: w2, from: board.GND, to: y20, color: black}
-  - {id: w3, from: b16, to: w16, color: red}
-  - {id: w4, from: b10, to: w10, color: red}
-  - {id: w5, from: b8, to: y8, color: black}
-  - {id: w6, from: b13, to: y13, color: black}
-  - {id: w7, from: board.D11, to: b14, color: yellow}
-  - {id: w8, from: board.D13, to: b11, color: green}
-  - {id: w9, from: board.D10, to: b12, color: blue}
+  - {id: w1, from: board.5V, to: z1, color: red}
+  - {id: w2, from: board.GND, to: y1, color: black}
+  - {id: w3, from: board.GND, to: x1, color: black}
+  - {id: w4, from: a10, to: x10, color: black}
+  - {id: w5, from: j11, to: z11, color: red}
+  - {id: w6, from: j14, to: y14, color: black}
+  - {id: w7, from: j17, to: z17, color: red}
+  - {id: w8, from: board.D13, to: j12, color: green}
+  - {id: w9, from: board.D10, to: j13, color: blue}
+  - {id: w10, from: board.D11, to: j15, color: yellow}
+  - {id: w11, from: a11, to: a3, color: orange, bends: [[6, 10], [6, 2]]}
+  - {id: w12, from: a12, to: a5, color: orange, bends: [[5, 11], [5, 4]]}
+  - {id: w13, from: a13, to: a7, color: orange, bends: [[4, 12], [4, 6]]}
+  - {id: w14, from: a14, to: a20, color: orange, bends: [[2, 13], [2, 19]]}
+  - {id: w15, from: a15, to: a22, color: orange, bends: [[4, 14], [4, 21]]}
+  - {id: w16, from: a16, to: a24, color: orange, bends: [[5, 15], [5, 23]]}
+  - {id: w17, from: a17, to: a26, color: orange, bends: [[6, 16], [6, 25]]}
+  - {id: w18, from: g16, to: g29, color: orange}
 ''',
   'uno/20-spi-shift-register/exercises/1-binary-counter/answer/answer.hex': r'''
 :100000000C945D000C9485000C9485000C94850084
@@ -37440,7 +37934,7 @@ parts:
   - {name: 74HC595 shift register, kind: shift_register_74hc595}
   - {name: LED, kind: led, count: 8}
   - {name: 1 kOhm resistor, kind: resistor, count: 8}
-  - {name: 100 nF capacitor}
+  - {name: 100 nF capacitor, kind: capacitor}
 safety: >-
   Use 1 kOhm resistors on the LEDs, not 220 Ohm. Eight LEDs at 13.6 mA would
   push 109 mA through the 74HC595's VCC pin, over its 70 mA maximum. Put the
@@ -37514,21 +38008,25 @@ The last stage of the shift register also comes out on a pin of its own, Q7' (pi
 
 ## Wire
 
-The chip, with its notch at the left end and pin 1 below it:
+The chip straddles the centre channel, its two rows of pins in rows e and f, so no two of its pins share a strip. Turn it so its notch is at the right end: pin 1 is then at the top right, pins 1 to 8 run right to left along row e, and pins 9 to 16 run left to right along row f. Q7 to Q1 then come out in order from the left, the order the LEDs go in.
 
 - 74HC595 pin 16 (VCC) -> 5V, and pin 8 (GND) -> GND.
-- A 100 nF capacitor from pin 16 to pin 8, as close to the chip as it goes. It holds a little charge for the moments when several outputs switch at once.
+- A 100 nF capacitor across the 5V and GND rails, right beside the wire from pin 16, as close to the chip as it goes. It holds a little charge for the moments when several outputs switch at once.
 - 74HC595 pin 13 (OE, output enable) -> GND, so the outputs are always on.
 - 74HC595 pin 10 (SRCLR, shift register clear) -> 5V, so the register is never cleared.
 - 74HC595 pin 14 (SER, serial data) -> Uno pin 11.
 - 74HC595 pin 11 (SRCLK, the shift clock) -> Uno pin 13.
 - 74HC595 pin 12 (RCLK, the latch) -> Uno pin 10.
 
+### Scene: pinout
+
+The three signal pins, lit on the header. Pins 11 and 13 are fixed: they are the SPI hardware's data out and clock, and no other pins can be. Pin 10 is the latch. Pin 12, the SPI hardware's data in, stays free, because the 74HC595 sends nothing back.
+
 The eight outputs, each the same way:
 
-- Q0 (pin 15), and Q1 to Q7 (pins 1 to 7) -> 1 kOhm resistor -> LED long leg. Every LED short leg -> GND.
+- Q0 (pin 15), and Q1 to Q7 (pins 1 to 7) -> a short jumper to the LED's own column -> 1 kOhm resistor across the channel -> LED long leg. Every LED short leg -> GND.
 
-Put the LEDs in a row with Q7's at the left and Q0's at the right, so the row reads the same as the printed pattern.
+Put the LEDs in a row with Q7's at the left and Q0's at the right, so the row reads the same as the printed pattern. With the chip turned this way, each jumper runs from its output to the next LED along, and no wire crosses another. Q0 comes out on the bottom row of the chip, so its jumper runs along row g and its resistor lies along row h.
 
 Each LED takes (5 V - 2 V) / 1000 Ohm = 3 mA, plenty to see, and all eight take 8 x 3 = 24 mA. The 74HC595 can give up to 35 mA on any one output but only 70 mA through its VCC pin for all of them together, and those are the absolute maximums. 220 Ohm resistors would give 13.6 mA each and 109 mA in all, which is why this lesson uses 1 kOhm. The Uno's built-in LED on pin 13 shares the clock line, so it may flicker faintly while the bytes go out.
 
@@ -37549,6 +38047,10 @@ SPI.endTransaction();
 ```
 
 `beginTransaction` sets the bus up for this device, which matters once several devices with different settings share it. The latch goes LOW, eight bits go out, and the latch's rise shows them on the LEDs.
+
+### Scene: spi (byte: 2, from_ms: 0, to_ms: 3500)
+
+The second byte of the lesson's run, 0xFF for all on, from the simulator's pin history. The latch on pin 10 goes LOW, then pin 13 clocks eight times at 1 MHz, one bit a microsecond, while pin 11 holds each bit for the 74HC595 to read on the rising edge. Nothing drives pin 12, so `SPI.transfer` gives back 0xFF. The latch rises after the eighth clock and the LEDs change.
 
 ```cpp
 pinMode(LATCH_PIN, OUTPUT);
@@ -38333,9 +38835,17 @@ quiz:
 
 A **servo** is a small motor with a gearbox and its own controller inside. It has three wires: + (usually red), - (brown or black) and the signal (yellow or orange). The signal is a pulse every 20 ms, and its length sets the angle: about 0.5 ms for one end, 1.5 ms for the middle and 2.4 ms for the other end. The `Servo` library makes the pulses for you on any pin, so `arm.write(90)` is all it takes.
 
+### Scene: timing (pins: D9, from_ms: 200, to_ms: 240)
+
+Pin 9 in the lesson's run, 40 ms while the arm sits at 90 degrees. Two pulses, 20 ms apart, each about 1.5 ms long. The length of the pulse is the angle. The gap between pulses does not matter much.
+
 The pin only carries the signal, a few microamps. The power for the motor comes through the + and - wires, and that is where care is needed. A small hobby servo draws about 10 mA standing still, a few hundred milliamps as it starts to move, and more than half an amp when it is stalled against something. A plain DC motor is the same or worse, which is why lesson 12 put a buzzer coil behind a transistor and why a motor always goes through a driver or a transistor, never straight on a pin.
 
-The Uno on USB has a **current budget** of about 500 mA from the computer's port, and the Uno itself takes about 50 mA of it. Add up what everything on the 5 V rail can draw at once: two servos starting together can pass 500 mA, the 5 V sags, and the chip resets. A sudden reset while a servo moves is the usual sign of this.
+The Uno on USB has a **current budget** of about 500 mA from the computer's port, and the Uno itself takes about 50 mA of it. That leaves 500 - 50 = 450 mA. Add up what everything on the 5 V rail can draw at once: two servos starting together at about 250 mA each want 2 x 250 = 500 mA, more than is left, so the 5 V sags and the chip resets. A sudden reset while a servo moves is the usual sign of this.
+
+### Scene: supply-budget (supply: USB, limit_ma: 500, loads: Uno=50 servo=250, count: 2)
+
+The Uno's 50 mA and two servos starting at 250 mA each add up to 550 mA, 50 mA more than the 500 mA the USB port gives. Slide the count down to one servo and the budget has 200 mA left.
 
 So on the bench a servo or motor gets **its own supply**: four AA cells (about 6 V) or a 5 V adapter that can give an amp or two. Its - joins the Uno's GND, so the signal and the servo share one **ground**, and the two + supplies never touch. A **470 uF capacitor** across the servo supply, close to the servo, + leg to +, covers the short peaks as it starts.
 
@@ -38359,7 +38869,7 @@ Inside the servo, a potentiometer on the output shaft tells the controller where
 - Servo - (brown or black) -> the - of its supply, and that - -> the Uno's `GND`.
 - 470 uF capacitor across the servo supply, + leg to +, close to the servo.
 
-In the simulator the servo runs from the Uno's `5V`, which is fine for one small servo moving nothing. Pin 9 was picked because the library takes one of the chip's timers for its pulses; on the Uno that is timer 1, which also stops `analogWrite` on pins 9 and 10.
+In the simulator the servo runs from the Uno's `5V`, which is fine for one small servo moving nothing. The library takes one of the chip's timers for its pulses. On the Uno that is timer 1, which also runs the PWM on pins 9 and 10, so `analogWrite` stops working on those two while a servo is attached.
 
 ## Code
 
@@ -38378,7 +38888,11 @@ arm.write(90);
 
 ## Simulate
 
-Run it and watch the arm turn to the middle, then to 0, then to 180, a second apart, with the serial monitor saying each angle. The check reads pin 9: pulses about 50 times a second, about 7.4 % of the time high at 90 degrees (1472 us of every 20 ms), 2.7 % at 0 and 12 % at 180.
+Run it and watch the arm turn to the middle, then to 0, then to 180, a second apart, with the serial monitor saying each angle. The check reads pin 9: pulses about 50 times a second, about 7.4 % of the time high at 90 degrees (1472 us of every 20 ms), 2.7 % at 0 (544 us) and 12 % at 180 (2400 us).
+
+### Scene: timing (pins: D9, from_ms: 2200, to_ms: 2240)
+
+The same 40 ms window after `arm.write(180)`. The pulses still come every 20 ms, but each is now 2.4 ms long, and that longer pulse is what sends the arm to the other end.
 
 ## Build
 

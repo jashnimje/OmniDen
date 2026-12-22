@@ -49,6 +49,10 @@ A push button only joins its two legs while you press it. Wire one leg to pin 2 
 
 The fix is a **pull-up resistor**: a weak resistor from the pin to 5 V. With the button open, the pull-up holds the pin at 5 V, so it reads `HIGH`. With the button pressed, the button joins the pin straight to GND, which wins easily over the weak resistor, so it reads `LOW`. The ATmega328P has a pull-up of about 35 kOhm inside every pin, and `pinMode(2, INPUT_PULLUP)` switches it on, so you need no resistor of your own.
 
+### Scene: pull (mode: up, ohms: 35k, pressed: no)
+
+Press the button in the drawing and the pin drops from 5 V to 0 V, so `digitalRead` goes from `HIGH` to `LOW`. Switch the mode to none and let go: with nothing holding it, the pin floats.
+
 That makes the button **active low**: pressed is `LOW`. It feels backwards at first, and it is the most common way to wire a button.
 
 ### Good practice
@@ -58,7 +62,7 @@ That makes the button **active low**: pressed is `LOW`. It feels backwards at fi
 
 ### The deeper idea
 
-While the button is held, current flows from 5 V through the pull-up and the button to GND. By Ohm's law that is 5 V / 35000 Ohm = 0.14 mA, so the pull-up costs almost nothing. A stronger pull-up (a smaller resistor) resists noise better and wastes more current; 10 kOhm is a common choice on a long wire.
+While the button is held, current flows from 5 V through the pull-up and the button to GND. By Ohm's law that is 5 V / 35000 Ohm = 0.14 mA, so the pull-up costs almost nothing. A stronger pull-up (a smaller resistor) resists noise better and wastes more current. 10 kOhm is a common choice on a long wire.
 
 ## Wire
 
@@ -67,7 +71,7 @@ While the button is held, current flows from 5 V through the pull-up and the but
 - Pin 9 -> 220 Ohm resistor -> LED long leg (the anode).
 - LED short leg (the cathode, the flat side of the rim) -> GND.
 
-Put the button across the middle gap of the breadboard, so its legs are in different strips. A four-legged button joins its legs in pairs: use two legs on opposite corners and you always get the switching pair.
+Each leg of the button you use needs a strip of its own, or the button is shorted out. The drawn button has two legs in two strips. A real four-legged button sits best across the middle gap of the breadboard. It joins its legs in pairs, so use two legs on opposite corners and you always get the switching pair.
 
 The LED takes (5 V - 2 V) / 220 Ohm = 13.6 mA on paper, about 12 mA on a real board, which is inside the pin's 20 mA rating.
 
@@ -91,6 +95,10 @@ digitalWrite(LED_PIN, pressed ? HIGH : LOW);
 Run it, then hold the button down. The LED lights while it is held. Turn the pull-up off (change `INPUT_PULLUP` to `INPUT`) and run it again: the simulator flags pin 2 as a floating input, because nothing holds it at a level while the button is open.
 
 The check presses the button at 0.5 s, lets go at 1 s, and reads pin 9 before, during and after.
+
+### Scene: timing (pins: D2 D9, from_ms: 0, to_ms: 1500)
+
+Pin 2 sits high and drops low while the check holds the button, from 0.5 s to 1 s. Pin 9 does the opposite at the same moments: that is active low turned the right way round by `pressed`.
 
 ## Build
 

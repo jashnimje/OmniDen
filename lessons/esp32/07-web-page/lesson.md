@@ -55,9 +55,13 @@ quiz:
 
 The board is on the Wi-Fi from lesson 6. Now it answers. A **web server** listens on **port 80**, the door every browser knocks on by default. A browser sends a **request** naming a **path**, such as `/` or `/on`, and the server sends back a **response**: a **status** number (200 for fine, 404 for no such page, 303 for go elsewhere), a **content type** that says what follows (`text/html` for a page, `text/plain` for plain text), and the body.
 
+### Scene: web-request (path: /, host: den-light.local)
+
+The browser asks den-light.local for the path `/`. The board answers with the status 200, the type `text/html`, and the page itself.
+
 The WebServer library does the talking. Each `server.on("/path", function)` says which function answers which path, and `server.onNotFound` answers everything else with 404. A function answers with `server.send(status, type, body)`. The page itself is a string of **HTML**, the text with tags such as `<h1>` for a heading and `<a href="/on">` for a link that a browser draws.
 
-Nobody wants to type 192.168.1.100. **mDNS** lets the board give itself a name on the home network: `MDNS.begin("den-light")`, and phones and computers find it at `den-light.local`. It needs no router setting. Any device on the network asks "who is den-light?" and the board answers with its address.
+Nobody wants to type an address such as 192.168.1.100. **mDNS** lets the board give itself a name on the home network: `MDNS.begin("den-light")`, and phones and computers find it at `den-light.local`. It needs no router setting. Any device on the network asks "who is den-light?" and the board answers with its address.
 
 The page switches the LED with two links, `/on` and `/off`. Their functions set the LED, then answer 303 with `Location: /`, which sends the browser straight back to the main page. The address bar then shows `/`, and a refresh only reads the page rather than switching the light again.
 
@@ -120,7 +124,11 @@ Every request waits until this runs, so `loop()` does almost nothing else.
 
 Run it. The serial monitor prints the board's address and its name, den-light.local. In the simulator's browser, open `/` and the page says the light is off. Open `/on`: the LED lights and the browser lands back on the page. Try `/nope` for the 404.
 
-The simulator runs your code, not the real chip: the browser and the network are simulated. The check opens `/on` at 2.5 s, then the main page by its name at 3 s, and wants the heading and "The light is on."
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 4000)
+
+IO23 over the check's run: low until the check opens `/on` at 2.5 s, then high. At 3 s the check opens the main page by its name and wants the heading and "The light is on."
+
+The simulator runs your code, not the real chip: the browser and the network are simulated.
 
 ## Build
 

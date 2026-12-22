@@ -52,9 +52,17 @@ quiz:
 
 ## Learn
 
-Once a board is in a box on the wall, plugging in a USB cable for every change gets old fast. An **over-the-air update**, OTA for short, sends the new program over Wi-Fi instead. The ArduinoOTA library listens on port 3232, announces the board on the network by its name (`den-light.local`, as in lesson 7), and lets the computer upload to it as if it were plugged in.
+Once a board is in a box on the wall, plugging in a USB cable for every change gets old fast. An **over-the-air update**, OTA for short, sends the new program over Wi-Fi instead. The ArduinoOTA library listens on port 3232, announces the board on the network by its name, and lets the computer upload to it as if it were plugged in.
+
+### Scene: wifi-join (ssid: Home, name: den-light)
+
+The last step is the one OTA needs: the board tells the network it is `den-light.local`, as in lesson 7. That name is how the computer finds the board and lists it as a port.
 
 The flash is cut into **partitions**, named parts with a job each, listed in a **partition table** near the start of the flash. The usual table on a 4 MB board has two slots for programs, app0 and app1, of 1.25 MB each, a part for files, and small parts for Preferences and for a note saying which slot to boot. An update is written into the slot that is not running. Only when the whole program has arrived and its checksum matches does the board change the note and restart into the new slot. A write cut short by a power cut or a dropped Wi-Fi leaves the old program untouched. That is why a program can be at most 1.25 MB on that table: the other half is kept free for the next one.
+
+### Scene: ota (step: 1, confirms: yes)
+
+The usual table on a 4 MB board: settings 20 KB, the boot note 8 KB, app0 and app1 of 1.25 MB each, 1.375 MB for files and 64 KB for a crash log. Step through an update: app1 is written while app0 runs, the boot note changes, and app1 starts on trial. Turn off "The new program says it works" and step 5 rolls back to app0.
 
 **Rollback** goes one step further. With it turned on in the bootloader, the new program starts as "on trial". It must say it works, for example once it has joined Wi-Fi, before the next restart. If it crashes first, the bootloader goes back to the old slot.
 
@@ -73,7 +81,7 @@ A password keeps strangers on the Wi-Fi from sending a program. It does not prov
 
 The password is not sent as it is. The board sends a random number, the computer mixes it with the password and sends back the hash, and the board does the same sum with the hash it holds. Someone listening on the Wi-Fi sees neither the password nor a reply they could use twice. The hash used is MD5, which a computer can guess a short password from quickly, so the password should be long.
 
-`ESP.getFreeSketchSpace()` gives the size of the slot that is free for the next program. On a real DevKitC with the usual partition table that is 1,310,720 bytes, 1.25 MB; the simulator gives 1,024,000.
+`ESP.getFreeSketchSpace()` gives the size of the slot that is free for the next program. On a real DevKitC with the usual partition table that is 1,310,720 bytes, 1.25 MB. The simulator gives 1,024,000.
 
 ## Wire
 

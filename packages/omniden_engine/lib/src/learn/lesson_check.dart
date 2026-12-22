@@ -154,6 +154,191 @@ CheckResult runLessonCheck(
     ? runCheckInSimulator(check, circuit: circuit, hex: hex)
     : runCheckOnInterpreter(check, circuit: circuit, source: source);
 
+/// The level changes on board [pins] while a lesson's program runs the
+/// way its [check] does, steps and resets included: what a timing scene
+/// draws. Runs on the chip model with [hex] where there is one, else
+/// [source] on the interpreter.
+///
+/// The window is [fromMs] to [toMs] of the check's timeline, or
+/// [fromUs] to [toUs] for a window under a millisecond, whose times are
+/// then in microseconds (`unit: us`). With [spi], the window is the
+/// [spi]th byte the SPI hardware sends from [fromMs] on (1 for the first),
+/// in microseconds, widened to take in the edges of the other [pins]
+/// just before and after it, such as a chip select or a latch.
+///
+/// Each pin has its level at the window's start (1, 0 or -1 for
+/// floating), its changes as `[time, level]`, its rising edges and its
+/// share of the time high. `spi` lists the bytes in the window, and with
+/// [frames] `frames` lists the frames of LED colours sent in it. With
+/// [ble], `ble` is the board's Bluetooth LE radio at the end of the run:
+/// its name and its GATT table.
+Map<String, Object?> traceLessonPins(
+  LessonCheck check, {
+  required String circuit,
+  String? hex,
+  required String source,
+  required List<String> pins,
+  int fromMs = 0,
+  int toMs = 2000,
+  int? fromUs,
+  int? toUs,
+  int? spi,
+  bool frames = false,
+  bool ble = false,
+}) {
+  final sim = hex != null
+      ? Simulation.load(circuit, hex: hex)
+      : Simulation.load(circuit, sketch: source);
+  sim.historyLimit = 1 << 20;
+  final micro = fromUs != null || toUs != null || spi != null;
+  final searchTo = toUs != null ? (toUs / 1000).ceil() : toMs;
+  // The run goes on to the end of the window even when the check stops
+  // sooner, and a step after the window does not matter.
+  final runMs = searchTo > check.runMs ? searchTo : check.runMs;
+  final run = _SimRun(
+    sim,
+    LessonCheck(
+      kind: 'pin',
+      runMs: runMs,
+      steps: [
+        for (final s in check.steps)
+          if (s.atMs <= runMs) s,
+      ],
+    ),
+    watch: pins,
+  )..go();
+  final bleState = ble ? sim.network.ble.state : null;
+  sim.dispose().ignore();
+  var from = (fromUs ?? fromMs * 1000) * nsPerUs;
+  var to = (toUs ?? toMs * 1000) * nsPerUs;
+  final bytes = run._spi;
+  int? picked;
+  if (spi != null) {
+    final after = [
+      for (final (i, (t, _)) in bytes.indexed)
+        if (t >= fromMs * nsPerMs && t <= toMs * nsPerMs) i,
+    ];
+    if (spi < 1 || spi > after.length) {
+      return {
+        'unit': 'us',
+        'pins': const [],
+        'problem': after.isEmpty
+            ? 'The lesson sends nothing over SPI from $fromMs to $toMs ms.'
+            : 'The lesson sends ${after.length} SPI '
+                  '${after.length == 1 ? 'byte' : 'bytes'} from $fromMs to '
+                  '$toMs ms, so there is no byte $spi.',
+        'sketchError': ?run.sketchError?.describe,
+      };
+    }
+    picked = after[spi - 1];
+    final (start, rec) = bytes[picked];
+    final bit = rec.clocking.bitNs;
+    final end = start + 8 * bit;
+    from = start - 2 * bit;
+    to = end + 2 * bit;
+    // Take in the other pins' edges close round the byte: a chip select
+    // falls just before it and a latch rises just after.
+    const near = 40 * nsPerUs;
+    final busLines = {rec.mosiGpio, rec.misoGpio, rec.sckGpio};
+    for (final pin in pins) {
+      final g = run._gpios[pin]!;
+      if (busLines.contains(g)) continue;
+      for (final (t, _) in run._changes[g] ?? const <(int, bool?)>[]) {
+        if (t < start && t >= start - near && t - bit < from) from = t - bit;
+        if (t > end && t <= end + near && t + bit > to) {
+          to = t + bit;
+          break;
+        }
+      }
+    }
+    from = from < 0 ? 0 : from;
+  }
+  final unitNs = micro ? nsPerUs : nsPerMs;
+  num inUnit(int ns) => micro ? ns / nsPerUs : ns / nsPerMs;
+  int level(bool? l) => l == null ? -1 : (l ? 1 : 0);
+  final span = (to - from) / unitNs;
+  final out = <Map<String, Object?>>[];
+  for (final pin in pins) {
+    final g = run._gpios[pin]!;
+    var at = run._startLevel[g];
+    final changes = <List<num>>[];
+    for (final (t, l) in run._changes[g] ?? const <(int, bool?)>[]) {
+      if (t <= from) {
+        at = l;
+        continue;
+      }
+      if (t > to) break;
+      if (changes.isNotEmpty && changes.last[1] == level(l)) continue;
+      if (changes.isEmpty && level(at) == level(l)) continue;
+      changes.add([inUnit(t), level(l)]);
+    }
+    var rising = 0;
+    var high = 0.0;
+    var last = level(at);
+    var lastT = inUnit(from).toDouble();
+    for (final c in changes) {
+      if (last == 1) high += c[0] - lastT;
+      if (last != 1 && c[1] == 1) rising++;
+      last = c[1].toInt();
+      lastT = c[0].toDouble();
+    }
+    if (last == 1) high += inUnit(to) - lastT;
+    out.add({
+      'pin': pin,
+      'start': level(at),
+      'levels': [
+        [inUnit(from), level(at)],
+        ...changes,
+      ],
+      'rising': rising,
+      'duty': span <= 0 ? 0 : high / span,
+    });
+  }
+  final board = sim.board;
+  return {
+    if (micro) ...{
+      'unit': 'us',
+      'from_us': inUnit(from),
+      'to_us': inUnit(to),
+    } else ...{
+      'from_ms': fromMs,
+      'to_ms': toMs,
+    },
+    'pins': out,
+    if (picked != null) 'transfer': spi,
+    'spi': [
+      for (final (i, (t, r)) in bytes.indexed)
+        if (t + 8 * r.clocking.bitNs > from && t < to)
+          {
+            'at': inUnit(t),
+            'mosi': r.mosi,
+            'miso': r.miso,
+            'answered': r.answered,
+            'bit_ns': r.clocking.bitNs,
+            'mode': r.clocking.mode,
+            'msb_first': r.clocking.msbFirst,
+            'mosi_pin': board.labelOf(r.mosiGpio),
+            'miso_pin': board.labelOf(r.misoGpio),
+            'sck_pin': board.labelOf(r.sckGpio),
+            if (i == picked) 'picked': true,
+          },
+    ],
+    if (frames)
+      'frames': [
+        for (final (t, f) in run._frames)
+          if (t >= fromMs * nsPerMs && t <= toMs * nsPerMs)
+            {
+              'at_ms': t / nsPerMs,
+              'pin': board.labelOf(f.gpio),
+              'gpio': f.gpio,
+              'bytes': f.bytes,
+            },
+      ],
+    'ble': ?bleState,
+    'sketchError': ?run.sketchError?.describe,
+  };
+}
+
 CheckResult _judge(_SimRun run) {
   final check = run.check;
   final sim = run.sim;
@@ -358,10 +543,14 @@ String _fmt(num v) => v == v.roundToDouble() && v.abs() < 1e6
 
 /// One run of a check in the simulator, across any resets it makes.
 class _SimRun {
-  _SimRun(this.sim, this.check);
+  _SimRun(this.sim, this.check, {this.watch = const []});
 
   final Simulation sim;
   final LessonCheck check;
+
+  /// Board pins to keep the changes of beyond the check's own, for a
+  /// timing scene.
+  final List<String> watch;
   SketchError? sketchError;
   BrowserRequest? _fetch;
   List<String>? _shown;
@@ -372,6 +561,10 @@ class _SimRun {
   /// Pin changes so far, with times on the check's own timeline.
   final Map<int, List<(int, bool?)>> _changes = {};
   final Map<int, bool?> _startLevel = {};
+
+  /// SPI bytes and LED frames so far, with times on the check's timeline.
+  final List<(int, SpiRecord)> _spi = [];
+  final List<(int, LedFrame)> _frames = [];
   int _base = 0;
   double? meterValue;
 
@@ -379,7 +572,10 @@ class _SimRun {
   List<Problem> get problems => _problems.values.toList();
   int get ranMs => (_base + sim.timeNs) ~/ nsPerMs;
 
-  late final _gpios = {for (final p in check.pins) p.pin: _gpio(p.pin)};
+  late final _gpios = {
+    for (final p in check.pins) p.pin: _gpio(p.pin),
+    for (final w in watch) w: _gpio(w),
+  };
 
   int _gpio(String pin) {
     final g = sim.board.resolve(pin)?.gpio;
@@ -479,6 +675,12 @@ class _SimRun {
       for (final c in sim.history(g)) {
         list.add((_base + c.time, c.level));
       }
+    }
+    for (final r in sim.spiLog) {
+      _spi.add((_base + r.time, r));
+    }
+    for (final f in sim.ledFrames) {
+      _frames.add((_base + f.time, f));
     }
   }
 

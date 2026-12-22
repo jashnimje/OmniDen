@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:omniden_sim/omniden_sim.dart' show boardById;
 
 import '../../api/learn_calls.dart';
 import '../../state/providers.dart';
@@ -22,6 +23,7 @@ import '../simulator/circuit_view.dart';
 import '../simulator/sim_controller.dart';
 import '../simulator/simulator_block.dart';
 import '../tools/tool_providers.dart';
+import 'illustrations/lesson_scene.dart';
 import 'learn_data.dart';
 import 'lesson_build.dart';
 import 'lesson_code.dart';
@@ -284,56 +286,64 @@ class _LessonBodyState extends ConsumerState<_LessonBody> {
         if (s != LessonSection.build || canBuild) s,
     ];
     _shown = sections;
-    return DetailPage(
-      title: l.title,
-      controller: _scroll,
-      hero: _LessonHero(lesson: l, sections: sections, onGo: _jump),
-      bottom: ValueListenableBuilder(
-        valueListenable: _at,
-        builder: (context, at, _) => LessonSectionBar(
-          lesson: l,
-          sections: sections,
-          at: at.clamp(0, sections.length - 1),
-          onJump: _jump,
-        ),
-      ),
-      children: (context) => [
-        for (final (i, s) in sections.indexed)
-          OmniBlock.section(
-            key: _keys[s],
-            child: OmniSection(
-              key: ValueKey('lesson-section-${s.name}'),
-              title: s.title,
-              count: '${i + 1} of ${sections.length}',
-              children: [
-                switch (s) {
-                  LessonSection.learn => _LearnSection(lesson: l),
-                  LessonSection.wire => _WireSection(
-                    lesson: l,
-                    sim: _sim,
-                    stepAtOnce: widget.go && widget.section == s,
-                  ),
-                  LessonSection.code => LessonCodeSection(
-                    lesson: l,
-                    runAtOnce: widget.go && widget.section == s,
-                    edited: _edited,
-                    onEdited: _keep,
-                  ),
-                  LessonSection.simulate => _SimulateSection(
-                    lesson: l,
-                    edited: _edited,
-                    checkAtOnce: widget.go && widget.section == s,
-                    sim: _sim,
-                    onBuild: canBuild ? () => _jump(LessonSection.build) : null,
-                  ),
-                  LessonSection.build => LessonBuildSection(lesson: l),
-                  LessonSection.tryIt => LessonTrySection(lesson: l),
-                  LessonSection.done => LessonDoneSection(lesson: l),
-                },
-              ],
-            ),
+    return LessonSceneScope(
+      lesson: l.id,
+      board: l.board,
+      circuit: l.circuit,
+      child: DetailPage(
+        title: l.title,
+        controller: _scroll,
+        hero: _LessonHero(lesson: l, sections: sections, onGo: _jump),
+        bottom: ValueListenableBuilder(
+          valueListenable: _at,
+          builder: (context, at, _) => LessonSectionBar(
+            lesson: l,
+            sections: sections,
+            at: at.clamp(0, sections.length - 1),
+            onJump: _jump,
           ),
-      ],
+        ),
+        children: (context) => [
+          for (final (i, s) in sections.indexed)
+            OmniBlock.section(
+              key: _keys[s],
+              child: OmniSection(
+                key: ValueKey('lesson-section-${s.name}'),
+                title: s.title,
+                count: '${i + 1} of ${sections.length}',
+                children: [
+                  switch (s) {
+                    LessonSection.learn => _LearnSection(lesson: l),
+                    LessonSection.wire => _WireSection(
+                      lesson: l,
+                      sim: _sim,
+                      stepAtOnce: widget.go && widget.section == s,
+                    ),
+                    LessonSection.code => LessonCodeSection(
+                      lesson: l,
+                      sim: _sim,
+                      runAtOnce: widget.go && widget.section == s,
+                      edited: _edited,
+                      onEdited: _keep,
+                    ),
+                    LessonSection.simulate => _SimulateSection(
+                      lesson: l,
+                      edited: _edited,
+                      checkAtOnce: widget.go && widget.section == s,
+                      sim: _sim,
+                      onBuild: canBuild
+                          ? () => _jump(LessonSection.build)
+                          : null,
+                    ),
+                    LessonSection.build => LessonBuildSection(lesson: l),
+                    LessonSection.tryIt => LessonTrySection(lesson: l),
+                    LessonSection.done => LessonDoneSection(lesson: l),
+                  },
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -554,6 +564,10 @@ class LessonCard extends StatelessWidget {
 
 // ------------------------------------------------------------------ Learn
 
+/// The board a lesson needs, as a learner would ask for it.
+String lessonBoardName(String board) =>
+    '${boardById(board)?.name ?? board} board';
+
 /// The Learn subsection of habits from real building, lessons/FORMAT.md.
 const goodPracticeHeading = 'Good practice';
 
@@ -615,7 +629,7 @@ class _LearnSection extends ConsumerWidget {
             children: [
               OmniListRow(
                 icon: OmniIcons.board,
-                title: l.board == 'nano' ? 'Nano board' : 'Uno board',
+                title: lessonBoardName(l.board),
                 subtitle: 'And its USB cable',
               ),
               for (final (i, p) in l.parts.indexed)
@@ -803,7 +817,45 @@ class _WireSectionState extends ConsumerState<_WireSection> {
           style: OmniText.label.copyWith(color: palette.muted),
         ),
         const SizedBox(height: OmniGap.inline),
-        CircuitView(controller: c, kind: kind, maxHeight: wide ? 0.6 : 0.36),
+        if (kind == CircuitViewKind.breadboard && lit != null)
+          // The step's number on its picture, as a build guide numbers
+          // each photo.
+          Stack(
+            children: [
+              // The circuit as built so far: the wires of steps 1 to n.
+              CircuitView(
+                controller: c,
+                kind: kind,
+                maxHeight: wide ? 0.6 : 0.36,
+                builtNets: c.netsOf([
+                  for (final s in steps.take(lit + 1)) ...s.pins,
+                ]),
+              ),
+              Positioned(
+                left: OmniSpace.sm,
+                top: OmniSpace.sm,
+                child: ExcludeSemantics(
+                  child: Container(
+                    key: ValueKey('lesson-wire-badge-${lit + 1}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: OmniSpace.md,
+                      vertical: OmniSpace.xs,
+                    ),
+                    decoration: OmniDepth.surface(
+                      color: palette.accent,
+                      radius: BorderRadius.circular(OmniRadii.button),
+                    ),
+                    child: Text(
+                      'Step ${lit + 1}',
+                      style: OmniText.label.copyWith(color: palette.onAccent),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
+          CircuitView(controller: c, kind: kind, maxHeight: wide ? 0.6 : 0.36),
       ],
     );
     final caption = Semantics(
@@ -849,6 +901,21 @@ class _WireSectionState extends ConsumerState<_WireSection> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 caption,
+                if (steps.length > 1) ...[
+                  const SizedBox(height: OmniGap.inline),
+                  // Every step's number, to go straight to its picture.
+                  OmniChipRow.wraps(
+                    children: [
+                      for (final (i, _) in steps.indexed)
+                        OmniFilterChip(
+                          key: ValueKey('lesson-wire-chip-${i + 1}'),
+                          label: '${i + 1}',
+                          selected: lit == i,
+                          onTap: () => _show(lit == i ? null : i, steps),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: OmniGap.item),
                 view(CircuitViewKind.breadboard),
                 if (steps.isNotEmpty) ...[

@@ -9,7 +9,7 @@ parts:
   - {name: 74HC595 shift register, kind: shift_register_74hc595}
   - {name: LED, kind: led, count: 8}
   - {name: 1 kOhm resistor, kind: resistor, count: 8}
-  - {name: 100 nF capacitor}
+  - {name: 100 nF capacitor, kind: capacitor}
 safety: >-
   Use 1 kOhm resistors on the LEDs, not 220 Ohm. Eight LEDs at 13.6 mA would
   push 109 mA through the 74HC595's VCC pin, over its 70 mA maximum. Put the
@@ -83,21 +83,25 @@ The last stage of the shift register also comes out on a pin of its own, Q7' (pi
 
 ## Wire
 
-The chip, with its notch at the left end and pin 1 below it:
+The chip straddles the centre channel, its two rows of pins in rows e and f, so no two of its pins share a strip. Turn it so its notch is at the right end: pin 1 is then at the top right, pins 1 to 8 run right to left along row e, and pins 9 to 16 run left to right along row f. Q7 to Q1 then come out in order from the left, the order the LEDs go in.
 
 - 74HC595 pin 16 (VCC) -> 5V, and pin 8 (GND) -> GND.
-- A 100 nF capacitor from pin 16 to pin 8, as close to the chip as it goes. It holds a little charge for the moments when several outputs switch at once.
+- A 100 nF capacitor across the 5V and GND rails, right beside the wire from pin 16, as close to the chip as it goes. It holds a little charge for the moments when several outputs switch at once.
 - 74HC595 pin 13 (OE, output enable) -> GND, so the outputs are always on.
 - 74HC595 pin 10 (SRCLR, shift register clear) -> 5V, so the register is never cleared.
 - 74HC595 pin 14 (SER, serial data) -> Uno pin 11.
 - 74HC595 pin 11 (SRCLK, the shift clock) -> Uno pin 13.
 - 74HC595 pin 12 (RCLK, the latch) -> Uno pin 10.
 
+### Scene: pinout
+
+The three signal pins, lit on the header. Pins 11 and 13 are fixed: they are the SPI hardware's data out and clock, and no other pins can be. Pin 10 is the latch. Pin 12, the SPI hardware's data in, stays free, because the 74HC595 sends nothing back.
+
 The eight outputs, each the same way:
 
-- Q0 (pin 15), and Q1 to Q7 (pins 1 to 7) -> 1 kOhm resistor -> LED long leg. Every LED short leg -> GND.
+- Q0 (pin 15), and Q1 to Q7 (pins 1 to 7) -> a short jumper to the LED's own column -> 1 kOhm resistor across the channel -> LED long leg. Every LED short leg -> GND.
 
-Put the LEDs in a row with Q7's at the left and Q0's at the right, so the row reads the same as the printed pattern.
+Put the LEDs in a row with Q7's at the left and Q0's at the right, so the row reads the same as the printed pattern. With the chip turned this way, each jumper runs from its output to the next LED along, and no wire crosses another. Q0 comes out on the bottom row of the chip, so its jumper runs along row g and its resistor lies along row h.
 
 Each LED takes (5 V - 2 V) / 1000 Ohm = 3 mA, plenty to see, and all eight take 8 x 3 = 24 mA. The 74HC595 can give up to 35 mA on any one output but only 70 mA through its VCC pin for all of them together, and those are the absolute maximums. 220 Ohm resistors would give 13.6 mA each and 109 mA in all, which is why this lesson uses 1 kOhm. The Uno's built-in LED on pin 13 shares the clock line, so it may flicker faintly while the bytes go out.
 
@@ -118,6 +122,10 @@ SPI.endTransaction();
 ```
 
 `beginTransaction` sets the bus up for this device, which matters once several devices with different settings share it. The latch goes LOW, eight bits go out, and the latch's rise shows them on the LEDs.
+
+### Scene: spi (byte: 2, from_ms: 0, to_ms: 3500)
+
+The second byte of the lesson's run, 0xFF for all on, from the simulator's pin history. The latch on pin 10 goes LOW, then pin 13 clocks eight times at 1 MHz, one bit a microsecond, while pin 11 holds each bit for the 74HC595 to read on the rising edge. Nothing drives pin 12, so `SPI.transfer` gives back 0xFF. The latch rises after the eighth clock and the LEDs change.
 
 ```cpp
 pinMode(LATCH_PIN, OUTPUT);

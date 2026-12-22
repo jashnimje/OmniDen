@@ -83,6 +83,10 @@ None of the states waits. The siren swaps notes by checking `millis()`, as in le
 - Pin 8 -> passive buzzer + (the longer leg, or the side marked +). Buzzer - -> GND.
 - LCD GND -> GND. LCD VCC -> 5V. LCD SDA -> A4. LCD SCL -> A5.
 
+### Scene: pinout
+
+The five signal pins this alarm uses, lit on the header: pin 2 for the PIR, pin 3 for the button, pin 8 for the buzzer, and A4 and A5 for the LCD. The PIR and the LCD share the 5V pin, and everything shares GND.
+
 The HC-SR501 runs on 4.5 to 20 V, so 5 V suits it, and its output is 3.3 V when it sees movement. The Uno counts anything above 0.6 x 5 V = 3.0 V as HIGH, so 3.3 V reads HIGH with a little room to spare. The PIR drives its output both ways, so pin 2 needs no pull-up.
 
 The button uses the pin's own pull-up, as in lesson 06. `tone()` uses timer 2, which also makes the PWM on pins 3 and 11. Pin 3 is only read here, so the two do not clash. A piezo buzzer draws almost nothing from pin 8. A magnetic buzzer, a small coil you can hear rattle at low notes, takes too much current for a pin: drive that kind through the transistor from lesson 12. The LCD's backlight takes about 20 to 30 mA from the 5V pin, not from an I/O pin.
@@ -132,7 +136,11 @@ if (millis() - buttonChangedMs >= DEBOUNCE_MS && reading != stableButton) {
 
 ## Simulate
 
-Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed". Turn on Motion on the PIR and it shows "MOTION!" and the buzzer plays its two-note siren. Press again for "Alarm off". The simulated sensor warms up in a second here so the run stays short; the real one takes about a minute, and its output can go HIGH on its own while it does. Unwire the PIR's OUT and pin 2 floats: the simulator reads it as noise and the alarm goes off with nobody in the room, which is lesson 06's floating input at work.
+Run it and the LCD shows "Alarm off" about a second after the start, because `lcd.init()` waits that long for the screen to power up. Press the button and the LCD shows "Armed". Turn on Motion on the PIR and it shows "MOTION!" and the buzzer plays its two-note siren. Press again for "Alarm off". The simulated sensor warms up in a second here so the run stays short. The real one takes about a minute, and its output can go HIGH on its own while it does. Unwire the PIR's OUT and pin 2 floats: the simulator reads it as noise and the alarm goes off with nobody in the room, which is lesson 06's floating input at work.
+
+### Scene: timing (pins: D3 D2 D8, from_ms: 1000, to_ms: 5000)
+
+The check's run, one lane per pin. Pin 3 drops at 1500 ms, a press: idle -> armed. Pin 2 rises at 2500 ms, the PIR sees movement: armed -> triggered, and pin 8 fills with the siren's notes. Pin 3 drops again at 4000 ms: triggered -> idle, and pin 8 goes quiet. The PIR's output stays high for a while after the movement stops, and nothing happens, because idle ignores it.
 
 The check arms the alarm, moves in front of the sensor, and stops the siren with the button, and reads the serial port for `State: idle`, `State: armed`, `State: triggered` and `State: idle`, in that order.
 

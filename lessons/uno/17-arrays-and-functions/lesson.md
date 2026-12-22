@@ -76,6 +76,8 @@ C++ never checks an index while the program runs. `LED_PINS[5]` reads the 2 byte
 - Pin 7 -> 220 Ohm resistor -> LED 5 long leg.
 - Every LED short leg (the cathode) -> GND.
 
+### Scene: pinout
+
 Pins 3 to 7 sit side by side on the header, so the LEDs on the breadboard line up in the same order as the array. Pins 0 and 1 are left free because they carry the USB serial link.
 
 Each LED takes (5 V - 2 V) / 220 Ohm = 13.6 mA on paper, about 12 mA on a real board, inside the pin's 20 mA rating. Only one is on at a time, so the board never gives more than that one current. Put each resistor across the middle gap of the breadboard and the LED in the strip below it, so each LED has its own path back to the GND rail.
@@ -109,6 +111,10 @@ for (int i = 0; i < LED_COUNT; i++) {
 `loop()` walks the index from 0 to 4, giving each LED 200 ms. When the `for` ends, `loop()` starts again and so does the chase.
 
 ## Simulate
+
+### Scene: timing (pins: D3 D4 D5 D6 D7, from_ms: 0, to_ms: 1300)
+
+The five pins in the lesson's run, one lane each, in the array's order. Each is high for its 200 ms step, `showOnly(0)` to `showOnly(4)`, and at 1000 ms the chase starts again on pin 3. No two lanes are ever high at once.
 
 Run it and watch the light run from the LED on pin 3 to the one on pin 7, then jump back to the start. Change `STEP_MS` to 50 and run it again to see a fast chase, then try changing the order of the numbers in `LED_PINS` without touching anything else.
 

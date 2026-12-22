@@ -49,6 +49,10 @@ quiz:
 
 A variable lives in RAM and is gone when the power goes. On the Uno, lesson 19 kept values in the EEPROM, a small memory that keeps them with the power off. The ESP32 has no EEPROM. It keeps lasting values in its **flash**, the same 4 MB chip that holds the program, in a part of it set aside for settings.
 
+### Scene: memory-map (board: esp32)
+
+The ESP32 on the DevKitC has 4 MB of flash, 520 KB of SRAM inside the chip (its datasheet's figure), and no PSRAM on its WROOM-32 module. The settings part is 20 KB of the flash: five pages of 4 KB, the NVS row. Switch to to-scale to see how small it is beside the rest of the flash.
+
 The **Preferences** library is how a sketch uses that part. It keeps values by name:
 
 - `prefs.begin("lamp", false)` opens a **namespace** called `lamp`. A namespace is a group of keys that belongs to one sketch or one job, so two sketches never overwrite each other. `false` opens it to write as well as read.
@@ -71,6 +75,10 @@ This is also the right home for a setting typed in once, such as the board's nam
 ### The deeper idea
 
 The settings part of the flash is 20 KB on the usual layout: five pages of 4 KB. The library never rewrites a value in place. Each `put` adds a new entry to the end of the current page and marks the old one as no longer used, and a page is erased only once every entry on it is used up. That spreads the wear over all five pages. A page holds 126 entries, so the five pages take about 630 writes before each has been erased once, and with 100,000 erases each they take about 63 million writes. Written once a second, that is about 2 years. Written in every pass of `loop()`, about a thousand times a second, it is under a day. Written when a person presses a button, it is longer than the board will live.
+
+### Scene: nvs (writes: 630)
+
+630 writes fill all five pages, 126 entries each, and none has been erased yet. Slide the writes past 630 and page 1 is erased and filled again, then page 2, and so on, so the wear spreads over all five.
 
 A value in Preferences is out of the sketch, but not secret from someone holding the board: the flash can be read back over USB. The chip can encrypt its flash for that, which is beyond this track.
 
@@ -102,7 +110,11 @@ Each press steps the level from 0 to 4 and back to 0, sets the LED, and keeps th
 ledcWrite(LED_PIN, level * 255 / MAX_LEVEL);
 ```
 
-Turns the level into a PWM duty from 0 to 255, as in lesson 2: level 2 is 127, half brightness.
+Turns the level into a PWM duty from 0 to 255, as in lesson 2: level 2 is 2 x 255 / 4 = 127, half brightness.
+
+### Scene: pwm (duty: 50, hz: 5000, board: esp32)
+
+Level 2 on the pin: high for half of each 200 us period. Slide the duty to 0, 25, 75 and 100 % for levels 0, 1, 3 and 4.
 
 ## Simulate
 
@@ -112,7 +124,7 @@ The simulator keeps Preferences across a reset, as the real flash does, but does
 
 ## Build
 
-Install the ESP32 boards package if you have not yet; the Preferences library comes with it. Wire it, flash the lesson and open the serial monitor at 115200 baud. Press the button a few times, then unplug the board and plug it in again.
+Install the ESP32 boards package if you have not yet. The Preferences library comes with it. Wire it, flash the lesson and open the serial monitor at 115200 baud. Press the button a few times, then unplug the board and plug it in again.
 
 - If the level is always 2 after a restart, check that `prefs.begin` has `false`, which opens the namespace to write, and that `putInt` runs.
 - Flashing a new sketch does not wipe the settings, so an old value can surprise you. Exercise 3 adds a way to wipe them.

@@ -36,6 +36,34 @@ abstract final class LearnCalls {
   /// or with no [source] puts the lesson's back.
   static const sketch = 'learn.sketch';
 
+  /// `{id, pins, exercise?, from_ms?, to_ms?}`: the level changes on
+  /// board [pins] while the lesson runs the way its check does, from the
+  /// simulator's pin history, for a timing scene.
+  static const trace = 'learn.trace';
+
+  /// `{}`, `{id}` or `{kind, args?, board?, values?}`: the scene kinds, a
+  /// lesson's scenes, or what one scene draws.
+  static const scene = 'learn.scene';
+
+  static Json traceArgs(
+    String id, {
+    required List<String> pins,
+    int? exercise,
+    int? fromMs,
+    int? toMs,
+  }) => {
+    'id': id,
+    'pins': pins,
+    'exercise': ?exercise,
+    'from_ms': ?fromMs,
+    'to_ms': ?toMs,
+  };
+
+  /// What a scene asks `learn.trace` for, from the engine's
+  /// `lessonSceneTraceArgs`: its pins and window, an SPI byte, LED frames
+  /// or the GATT table.
+  static Json sceneTraceArgs(String id, Json ask) => {'id': id, ...ask};
+
   static Json sketchArgs(String id, {int? exercise, String? source}) => {
     'id': id,
     'exercise': ?exercise,

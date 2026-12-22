@@ -44,7 +44,11 @@ quiz:
 
 ## Learn
 
-PWM, from lesson 2, does not make a voltage in between. The pin is at 3.3 V or at 0 V, and only the average over many switches is in between. An LED or a motor smooths that out, but a circuit that measures the voltage sees it jump.
+PWM, from lesson 2, does not make a voltage in between.
+
+### Scene: pwm (duty: 50, hz: 5000, board: esp32)
+
+At 50 % the pin is at 3.3 V half the time and 0 V the rest. Only the average is 1.65 V. An LED or a motor smooths that out, but a circuit that measures the voltage sees it jump.
 
 A **DAC**, a digital-to-analog converter, makes the voltage itself: a steady level that stays put. The ESP32 has two, on GPIO 25 and 26. Each takes 8 bits, a number from 0 to 255, and gives about:
 
@@ -52,9 +56,21 @@ V = 3.3 V x value / 256
 
 So each step is 3.3 / 256 = 12.9 mV, 128 gives 1.65 V, and 255 gives 3.29 V, the top. `dacWrite(25, 128)` sets it, and the pin holds that voltage until the next `dacWrite`.
 
-The DAC is **weak**: it gives only a small current. It is meant to feed an input, such as an ADC pin, an amplifier or a comparator, which takes almost no current. A load pulls its voltage down: the simulator puts 1 kOhm behind it, so a 10 kOhm resistor to GND turns 1.65 V into 1.65 x 10 / 11 = 1.5 V. The real one is weak too, and its datasheet promises no current at all.
+### Scene: dac (shape: steady, value: 128)
+
+dacWrite with 128 holds the pin at 1.65 V, a flat line. Slide the value to see the level move in steps of 12.9 mV.
+
+The DAC is **weak**: it gives only a small current. It is meant to feed an input, such as an ADC pin, an amplifier or a comparator, which takes almost no current. A load pulls its voltage down. The simulator puts 1 kOhm behind it, so with a 10 kOhm resistor to GND the two make a divider:
+
+### Scene: divider (volts: 1.65, r1: 1k, r2: 10k)
+
+R1 is the 1 kOhm inside the DAC and R2 the 10 kOhm load, so the pin drops from 1.65 V to 1.65 x 10 / 11 = 1.5 V. Slide R2 up to see a light load leave the voltage almost where it was. The real DAC is weak too, and its datasheet promises no current at all.
 
 To see what the DAC gives, this lesson feeds it straight into IO34, an ADC1 input, with one jumper, and reads it back. That also shows where the ADC stops: the DAC's 0 V reads as 150 mV and its 3.29 V as 3100 mV, the ends of the ADC's 11 dB range.
+
+### Scene: adc (volts: 3.29, atten: 11db, board: esp32)
+
+The DAC's top, 3.29 V, is past the 3.1 V the ADC reads at 11 dB, so the reading sticks at 4095. Slide the volts down to 3.1 V and below to see it come off the end.
 
 ### Good practice
 
@@ -66,6 +82,10 @@ To see what the DAC gives, this lesson feeds it straight into IO34, an ADC1 inpu
 ### The deeper idea
 
 A waveform is a list of DAC values played out in time. A triangle is a count up and back down. A sine wave comes from a table of 32 or 64 values worked out once from `sin()`, played out with a fixed delay between them. 32 values every 0.5 ms make one cycle in 16 ms, 62.5 Hz. The ESP32 can play values far faster than `delay` allows, which is how it plays speech and simple sound through an amplifier.
+
+### Scene: dac (shape: sine, points: 32, step_ms: 0.5)
+
+Two cycles of the 32-value sine: 16 ms each, 62.5 Hz. Each value is held until the next, so the wave is a staircase of 12.9 mV steps. Switch to triangle for the count up and back down.
 
 The DAC and PWM on one pin do not mix: attaching LEDC to GPIO 25 takes the pin from the DAC, and `dacDisable(25)` hands it back to the rest of the chip.
 

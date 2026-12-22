@@ -55,7 +55,15 @@ The lessons so far built one circuit each. This one is about how to build any ci
 
 A safe build has an order. Unplug the board. Wire the rails first, plug in, and measure them: about 5 V between the + and - rails, and nothing else on the board yet. Unplug again, put the parts in, check the wiring against the plan hole by hole, and only then plug in. Every change after that starts with unplugging.
 
+### Scene: build-order (step: 1)
+
+Step through the build. The board is unplugged at every step that moves a wire or a part, and plugged in only to measure the rails and to run the finished circuit. At step 3 the meter should read about 5 V between the rails.
+
 When it does not work, **measure before you change anything**. A meter reading turns a guess into a fact: the rail voltage, then the volts across each part in the loop. A red LED that is lit has about 2 V across it. One that reads 0 V is shorted or has no current, and one that reads minus 5 V with the red probe on its long leg is in backwards.
+
+### Scene: loop (volts: 5, ohms: 330, color: red, closed: yes)
+
+Closed, the readouts are what a working loop measures: about 2 V across the LED and the rest across the resistor. Open the switch, a loose wire, and both parts read 0 V. The whole 5 V then sits across the gap, which is where the meter finds the fault.
 
 Then change **one thing at a time**, and check after each change. When a big circuit fails, **divide and conquer**: check the half nearest the supply first, and if that half is right, the fault is in the other half. Each check halves what is left, so even 16 places to look take only 4 checks.
 

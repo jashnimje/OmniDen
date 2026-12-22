@@ -49,7 +49,15 @@ An **LED** (light-emitting diode) lets current through one way only. Current goe
 
 An LED does not limit its own current. Once the voltage across a red LED reaches about 2 V, a little more voltage makes a lot more current flow. A pin gives 5 V, so on its own the LED would pull as much as the pin can push, well past the pin's 40 mA limit. A **resistor** in series sets the current instead. The LED takes its 2 V, the resistor gets the other 3 V, and Ohm's law (current = voltage / resistance) gives (5 V - 2 V) / 220 Ohm = 13.6 mA. That is bright, and inside the pin's rated 20 mA.
 
-Fading needs a trick. A digital pin is only ever at 5 V or 0 V. **PWM** (pulse-width modulation) switches the pin on and off hundreds of times a second, too fast for an eye to see, and changes how long it stays on in each cycle. That share of on time is the **duty cycle**. At 25 % duty the LED gets a quarter of the light, and the eye sees a dim LED, not a flicker. `analogWrite(9, level)` sets it: level 0 is always off, 255 always on, and 64 is about 25 %.
+### Scene: led-resistor (ohms: 220, color: red)
+
+The drawing works the loop out the way the simulator does. The pin's own 25 Ohm lets it sag to about 4.7 V, and the LED takes about 1.9 V, so it reads 12.5 mA, a little under the paper sum. Slide the resistor down and watch the current pass the pin's 20 mA rating.
+
+Fading needs a trick. A digital pin is only ever at 5 V or 0 V. **PWM** (pulse-width modulation) switches the pin on and off hundreds of times a second, too fast for an eye to see, and changes how long it stays on in each cycle. That share of on time is the **duty cycle**. `analogWrite(9, level)` sets it: level 0 is always off, 255 always on, and 64 is about 25 %.
+
+### Scene: pwm-brightness (duty: 25%, hz: 490, ohms: 220)
+
+At 25 % duty the pin is on a quarter of each cycle, so the LED gets a quarter of the light and the eye sees it dim, not flickering. Drag the duty and watch the brightness and the average current follow.
 
 Only some pins can do PWM. They are marked `~` on the board: 3, 5, 6, 9, 10 and 11 on the Uno.
 
@@ -99,7 +107,16 @@ Steps the duty from 0 to 255 in steps of 5. That is 52 levels, each held for 20 
 
 ## Simulate
 
-Run it and watch the LED: three blinks, then a smooth glow up and down. Then set the resistor to 1 Ohm in the circuit and run it again. Now (5 V - 1.8 V) / (25 + 1 + 10) Ohm = 89 mA flows, and the simulator flags the LED and the pin for too much current. Set it back to 220 Ohm before you go on.
+Run it and watch the LED: three blinks, then a smooth glow up and down.
+
+### Scene: timing (pins: D9, from_ms: 0, to_ms: 1800)
+
+Pin 9 over the first 1.8 s of the run: three blinks of 300 ms high and 300 ms low.
+
+### Scene: timing (pins: D9, from_ms: 2300, to_ms: 2320)
+
+20 ms in the middle of the fade up. The pin is still only ever high or low, about 10 cycles of 2 ms, each high for about half the cycle at this point of the fade.
+ Then set the resistor to 1 Ohm in the circuit and run it again. Now (5 V - 1.8 V) / (25 + 1 + 10) Ohm = 89 mA flows, and the simulator flags the LED and the pin for too much current. Set it back to 220 Ohm before you go on.
 
 The check counts three rising edges on pin 9 in the first 1.75 s, reads the third blink on at 1.35 s and off at 1.65 s, then reads the fade up (1.8 s to 2.84 s). It must be high about half that time, since the levels climb evenly from 0 to 255, and switch at 450 to 530 times a second, which is pin 9's 490 Hz PWM. At 3.95 s, after the fade down, the pin must be low.
 

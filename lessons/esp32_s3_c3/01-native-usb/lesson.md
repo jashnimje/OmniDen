@@ -65,6 +65,10 @@ The pins to leave alone are not the ESP32's:
 - **Flash and PSRAM.** The flash uses pins the module keeps inside. On a module with 8 MB of octal PSRAM, such as the N16R8, GPIO 35, 36 and 37 also run the PSRAM.
 - **The serial pins, GPIO 43 and 44.**
 
+### Scene: pinout (pins: GPIO4)
+
+GPIO 4, this lesson's LED pin, is lit. Every pin in the list above carries a mark on the header: the boot pins 0, 3, 45 and 46, the PSRAM pins 35 to 37, USB on 19 and 20, and the serial pins 43 and 44.
+
 ### Good practice
 
 - Wait for the native port with a time limit, never with `while (!Serial)` alone: a board on a charger has no computer and would wait for ever.
@@ -117,7 +121,13 @@ The count uses `millis()`, as lesson 8 of the Uno track did, so the loop stays f
 
 ## Simulate
 
-Run it. The serial monitor shows `Chip: ESP32-S3, 2 cores, 240 MHz`, then the seconds, and the LED on GPIO 4 blinks with them. The simulator has no USB CDC On Boot setting, so it prints the line for GPIO 43 and 44. Move the wire from GPIO 4 to GPIO 19, change `LED_PIN` to 19 and run it again: the simulator warns that GPIO 19 is one of the chip's own USB lines.
+Run it. The serial monitor shows `Chip: ESP32-S3, 2 cores, 240 MHz`, then the seconds, and the LED on GPIO 4 blinks with them.
+
+### Scene: timing (pins: GPIO4, from_ms: 0, to_ms: 2500)
+
+GPIO 4 goes high at `Seconds: 1` and low at `Seconds: 2`, a second each, set by the `millis()` count in `loop()`.
+
+The simulator has no USB CDC On Boot setting, so it prints the line for GPIO 43 and 44. Move the wire from GPIO 4 to GPIO 19, change `LED_PIN` to 19 and run it again: the simulator warns that GPIO 19 is one of the chip's own USB lines.
 
 The simulator runs your code, not the real chip, and its timing is approximate. The check reads the serial port for the chip line, either Serial line, and `Seconds: 1` and `Seconds: 2`.
 

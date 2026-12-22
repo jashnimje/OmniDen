@@ -57,7 +57,18 @@ Bluetooth LE works in two stages. First the board **advertises**: several times 
 - A **characteristic** is one value in it, with **properties** that say what the phone may do: read it, write it, or be **notified** when it changes.
 - Each service and characteristic has a **UUID**, a 128-bit number written as 32 hex digits, that the phone looks for. Standard ones (heart rate, battery level) have short official numbers. A made-up device like this one picks random UUIDs once and keeps them.
 
-This board has two characteristics. The LED one can be written: the phone writes `1` or `0`, and `onWrite()` switches the LED. The button one can be read and notifies: each time the button changes, the board sets its value to `down` or `up` and calls `notify()`, and the phone gets the new value at once. A phone only gets notifications after it switches them on, by writing to the characteristic's **2902 descriptor**, which is why the sketch adds one.
+### Scene: gatt
+
+This board's own table, from a run of the lesson: one service with its two characteristics, and what a phone may do with each.
+
+### Scene: ble (name: Den Button, value: 1)
+
+Top to bottom: the board advertises Den Button over and over, a phone connects, writes `1`, and the board notifies the phone. In this lesson the write goes to one characteristic and the notifications come from another:
+
+- The LED one can be written: the phone writes `1` or `0`, and `onWrite()` switches the LED.
+- The button one can be read and notifies: each time the button changes, the board sets its value to `down` or `up` and calls `notify()`, and the phone gets the new value at once.
+
+A phone only gets notifications after it switches them on, by writing to the characteristic's **2902 descriptor**, which is why the sketch adds one.
 
 ### Good practice
 
@@ -81,7 +92,11 @@ Advertising is how the radio saves power. A board that only advertises wakes its
 
 The button uses the pin's own pull-up, so pressed reads LOW, as in the Uno's lesson 6. IO33 is a free pin that is not read at boot.
 
-A blue LED drops about 2.9 V, so on 3.3 V only about 0.4 V is left for the resistor and the pin. With 68 Ohm the LED takes (3.3 V - 2.9 V) / (68 + 33 + 15 Ohm) = 3.4 mA in the simulator, where 33 Ohm is the pin and 15 Ohm the LED's own resistance. A real blue LED drops a little less at so small a current, so it takes a few milliamps more. The 220 Ohm resistor of a red LED would let through only about 1.5 mA.
+A blue LED drops about 2.9 V, so on 3.3 V only about 0.4 V is left for the resistor and the pin. With 68 Ohm the LED takes (3.3 V - 2.9 V) / (68 + 33 + 15 Ohm) = 3.4 mA in the simulator, where 33 Ohm is the pin and 15 Ohm the LED's own resistance.
+
+### Scene: led-resistor (ohms: 68, color: blue, board: esp32)
+
+Slide the resistor up to 220 Ohm, the one a red LED uses, and the blue LED gets only about 1.5 mA. A real blue LED drops a little less at so small a current, so it takes a few milliamps more than the drawing shows.
 
 ## Code
 

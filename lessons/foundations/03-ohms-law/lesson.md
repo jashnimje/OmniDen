@@ -52,6 +52,10 @@ Work in volts, amps and ohms, then turn amps into milliamps by multiplying by 10
 
 A worked example: an LED on 5 V with a 2 V drop and a 470 Ohm resistor. The resistor takes 5 V - 2 V = 3 V, so I = 3 V / 470 Ohm = 0.0064 A, which is 6.4 mA. That is safe for the LED (rated 20 mA) and would be safe for an Uno pin too (rated 20 mA, 40 mA at most).
 
+### Scene: ohms-law (volts: 3, ohms: 470)
+
+The drawing works the same sum. Slide R to about 1k and the current roughly halves. Slide V up and it climbs in step.
+
 The Uno can check that sum itself. Its pin `A0` is an **analog input**: `analogRead(A0)` measures the voltage on it and gives a number from 0 for 0 V to 1023 for 5 V. Put `A0` on the junction between the resistor and the LED, and it reads the LED's voltage. The resistor has the rest, 5 V minus that, across it, and Ohm's law gives the current.
 
 ### The deeper idea
@@ -74,7 +78,11 @@ The ADC (analog-to-digital converter) on the Uno measures against its own 5 V su
 float junctionVolts = analogRead(SENSE_PIN) * SUPPLY_VOLTS / 1023.0;
 ```
 
-Turns the 0 to 1023 reading back into volts. With 2.0 V on `A0` the reading is about 409, and 409 x 5.0 / 1023 = 2.0 V.
+Turns the 0 to 1023 reading back into volts.
+
+### Scene: adc (volts: 2, board: uno)
+
+With 2.0 V on `A0` the reading is about 409, and the sketch turns it back: 409 x 5.0 / 1023 = 2.0 V. Slide the voltage and watch the reading follow, one step for every 5 mV or so.
 
 ```cpp
 float resistorVolts = SUPPLY_VOLTS - junctionVolts;

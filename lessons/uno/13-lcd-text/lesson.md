@@ -49,21 +49,25 @@ The backpack carries a **PCF8574**, a chip that turns two wires into eight outpu
 
 Every device on the bus has its own 7-bit **address**. The board starts each message with an address, and only the device with that address answers. A PCF8574 backpack is usually at **0x27**. One with the PCF8574A chip is at **0x3F**. The `0x` means the number is written in hexadecimal: 0x27 is 39 and 0x3F is 63.
 
-When you are not sure of an address, an **I2C scanner** finds it: it calls every address from 1 to 126 in turn and prints the ones that answer. The lesson's sketch runs one before it touches the screen, so a wrong address shows up at once.
+### Scene: i2c (address: 0x27, rw: write)
+
+The board starts a message to 0x27: SDA falls while SCL is high, then the seven address bits go out highest first, one per SCL tick, then a 0 for write. On the ninth tick the backpack pulls SDA low to answer, the ACK. Turn the answer off to see the NACK that an empty address gives.
+
+When you are not sure of an address, an **I2C scanner** finds it: it calls every address from 1 to 126 in turn and prints the ones that answer with an ACK. The lesson's sketch runs one before it touches the screen, so a wrong address shows up at once.
 
 A **library** is code someone else wrote for a part, ready to include. The LiquidCrystal I2C library knows how to drive an HD44780 through a PCF8574, so the sketch only says what text goes where.
 
 ### Good practice
 
 - Keep I2C wires short, under about 30 cm on a breadboard, and the two bus wires together.
-- I2C needs pull-up resistors on SDA and SCL. This backpack has them; a bare chip needs about 4.7 kOhm on each line, once on the bus.
+- I2C needs pull-up resistors on SDA and SCL. This backpack has them. A bare chip needs about 4.7 kOhm on each line, once on the bus.
 - Check the answer of every call that can fail: the scanner only prints an address when `Wire.endTransmission()` returns 0, which means a device replied.
 
 ### The deeper idea
 
 The PCF8574's eight outputs drive the display's control lines and four of its data lines. Each character goes over as two 4-bit halves, and each half takes three short I2C messages of two bytes each, about 0.2 ms apiece, so one character takes about 1.3 ms at the bus's standard 100 kHz. That is fast enough for text, too slow to redraw the whole screen hundreds of times a second.
 
-I2C devices only ever pull a line low; a **pull-up resistor** on each line pulls it back high. The backpack has its own, usually 4.7 kOhm to 5 V, so you add none.
+I2C devices only ever pull a line low. A **pull-up resistor** on each line pulls it back high. The backpack has its own, usually 4.7 kOhm to 5 V, so you add none.
 
 The three small pads marked A0, A1 and A2 on the backpack set the low three bits of the address. All open gives 0x27 (or 0x3F). Bridging a pad with solder sets that bit to 0, so two displays can share one bus at, say, 0x27 and 0x26.
 
@@ -76,7 +80,9 @@ The display's logic needs 4.5 to 5.5 V, so it runs from the 5V pin. Its backligh
 - LCD `SDA` -> A4.
 - LCD `SCL` -> A5.
 
-On the Uno, the I2C bus lives on A4 (SDA) and A5 (SCL); no other pins can do it in hardware. An Uno R3 also has pins marked SDA and SCL near AREF; they are the same two signals, so either place works.
+### Scene: pinout
+
+On the Uno, the I2C bus lives on A4 (SDA) and A5 (SCL), the two lit signal pins. No other pins can do it in hardware. An Uno R3 also has pins marked SDA and SCL near AREF. They are the same two signals, so either place works.
 
 Before any of this compiles, install the library: open your upload tool's library manager, search for LiquidCrystal I2C and install version 1.1.2, the one these lessons are built with.
 
@@ -100,7 +106,11 @@ Wire.beginTransmission(address);
 if (Wire.endTransmission() == 0) {
 ```
 
-The scanner. `endTransmission` sends the address and returns 0 when a device answers it. The sketch prints each one it finds as `I2C device at 0x27`.
+The scanner. `endTransmission` sends the address and returns 0 when a device answers it with an ACK. The sketch prints each one it finds as `I2C device at 0x27`.
+
+### Scene: i2c (address: 0x3F, ack: no)
+
+The scanner calling 0x3F on this bus. Nothing has that address, so nothing pulls SDA low on the ninth tick: a NACK, and `endTransmission` returns 2 instead of 0, so the scanner prints nothing for it.
 
 ```cpp
 lcd.init();

@@ -60,9 +60,17 @@ Current only flows round a **closed loop**: out of the `5V` pin, through every p
 
 An **LED** (light-emitting diode) lets current through one way only, from its long leg (the **anode**) to its short leg (the **cathode**). Once current flows, the LED holds a nearly fixed voltage across itself, its **forward voltage**: about 2 V for a red LED. Above that it lets almost any current through, so on its own across 5 V it would burn out in a moment. The resistor in the loop takes the rest of the voltage and sets the current.
 
+### Scene: loop (volts: 5, ohms: 330, color: red, closed: yes)
+
+This is the lesson's loop with a switch in it. Open the switch: the current stops in every part at once and the LED goes dark. Close it, and the two voltage readouts add up to the 5 V supply. The drawing uses the simulator's red LED, which takes a little under 2 V.
+
 ### The deeper idea
 
-The loop shares out the 5 V. The LED takes its 2 V, so the resistor has 5 V - 2 V = 3 V across it. A resistor's current is its voltage divided by its resistance, so 3 V / 330 Ohm = 0.0091 A, which is 9.1 mA. The same current flows through the LED, because there is only one path. The next lessons put a name to that sum: Ohm's law.
+The loop shares out the 5 V. The LED takes its 2 V, so the resistor has 5 V - 2 V = 3 V across it. A resistor's current is its voltage divided by its resistance.
+
+### Scene: ohms-law (volts: 3, ohms: 330)
+
+3 V / 330 Ohm = 0.0091 A, which is 9.1 mA. The same current flows through the LED, because there is only one path. Slide the resistance up and the current falls. The next lessons put a name to that sum: Ohm's law.
 
 ## Wire
 

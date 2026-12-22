@@ -58,7 +58,15 @@ Inside every chip pin is a **protection diode** to the chip's own supply. A diod
 
 So a 5 V signal into a 3.3 V pin always goes through a **level shifter**. For a signal going one way, from 5 V down to 3.3 V, a voltage divider is enough: 1 kOhm on top and 2 kOhm below give 5 V x 2 / 3 = 3.33 V. The same divider protects the HC-05's RX pin later, in the Uno track.
 
+### Scene: level-shift (mode: divider, r1: 1k, r2: 2k)
+
+With the divider the 3.3 V pin gets 3.33 V, under the 3.6 V it takes, and still reads HIGH. Switch to direct and the pin gets the whole 5 V. Switch to shifter and a level-shifter module gives the pin its own 3.3 V high.
+
 The other direction needs no divider. A 3.3 V output into an Uno pin is safe, and the Uno reads it as `HIGH`: the ATmega328P reads anything above 0.6 x 5 V = 3.0 V as high.
+
+### Scene: input-thresholds (volts: 3.3)
+
+The Uno reads anything below 0.3 x 5 V = 1.5 V as LOW and anything above 0.6 x 5 V = 3.0 V as HIGH. A 3.3 V output lands in the HIGH band. Between 1.5 V and 3.0 V the pin may read either, so a signal must never sit there. Slide the voltage past 5.5 V to see where the pin is damaged.
 
 ### Good practice
 
@@ -107,6 +115,10 @@ The check wants three readings of `volts`, each from 3.15 V to 3.5 V. Resistors 
 Wire the three resistors, flash the sketch and open the serial plotter. Measure `A0` to `GND` with the meter as well. If you have only 2.2 kOhm to hand, 1 kOhm over 2.2 kOhm gives 5 x 2.2 / 3.2 = 3.44 V, which is still safe.
 
 If `volts` reads about 1.67, the divider is upside down: the 1 kOhm is at the bottom and the 2 kOhm at the top. Swap them before this divider ever goes near a 3.3 V board.
+
+### Scene: divider (r1: 1k, r2: 2k)
+
+Set R1 to 2k and R2 to 1k, the upside-down divider, and Out drops from 3.33 V to 1.67 V.
 
 When the real 3.3 V board arrives, measure the divider's output with the meter before you connect it. That habit saves boards.
 

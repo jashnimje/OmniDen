@@ -75,7 +75,11 @@ The compiler likes to keep a variable in one of the chip's registers while a loo
 - Pin 2 -> one leg of the button.
 - The button's other leg -> GND.
 
-Pin 2 is used because it is one of the two interrupt pins. The pin's own pull-up holds it at 5 V while the button is open, so a press is a clean fall from HIGH to LOW. Holding the button costs 5 V / 35 kOhm = 0.14 mA. Put the button across the middle gap and use two legs on opposite corners, as in lesson 06.
+Pin 2 is used because it is one of the two interrupt pins. The pin's own pull-up holds it at 5 V while the button is open, so a press is a clean fall from HIGH to LOW. Put the button across the middle gap and use two legs on opposite corners, as in lesson 06.
+
+### Scene: pull (mode: up, ohms: 35k)
+
+The pin's own pull-up, about 35 kOhm inside the chip. Press the button: the pin falls from HIGH to LOW, the FALLING edge the interrupt waits for. Holding it costs 5 V / 35 kOhm = 0.14 mA.
 
 ## Code
 
@@ -112,11 +116,19 @@ It prints only when the count moved, then spends half a second busy. A press dur
 
 Run it and press the button a few times, quickly, while the sketch sits in its `delay`. Every press is counted, even though `loop()` looks at the count only twice a second. Then swap the interrupt for polling to see the difference: delete the `attachInterrupt` line, and in `loop()` add `if (digitalRead(BUTTON_PIN) == LOW) presses++;` before the copy. Quick presses go missing.
 
+### Scene: timing (pins: D2, from_ms: 0, to_ms: 1800)
+
+Pin 2 in the check's run. It falls at 200, 700 and 1200 ms, three presses of 100 ms each, and each fall runs `onPress()` at once. `loop()` only looks at the count every 500 ms, when its `delay` ends, so each press shows up on the serial monitor a little later.
+
 The check presses the button three times, each for 100 ms and all of them inside a `delay`, and expects `presses: 1`, `presses: 2` and `presses: 3` in order. The simulated button has clean contacts.
 
 ## Build
 
 Wire the button, flash the lesson, and open the serial monitor at 9600 baud. Press slowly, once a second. If nothing counts, check that the button is on pin 2, not pin 1 or 3. If one press counts as two or three, the contacts are **bouncing**: a real button's metal springs make and break contact several times in the first few milliseconds, and an interrupt is fast enough to see every one. Exercise 3 fixes that in the routine.
+
+### Scene: bounce (bounce_ms: 20)
+
+A button that chatters for 20 ms each way, like the one in exercise 3. Every fall in the top lane would run the routine and count a press. A 20 ms wait leaves one press and one release. Slide the wait below 20 ms and watch one press count more than once.
 
 ## Try it
 

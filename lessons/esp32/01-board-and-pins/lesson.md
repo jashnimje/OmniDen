@@ -48,7 +48,11 @@ quiz:
 
 The ESP32 is a different kind of board from the Uno. It has two processor cores at 240 MHz where the Uno has one at 16 MHz, 520 KB of RAM where the Uno has 2 KB, and Wi-Fi and Bluetooth built in. The program lives in a 4 MB flash chip beside it. The board in this track is the DevKitC: the ESP32 module, a USB socket with a USB-to-serial chip, a 3.3 V regulator and two buttons.
 
-The big change for the pins is the voltage. The ESP32 runs at **3.3 V**, so a pin set HIGH gives 3.3 V, not 5 V, and a pin reads HIGH above about 2.5 V (0.75 x 3.3 V). Its pins take 3.6 V at most. 5 V on a pin, from a 5 V sensor or an Uno, can damage it in one go. Foundations lesson 6 showed the two ways down: a divider of two resistors for a signal that only goes into the ESP32, or a level shifter chip for a signal that goes both ways.
+The big change for the pins is the voltage. The ESP32 runs at **3.3 V**, so a pin set HIGH gives 3.3 V, not 5 V, and a pin reads HIGH above about 2.5 V (0.75 x 3.3 V). Its pins take 3.6 V at most. 5 V on a pin, from a 5 V sensor or an Uno, can damage it in one go.
+
+### Scene: level-shift (mode: direct)
+
+Switch from direct to divider and to shifter. Straight in, the pin gets the full 5 V. A 1 kOhm and 2 kOhm divider brings it to 5 x 2 / 3 = 3.33 V, still read as HIGH. A divider suits a signal that only goes into the ESP32, and a level shifter chip one that goes both ways, as Foundations lesson 6 showed.
 
 Not every pin is free to use:
 
@@ -57,7 +61,9 @@ Not every pin is free to use:
 - **Input-only pins, GPIO 34 to 39.** They can read, but cannot drive anything, and they have no pull-up or pull-down inside.
 - **The serial pins, GPIO 1 and 3.** TX and RX carry the USB serial link, as pins 0 and 1 do on the Uno.
 
-That leaves plenty of free pins: 4, 13, 14, 16 to 19, 21 to 23, 25 to 27, 32 and 33. This lesson uses IO23.
+### Scene: pinout
+
+IO23, the pin this lesson uses, is lit. The pins marked flash and boot are the ones to leave alone. That leaves plenty of free pins: 4, 13, 14, 16 to 19, 21 to 23, 25 to 27, 32 and 33.
 
 The two buttons do jobs you do not get on the Uno. **EN** is reset. **BOOT** is GPIO 0: hold it while pressing EN and the chip waits for a new program. During an upload the USB chip on the DevKitC presses both for you, so you only need them when an upload will not start.
 
@@ -73,7 +79,11 @@ The two buttons do jobs you do not get on the Uno. **EN** is reset. **BOOT** is 
 
 Every start-up has a reason, and `esp_reset_reason()` gives it: power on (which pressing EN also gives), a restart from the sketch, waking from deep sleep, a crash, a **watchdog** or a **brown-out**. A watchdog is a timer that restarts the chip when the program stops coming round, as lesson 10 shows. A brown-out is the supply dipping too low for the chip to run safely: the chip restarts itself rather than run wrong. The usual cause is the Wi-Fi radio drawing a burst of current from a weak USB cable or supply, which lesson 6 deals with.
 
-The pin's output resistance matters more at 3.3 V. The ESP32's pin has about 33 Ohm inside it, so the LED here takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, less than half what the same resistor gave on the Uno. For a brighter LED a 100 Ohm resistor gives about 11 mA, still inside the pin's 20 mA rating.
+The pin's output resistance matters more at 3.3 V. The ESP32's pin has about 33 Ohm inside it, so the LED here takes (3.3 V - 1.8 V) / (220 + 33 Ohm) = 5.9 mA, less than half what the same resistor gave on the Uno.
+
+### Scene: led-resistor (ohms: 220, board: esp32)
+
+The drawing uses the simulator's LED, which drops 1.86 V, so it shows 5.7 mA. Slide the resistor down to 100 Ohm for a brighter LED: (3.3 V - 1.8 V) / (100 + 33 Ohm) = 11 mA on paper and 10.5 mA in the drawing, still inside the pin's 20 mA rating.
 
 ## Wire
 
@@ -119,7 +129,9 @@ The blink is the Uno's, unchanged: `pinMode`, `digitalWrite` and `delay` work th
 
 Run it. The LED on IO23 blinks, and the serial monitor shows the chip, its cores and speed, the flash size, and `Started by: power on`. Then try what the simulator warns about: change `LED_PIN` to 34 and run it again, and it flags IO34 as input only. Change it to 12 and it warns that IO12 is a boot pin.
 
-The simulator runs your code, not the real chip, and its timing is approximate. The check reads IO23 for half a second high, half a second low, and two more rising edges in the next two seconds.
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 2600)
+
+This is the check's run of IO23: high for half a second, low for half a second, over and over. The check reads it high at 0.25 s, low at 0.75 s, and counts two more rising edges from 0.2 s to 2.6 s. The simulator runs your code, not the real chip, so its timing is approximate.
 
 ## Build
 

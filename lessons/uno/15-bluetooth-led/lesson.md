@@ -57,7 +57,15 @@ The **HC-05** is a Bluetooth module that acts as a serial cable without the cabl
 
 The Uno has one built-in serial port, on pins 0 and 1, and USB already uses it for uploads and the serial monitor. **SoftwareSerial** makes a second serial port on any two pins in code: it times each bit itself, which is fine at 9600 baud. Here pin 10 listens to the HC-05 and pin 11 talks to it.
 
+### Scene: serial (byte: o, baud: 9600)
+
+The letter o, the first byte of `on`, as it arrives on pin 10. At 9600 baud each bit lasts 1 / 9600 s = 104 us. A whole frame is a start bit, eight data bits lowest first and a stop bit, so it takes 10 x 104 us = 1.04 ms. SoftwareSerial has to sample every one of those bits at the right moment in code.
+
 The HC-05 runs at 3.3 V inside. Its TXD gives 3.3 V for HIGH, and the Uno reads anything above 0.6 x 5 V = 3.0 V as HIGH, so TXD goes straight to pin 10. The other way needs care: pin 11 gives 5 V, and RXD is a 3.3 V input that 5 V can damage. A **voltage divider**, two resistors in series from the pin to GND, gives RXD the voltage at their middle: 5 V x 2 kOhm / (1 kOhm + 2 kOhm) = 3.33 V. It draws 5 V / 3 kOhm = 1.7 mA while pin 11 is HIGH, and nothing while it is LOW.
+
+### Scene: level-shift (mode: divider, r1: 1k, r2: 2k)
+
+The divider with the lesson's 1 kOhm from pin 11 and 2 kOhm to GND. Switch to direct to see RXD get the full 5 V, the wiring the safety note forbids.
 
 ### Good practice
 
@@ -117,13 +125,17 @@ if (command == "on") {
 
 The HC-05 sits on the bench with a simulated phone behind it. Run the simulation, turn on Connected on the module, and send `on` from its phone box: the module passes the bytes out of its TXD pin at 9600 baud, SoftwareSerial on pin 10 reads them, and the LED lights. The module's received text shows `LED on`, the answer that came back over pin 11 and the divider. The sketch takes commands from the USB serial monitor too, so typing `on` and `off` there works as well. Put the meter's probes on the divider's middle and GND: it reads 3.31 V, a little under 3.33 V because the pin's own 25 Ohm sits on top of the 1 kOhm. Wire pin 11 straight to RXD instead and the simulator flags the 5 V on the module's 3.3 V input.
 
+### Scene: timing (pins: D10 D9, from_ms: 498, to_ms: 508)
+
+10 ms of the check's run, as the phone sends `on` at 500 ms. `on` with its newline is three bytes, three frames on pin 10 of 1.04 ms each. Once the newline is in, `loop()` runs the command and pin 9 goes high.
+
 The check connects the phone, sends `on` and then `off`, and reads the serial port for `Bluetooth LED ready.`, `LED on` and `LED off`. On the real board you send them from the phone.
 
 ## Build
 
 Wire the divider first and check its middle with the meter before the HC-05 goes in: about 3.3 V with the sketch running. Then fit the module, flash the lesson, and open the serial monitor at 9600 baud. The HC-05's LED blinks fast.
 
-On the phone, pair with the module, called HC-05 unless someone renamed it; the PIN is 1234 on most modules, or 0000. Open the Omni Den app's Bluetooth terminal, connect to the module, and send `on`. The LED lights and the terminal answers `LED on`. If nothing comes back, check the two data wires: TXD goes to pin 10, the pin that listens, and RXD goes to the divider's middle. If the sketch prints `Bluetooth LED ready.` but the phone gets garbage, the module's data speed was changed: check it with `AT+UART?` in exercise 2.
+On the phone, pair with the module, called HC-05 unless someone renamed it. The PIN is 1234 on most modules, or 0000. Open the Omni Den app's Bluetooth terminal, connect to the module, and send `on`. The LED lights and the terminal answers `LED on`. If nothing comes back, check the two data wires: TXD goes to pin 10, the pin that listens, and RXD goes to the divider's middle. If the sketch prints `Bluetooth LED ready.` but the phone gets garbage, the module's data speed was changed: check it with `AT+UART?` in exercise 2.
 
 ## Try it
 

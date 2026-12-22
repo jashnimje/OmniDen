@@ -57,13 +57,21 @@ quiz:
 
 ## Learn
 
-The ESP32 has a Wi-Fi radio inside it. In **station mode** it joins a network the way a phone does: it finds the **access point** (the router, by its network name, the **SSID**), gives the password, and gets an address on the home network by **DHCP**, the router handing out addresses such as 192.168.1.100. From then on anything on the same Wi-Fi can talk to it, and the next lessons do just that.
+The ESP32 has a Wi-Fi radio inside it. In **station mode** it joins a network the way a phone does: it finds the **access point** (the router, by its network name, the **SSID**), gives the password, and gets an address on the home network by **DHCP**, the router handing out addresses. From then on anything on the same Wi-Fi can talk to it, and the next lessons do just that.
+
+### Scene: wifi-join (ssid: Home, name: den-light, mdns: no)
+
+Read it top to bottom: the board scans and hears Home, joins with the password, and asks the router for an address. Which address is the router's choice, so it differs from one network to the next: the simulator's router gives this board 192.168.1.100. A name the board gives itself on the network comes in lesson 7.
 
 Joining needs the password, and the easy way is to type it into the sketch. That is the habit to avoid. A sketch gets copied, shared and put online, and the password goes with it. This sketch never holds it. It uses the WiFiManager library: the first time the board starts, it finds no saved network and opens a network of its own, **Den-Setup**. A phone joins Den-Setup, a setup page opens, and you pick the home network and type its password there. The chip saves them in its own flash, joins, and closes Den-Setup. Every start after that it joins the saved network straight away.
 
 A network does not stay up for ever. The router restarts, someone moves it, the signal fades. A board that only joins in `setup()` sits offline until someone presses EN. So `loop()` keeps watching `WiFi.status()`. When it is no longer `WL_CONNECTED` the sketch waits, then calls `WiFi.begin()` with no name, which rejoins the saved network. If that fails it waits twice as long before the next try, up to a minute, so a router that is off for an hour is not asked every few seconds.
 
 The signal strength is the **RSSI**, in **dBm**: decibels compared with one milliwatt. Every reading is negative, and nearer zero is stronger. -50 dBm is excellent, around -60 is good, -70 is fair and below -80 is about where a link starts to drop. Every 10 dB down is a tenth of the power, so -80 dBm brings a tenth of what -70 does.
+
+### Scene: rssi (at_m: 2, metres: 10)
+
+The lesson's network reads -58 dBm in the simulator. Taking that as the reading 2 m from the router, in open air the signal falls by 6 dB each time the distance doubles, so at 10 m it is about -72 dBm, past fair. Walls and floors take more.
 
 ### Good practice
 
@@ -123,9 +131,13 @@ Three cases in `loop()`: just rejoined, just lost, and lost long enough to try a
 
 ## Simulate
 
-Run it. The serial monitor says it is opening Den-Setup, because the simulated board has no saved network yet. The check plays the phone: after a second it opens the setup page's save address with the network Home and its password. The board joins, the LED lights, and the board prints its address, 192.168.1.100, and its signal, -58 dBm. Type `drop` in the serial monitor. The sketch leaves the network, as if the router had restarted. The LED goes out, and five seconds later the board rejoins by itself.
+Run it. The serial monitor says it is opening Den-Setup, because the simulated board has no saved network yet. The check plays the phone: after a second it opens the setup page's save address with the network Home and its password. The board joins, the LED lights, and the board prints its address, 192.168.1.100, and its signal, -58 dBm. Type `drop` in the serial monitor. The sketch leaves the network, as if the router had restarted. The LED goes out, and five seconds later the board tries again by itself.
 
-The `drop` command is only there because the simulator has no router to switch off. The simulator runs your code, not the real chip: joining takes a fixed 1.5 s, and Wi-Fi is simulated. The check reads the serial port for the join, the address, the signal, the loss, the rejoin and the line that says it is back.
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 14000)
+
+IO23 is the status LED over the check's run. It comes on at about 2.5 s, once the board has joined, and goes off when `drop` leaves the network at 6 s. The board tries again five seconds later, and the simulated join takes a fixed 1.5 s, so the LED is back on at about 12.5 s.
+
+The `drop` command is only there because the simulator has no router to switch off. The simulator runs your code, not the real chip, and its Wi-Fi is simulated. The check reads the serial port for the join, the address, the signal, the loss, the rejoin and the line that says it is back.
 
 ## Build
 

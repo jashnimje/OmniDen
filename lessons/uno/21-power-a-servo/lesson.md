@@ -50,9 +50,17 @@ quiz:
 
 A **servo** is a small motor with a gearbox and its own controller inside. It has three wires: + (usually red), - (brown or black) and the signal (yellow or orange). The signal is a pulse every 20 ms, and its length sets the angle: about 0.5 ms for one end, 1.5 ms for the middle and 2.4 ms for the other end. The `Servo` library makes the pulses for you on any pin, so `arm.write(90)` is all it takes.
 
+### Scene: timing (pins: D9, from_ms: 200, to_ms: 240)
+
+Pin 9 in the lesson's run, 40 ms while the arm sits at 90 degrees. Two pulses, 20 ms apart, each about 1.5 ms long. The length of the pulse is the angle. The gap between pulses does not matter much.
+
 The pin only carries the signal, a few microamps. The power for the motor comes through the + and - wires, and that is where care is needed. A small hobby servo draws about 10 mA standing still, a few hundred milliamps as it starts to move, and more than half an amp when it is stalled against something. A plain DC motor is the same or worse, which is why lesson 12 put a buzzer coil behind a transistor and why a motor always goes through a driver or a transistor, never straight on a pin.
 
-The Uno on USB has a **current budget** of about 500 mA from the computer's port, and the Uno itself takes about 50 mA of it. Add up what everything on the 5 V rail can draw at once: two servos starting together can pass 500 mA, the 5 V sags, and the chip resets. A sudden reset while a servo moves is the usual sign of this.
+The Uno on USB has a **current budget** of about 500 mA from the computer's port, and the Uno itself takes about 50 mA of it. That leaves 500 - 50 = 450 mA. Add up what everything on the 5 V rail can draw at once: two servos starting together at about 250 mA each want 2 x 250 = 500 mA, more than is left, so the 5 V sags and the chip resets. A sudden reset while a servo moves is the usual sign of this.
+
+### Scene: supply-budget (supply: USB, limit_ma: 500, loads: Uno=50 servo=250, count: 2)
+
+The Uno's 50 mA and two servos starting at 250 mA each add up to 550 mA, 50 mA more than the 500 mA the USB port gives. Slide the count down to one servo and the budget has 200 mA left.
 
 So on the bench a servo or motor gets **its own supply**: four AA cells (about 6 V) or a 5 V adapter that can give an amp or two. Its - joins the Uno's GND, so the signal and the servo share one **ground**, and the two + supplies never touch. A **470 uF capacitor** across the servo supply, close to the servo, + leg to +, covers the short peaks as it starts.
 
@@ -76,7 +84,7 @@ Inside the servo, a potentiometer on the output shaft tells the controller where
 - Servo - (brown or black) -> the - of its supply, and that - -> the Uno's `GND`.
 - 470 uF capacitor across the servo supply, + leg to +, close to the servo.
 
-In the simulator the servo runs from the Uno's `5V`, which is fine for one small servo moving nothing. Pin 9 was picked because the library takes one of the chip's timers for its pulses; on the Uno that is timer 1, which also stops `analogWrite` on pins 9 and 10.
+In the simulator the servo runs from the Uno's `5V`, which is fine for one small servo moving nothing. The library takes one of the chip's timers for its pulses. On the Uno that is timer 1, which also runs the PWM on pins 9 and 10, so `analogWrite` stops working on those two while a servo is attached.
 
 ## Code
 
@@ -95,7 +103,11 @@ arm.write(90);
 
 ## Simulate
 
-Run it and watch the arm turn to the middle, then to 0, then to 180, a second apart, with the serial monitor saying each angle. The check reads pin 9: pulses about 50 times a second, about 7.4 % of the time high at 90 degrees (1472 us of every 20 ms), 2.7 % at 0 and 12 % at 180.
+Run it and watch the arm turn to the middle, then to 0, then to 180, a second apart, with the serial monitor saying each angle. The check reads pin 9: pulses about 50 times a second, about 7.4 % of the time high at 90 degrees (1472 us of every 20 ms), 2.7 % at 0 (544 us) and 12 % at 180 (2400 us).
+
+### Scene: timing (pins: D9, from_ms: 2200, to_ms: 2240)
+
+The same 40 ms window after `arm.write(180)`. The pulses still come every 20 ms, but each is now 2.4 ms long, and that longer pulse is what sends the arm to the other end.
 
 ## Build
 

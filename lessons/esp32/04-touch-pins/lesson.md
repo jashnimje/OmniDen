@@ -51,6 +51,10 @@ The chip measures it by charging and discharging the pin over and over for a fix
 
 The count with nothing touching changes with the length of the wire, the size of the pad and the air, so a sketch that hard-codes a threshold works on one build only. This one reads the pad a few times at start-up, while nobody touches it, and takes that as the **baseline**. A touch is any reading below two thirds of it.
 
+### Scene: touch (touched: yes, threshold: 67)
+
+The pad reads 70 with nothing on it and 12 under a firm finger, from 1 s to 2 s. Two thirds of 70 is 47, so the touch passes the threshold. Slide the threshold down below 17 % and even a firm touch never passes it.
+
 A touch is then handled like a button. The sketch keeps whether the pad was touched last time, and toggles the LED only on the change from not touched to touched, as lesson 7 of the Uno track did for a button.
 
 The touch pins are:
@@ -62,6 +66,10 @@ The touch pins are:
 | T4, T5 | 13, 12 | 12 is a strapping pin |
 | T6, T7 | 14, 27 | free |
 | T8, T9 | 33, 32 | free |
+
+### Scene: pinout
+
+IO4 (T0) and IO23 are lit. Four of the touch pins, GPIO 0, 2, 12 and 15, are marked as boot pins to leave free.
 
 ### Good practice
 
@@ -110,7 +118,9 @@ The LED changes only on the edge, the moment a touch starts. Holding a finger th
 
 Run it. The serial monitor shows `Baseline: 70, threshold: 46`. Turn on Touched on the pad and the LED comes on. Turn it off, then on again, and the LED goes off. Lower the pad's Strength to 0.5, a lighter touch: it reads 41, still under 46, so it counts. At 0.2 it reads 58, a brush that does not.
 
-The check touches the pad twice, at 0.5 s and 1.3 s, and reads IO23 low before, high between the touches and low after the second.
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 2000)
+
+The check touches the pad twice, at 0.5 s and 1.3 s. IO23 goes high at the first touch and low at the second, and letting go in between changes nothing. The check reads it low at 0.4 s, high at 1.0 and 1.2 s, and low at 1.8 s.
 
 ## Build
 

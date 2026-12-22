@@ -265,6 +265,93 @@ Command<int> learnCommand() => _Group(
       'learn.doctor',
       (_) async => const {},
     ),
+    _Verb(
+      'scene',
+      'The drawn scenes: every kind with its parameters (omni learn scene), '
+          'the scenes a lesson places (omni learn scene --lesson uno-06), or '
+          'what one shows: omni learn scene divider r1=10k r2=4k7.',
+      'learn.scene',
+      (a) async {
+        final lesson = a.option('lesson');
+        if (lesson != null) return {'id': lesson};
+        if (a.rest.isEmpty) return const {};
+        final values = <String, Object?>{};
+        for (final kv in a.rest.skip(1)) {
+          final eq = kv.indexOf('=');
+          if (eq <= 0) throw UsageException('write values as name=value', '');
+          values[kv.substring(0, eq)] = kv.substring(eq + 1);
+        }
+        return {
+          'kind': a.rest.first,
+          'args': values,
+          'board': ?a.option('board'),
+        };
+      },
+      usageLine: '[KIND [NAME=VALUE ...] [--board ID] | --lesson LESSON]',
+      options: (p) => p
+        ..addOption('lesson', help: 'The scenes this lesson places.')
+        ..addOption('board', help: 'The board to draw for: uno, esp32, ...'),
+    ),
+    _Verb(
+      'trace',
+      'The level changes on board pins while a lesson runs the way its '
+          'check does, from the simulator\'s pin history: omni learn trace '
+          'uno-02 --pins D9 --to 3000.',
+      'learn.trace',
+      (a) async {
+        final pins = a.option('pins');
+        final ble = a.flag('ble'), frames = a.flag('frames');
+        if (pins == null && !ble && !frames) {
+          throw UsageException('needs --pins', '');
+        }
+        return {
+          'id': _one(a, 'a lesson, such as uno-02'),
+          'pins': [
+            for (final p in (pins ?? '').split(','))
+              if (p.trim().isNotEmpty) p.trim(),
+          ],
+          'exercise': ?_int(a.option('exercise'), 'exercise'),
+          'from_ms': ?_int(a.option('from'), 'from'),
+          'to_ms': ?_int(a.option('to'), 'to'),
+          'from_us': ?_int(a.option('from-us'), 'from-us'),
+          'to_us': ?_int(a.option('to-us'), 'to-us'),
+          'spi': ?_int(a.option('spi'), 'spi'),
+          if (frames) 'frames': true,
+          if (ble) 'ble': true,
+        };
+      },
+      usageLine:
+          'LESSON --pins D9[,D10] [--from MS] [--to MS] [--from-us US '
+          '--to-us US] [--spi N] [--frames] [--ble] [--exercise N]',
+      options: (p) {
+        _exerciseOption(p);
+        p
+          ..addOption('pins', help: 'Board pins, with commas between.')
+          ..addOption('from', help: 'Start of the window, in ms.')
+          ..addOption('to', help: 'End of the window, in ms. Default 2000.')
+          ..addOption(
+            'from-us',
+            help: 'Start of a window under a millisecond, in us.',
+          )
+          ..addOption('to-us', help: 'End of that window, in us.')
+          ..addOption(
+            'spi',
+            help:
+                'Zoom on this byte the SPI hardware sends from --from on, '
+                '1 for the first.',
+          )
+          ..addFlag(
+            'frames',
+            negatable: false,
+            help: 'Also list the frames of LED colours sent.',
+          )
+          ..addFlag(
+            'ble',
+            negatable: false,
+            help: 'Also give the board\'s Bluetooth LE name and GATT table.',
+          );
+      },
+    ),
   ],
 );
 

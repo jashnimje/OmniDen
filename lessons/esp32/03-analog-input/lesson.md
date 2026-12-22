@@ -54,6 +54,10 @@ The Uno's `analogRead` gives 10 bits, 0 to 1023, for 0 to 5 V. The ESP32's conve
 | 6 dB | 0.15 V | 2.2 V |
 | 11 dB, the default | 0.15 V | 3.1 V |
 
+### Scene: adc (volts: 1.65, atten: 11db, board: esp32)
+
+The knob in the middle gives 1.65 V. At 11 dB that is (1.65 - 0.15) / (3.1 - 0.15) x 4096 = 2082. Pick 0db and the same 1.65 V pins the reading at 4095, because that range ends at 1.1 V.
+
 Between the two ends the reading climbs in a nearly straight line. Near the ends it flattens: anything under about 0.15 V reads 0, and anything from about 3.1 V to 3.3 V reads 4095. A knob turned all the way does not reach the last few millivolts.
 
 A smaller range spreads the 4096 steps over fewer volts. At 11 dB one step is (3.1 - 0.15) / 4096 = 0.72 mV. At 0 dB it is 1.0 / 4096 = 0.24 mV, three times finer for a signal under 1.1 V.
@@ -69,6 +73,10 @@ The ESP32 has two converters. **ADC1** is on GPIO 32 to 39. **ADC2** is on GPIO 
 - Read volts with `analogReadMilliVolts`, which allows for each chip's calibration.
 - Bring any voltage above 3.1 V into range with a divider, worked out at the highest voltage it can reach.
 - Average a few readings. A real ESP32 reading wanders by a few counts from one read to the next.
+
+### Scene: divider (volts: 5, r1: 10k, r2: 10k)
+
+Two 10 kOhm resistors halve the 5V pin to 2.5 V, inside the 11 dB range. Slide the volts up: past 6.2 V the middle passes 3.1 V and the reading stops at the top.
 
 ### The deeper idea
 
@@ -108,7 +116,7 @@ Both numbers, named, so the serial plotter draws them as two lines.
 
 ## Simulate
 
-Run it with the knob in the middle: it prints `raw: 2082, mV: 1650`. That is (1.65 - 0.15) / (3.1 - 0.15) x 4096 = 2082 on the raw count, and 1650 mV. Turn the knob all the way down and mV stops at 150, the bottom of the range. Turn it all the way up and it stops at 3100 with raw at 4095, though the wiper is at 3.3 V. Change `ADC_11db` to `ADC_0db` and the middle of the knob reads 4095: 1.65 V is above the 1.1 V that range ends at.
+Run it with the knob in the middle: it prints `raw: 2082, mV: 1650`. That is the 2082 the drawing in Learn works out, and 1650 mV. Turn the knob all the way down and mV stops at 150, the bottom of the range. Turn it all the way up and it stops at 3100 with raw at 4095, though the wiper is at 3.3 V. Change `ADC_11db` to `ADC_0db` and the middle of the knob reads 4095: 1.65 V is above the 1.1 V that range ends at.
 
 The check reads mV in the plotter and wants five or more values from 1600 to 1700. The simulator runs your code, not the real chip: its converter is the straight line in the table, and a real one wanders a little and bends near the ends.
 

@@ -1,3 +1,4 @@
+learn/illustrations/scene_canvas.dart: 9
 simulator/breadboard_painter.dart: 11
 simulator/part_art.dart: 10
 simulator/schematic.dart: 11

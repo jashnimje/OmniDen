@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 
+import '../projects/my_parts.dart';
 import '../storage/database.dart';
 
 /// One lesson's progress. Times are UTC ISO 8601 text, as the JSON keeps
@@ -138,41 +139,25 @@ class LessonProgressStore {
 
   final OmniDatabase _db;
 
-  /// The row that holds the learner's parts, beside the lessons' rows. A
-  /// lesson id never starts with `@`.
-  static const kitRow = '@kit';
+  /// The row that held the learner's parts before My parts, beside the
+  /// lessons' rows. The migration to version 11 moves it into My parts, and
+  /// a lesson id never starts with `@`, so a stray one is never a lesson.
+  static const kitRow = OmniDatabase.legacyKitRow;
+
+  late final _parts = PartStore(_db);
 
   Future<Map<String, LessonProgress>> all() async => {
     for (final r in await _db.select(_db.lessonProgressRecords).get())
       if (r.lessonId != kitRow) r.lessonId: _decode(r.progressJson),
   };
 
-  /// The part kinds the learner has said they have, sorted.
-  Future<List<String>> kit() async {
-    final r = await (_db.select(
-      _db.lessonProgressRecords,
-    )..where((p) => p.lessonId.equals(kitRow))).getSingleOrNull();
-    if (r == null) return const [];
-    try {
-      final v = jsonDecode(r.progressJson);
-      if (v is Map && v['have'] is List) {
-        return [for (final k in v['have'] as List) '$k']..sort();
-      }
-    } on FormatException {
-      // A damaged row reads as no parts.
-    }
-    return const [];
-  }
+  /// The part kinds the learner has, sorted: every kind in My parts with a
+  /// count above zero.
+  Future<List<String>> kit() async => (await _parts.haveKinds())..sort();
 
-  Future<void> putKit(Iterable<String> have) => _db
-      .into(_db.lessonProgressRecords)
-      .insertOnConflictUpdate(
-        LessonProgressRecordsCompanion.insert(
-          lessonId: kitRow,
-          progressJson: jsonEncode({'have': have.toSet().toList()..sort()}),
-          updatedAt: DateTime.now().toUtc(),
-        ),
-      );
+  /// Makes [have] the kinds on hand in My parts, keeping every other count
+  /// and price.
+  Future<void> putKit(Iterable<String> have) => _parts.setHave(have);
 
   Future<LessonProgress> get(String id) async {
     final r = await (_db.select(

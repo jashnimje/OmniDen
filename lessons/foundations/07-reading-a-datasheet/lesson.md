@@ -67,6 +67,10 @@ Pick a working current well inside the ratings. About 10 mA is bright enough for
 
 The board has a datasheet too. The ATmega328P's absolute maximum is 40 mA on any one I/O pin, and 200 mA through its VCC and GND pins together. Its DC characteristics give the output voltage at 20 mA, so 20 mA per pin is the number to design to. A blue LED at 8.6 mA is well inside both.
 
+### Scene: led-resistor (ohms: 220, color: blue, board: uno)
+
+Here the blue LED is lit from an Uno pin, as in exercise 2, with the pin's 20 mA rating beside the current. Slide the resistor down and watch the current pass 20 mA, then 40 mA: that is the resistor rounded down far too far. The drawing uses the simulator's pin and blue LED: the pin sags to 4.8 V under load and the LED takes 3.02 V, so it shows 8.1 mA where the datasheet sum gives 8.6 mA.
+
 ### Good practice
 
 - Design to the rated current, 20 mA a pin, not the absolute maximum of 40 mA.
@@ -93,7 +97,7 @@ On a real board this gives about 8.6 mA.
 Serial.println("1.9 V across 220 Ohm is 8.6 mA, under the LED's 20 mA.");
 ```
 
-The `5V` pin lights the LED. The sketch prints the sum: the resistor has 5 V - 3.1 V = 1.9 V across it. Its last two lines make pin 9 a 5 V output, ready for exercise 2, so you can try a pin as the supply without writing any code. The Uno track's first lesson explains them.
+The `5V` pin lights the LED. The sketch prints the sum: the resistor has 5 V - 3.1 V = 1.9 V across it, and 1.9 V / 220 Ohm = 8.6 mA. Its last two lines make pin 9 a 5 V output, ready for exercise 2, so you can try a pin as the supply without writing any code. The Uno track's first lesson explains them.
 
 ## Simulate
 

@@ -79,7 +79,15 @@ The budget for a weather sensor that wakes every 10 minutes and stays awake 2 se
 - average: (240 + 6) / 600 = 0.41 mA
 - a 2000 mAh battery: 2000 / 0.41 = 4880 hours, about 203 days
 
-That is for the bare ESP32. A DevKitC board asleep still powers its 3.3 V regulator, which alone takes about 5 mA, plus the USB chip and the power LED. The asleep line becomes 598 s x 5 mA = 2990 mA s, the average (240 + 2990) / 600 = 5.4 mA, and the battery lasts 2000 / 5.4 = 370 hours, about 15 days. The sleep was the same, and the board threw the savings away. A battery build uses a bare module or a board made for low power, with a regulator that takes a few microamps. Plan on less than the sum too, as the regulator wastes some and a cell loses some charge on its own.
+### Scene: deep-sleep (awake_ms: 2000, sleep_s: 598, awake_ma: 120, sleep_ua: 10, battery_mah: 2000)
+
+The tall block is the 2 s awake, the long flat line the 598 s asleep. Slide the sleep shorter and watch the average climb and the battery life fall.
+
+That is for the bare ESP32. A DevKitC board asleep still powers its 3.3 V regulator, which alone takes about 5 mA, plus the USB chip and the power LED. The asleep line becomes 598 s x 5 mA = 2990 mA s, the average (240 + 2990) / 600 = 5.4 mA, and the battery lasts 2000 / 5.4 = 370 hours, about 15 and a half days.
+
+### Scene: deep-sleep (awake_ms: 2000, sleep_s: 598, awake_ma: 120, sleep_ua: 5000, battery_mah: 2000)
+
+The same cycle with the DevKitC's 5 mA asleep. The sleep was the same, and the board threw the savings away. A battery build uses a bare module or a board made for low power, with a regulator that takes a few microamps. Plan on less than the sum too, as the regulator wastes some and a cell loses some charge on its own.
 
 A lithium polymer cell (LiPo) gives 4.2 V when full and about 3.7 V most of the way down, and is flat at about 3.0 V. The ESP32 needs 3.3 V, so the cell feeds it through a regulator that still works with only a little more in than out (a low-dropout regulator). A protected cell has a small circuit that cuts it off when it is shorted or run too flat.
 
@@ -124,6 +132,10 @@ Two wake sources, the button going low and 5 seconds passing, and whichever come
 ## Simulate
 
 Run it. The green LED flashes every 5 seconds and the serial monitor counts the boots, each woken by the timer. Press the button while the board sleeps and it wakes at once, woken by the button. Take out the loop that waits for the button to come up, and hold the button down: the board wakes over and over while it is held, as the real one does.
+
+### Scene: timing (pins: IO23, from_ms: 0, to_ms: 8000)
+
+The check's run: IO23 lights for 0.2 s on each wake, at power-on and again about 5 s later when the timer wakes it. The check presses the button at 7 s, and the third flash comes at once, with no wait for the timer.
 
 The simulator does not model the current, so the budget is worked out by hand. It runs your code, not the real chip, and its timing is approximate: its `millis()` goes on counting through a sleep, where the real chip starts again from about 0 on each wake, so the sketch does not print it. The check waits through one timer wake, presses the button at 7 s, and reads the serial port for the power-on, timer and button lines.
 

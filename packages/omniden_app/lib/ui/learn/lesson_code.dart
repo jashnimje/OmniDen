@@ -6,8 +6,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:omniden_engine/omniden_engine.dart' show codeBlockPins;
 
 import '../design/design.dart';
+import '../simulator/circuit_view.dart';
 import '../simulator/sim_controller.dart';
 import '../simulator/simulator_block.dart';
 import 'code_view.dart';
@@ -27,12 +29,20 @@ Future<String?> editSketch(
   required String code,
   required String original,
   String title = 'Edit the sketch',
+  String resetLabel = lessonCodeReset,
 }) => Navigator.of(context).push<String>(
   MaterialPageRoute(
-    builder: (_) =>
-        SketchEditorPage(code: code, original: original, title: title),
+    builder: (_) => SketchEditorPage(
+      code: code,
+      original: original,
+      title: title,
+      resetLabel: resetLabel,
+    ),
   ),
 );
+
+/// What the editor's reset says on a lesson.
+const lessonCodeReset = 'Go back to the lesson\'s code';
 
 class LessonCodeSection extends ConsumerStatefulWidget {
   const LessonCodeSection({
@@ -41,9 +51,14 @@ class LessonCodeSection extends ConsumerStatefulWidget {
     required this.edited,
     required this.onEdited,
     this.runAtOnce = false,
+    this.sim,
   });
 
   final LessonView lesson;
+
+  /// The lesson's own circuit, shared with Wire and Simulate, on which a
+  /// tap on an explained block lights the pins it uses.
+  final SimController? sim;
 
   /// Runs the sketch as soon as the section is built, for a link.
   final bool runAtOnce;
@@ -58,6 +73,9 @@ class LessonCodeSection extends ConsumerStatefulWidget {
 
 class _LessonCodeSectionState extends ConsumerState<LessonCodeSection> {
   SimController? _run;
+
+  /// The explained block whose pins are lit, by its place, or null.
+  int? _linked;
   final _runKey = GlobalKey();
   final _errorKey = GlobalKey();
 
@@ -127,6 +145,55 @@ class _LessonCodeSectionState extends ConsumerState<LessonCodeSection> {
     }
   }
 
+  /// An explained block as a tap: it lights the pins the block uses on the
+  /// lesson's breadboard, drawn under it, and a second tap lets go.
+  Widget _linkBlock(List<String> code, int index, Widget block) {
+    final sim = widget.sim!;
+    final pins = codeBlockPins(_code, code, widget.lesson.board);
+    final on = _linked == index;
+    final names = [for (final p in pins) p.substring('board.'.length)];
+    void toggle() {
+      setState(() => _linked = on ? null : index);
+      sim.light(on ? const [] : pins);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GestureDetector(
+          key: ValueKey('code-link-$index'),
+          behavior: HitTestBehavior.translucent,
+          onTap: pins.isEmpty ? null : toggle,
+          child: block,
+        ),
+        if (pins.isNotEmpty) ...[
+          const SizedBox(height: OmniGap.text),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OmniButton.ghost(
+              key: ValueKey('code-link-note-$index'),
+              expand: false,
+              icon: on ? OmniIcons.close : OmniIcons.board,
+              label: on
+                  ? 'Lit on the circuit: ${names.join(', ')}'
+                  : 'Show ${names.join(', ')} on the circuit',
+              onPressed: toggle,
+            ),
+          ),
+        ],
+        if (on && sim.load.ok) ...[
+          const SizedBox(height: OmniGap.inline),
+          CircuitView(
+            key: ValueKey('code-link-view-$index'),
+            controller: sim,
+            kind: CircuitViewKind.breadboard,
+            maxHeight: 0.3,
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = widget.lesson;
@@ -136,7 +203,13 @@ class _LessonCodeSectionState extends ConsumerState<LessonCodeSection> {
     final edited = widget.edited != null;
     return OmniFlow(
       children: [
-        OmniCard(child: LessonMarkdown(markdown, sketch: _code)),
+        OmniCard(
+          child: LessonMarkdown(
+            markdown,
+            sketch: _code,
+            codeBlock: widget.sim == null ? null : _linkBlock,
+          ),
+        ),
         if (edited)
           OmniBanner.info(
             'This is your edited sketch. It is kept for when you come back.',
@@ -223,11 +296,15 @@ class SketchEditorPage extends StatefulWidget {
     required this.code,
     required this.original,
     this.title = 'Edit the sketch',
+    this.resetLabel = lessonCodeReset,
   });
 
   final String code;
   final String original;
   final String title;
+
+  /// What Reset goes back to, in words.
+  final String resetLabel;
 
   @override
   State<SketchEditorPage> createState() => _SketchEditorPageState();
@@ -266,7 +343,7 @@ class _SketchEditorPageState extends State<SketchEditorPage> {
         OmniIconAction(
           key: const ValueKey('editor-reset'),
           icon: OmniIcons.retry,
-          label: 'Go back to the lesson\'s code',
+          label: widget.resetLabel,
           onPressed: () => _text.text = widget.original,
         ),
       ],
