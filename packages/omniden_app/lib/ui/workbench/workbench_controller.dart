@@ -19,7 +19,6 @@ import '../../api/sim_calls.dart';
 import '../../state/providers.dart' show errorMessage;
 import '../simulator/breadboard_layout.dart';
 import '../simulator/sim_controller.dart';
-import '../simulator/sim_core.dart';
 import '../simulator/sim_host.dart';
 import '../simulator/part_names.dart';
 import 'edit_words.dart';
@@ -63,8 +62,11 @@ class WorkbenchController extends ChangeNotifier {
   final EngineClient client;
   final String id;
 
-  /// Where the simulator runs; tests pass [LocalSimHost.new].
+  /// Where the simulator runs: a session in [client]'s engine unless
+  /// given. Tests pass [LocalSimHost.new].
   final SimHostFactory? host;
+
+  SimHostFactory get _host => host ?? (s) => SessionSimHost(client, s);
 
   String name = '';
   BenchDoc? doc;
@@ -293,7 +295,7 @@ class WorkbenchController extends ChangeNotifier {
         // runs the sketch.
         sketch: program.sketch,
       ),
-      host: host,
+      host: _host,
     );
     sim!.clock.addListener(_watchRun);
     simChanged.value++;

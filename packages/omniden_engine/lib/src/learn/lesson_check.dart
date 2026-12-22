@@ -7,6 +7,8 @@ import 'package:omniden_interp/omniden_interp.dart';
 import 'package:omniden_sim/omniden_sim.dart';
 
 import '../devices/serial_lines.dart';
+import '../maker/session/session_core.dart';
+import '../maker/session/session_spec.dart';
 import 'lesson.dart';
 
 /// One expectation of a check and whether it held.
@@ -89,13 +91,11 @@ List<String> serialLinesOf(String text) => [
     if (l.replaceAll('\r', '').trim().isNotEmpty) l.replaceAll('\r', ''),
 ];
 
-/// Runs [check] on [circuit] (the simulator's format) with the compiled
-/// program [hex].
-CheckResult runCheckInSimulator(
-  LessonCheck check, {
-  required String circuit,
-  required String hex,
-}) {
+/// Runs [check] on a session of [spec], on the target it names: the chip
+/// model with the compiled program, or the interpreter with the source. A
+/// sketch that does not compile fails the check with
+/// [CheckResult.sketchError] saying where.
+CheckResult runCheckOnSpec(LessonCheck check, SessionSpec spec) {
   if (check.kind == 'manual') {
     return CheckResult(
       kind: check.kind,
@@ -104,43 +104,51 @@ CheckResult runCheckInSimulator(
       todo: [check.prompt ?? 'Tick it when it is done.'],
     );
   }
-  final sim = Simulation.load(circuit, hex: hex)..historyLimit = 1 << 20;
-  return _judge(_SimRun(sim, check)..go());
+  final core = SessionCore(spec, live: false);
+  final sim = core.sim..historyLimit = 1 << 20;
+  try {
+    if (sim.chip == null && sim.sketchError != null) {
+      final e = sim.sketchError!;
+      return CheckResult(
+        kind: check.kind,
+        passed: false,
+        where: 'simulator',
+        lines: [CheckLine('the sketch runs', false, e.describe)],
+        sketchError: sketchErrorJson(e),
+      );
+    }
+    return _judge(_SimRun(sim, check)..go());
+  } finally {
+    core.dispose().ignore();
+  }
 }
+
+/// Runs [check] on [circuit] (the simulator's format) with the compiled
+/// program [hex], on the chip model.
+CheckResult runCheckInSimulator(
+  LessonCheck check, {
+  required String circuit,
+  required String hex,
+}) => runCheckOnSpec(
+  check,
+  SessionSpec(circuit: circuit, target: SessionTarget.chip, hex: hex),
+);
 
 /// Runs [check] on [circuit] with the sketch [source] on the offline
 /// interpreter instead of a compiled program, for code the learner edited
 /// on a device with no compiler. The interpreter keeps the board's integer
 /// widths; its timing and PWM are approximate, so a duty check reads any
 /// PWM above zero as high. A sketch that does not compile fails the check
-/// with [CheckResult.sketchError] saying where.
+/// with [CheckResult.sketchError] saying where. The board is the circuit's.
 CheckResult runCheckOnInterpreter(
   LessonCheck check, {
   required String circuit,
   required String source,
   String board = 'uno',
-}) {
-  if (check.kind == 'manual') {
-    return CheckResult(
-      kind: check.kind,
-      passed: null,
-      where: 'simulator',
-      todo: [check.prompt ?? 'Tick it when it is done.'],
-    );
-  }
-  final sim = Simulation.load(circuit, sketch: source)..historyLimit = 1 << 20;
-  if (sim.chip == null) {
-    final e = sim.sketchError!;
-    return CheckResult(
-      kind: check.kind,
-      passed: false,
-      where: 'simulator',
-      lines: [CheckLine('the sketch runs', false, e.describe)],
-      sketchError: sketchErrorJson(e),
-    );
-  }
-  return _judge(_SimRun(sim, check)..go());
-}
+}) => runCheckOnSpec(
+  check,
+  SessionSpec(circuit: circuit, target: SessionTarget.interp, sketch: source),
+);
 
 /// Runs [check] the way a shipped lesson runs: on the chip model with the
 /// compiled [hex] where the board has one, else [source] on the
@@ -186,9 +194,16 @@ Map<String, Object?> traceLessonPins(
   bool frames = false,
   bool ble = false,
 }) {
-  final sim = hex != null
-      ? Simulation.load(circuit, hex: hex)
-      : Simulation.load(circuit, sketch: source);
+  final sim = SessionCore(
+    hex != null
+        ? SessionSpec(circuit: circuit, target: SessionTarget.chip, hex: hex)
+        : SessionSpec(
+            circuit: circuit,
+            target: SessionTarget.interp,
+            sketch: source,
+          ),
+    live: false,
+  ).sim;
   sim.historyLimit = 1 << 20;
   final micro = fromUs != null || toUs != null || spi != null;
   final searchTo = toUs != null ? (toUs / 1000).ceil() : toMs;

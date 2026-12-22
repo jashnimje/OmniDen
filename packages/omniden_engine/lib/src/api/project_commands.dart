@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:omniden_sim/omniden_sim.dart' show boardById, placeholderKindId;
 
 import '../learn/lesson.dart';
 import '../learn/lesson_check.dart';
 import '../learn/lesson_files.dart';
+import '../maker/session/session_runner.dart' show runOnSessionIsolate;
 import '../projects/check_words.dart';
 import '../dag/canonical.dart';
 import '../projects/home_plan.dart';
@@ -761,15 +761,18 @@ class ProjectCommands {
     });
   }
 
-  /// Runs [check] on an isolate of its own. Static, so the closure the
-  /// isolate is sent holds only its arguments, not the engine.
+  /// Runs [check] on a session isolate of its own. Static, so the
+  /// closure the isolate is sent holds only its arguments, not the
+  /// engine.
   static Future<CheckResult> _checkIsolated(
     LessonCheck check,
     String circuit,
     String? hex,
     String source,
-  ) => Isolate.run(
+  ) => runOnSessionIsolate(
     () => runLessonCheck(check, circuit: circuit, hex: hex, source: source),
+    within: null,
+    what: 'The check',
   );
 
   static TestRun _run0(CheckResult r, String at, int? version) => TestRun(

@@ -7,6 +7,8 @@
 //
 // The frame timings and the real-time factors print as "PERF ..." lines.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -138,7 +140,7 @@ void main() {
       'simulated ${(sim.timeNs / 1e9).toStringAsFixed(0)} s, '
       '${sim.problems.length} problems',
     );
-    sim.measureSpeed();
+    unawaited(sim.measureSpeed());
     for (var i = 0; i < 40 && sim.measured == null; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }

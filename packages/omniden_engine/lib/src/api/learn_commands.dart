@@ -1,8 +1,7 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:omniden_sim/omniden_sim.dart'
-    show Simulation, boardById, loadCircuit, Severity, partKindById;
+    show boardById, loadCircuit, Severity, partKindById;
 
 import 'api_error.dart';
 import 'command_args.dart';
@@ -15,6 +14,10 @@ import '../learn/lesson_progress.dart';
 import '../learn/lesson_validate.dart';
 import '../learn/scenes.dart';
 import '../learn/wire_steps.dart';
+import '../maker/session/session_commands.dart' show runCheckOnSession;
+import '../maker/session/session_runner.dart' show runOnSessionIsolate;
+import '../maker/session/session_spec.dart';
+import '../maker/wiring_check.dart';
 
 /// Writes a compiled Uno or Nano program to the board on a port, through
 /// the engine's flasher.
@@ -194,9 +197,7 @@ class LearnCommands {
       return '$who ${kind?.pin(pin)?.name ?? pin}';
     }
 
-    final sim = Simulation(circuit);
-    final problems = sim.problems;
-    await sim.dispose();
+    final problems = circuitProblems(circuit);
     return {
       'lesson': l.id,
       'exercise': ?e?.number,
@@ -326,7 +327,7 @@ class LearnCommands {
     final circuit = e?.circuit ?? l.circuit;
     final hex = e == null ? l.hex : e.answerHex;
     final source = e?.answer ?? l.sketch;
-    final out = await Isolate.run(
+    final out = await runOnSessionIsolate(
       () => traceLessonPins(
         check,
         circuit: circuit,
@@ -341,6 +342,8 @@ class LearnCommands {
         frames: frames,
         ble: ble,
       ),
+      within: null,
+      what: 'The trace',
     );
     return {'lesson': l.id, 'exercise': ?e?.number, ...out};
   }
@@ -416,13 +419,12 @@ class LearnCommands {
     } else if (optStringArg(args, 'source') case final source?
         when _shippedHex(l, e, source) == null) {
       final circuit = e?.circuit ?? l.circuit;
-      final board = l.board;
-      result = await Isolate.run(
-        () => runCheckOnInterpreter(
-          check,
+      result = await runCheckOnSession(
+        check,
+        SessionSpec(
           circuit: circuit,
-          source: source,
-          board: board,
+          target: SessionTarget.interp,
+          sketch: source,
         ),
       );
     } else if (optStringArg(args, 'hex') == null &&
@@ -431,13 +433,12 @@ class LearnCommands {
       // lesson_check does: the lesson's sketch, or the exercise's answer.
       final circuit = e?.circuit ?? l.circuit;
       final source = optStringArg(args, 'source') ?? e?.answer ?? l.sketch;
-      final board = l.board;
-      result = await Isolate.run(
-        () => runCheckOnInterpreter(
-          check,
+      result = await runCheckOnSession(
+        check,
+        SessionSpec(
           circuit: circuit,
-          source: source,
-          board: board,
+          target: SessionTarget.interp,
+          sketch: source,
         ),
       );
     } else {
@@ -452,16 +453,11 @@ class LearnCommands {
         );
       }
       final circuit = e?.circuit ?? l.circuit;
-      try {
-        result = await Isolate.run(
-          () => runCheckInSimulator(check, circuit: circuit, hex: hex),
-        );
-      } on FormatException catch (err) {
-        throw ApiError(
-          'invalid',
-          'the program is not Intel HEX: ${err.message}',
-        );
-      }
+      // A program that is not Intel HEX fails as the session loads it.
+      result = await runCheckOnSession(
+        check,
+        SessionSpec(circuit: circuit, target: SessionTarget.chip, hex: hex),
+      );
     }
     final progress = await _store.get(l.id);
     // An exercise in the simulator passes only from the learner's own code:

@@ -11,6 +11,7 @@ import 'api_error.dart';
 import 'automation_commands.dart';
 import 'automation_diagram.dart';
 import 'automation_share.dart';
+import 'catalog_commands.dart';
 import 'backup_commands.dart';
 import 'board_commands.dart';
 import 'clock_words.dart' show callHour12, hour12Arg, withHour12;
@@ -31,6 +32,8 @@ import 'host_presence.dart';
 import 'house_helpers.dart';
 import 'learn_commands.dart';
 import 'sim_commands.dart';
+import '../maker/session/session_commands.dart';
+import '../maker/session/session_runner.dart' show SessionRunnerFactory;
 import 'parts_commands.dart';
 import 'project_commands.dart';
 import 'home_stats_commands.dart';
@@ -169,6 +172,10 @@ class OmniEngine {
     NetPlatform? net,
     SpeedServer Function(String base)? speedServer,
     FetchLatestRelease? latestRelease,
+
+    /// Where sessions run: an isolate each unless a test runs them on its
+    /// own isolate, where fake time drives them.
+    SessionRunnerFactory? sessionRunner,
 
     /// The time the flows read. Tests set it so a "for at least" or a
     /// timer does not hang on how fast the machine runs.
@@ -309,6 +316,7 @@ class OmniEngine {
       engine._automationCommands.userTemplates = share.templates;
       engine._homeLocation = HomeLocationStore(home);
       engine._engineHome = home;
+      engine._sessionRunner = sessionRunner;
       engine.flows.homeLocation = await engine._homeLocation.read();
       // Brokers and webhooks first: the automations that name them are
       // checked against them.
@@ -386,6 +394,7 @@ class OmniEngine {
       );
       engine._closers.add(engine._house.close);
       engine._closers.insert(0, engine._serialCommands.closeAll);
+      engine._closers.insert(0, engine._sessions.closeAll);
       engine._backupCommands
         ..mqttBackup = brokers.backupJson
         ..restoreMqtt = brokers.restore
@@ -490,10 +499,17 @@ class OmniEngine {
   );
   late final _boardCommands = BoardCommands(_core, _boards);
   late final _flashCommands = FlashCommands(_core);
+  final _catalog = CatalogCommands();
   late final _learn = LearnCommands(
     _core,
     call: handle,
     flashHex: _flashCommands.flashUnoHex,
+  );
+  SessionRunnerFactory? _sessionRunner;
+  late final _sessions = SessionCommands(
+    emit: _core.emit,
+    runner: _sessionRunner,
+    circuits: _sim.circuitSource,
   );
   late final _sim = SimCommands(_core)
     ..projectCircuits = () => _projects.circuitIds();
@@ -906,8 +922,10 @@ class OmniEngine {
       'board.write': _flashCommands.write,
       'board.erase': _flashCommands.erase,
       'board.ports': _flashCommands.ports,
+      ..._catalog.commands,
       ..._learn.commands,
       ..._sim.commands,
+      ..._sessions.commands,
       ..._parts.commands,
       ..._projects.commands,
       'serial.ports': _serialCommands.ports,

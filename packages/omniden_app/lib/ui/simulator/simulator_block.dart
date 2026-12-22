@@ -11,12 +11,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../design/design.dart';
 import 'circuit_view.dart';
 import 'sim_controller.dart';
-import 'sim_core.dart';
 import 'sim_host.dart';
 import 'sim_panels.dart';
 import 'simulator_page.dart';
 
-export 'sim_core.dart' show SimSource;
+export 'sim_host.dart' show SimSource;
 
 class SimulatorBlock extends StatefulWidget {
   /// Runs [source]. [host] picks where it runs, a background isolate
@@ -57,7 +56,7 @@ class SimulatorBlock extends StatefulWidget {
 
 class _SimulatorBlockState extends State<SimulatorBlock> {
   late final SimController _c =
-      widget.controller ?? SimController(widget.source!, host: widget.host);
+      widget.controller ?? SimController(widget.source!, host: widget.host!);
   var _view = CircuitViewKind.breadboard;
 
   @override

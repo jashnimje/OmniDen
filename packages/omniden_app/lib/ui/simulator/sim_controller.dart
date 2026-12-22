@@ -1,17 +1,21 @@
 /// What the simulator screens draw from: the circuit as read, its wiring
-/// for the drawing and the meter, and the latest frame from the running
-/// program. One controller serves the block and its full-screen view, so
-/// opening full screen carries on the same run.
+/// for the drawing and the meter, and the events of the session the
+/// engine runs it in. One controller serves the block and its full-screen
+/// view, so opening full screen carries on the same run. Every control
+/// is a `session.*` command (`lib/api/session_calls.dart`).
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:omniden_engine/omniden_engine.dart' show SessionKind;
 import 'package:omniden_sim/omniden_sim.dart';
 
+import '../../api/session_calls.dart';
 import '../../tools/terminal/terminal_text.dart';
-import 'sim_core.dart';
 import 'sim_host.dart';
+
+export 'sim_host.dart' show SimSource;
 
 /// One problem the simulator found, as the screen shows it.
 class SimProblem {
@@ -101,7 +105,8 @@ class SimSignal extends ChangeNotifier {
 }
 
 class SimController extends ChangeNotifier {
-  SimController(this.source, {SimHostFactory? host})
+  /// Runs [source] in a session that [host] opens.
+  SimController(this.source, {required SimHostFactory host})
     : load = loadCircuit(source.circuit) {
     final c = load.circuit;
     if (!load.ok || c == null) {
@@ -113,14 +118,8 @@ class SimController extends ChangeNotifier {
     circuit = c;
     board = boardById(c.board)!;
     wiring = Wiring.build(c);
-    // A compiled program with no sketch beside it has nothing to run on a
-    // board without a chip model.
-    if (source.hex != null && source.sketch == null && board.chip == null) {
-      error = 'The simulator for the ${board.name} is coming.';
-      return;
-    }
-    _host = (host ?? IsolateSimHost.new)(source);
-    _sub = _host!.frames.listen(_onFrame);
+    _host = host(source);
+    _sub = _host!.events.listen(_onEvent);
     watchPins(defaultWatchedPins());
   }
 
@@ -246,28 +245,74 @@ class SimController extends ChangeNotifier {
     return volts[index];
   }
 
-  void _onFrame(Map<String, Object?> f) {
-    if (f['failure'] case final String why) {
-      error = 'The simulator did not start. $why';
-      notifyListeners();
-      return;
+  /// One event of the session: a frame to draw, or what is new since the
+  /// last one (serial text, a problem, a pin's changes, the network, a new
+  /// state).
+  void _onEvent(Map<String, Object?> e) {
+    final data = (e['data'] as Map?)?.cast<String, Object?>() ?? const {};
+    switch (e['kind']) {
+      case SessionKind.error when e['fatal'] == true:
+        error = 'The simulator did not start. ${data['message']}';
+        notifyListeners();
+      case SessionKind.frame:
+        _onFrame(data, e['t'] as int?);
+      case SessionKind.state:
+        final epoch = data['epoch'] as int?;
+        final restarted = epoch != null && _restart(epoch);
+        final wasRunning = running;
+        running = data['state'] == 'running';
+        _show(drawn: restarted, clockMoved: running != wasRunning);
+      case SessionKind.serial:
+        final text = '${data['text'] ?? ''}';
+        _serialText.write(text);
+        final bytes = text.codeUnits;
+        for (final l in terminal.receive(bytes, DateTime.now())) {
+          plot.add(l.text);
+        }
+        _serialOut.add(bytes);
+        _show(drawn: true);
+      case SessionKind.problem:
+        final sp = SimProblem.fromJson(data);
+        if (problems.any(
+          (q) => q.code == sp.code && listEquals(q.where, sp.where),
+        )) {
+          return;
+        }
+        problems.add(sp);
+        _show(drawn: true);
+      case SessionKind.pin:
+        traces
+            .putIfAbsent(data['gpio'] as int, PinTrace.new)
+            .add(
+              (data['times'] as List).cast<int>(),
+              (data['levels'] as List).cast<int>(),
+            );
+        _show(drawn: false);
+      case SessionKind.net:
+        network = (data['network'] as Map).cast<String, Object?>();
+        _show(drawn: true);
     }
+  }
+
+  /// Clears what the last power-on showed when [epoch] is a new one.
+  bool _restart(int epoch) {
+    if (epoch == _epoch) return false;
+    _epoch = epoch;
+    problems.clear();
+    traces.clear();
+    terminal.clear();
+    plot.clear();
+    _serialText.clear();
+    selected = null;
+    return true;
+  }
+
+  void _onFrame(Map<String, Object?> f, int? t) {
     final oldParts = parts;
     final oldPins = pins;
     final oldHalted = halted;
-    final oldProblems = problems.length;
-    final epoch = (f['epoch'] as int?) ?? 0;
-    final restarted = epoch != _epoch;
-    if (restarted) {
-      _epoch = epoch;
-      problems.clear();
-      traces.clear();
-      terminal.clear();
-      plot.clear();
-      _serialText.clear();
-      selected = null;
-    }
-    timeNs = (f['t'] as int?) ?? timeNs;
+    final restarted = _restart((f['epoch'] as int?) ?? _epoch);
+    timeNs = t ?? timeNs;
     final wasRunning = running;
     running = f['running'] == true;
     speed = (f['speed'] as num?)?.toDouble() ?? speed;
@@ -304,55 +349,28 @@ class SimController extends ChangeNotifier {
           ),
       };
     }
-    if (f['serial'] case final String text) {
-      _serialText.write(text);
-      final bytes = text.codeUnits;
-      for (final l in terminal.receive(bytes, DateTime.now())) {
-        plot.add(l.text);
-      }
-      _serialOut.add(bytes);
-    }
-    if (f['problems'] case final List list) {
-      for (final p in list) {
-        final sp = SimProblem.fromJson((p as Map).cast<String, Object?>());
-        if (!problems.any(
-          (q) => q.code == sp.code && listEquals(q.where, sp.where),
-        )) {
-          problems.add(sp);
-        }
-      }
-    }
-    if (f['trace'] case final Map t) {
-      for (final e in t.entries) {
-        final pair = e.value as List;
-        traces
-            .putIfAbsent(int.parse('${e.key}'), PinTrace.new)
-            .add((pair[0] as List).cast<int>(), (pair[1] as List).cast<int>());
-      }
-    }
-    final networkNews = f['network'] is Map;
-    if (f['network'] case final Map n) network = n.cast<String, Object?>();
-    if (f['measured'] case final String m) {
-      measured = m;
-      debugPrint('Simulator speed: $m');
-    }
     // The drawing repaints only when something on it changed, so a
     // program that waits costs the screen nothing but the clock.
-    final drawn =
-        restarted ||
-        halted != oldHalted ||
-        problems.length != oldProblems ||
-        f.containsKey('serial') ||
-        f.containsKey('measured') ||
-        networkNews ||
-        !mapEquals(oldPins, pins) ||
-        !_sameState(oldParts, parts);
+    _show(
+      drawn:
+          restarted ||
+          halted != oldHalted ||
+          !mapEquals(oldPins, pins) ||
+          !_sameState(oldParts, parts),
+      clockMoved: running != wasRunning,
+    );
+  }
+
+  /// Tells the views: the drawing when [drawn], the clock at most ten
+  /// times a second while it runs.
+  void _show({required bool drawn, bool clockMoved = false}) {
+    if (_disposed) return;
     // The clock's digits change every frame; ten updates a second read
     // the same and spare the screen most of its work. A frame while paused
     // comes from a step or a reset, and no frame follows it, so it always
     // shows.
     if (drawn ||
-        running != wasRunning ||
+        clockMoved ||
         !running ||
         _clockShown.elapsedMilliseconds >= 100) {
       _clockShown.reset();
@@ -396,31 +414,42 @@ class SimController extends ChangeNotifier {
     return a == b;
   }
 
-  void _send(Map<String, Object?> m) => _host?.send(m);
+  Future<Map<String, Object?>> _send(
+    String command, [
+    Map<String, Object?> args = const {},
+  ]) async {
+    final host = _host;
+    if (host == null || _disposed) return const {'ok': false};
+    final r = await host.send(command, args);
+    if (r['ok'] == false && r['error'] is Map && !_disposed) {
+      debugPrint('Simulator: $command: ${(r['error'] as Map)['message']}');
+    }
+    return r;
+  }
 
   /// Runs while in view; [pause] stops it.
   void run() {
     _wantRun = true;
-    if (_visible.isNotEmpty) _send({'op': SimOp.run});
+    if (_visible.isNotEmpty) unawaited(_send(SessionCalls.run));
   }
 
   void pause() {
     _wantRun = false;
-    _send({'op': SimOp.pause});
+    unawaited(_send(SessionCalls.pause));
   }
 
   bool get wantsRun => _wantRun;
 
   void step() {
     _wantRun = false;
-    _send({'op': SimOp.step});
+    unawaited(_send(SessionCalls.step, SessionCalls.stepArgs()));
   }
 
-  void reset() => _send({'op': SimOp.reset});
+  void reset() => unawaited(_send(SessionCalls.reset));
 
   void setSpeed(double value) {
     speed = value;
-    _send({'op': SimOp.speed, 'value': value});
+    unawaited(_send(SessionCalls.speed, SessionCalls.speedArgs(value)));
     notifyListeners();
   }
 
@@ -434,52 +463,60 @@ class SimController extends ChangeNotifier {
       };
       notifyListeners();
     }
-    _send({'op': SimOp.control, 'part': part, 'name': name, 'value': value});
+    unawaited(
+      _send(SessionCalls.input, SessionCalls.inputArgs(part, name, value)),
+    );
   }
 
   /// Sets part [part]'s property [name] while it runs. A resistor's value
   /// or a control takes it at once; any other property restarts the run.
-  void setProp(String part, String name, Object? value) =>
-      _send({'op': SimOp.prop, 'part': part, 'name': name, 'value': value});
+  void setProp(String part, String name, Object? value) => unawaited(
+    _send(SessionCalls.prop, SessionCalls.propArgs(part, name, value)),
+  );
 
   /// The simulated browser asks the board for [url]: a full address or a
   /// path such as `/led?on=1` on whatever address the board has.
-  void fetch(String url) => _send({'op': SimOp.fetch, 'url': url});
+  void fetch(String url) =>
+      unawaited(_send(SessionCalls.net, SessionCalls.fetchArgs(url)));
 
   /// Another device on the network publishes [payload] on [topic].
-  void publish(String topic, String payload) =>
-      _send({'op': SimOp.publish, 'topic': topic, 'payload': payload});
+  void publish(String topic, String payload) => unawaited(
+    _send(SessionCalls.net, SessionCalls.publishArgs(topic, payload)),
+  );
 
   /// The simulated phone connects to the board over Bluetooth LE, or lets
   /// go.
   void bleConnect(bool connect) =>
-      _send({'op': SimOp.ble, 'action': connect ? 'connect' : 'disconnect'});
+      unawaited(_send(SessionCalls.net, SessionCalls.bleArgs(connect)));
 
   /// The phone writes [value] to [characteristic] (`service/char`).
-  void bleWrite(String characteristic, String value) => _send({
-    'op': SimOp.ble,
-    'action': 'write',
-    'characteristic': characteristic,
-    'value': value,
-  });
+  void bleWrite(String characteristic, String value) => unawaited(
+    _send(SessionCalls.net, SessionCalls.bleWriteArgs(characteristic, value)),
+  );
 
   /// Sends [text] to the program's serial input.
-  void writeSerial(String text) => _send({'op': SimOp.serial, 'text': text});
+  void writeSerial(String text) =>
+      unawaited(_send(SessionCalls.serialWrite, SessionCalls.serialArgs(text)));
 
   void watchPins(List<int> gpios) {
     _watched
       ..clear()
       ..addAll(gpios);
     traces.removeWhere((g, _) => !gpios.contains(g));
-    _send({'op': SimOp.watch, 'pins': gpios});
+    unawaited(_send(SessionCalls.watch, SessionCalls.watchArgs(gpios)));
     notifyListeners();
   }
 
   /// Runs a copy flat out for a second and reports the speed.
-  void measureSpeed() {
+  Future<void> measureSpeed() async {
     measured = null;
-    _send({'op': SimOp.measure});
     notifyListeners();
+    final r = await _send(SessionCalls.speed, SessionCalls.measureArgs());
+    if (r['session'] case {'measured': final String m}) {
+      measured = m;
+      debugPrint('Simulator speed: $m');
+      notifyListeners();
+    }
   }
 
   void select(SimProblem? p) {
@@ -517,7 +554,7 @@ class SimController extends ChangeNotifier {
     }
     final now = _visible.isNotEmpty;
     if (before == now || !_wantRun) return;
-    _send({'op': now ? SimOp.run : SimOp.pause});
+    unawaited(_send(now ? SessionCalls.run : SessionCalls.pause));
   }
 
   /// The problems that point at [id] (a part id or "board.D9").

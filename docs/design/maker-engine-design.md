@@ -397,7 +397,7 @@ A board:
 1. Add `boards/<id>.board.yaml`.
 2. Run `dart run tool/embed_catalog.dart`, which writes the Dart catalogue and the firmware header.
 3. Run `dart test`. The conformance suite runs the new board on every target its file names. A capability with no probe fails the suite.
-4. The board then appears in the workbench's board picker, `omni catalog boards`, the MCP board list, the flash chip list and the build tools, with nothing else edited.
+4. The board then appears in the workbench's board picker, `omni catalog list`, the MCP board list, the flash chip list and the build tools, with nothing else edited.
 
 A new chip model, a new flasher or a new toolchain is code, registered under an id that board files name. A part is `parts/<kind>.part.yaml`, its artwork, and a behaviour model only where it speaks a protocol, as the learn design's "Parts as data" sets out. The part file also names its firmware peripheral type (`periph: ws2812`) and its add-pin kind (`pin_part: motion`), so the add-pin flow, the firmware's peripheral list and the simulator use one id.
 
@@ -407,7 +407,7 @@ Every core command has one CLI verb and is open to agents through `omniden_call`
 
 | Core command | CLI verb | Agent access |
 | --- | --- | --- |
-| `catalog.boards`, `catalog.board`, `catalog.parts`, `catalog.part` | `omni catalog boards`, `omni catalog board ID`, `omni catalog parts`, `omni catalog part KIND` | read |
+| `catalog.list`, `catalog.board`, `catalog.parts`, `catalog.part` | `omni catalog list`, `omni catalog board ID`, `omni catalog parts`, `omni catalog part KIND` | read |
 | `catalog.support` | `omni catalog support BOARD --target T` | read |
 | `target.list` | `omni targets` | read |
 | `build.toolchains`, `build.run` | `omni build toolchains`, `omni build FILE --board B` | read for the interpreter, setup for a compiler on this computer or the hub |

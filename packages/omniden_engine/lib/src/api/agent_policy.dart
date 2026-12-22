@@ -5,6 +5,7 @@ import '../devices/adb/adb_commands.dart' show adbPhoneAgentKeys;
 import 'android_names.dart';
 import 'device_history.dart' show changedByAgent;
 import 'sim_commands.dart' show agentSimRunWall, simWallArg;
+import '../maker/session/session_commands.dart' show sessionByAgent;
 
 /// How much an AI agent may do through MCP. The user picks it in the app or
 /// with `omni agent access`, and no agent can change it.
@@ -84,6 +85,11 @@ const _readCommands = {
   'automation.template.export',
   'board.describe',
   'board.ports',
+  // The board catalogue: every board, one in full, and what a board or one
+  // of its pins can do. Read from boards/, changing nothing.
+  'catalog.list',
+  'catalog.board',
+  'catalog.support',
   // The lessons: reading them, their wiring, what is next, whether they
   // work here, and running a check in the simulator, which saves progress
   // only at setup (agentArgs). A check on the real board is the user's
@@ -108,6 +114,25 @@ const _readCommands = {
   'sim.run',
   // A circuit written as diagram.json or as a circuit file, to read.
   'sim.export',
+  // Sessions on a simulator target: open one, run, pause, step, reset,
+  // stop and close it, press its buttons, type on its serial monitor, act
+  // on its simulated network, watch it, and run it headless. A real board
+  // as a target is the user's, refused below.
+  'session.open',
+  'session.list',
+  'session.run',
+  'session.pause',
+  'session.step',
+  'session.reset',
+  'session.stop',
+  'session.close',
+  'session.input',
+  'session.prop',
+  'session.serial.write',
+  'session.net',
+  'session.watch',
+  'session.speed',
+  'session.runFor',
   // Projects and My parts, to read: the list, a project, its parts with
   // Have and Need, its order list, its code versions, how it joins
   // the home, and running its checks in the simulator, which saves results
@@ -841,6 +866,11 @@ String? agentRefusal(
         'opens the board\'s port, which restarts it, and the reading and '
         'what was seen are the learner\'s to give';
   }
+  if (command.startsWith(sessionCommandPrefix) &&
+      (args['port'] != null || _realTarget(args['target']))) {
+    return 'a session on a real board is for the user only: it flashes '
+        'the board, which replaces what it runs';
+  }
   if (command == 'backup.auto.set' && args['target'] != null) {
     return 'choosing where backups go is for the user only: the folder '
         'decides where a copy of the whole home is written';
@@ -865,6 +895,15 @@ bool _phoneKeyOpen(Map<String, Object?> args) {
       key is String &&
       adbPhoneAgentKeys.contains(key);
 }
+
+/// The prefix of the session commands, which the policy keys by the target
+/// a session runs on as well as by name.
+const sessionCommandPrefix = 'session.';
+
+/// Whether [target] names a real board or a debug probe, not a simulator.
+bool _realTarget(Object? target) =>
+    target is String &&
+    (target.startsWith('board:') || target.startsWith('probe:'));
 
 String _needsSetup(String command) =>
     '$command sets the home up, which needs the user to allow it: in the app, '
@@ -895,6 +934,10 @@ Map<String, Object?> agentArgs(
   // A run in the simulator stops after a few seconds of real time, so an
   // agent cannot keep the hub's processor busy.
   'sim.run' => {...args, simWallArg: agentSimRunWall.inMilliseconds},
+  // A session an agent opens is its own: it may hold two, and each closes
+  // after two idle minutes. A batch run keeps the short budget.
+  'session.open' => {...args, 'owner': sessionByAgent},
+  'session.runFor' => {...args, simWallArg: agentSimRunWall.inMilliseconds},
   'automation.save' ||
   'flow.save' ||
   'scene.save' ||

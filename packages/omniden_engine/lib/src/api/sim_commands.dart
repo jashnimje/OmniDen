@@ -8,24 +8,17 @@ import 'package:omniden_sim/omniden_sim.dart';
 import '../learn/lesson.dart';
 import '../learn/lesson_files.dart';
 import '../learn/wire_steps.dart' show boardPinWords;
+import '../maker/session/session_commands.dart';
+import '../maker/session/session_core.dart' show sessionRunEvents;
+import '../maker/session/session_spec.dart';
+import '../maker/wiring_check.dart';
 import '../storage/database.dart';
 import 'api_error.dart';
 import 'command_args.dart';
 import 'engine_core.dart';
-import 'isolated.dart';
 
-/// The longest `sim.run` runs, in simulated milliseconds.
-const simRunMaxMs = 60000;
-
-/// The most real time one `sim.run` may take before it is stopped.
-const simRunWall = Duration(minutes: 2);
-
-/// The real time an agent's `sim.run` may take, set for it by the agent
-/// policy whatever it asks: short, so an agent cannot keep a core busy.
-const agentSimRunWall = Duration(seconds: 5);
-
-/// The argument that lowers [simRunWall] for one run, in milliseconds.
-const simWallArg = 'wallMs';
+export '../maker/session/session_commands.dart'
+    show simRunMaxMs, simRunWall, agentSimRunWall, simWallArg;
 
 /// The edit commands, by their `sim.*` name and the workbench command they
 /// run.
@@ -471,6 +464,19 @@ class SimCommands {
     });
   }
 
+  /// Circuit [id] as a session runs it, with its program: what is turned
+  /// off on the bench takes no part.
+  Future<CircuitSource> circuitSource(String id) async {
+    final o = await _load(id);
+    final program = _program(o.row);
+    return (
+      circuit: o.session.doc.toCircuit().live.toJsonString(),
+      hex: program?['hex'] as String?,
+      sketch: program?['sketch'] as String?,
+      label: o.row.name,
+    );
+  }
+
   /// `{id}`: the circuit with its program.
   Future<Map<String, Object?>> show(Map<String, Object?> args) async => {
     'circuit': _view(await _load(_id(args)), programText: true),
@@ -679,9 +685,9 @@ class SimCommands {
     final o = await _load(_id(args));
     final doc = o.session.doc;
     // What is turned off on the bench takes no part in the run.
-    final sim = Simulation(doc.toCircuit().live);
-    final problems = [for (final p in sim.problems) p.toJson()];
-    await sim.dispose();
+    final problems = [
+      for (final p in circuitProblems(doc.toCircuit().live)) p.toJson(),
+    ];
     return {'problems': problems, 'wiring': wiringChecks(doc)};
   }
 
@@ -800,9 +806,11 @@ class SimCommands {
   }
 
   /// `{id, hex?, sketch?, ms?, events?}`: runs the circuit with a program
-  /// for [ms] of simulated time, with [_events] part way, and says what it
-  /// printed, what was wrong, how each wired pin moved and, on a board with
-  /// a radio, its network.
+  /// for [ms] of simulated time, with `events` part way (each `{at, do,
+  /// ...}`: `serial` with `text`, `fetch`, `publish`, or the phone's
+  /// `connect`, `disconnect` and `write`), and says what it printed, what
+  /// was wrong, how each wired pin moved and, on a board with a radio, its
+  /// network. It is a batch run on the session code `session.runFor` runs.
   Future<Map<String, Object?>> run(Map<String, Object?> args) async {
     final o = await _load(_id(args));
     final ms = optIntArg(args, 'ms') ?? 1000;
@@ -816,59 +824,28 @@ class SimCommands {
       hex = stored?['hex'] as String?;
       sketch = stored?['sketch'] as String?;
     }
-    final events = _events(args['events'], ms);
-    final circuit = o.session.doc.toCircuit().live;
+    final events = sessionRunEvents(args['events'], ms);
+    // What is turned off on the bench takes no part in the run.
+    final spec = SessionSpec.resolve(
+      circuit: o.session.doc.toCircuit().live.toJsonString(),
+      hex: hex,
+      sketch: sketch,
+    );
     // A minute of simulated time can be minutes of work for a busy loop,
-    // so it runs on an isolate of its own, and the engine keeps answering
-    // meanwhile. It stops after a budget of real time: an agent's, which it
-    // may call at read, is short.
+    // so it runs on a session isolate of its own, and the engine keeps
+    // answering meanwhile. It stops after a budget of real time: an
+    // agent's, which it may call at read, is short.
     final wall = math.min(
       optIntArg(args, simWallArg) ?? simRunWall.inMilliseconds,
       simRunWall.inMilliseconds,
     );
     if (wall < 1) throw ApiError('invalid', '$simWallArg is at least 1');
-    return runIsolated(
-      () =>
-          runCircuit(circuit, hex: hex, sketch: sketch, ms: ms, events: events),
+    return runSpecFor(
+      spec,
+      ms: ms,
+      events: events,
       within: Duration(milliseconds: wall),
-      what: 'The simulation',
     );
-  }
-
-  /// `events` of `sim.run`, each `{at, do, ...}`: `do` is `serial` with
-  /// `text`, `fetch` with `url`, `publish` with `topic` and `payload`, or
-  /// `connect`, `disconnect` or `write` (with `characteristic` and `value`)
-  /// for the phone over Bluetooth LE.
-  static List<Map<String, Object?>> _events(Object? raw, int ms) {
-    if (raw == null) return const [];
-    if (raw is! List) throw ApiError('invalid', 'events is a list');
-    const kinds = {
-      'serial': ['text'],
-      'fetch': ['url'],
-      'publish': ['topic', 'payload'],
-      'connect': <String>[],
-      'disconnect': <String>[],
-      'write': ['characteristic', 'value'],
-    };
-    return [
-      for (final e in raw)
-        if (e is! Map || e['at'] is! int || !kinds.containsKey(e['do']))
-          throw ApiError(
-            'invalid',
-            'each event is {at: ms, do: ${kinds.keys.join(' | ')}, ...}',
-          )
-        else if ((e['at'] as int) < 0 || (e['at'] as int) > ms)
-          throw ApiError(
-            'invalid',
-            'an event at ${e['at']} ms is outside the '
-                'run of $ms ms',
-          )
-        else if (kinds[e['do']]!.where((k) => e[k] == null).firstOrNull
-            case final k?)
-          throw ApiError('invalid', '${e['do']} needs $k')
-        else
-          e.cast<String, Object?>(),
-    ];
   }
 
   // ----------------------------------------------------------------- backup
@@ -959,80 +936,3 @@ class SimCommands {
     return list.length;
   }
 }
-
-/// Runs [circuit] with a program for [ms] of simulated time: what it
-/// printed, what was wrong, and how each wired pin moved. Pure, so it runs
-/// on an isolate of its own.
-Future<Map<String, Object?>> runCircuit(
-  Circuit circuit, {
-  String? hex,
-  String? sketch,
-  required int ms,
-  List<Map<String, Object?>> events = const [],
-}) async {
-  final Simulation sim;
-  try {
-    sim = Simulation(circuit, hex: hex, sketch: sketch);
-  } on UnsupportedError catch (e) {
-    throw ApiError('invalid', '${e.message}');
-  } on FormatException catch (e) {
-    throw ApiError('invalid', 'the program is not Intel HEX: ${e.message}');
-  }
-  sim.historyLimit = 1 << 22;
-  final end = sim.timeNs + ms * nsPerMs;
-  final serial = StringBuffer();
-  // What happens part way, in time order: a line typed into serial, a page
-  // fetched, a message published, the phone over Bluetooth LE.
-  final steps = [...events]
-    ..sort((a, b) => (a['at'] as int).compareTo(b['at'] as int));
-  final missed = <String>[];
-  for (final e in steps) {
-    final at = math.min((e['at'] as int) * nsPerMs, end);
-    if (sim.timeNs < at) sim.runUntilNs(at);
-    final what = '${e['do']}';
-    if (what == 'serial') {
-      sim.writeSerial('${e['text']}\n');
-    } else if (!sim.networkAction(what, e)) {
-      missed.add('At ${e['at']} ms, $what did not happen: ${_whyNot(what)}');
-    }
-  }
-  if (sim.timeNs < end) sim.runUntilNs(end);
-  serial.write(sim.serialText);
-  final halted = sim.sketchError?.describe ?? sim.chip?.halted;
-  final board = sim.board;
-  final gpios = <int>{
-    for (final n in circuit.nets)
-      for (final p in n.pins)
-        if (p.isBoard) ?board.resolve(p.pin)?.gpio,
-  }.toList()..sort();
-  final result = {
-    'ms': ms,
-    'serial': serial.toString(),
-    'problems': [for (final p in sim.problems) p.toJson()],
-    'pins': {
-      for (final g in gpios)
-        board.labelOf(g): {
-          'changes': sim.history(g).length,
-          'level': switch (sim.wiring.pins[g]?.level) {
-            true => 'high',
-            false => 'low',
-            null => 'floating',
-          },
-        },
-    },
-    'parts': {for (final p in sim.wiring.parts.values) p.id: p.state},
-    'halted': ?halted,
-    'runs_on': sim.simulatorNote,
-    if (sim.board.hasWifi || sim.circuit.network != null)
-      'network': sim.network.view(),
-    if (missed.isNotEmpty) 'missed': missed,
-  };
-  await sim.dispose();
-  return jsonDecode(jsonEncode(result)) as Map<String, Object?>;
-}
-
-String _whyNot(String action) => switch (action) {
-  'publish' => 'the circuit has no MQTT broker.',
-  'connect' => 'the board is not advertising over Bluetooth LE.',
-  _ => 'the phone is not connected, or that characteristic takes no writes.',
-};

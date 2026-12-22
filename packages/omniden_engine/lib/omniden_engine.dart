@@ -39,6 +39,19 @@ export 'src/codecs/tuya_codec.dart';
 export 'src/learn/code_pins.dart';
 export 'src/learn/scenes.dart';
 export 'src/learn/sim_hal.dart' show SimHal;
+export 'src/maker/session/session_commands.dart';
+export 'src/maker/session/session_core.dart'
+    show SessionState, SessionOp, measureSessionSpeed, sessionMaxFrames;
+export 'src/maker/session/session_event.dart';
+export 'src/maker/session/session_runner.dart'
+    show
+        SessionRunner,
+        SessionRunnerFactory,
+        SessionEvents,
+        LocalSessionRunner,
+        IsolateSessionRunner;
+export 'src/maker/session/session_spec.dart';
+export 'src/maker/wiring_check.dart';
 export 'src/projects/photos.dart' show isHeifPhoto;
 export 'src/learn/wire_steps.dart' show boardPinWords;
 export 'src/dag/aligned_times.dart' show alignedWords, nextAlignedTime;

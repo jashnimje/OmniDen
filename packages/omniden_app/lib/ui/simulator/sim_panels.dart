@@ -12,7 +12,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:omniden_sim/omniden_sim.dart' hide Switch;
 
 import '../design/design.dart';
-import 'sim_core.dart' show stepDuration;
+import '../../api/session_calls.dart' show stepDuration;
 import 'sim_controller.dart';
 import 'part_names.dart';
 

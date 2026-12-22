@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:omniden_engine/omniden_engine.dart';
-import 'package:omniden_engine/src/api/isolated.dart';
+import 'package:omniden_engine/src/maker/session/session_runner.dart';
 import 'package:test/test.dart';
 
 /// Ticks on [to] until the isolate it runs on is stopped.
@@ -21,7 +21,7 @@ void main() {
     ticks.listen((_) => heard++);
     final send = ticks.sendPort;
     await expectLater(
-      runIsolated(
+      runOnSessionIsolate(
         () => _tickForever(send),
         within: const Duration(milliseconds: 200),
         what: 'The ticking',
@@ -41,7 +41,7 @@ void main() {
 
   test('an answer that cannot leave the isolate is an error, not a hang', () {
     expect(
-      runIsolated<Object>(
+      runOnSessionIsolate<Object>(
         () => ReceivePort(),
         within: const Duration(seconds: 5),
         what: 'The port',
@@ -52,7 +52,7 @@ void main() {
 
   test('what the work throws comes back as it was thrown', () {
     expect(
-      runIsolated<int>(
+      runOnSessionIsolate<int>(
         () => throw ApiError('invalid', 'not Intel HEX'),
         within: const Duration(seconds: 5),
         what: 'The run',
