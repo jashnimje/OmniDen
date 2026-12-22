@@ -12,6 +12,8 @@ import 'home_view.dart' show favouriteSuggestionSetting;
 import 'learn_commands.dart' show LearnCommands;
 import 'mqtt_brokers.dart' show MqttBroker;
 import 'sim_commands.dart' show SimCommands;
+import 'parts_commands.dart' show PartsCommands;
+import 'project_commands.dart' show ProjectCommands;
 import 'houses.dart';
 import 'stored_flows.dart';
 import 'thing_setup.dart';
@@ -129,6 +131,19 @@ class BackupCommands {
   Future<List<Map<String, Object?>>> Function()? circuitsBackup;
   Future<int> Function(Object? json, {required bool replace})? restoreCircuits;
 
+  /// What a backup keeps of My parts, and how a restore puts them back.
+  /// Set by the engine.
+  Future<List<Map<String, Object?>>> Function()? partsBackup;
+  Future<int> Function(Object? json, {required bool replace})? restoreParts;
+
+  /// What a backup keeps of the projects (with their photos unless the
+  /// export leaves them out), how a restore puts them back, and how it
+  /// writes their photo files once the import is committed. Set by the
+  /// engine.
+  Future<List<Map<String, Object?>>> Function({bool photos})? projectsBackup;
+  Future<int> Function(Object? json, {required bool replace})? restoreProjects;
+  Future<void> Function()? restoreProjectPhotos;
+
   /// What a backup keeps of Recently removed (rooms, pins, areas, saved
   /// values and the rest that are not automations), and how a restore puts
   /// it back. Set by the engine.
@@ -204,6 +219,10 @@ class BackupCommands {
         'mqtt': ?mqttBackup?.call(),
         'lessons': ?await lessonsBackup?.call(),
         'circuits': ?await circuitsBackup?.call(),
+        'parts': ?await partsBackup?.call(),
+        'projects': ?await projectsBackup?.call(
+          photos: args['photos'] != false,
+        ),
         'removed': ?await removedBackup?.call(house: only),
         'homeLayouts': ?switch (await layoutsBackup?.call()) {
           final layouts? when only != null => {only: ?layouts[only]},
@@ -307,6 +326,14 @@ class BackupCommands {
       final why = SimCommands.backupProblem(circuits);
       if (why != null) throw ApiError('invalid', why);
     }
+    if (backup['parts'] case final Object parts) {
+      final why = PartsCommands.backupProblem(parts);
+      if (why != null) throw ApiError('invalid', why);
+    }
+    if (backup['projects'] case final Object projects) {
+      final why = ProjectCommands.backupProblem(projects);
+      if (why != null) throw ApiError('invalid', why);
+    }
     if (backup['removed'] case final Object removed) {
       final why = RemovedThings.backupProblem(removed);
       if (why != null) throw ApiError('invalid', why);
@@ -352,6 +379,9 @@ class BackupCommands {
       // brokers come back before the automations that name them start.
       // Their passwords are not in a backup.
       if (backup['mqtt'] case final Object mqtt) await restoreMqtt?.call(mqtt);
+      if (backup['projects'] != null && _scope == null) {
+        await restoreProjectPhotos?.call();
+      }
       if (backup['homeLayouts'] case final Object layouts) {
         await restoreLayouts?.call(_layoutsInScope(layouts, backup));
       }
@@ -1100,6 +1130,18 @@ class BackupCommands {
       scope == null
           ? await restoreCircuits?.call(circuits, replace: replace)
           : kept.add('circuits');
+    }
+    // My parts and the projects are the home's too, and come back after
+    // the lessons' parts and the circuits the projects draw.
+    if (backup['parts'] case final Object parts) {
+      scope == null
+          ? await restoreParts?.call(parts, replace: replace)
+          : kept.add('parts');
+    }
+    if (backup['projects'] case final Object projects) {
+      scope == null
+          ? await restoreProjects?.call(projects, replace: replace)
+          : kept.add('projects');
     }
 
     // What was removed lately comes back with the home, so its Undo still

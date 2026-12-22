@@ -710,6 +710,61 @@ final List<ParityFeature> platformParity = List.unmodifiable(<ParityFeature>[
       AppPlatform.linux: const PlatformPath.native('Native serial'),
     },
   ),
+  ParityFeature(
+    'projects',
+    'Learn, simulator and workbench',
+    'Projects: plan, parts, code versions, tasks, log, export',
+    _everywhere('Engine projects and My parts'),
+  ),
+  ParityFeature(
+    'project_photos',
+    'Learn, simulator and workbench',
+    'Photos in a project\'s build log',
+    {
+      AppPlatform.android: const PlatformPath.native(
+        'The photo picker. HEIC turned into JPEG by the system decoder',
+      ),
+      AppPlatform.ios: const PlatformPath.native(
+        'The photo picker. HEIC turned into JPEG by the system decoder',
+      ),
+      AppPlatform.macos: const PlatformPath.native(
+        'Pick a file. HEIC turned into JPEG by sips',
+      ),
+      AppPlatform.windows: const PlatformPath.native(
+        'Pick a file. HEIC is refused with a message: no HEIC decoder',
+      ),
+      AppPlatform.linux: const PlatformPath.native(
+        'Pick a file. HEIC is refused with a message: no HEIC decoder',
+      ),
+    },
+  ),
+  ParityFeature(
+    'project_board_tests',
+    'Learn, simulator and workbench',
+    'A project\'s tests on the real board',
+    {
+      AppPlatform.android: const PlatformPath.native('USB host'),
+      AppPlatform.ios: const PlatformPath.hub('The board on the hub'),
+      AppPlatform.macos: const PlatformPath.native('Native serial'),
+      AppPlatform.windows: const PlatformPath.hub(
+        'The board on a hub. No COM ports in the app yet',
+        plan: _windowsSerialPlan,
+      ),
+      AppPlatform.linux: const PlatformPath.native('Native serial'),
+    },
+  ),
+  ParityFeature(
+    'project_share',
+    'Learn, simulator and workbench',
+    'Sharing a project as a zip',
+    {
+      AppPlatform.android: const PlatformPath.native('Share sheet or save'),
+      AppPlatform.ios: const PlatformPath.native('Share sheet or Files'),
+      AppPlatform.macos: const PlatformPath.native('Save'),
+      AppPlatform.windows: const PlatformPath.native('Save'),
+      AppPlatform.linux: const PlatformPath.native('Save'),
+    },
+  ),
 
   // Backup.
   ParityFeature(

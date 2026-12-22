@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:omniden_engine/omniden_engine.dart';
 import 'package:omniden_engine/src/api/houses.dart' show houseMigration;
+import 'package:omniden_engine/src/learn/lesson_progress.dart'
+    show LessonProgressStore;
+import 'package:omniden_engine/src/projects/my_parts.dart' show PartStore;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -122,7 +125,55 @@ const _tables = [
     (9, '"progress_json" TEXT NOT NULL'),
     (9, '"updated_at" INTEGER NOT NULL'),
   ], tail: ', PRIMARY KEY ("lesson_id")'),
+  _Table('sim_circuit_records', 10, [
+    (10, '"id" TEXT NOT NULL'),
+    (10, '"name" TEXT NOT NULL'),
+    (10, '"board" TEXT NOT NULL'),
+    (10, '"doc_json" TEXT NOT NULL'),
+    (10, '"program_json" TEXT NULL'),
+    (10, '"from_ref" TEXT NULL'),
+    (10, '"history_at" INTEGER NOT NULL DEFAULT 0'),
+    (10, '"created_at" INTEGER NOT NULL'),
+    (10, '"updated_at" INTEGER NOT NULL'),
+  ], tail: ', PRIMARY KEY ("id")'),
+  _Table('sim_edit_records', 10, [
+    (10, '"circuit_id" TEXT NOT NULL'),
+    (10, '"seq" INTEGER NOT NULL'),
+    (10, '"edit_json" TEXT NOT NULL'),
+  ], tail: ', PRIMARY KEY ("circuit_id", "seq")'),
+  _Table('project_records', 11, [
+    (11, '"id" TEXT NOT NULL'),
+    (11, '"name" TEXT NOT NULL'),
+    (11, '"circuit_id" TEXT NULL'),
+    (11, '"doc_json" TEXT NOT NULL'),
+    (11, '"trusted" $_bool 1 CHECK ("trusted" IN (0, 1))'),
+    (11, '"created_at" INTEGER NOT NULL'),
+    (11, '"updated_at" INTEGER NOT NULL'),
+  ], tail: ', PRIMARY KEY ("id")'),
+  _Table('project_code_records', 11, [
+    (11, '"project_id" TEXT NOT NULL'),
+    (11, '"program" TEXT NOT NULL DEFAULT \'main\''),
+    (11, '"number" INTEGER NOT NULL'),
+    (11, '"source" TEXT NOT NULL'),
+    (11, '"label" TEXT NULL'),
+    (11, '"note" TEXT NULL'),
+    (11, '"reason" TEXT NOT NULL'),
+    (11, '"created_at" INTEGER NOT NULL'),
+  ], tail: ', PRIMARY KEY ("project_id", "program", "number")'),
+  _Table('part_stock_records', 11, [
+    (11, '"kind" TEXT NOT NULL'),
+    (11, '"name" TEXT NULL'),
+    (11, '"count" INTEGER NOT NULL DEFAULT 0'),
+    (11, '"price" REAL NULL'),
+    (11, '"supplier" TEXT NULL'),
+    (11, '"supplier_part" TEXT NULL'),
+    (11, '"note" TEXT NULL'),
+    (11, '"updated_at" INTEGER NOT NULL'),
+  ], tail: ', PRIMARY KEY ("kind")'),
 ];
+
+/// The schema version the engine is at today.
+const _latest = 11;
 
 const _indexes = [
   (5, 'CREATE INDEX device_history_device ON device_history (device_id, id)'),
@@ -258,6 +309,19 @@ void _fill(Database raw, int version) {
       "updated_at) VALUES ('blink', '{\"done\":true}', ?)",
       [_at],
     );
+    // The parts the learner had, in the row versions 9 and 10 kept them in.
+    raw.execute(
+      'INSERT INTO lesson_progress_records (lesson_id, progress_json, '
+      "updated_at) VALUES ('@kit', '{\"have\":[\"led\",\"button\"]}', ?)",
+      [_at],
+    );
+  }
+  if (version >= 10) {
+    raw.execute(
+      'INSERT INTO sim_circuit_records (id, name, board, doc_json, '
+      "created_at, updated_at) VALUES ('c1', 'Porch', 'uno', '{}', ?, ?)",
+      [_at, _at],
+    );
   }
 }
 
@@ -318,8 +382,7 @@ void main() {
     await fresh.close();
   });
 
-  test('the reconstructed latest schema is what drift creates today, but '
-      'for the tables version 10 added', () async {
+  test('the reconstructed latest schema is what drift creates today', () async {
     final fresh = OmniDatabase.memory();
     addTearDown(fresh.close);
     final made = [
@@ -327,18 +390,19 @@ void main() {
           in await fresh
               .customSelect(
                 "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name "
-                "NOT LIKE 'sqlite_%' AND name NOT LIKE 'sim_%' ORDER BY name",
+                "NOT LIKE 'sqlite_%' ORDER BY name",
               )
               .get())
         r.read<String>('sql'),
     ];
-    expect(made.toSet(), schemaAt(9).toSet());
-    expect(made, hasLength(schemaAt(9).length));
+    expect(made.toSet(), schemaAt(_latest).toSet());
+    expect(made, hasLength(schemaAt(_latest).length));
+    expect(fresh.schemaVersion, _latest);
   });
 
-  for (var version = 1; version <= 9; version++) {
-    test('a version $version database reaches version 10 with its data and '
-        'every table, column and index of a new one', () async {
+  for (var version = 1; version < _latest; version++) {
+    test('a version $version database reaches version $_latest with its '
+        'data and every table, column and index of a new one', () async {
       final dir = await Directory.systemTemp.createTemp('omni_migrate_all');
       addTearDown(() => dir.delete(recursive: true));
       final file = File('${dir.path}/omniden.sqlite');
@@ -353,7 +417,7 @@ void main() {
       final db = OmniDatabase.file(file);
       addTearDown(db.close);
       final v = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(v.read<int>('user_version'), 10);
+      expect(v.read<int>('user_version'), _latest);
       expect(await _shape(db), today);
 
       // The data, read through the stores as the engine reads it.
@@ -418,6 +482,22 @@ void main() {
       expect([
         for (final r in lessons) r.read<String>('lesson_id'),
       ], version >= 9 ? ['blink'] : isEmpty);
+      // The lessons' kit is My parts now, one of each kind the learner had,
+      // and the lessons still read it.
+      final stock = await PartStore(db).all();
+      expect([
+        for (final s in stock) (s.kind, s.count),
+      ], version >= 9 ? [('button', 1), ('led', 1)] : isEmpty);
+      expect(
+        await LessonProgressStore(db).kit(),
+        version >= 9 ? ['button', 'led'] : isEmpty,
+      );
+      final circuits = await db
+          .customSelect('SELECT id FROM sim_circuit_records')
+          .get();
+      expect([
+        for (final r in circuits) r.read<String>('id'),
+      ], version >= 10 ? ['c1'] : isEmpty);
 
       // The house migration the engine runs on open puts each record in
       // the first house, except the person every house shares, once.

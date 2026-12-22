@@ -46,6 +46,7 @@ import 'message_cli.dart';
 import 'net_cli.dart';
 import 'learn_cli.dart';
 import 'sim_cli.dart';
+import 'project_cli.dart';
 import 'share_cli.dart';
 import 'remote_cli.dart';
 import 'tv_cli.dart';
@@ -388,6 +389,8 @@ class OmniCommandRunner extends CommandRunner<int> {
     addCommand(netCommand());
     addCommand(learnCommand());
     addCommand(simCommand());
+    addCommand(projectCommand());
+    addCommand(partsCommand());
     mediaCliCommands().forEach(addCommand);
     addCommand(PlexCommand());
     deviceDriverCommands().forEach(addCommand);

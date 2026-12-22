@@ -253,6 +253,67 @@ class SimEditRecords extends Table {
   Set<Column> get primaryKey => {circuitId, seq};
 }
 
+/// The maker's projects, kept for the whole home: everything around one
+/// workbench circuit ([circuitId]) as `Project.toJson()` JSON (the goal,
+/// requirements and their test results, parts, tasks, the build log, the
+/// chosen boards and targets). Code versions are rows of their own, in
+/// [ProjectCodeRecords], so a version is never written over. [trusted] is
+/// false for a project an agent made or a file brought in, until the user
+/// opens it.
+@DataClassName('ProjectRow')
+class ProjectRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get circuitId => text().nullable()();
+  TextColumn get docJson => text()();
+  BoolColumn get trusted => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One numbered version of a project's program. Rows are only ever added:
+/// a new save is the next [number], so no version is overwritten. [program]
+/// is `main` for the one program a project has today, and names each
+/// board's program once a circuit holds several.
+@DataClassName('ProjectCodeRow')
+class ProjectCodeRecords extends Table {
+  TextColumn get projectId => text()();
+  TextColumn get program => text().withDefault(const Constant('main'))();
+  IntColumn get number => integer()();
+  TextColumn get source => text()();
+  TextColumn get label => text().nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// Why it was saved: `saved`, `start`, `flash`, `passed` or `import`.
+  TextColumn get reason => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {projectId, program, number};
+}
+
+/// My parts: the parts the home has on hand, one row per part kind (a
+/// simulator part kind, a board id, or `item:<slug>` for a part the
+/// catalogue does not know, with its [name]). Lessons read a part as had
+/// when [count] is above zero, and projects read Have and Need from it.
+@DataClassName('PartStockRow')
+class PartStockRecords extends Table {
+  TextColumn get kind => text()();
+  TextColumn get name => text().nullable()();
+  IntColumn get count => integer().withDefault(const Constant(0))();
+  RealColumn get price => real().nullable()();
+  TextColumn get supplier => text().nullable()();
+  TextColumn get supplierPart => text().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {kind};
+}
+
 /// The engine's SQLite database. Schema changes bump [schemaVersion] and add
 /// a step to [migration].
 @DriftDatabase(
@@ -271,6 +332,9 @@ class SimEditRecords extends Table {
     LessonProgressRecords,
     SimCircuitRecords,
     SimEditRecords,
+    ProjectRecords,
+    ProjectCodeRecords,
+    PartStockRecords,
   ],
 )
 class OmniDatabase extends _$OmniDatabase {
@@ -283,7 +347,7 @@ class OmniDatabase extends _$OmniDatabase {
   factory OmniDatabase.memory() => OmniDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// The key version 2 kept the trust mark under, inside the flow JSON.
   static const legacyTrustedKey = '_trusted';
@@ -357,8 +421,62 @@ class OmniDatabase extends _$OmniDatabase {
           await m.createTable(simEditRecords);
         }
       }
+      // Projects, and My parts in place of the lessons' kit: each part kind
+      // the learner said they had is on hand once.
+      if (from < 11) {
+        if (!await _hasTable('project_records')) {
+          await m.createTable(projectRecords);
+        }
+        if (!await _hasTable('project_code_records')) {
+          await m.createTable(projectCodeRecords);
+        }
+        if (!await _hasTable('part_stock_records')) {
+          await m.createTable(partStockRecords);
+        }
+        if (from >= 9) await _moveKitToParts();
+      }
     },
   );
+
+  /// The lesson progress row the parts a learner had were kept in before
+  /// version 11, as `{"have": [kind, ...]}`.
+  static const legacyKitRow = '@kit';
+
+  /// Before version 11 the parts a learner had were a set of kinds in the
+  /// lesson progress table. Each becomes a My parts row with a count of 1,
+  /// and the old row goes.
+  Future<void> _moveKitToParts() async {
+    final rows = await customSelect(
+      'SELECT progress_json FROM lesson_progress_records WHERE lesson_id = ?',
+      variables: [Variable.withString(legacyKitRow)],
+    ).get();
+    if (rows.isEmpty) return;
+    final kinds = <String>{};
+    try {
+      final v = jsonDecode(rows.single.read<String>('progress_json'));
+      if (v is Map && v['have'] is List) {
+        for (final k in v['have'] as List) {
+          if (k is String && k.isNotEmpty) kinds.add(k);
+        }
+      }
+    } on FormatException {
+      // A damaged row held no parts anyone can read, so none move.
+    }
+    final now = DateTime.now().toUtc();
+    for (final kind in kinds) {
+      await into(partStockRecords).insertOnConflictUpdate(
+        PartStockRecordsCompanion.insert(
+          kind: kind,
+          count: const Value(1),
+          updatedAt: now,
+        ),
+      );
+    }
+    await customStatement(
+      'DELETE FROM lesson_progress_records WHERE lesson_id = ?',
+      [legacyKitRow],
+    );
+  }
 
   Future<bool> _hasTable(String table) async => (await customSelect(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",

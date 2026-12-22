@@ -86,50 +86,49 @@ class _UpdateCheckRowState extends ConsumerState<UpdateCheckRow> {
 }
 
 /// The row's words for each state.
-({String title, String subtitle}) updateRowWords(
-  UpdateStatus status,
-) => switch (status) {
-  UpdateIdle() => (
-    title: 'Check for updates',
-    subtitle: 'Looks for a newer Omni Den online',
-  ),
-  UpdateChecking() => (
-    title: 'Checking for updates',
-    subtitle: 'Asking for the newest release',
-  ),
-  UpdateUpToDate(:final app, :final noRelease) => (
-    title: noRelease ? 'You have the latest version' : 'Up to date',
-    subtitle: noRelease
-        ? 'Tap to check again'
-        : 'Omni Den ${app.version} '
-              'is the newest. Tap to check again',
-  ),
-  UpdateAvailable(:final release) => (
-    title: 'Update available: ${release.label}',
-    subtitle: 'Tap to download and install it',
-  ),
-  UpdateDownloading(:final release, :final progress) => (
-    title: 'Downloading ${release.label}',
-    subtitle: progress == null
-        ? 'Starting the download'
-        : '${(progress * 100).round()}%, then the download is checked '
-              'before it is installed',
-  ),
-  UpdateNeedsPermission() => (
-    title: 'Allow Omni Den to install updates',
-    subtitle:
-        'Android only installs apps from apps you allow. Tap, turn on '
-        'Allow from this source, then come back',
-  ),
-  UpdateInstalling(:final release) => (
-    title: 'Installing ${release.label}',
-    subtitle: 'Confirm in the Android prompt. Omni Den restarts after',
-  ),
-  UpdateFailed(:final message) => (
-    title: 'Update failed',
-    subtitle: '$message. Tap to try again',
-  ),
-};
+({String title, String subtitle}) updateRowWords(UpdateStatus status) =>
+    switch (status) {
+      UpdateIdle() => (
+        title: 'Check for updates',
+        subtitle: 'Looks for a newer Omni Den online',
+      ),
+      UpdateChecking() => (
+        title: 'Checking for updates',
+        subtitle: 'Asking for the newest release',
+      ),
+      UpdateUpToDate(:final app, :final noRelease) => (
+        title: noRelease ? 'You have the latest version' : 'Up to date',
+        subtitle: noRelease
+            ? 'Tap to check again'
+            : 'Omni Den ${app.version} '
+                  'is the newest. Tap to check again',
+      ),
+      UpdateAvailable(:final release) => (
+        title: 'Update available: ${release.label}',
+        subtitle: 'Tap to download and install it',
+      ),
+      UpdateDownloading(:final release, :final progress) => (
+        title: 'Downloading ${release.label}',
+        subtitle: progress == null
+            ? 'Starting the download'
+            : '${(progress * 100).round()}%, then the download is checked '
+                  'before it is installed',
+      ),
+      UpdateNeedsPermission() => (
+        title: 'Allow Omni Den to install updates',
+        subtitle:
+            'Android only installs apps from apps you allow. Tap, turn on '
+            'Allow from this source, then come back',
+      ),
+      UpdateInstalling(:final release) => (
+        title: 'Installing ${release.label}',
+        subtitle: 'Confirm in the Android prompt. Omni Den restarts after',
+      ),
+      UpdateFailed(:final message) => (
+        title: 'Update failed',
+        subtitle: '$message. Tap to try again',
+      ),
+    };
 
 /// "Check for updates automatically", Android only.
 class UpdateAutoRow extends ConsumerWidget {

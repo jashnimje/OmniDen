@@ -12,6 +12,8 @@ dependencies:
   crypto: ^3.0.7
   dynamic_color: ^2.1.0
   file_picker: ^13.3.2
+  # Turns a phone's HEIC photo into JPEG after the platform decodes it.
+  image: ^4.13.1
   flutter:
     sdk: flutter
   flutter_foreground_task: ^11.0.3
@@ -34,6 +36,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # test/catalog compares the app's board tables with the catalogue.
+  omniden_catalog:
+    path: ../omniden_catalog
   # The on-device smoke test in integration_test/, run on an emulator in CI.
   integration_test:
     sdk: flutter

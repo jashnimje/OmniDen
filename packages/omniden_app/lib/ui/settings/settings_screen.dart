@@ -25,6 +25,7 @@ import '../shell/shell.dart';
 import '../shell/tabs.dart' show screenPageFor;
 import '../tags/tags_page.dart' show TagsPage;
 import '../workbench/workbench_list_page.dart' show workbenchTitle;
+import '../projects/my_parts_page.dart' show myPartsTitle;
 import 'agents_page.dart';
 import 'alerts_page.dart';
 import 'appearance_page.dart';
@@ -234,6 +235,20 @@ final settingsPlaces = [
       'wire',
       'build',
     ],
+  ),
+  _screen(
+    AppScreen.projects,
+    'Projects',
+    Symbols.folder_rounded,
+    section: _make,
+    keywords: ['project', 'build', 'requirements', 'tasks', 'build log'],
+  ),
+  _screen(
+    AppScreen.myParts,
+    myPartsTitle,
+    Symbols.inventory_2_rounded,
+    section: _make,
+    keywords: ['parts', 'kit', 'inventory', 'components', 'stock', 'order'],
   ),
   _screen(
     AppScreen.terminal,

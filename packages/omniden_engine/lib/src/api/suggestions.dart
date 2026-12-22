@@ -323,6 +323,15 @@ class SuggestionCommands {
     'suggest.dismiss': dismiss,
   };
 
+  /// Whether the suggestion [id] was put away with Not now, for the other
+  /// places that offer rules in the same shape (a project joining the home).
+  Future<bool> isDismissed(String id) async =>
+      (await (await _dismissed()).read()).contains(id);
+
+  /// The `thing.capability` steps the home's own automations already run,
+  /// so a rule offered elsewhere is not offered twice.
+  Future<Set<String>> coveredSteps() => _covered();
+
   Future<_DismissedStore> _dismissed() async =>
       _store ??= _DismissedStore(await _file());
 

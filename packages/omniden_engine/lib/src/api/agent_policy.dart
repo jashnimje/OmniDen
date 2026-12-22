@@ -94,6 +94,9 @@ const _readCommands = {
   'learn.next',
   'learn.doctor',
   'learn.verify',
+  // A lesson's drawn scenes and the pin history of a run of its program.
+  'learn.scene',
+  'learn.trace',
   // The workbench's circuits: reading them, their nets and wiring checks,
   // the file text, a copy for pasting, and running one in the simulator.
   'sim.list',
@@ -105,6 +108,20 @@ const _readCommands = {
   'sim.run',
   // A circuit written as diagram.json or as a circuit file, to read.
   'sim.export',
+  // Projects and My parts, to read: the list, a project, its parts with
+  // Have and Need, its order list, its code versions, how it joins
+  // the home, and running its checks in the simulator, which saves results
+  // only at setup (agentArgs). A check on the real board is the user's
+  // (agentRefusal).
+  'project.list',
+  'project.show',
+  'project.parts',
+  'project.order',
+  'project.code',
+  'project.home',
+  'project.test',
+  'parts.list',
+  'parts.kinds',
   'serial.ports',
   // What answers on a board's I2C bus.
   'board.scan',
@@ -230,6 +247,27 @@ const _setupCommands = {
   'sim.order',
   'sim.undo',
   'sim.redo',
+  // Making and editing projects. One an agent makes is saved untrusted
+  // (agentArgs), so its checks wait until the user opens it. A photo from
+  // a file on this computer is the user's (agentRefusal).
+  'project.new',
+  'project.update',
+  'project.require.add',
+  'project.require.set',
+  'project.part.set',
+  'project.bought',
+  'project.code.save',
+  'project.code.use',
+  'project.task.add',
+  'project.task.set',
+  'project.log.add',
+  'project.log.set',
+  'project.photo.add',
+  'project.circuit.save',
+  'project.circuit.restore',
+  'project.home.link',
+  // My parts: the counts, prices and suppliers.
+  'parts.set',
   // A TV's remote keys, text, apps, inputs and power, as a person with the
   // remote would. Typing on another person's phone stays the user's.
   'remote.key',
@@ -393,6 +431,25 @@ const _userOnly = {
   'learn.flash': 'writing a lesson to a board replaces what it runs',
   'learn.export': 'it writes a sketch folder on this computer',
   'learn.import': 'it reads sketch folders on this computer',
+  'project.remove':
+      'it removes the project with its code versions, log and photos',
+  'project.require.remove': 'it removes a requirement and its test results',
+  'project.part.remove': 'it takes a part off the project',
+  'project.task.remove': 'it removes a task',
+  'project.log.remove': 'it removes a build log entry and its photos',
+  'project.photo.remove': 'it removes a photo for good',
+  'project.photo':
+      'a build log photo stays on this device, and an agent would carry it '
+      'off it',
+  'project.trust':
+      'only the user decides that a project from a file or an agent may run '
+      'its checks and go on a board',
+  'project.flash': 'writing a project to a board replaces what it runs',
+  'project.home.apply':
+      'it sets the pins of a board in the home, which changes what it runs',
+  'project.export': 'it writes a project file on this computer',
+  'project.import': 'it reads a project file on this computer',
+  'parts.remove': 'it takes a part, with its price and supplier, off My parts',
   'remote.pair': 'pairing needs someone at the TV to read its code',
   'remote.adb': 'the TV asks someone in front of it to allow the key',
   'plex.link.start': 'it signs in to your Plex account',
@@ -764,6 +821,18 @@ String? agentRefusal(
     return 'moving a thing or an automation to another house is for the '
         'user only: it can turn off the automations of the old house';
   }
+  if (command == 'project.test' &&
+      (args['port'] != null ||
+          args['reading'] != null ||
+          args['seen'] != null)) {
+    return 'checking a project on the real board is for the user only: it '
+        'opens the board\'s port, which restarts it, and the reading and '
+        'what was seen are the maker\'s to give';
+  }
+  if (command == 'project.photo.add' && args['path'] != null) {
+    return 'a photo from a file is for the user only: it reads a file on '
+        'this computer';
+  }
   if (command == 'learn.verify' &&
       (args['port'] != null ||
           args['reading'] != null ||
@@ -820,6 +889,9 @@ Map<String, Object?> agentArgs(
   AgentAccess level = AgentAccess.read,
 }) => switch (command) {
   'learn.verify' when level != AgentAccess.setup => {...args, 'record': false},
+  'project.test' when level != AgentAccess.setup => {...args, 'record': false},
+  // A project an agent makes waits for the user before its checks run.
+  'project.new' => {...args, 'trusted': false},
   // A run in the simulator stops after a few seconds of real time, so an
   // agent cannot keep the hub's processor busy.
   'sim.run' => {...args, simWallArg: agentSimRunWall.inMilliseconds},

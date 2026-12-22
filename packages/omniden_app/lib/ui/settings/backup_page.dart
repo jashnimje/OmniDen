@@ -11,6 +11,7 @@ import '../../state/reload_home.dart';
 import '../design/design.dart';
 import 'backup_schedule.dart';
 import 'restore_flow.dart';
+import '../projects/project_data.dart' show projectListProvider, sizeWords;
 import '../../api/screen_calls.dart';
 
 /// Opens the share sheet for a file, to save or send it with any app.
@@ -61,6 +62,9 @@ class BackupPage extends ConsumerStatefulWidget {
 
 class _BackupPageState extends ConsumerState<BackupPage> {
   var _busy = false;
+
+  /// Whether the backup carries the photos of the projects' build logs.
+  var _photos = true;
   String? _saved;
   String? _error;
   Json? _restored;
@@ -103,7 +107,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _error = null;
       _saved = null;
     });
-    final r = await ref.read(engineClientProvider).call(BackupCalls.export);
+    final r = await ref.read(engineClientProvider).call(BackupCalls.export, {
+      'photos': _photos,
+    });
     if (!mounted) return null;
     if (r['ok'] != true) {
       setState(() {
@@ -167,6 +173,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   @override
   Widget build(BuildContext context) {
     final restored = _restored;
+    final photoBytes = ref.watch(projectListProvider).value?.photoBytes ?? 0;
     return FormPage.instant(
       title: 'Backup and restore',
       children: (context) => [
@@ -202,6 +209,21 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                   'here, or replace everything',
               onTap: _busy ? null : _restore,
             ),
+            if (photoBytes > 0)
+              OmniListRow(
+                key: const ValueKey('backup-photos'),
+                icon: OmniIcons.backup,
+                title: 'Project photos in the backup',
+                subtitle:
+                    '${sizeWords(photoBytes)} of build log photos. Off, the '
+                    'backup is smaller and the photos stay on this device '
+                    'only',
+                trailing: Switch(
+                  key: const ValueKey('backup-photos-switch'),
+                  value: _photos,
+                  onChanged: (v) => setState(() => _photos = v),
+                ),
+              ),
           ],
         ),
         if (_busy)

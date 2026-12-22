@@ -30,7 +30,7 @@ void main() {
     final db = OmniDatabase.file(file);
     addTearDown(db.close);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), 11);
     final store = LessonProgressStore(db);
     expect(await store.all(), isEmpty);
     await store.put(

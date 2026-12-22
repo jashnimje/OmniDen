@@ -428,39 +428,48 @@ void main() {
     // restore, so these leave the old desk lamp's rule out.
     setUp(() => ok('automation.remove', {'id': 'old_desk_at_night'}));
 
-    test('never touches the lessons or the circuits of the home', () async {
-      await ok('learn.done', {'id': 'foundations-08'});
-      await ok('sim.new', {'name': 'Before'});
-      final backup =
-          (await ok('config.export', {'house': 'Bangalore'}))['backup']! as Map;
-      expect(backup['lessons'], isNotNull);
-      expect(backup['circuits'], isNotEmpty);
-      // Made after the backup: a replace of the whole home would drop them.
-      await ok('learn.done', {'id': 'foundations-07'});
-      await ok('sim.new', {'name': 'After'});
+    test(
+      'never touches the lessons, circuits, parts or projects of the home',
+      () async {
+        await ok('learn.done', {'id': 'foundations-08'});
+        await ok('sim.new', {'name': 'Before'});
+        final backup =
+            (await ok('config.export', {'house': 'Bangalore'}))['backup']!
+                as Map;
+        expect(backup['lessons'], isNotNull);
+        expect(backup['circuits'], isNotEmpty);
+        // Made after the backup: a replace of the whole home would drop them.
+        await ok('learn.done', {'id': 'foundations-07'});
+        await ok('sim.new', {'name': 'After'});
 
-      for (final mode in ['replace', 'merge']) {
-        final r = await ok('config.import', {
-          'backup': backup,
-          'mode': mode,
-          'house': 'Bangalore',
-        });
-        expect(r['keptForWholeHome'], ['lessons', 'circuits'], reason: mode);
-        final shown = await ok('learn.show', {'id': 'foundations-07'});
-        expect((shown['progress'] as Map)['state'], 'done', reason: mode);
-        final circuits = (await ok('sim.list'))['circuits'] as List;
+        for (final mode in ['replace', 'merge']) {
+          final r = await ok('config.import', {
+            'backup': backup,
+            'mode': mode,
+            'house': 'Bangalore',
+          });
+          expect(r['keptForWholeHome'], [
+            'lessons',
+            'circuits',
+            'parts',
+            'projects',
+          ], reason: mode);
+          final shown = await ok('learn.show', {'id': 'foundations-07'});
+          expect((shown['progress'] as Map)['state'], 'done', reason: mode);
+          final circuits = (await ok('sim.list'))['circuits'] as List;
+          expect(
+            circuits.map((c) => (c as Map)['name']),
+            unorderedEquals(['Before', 'After']),
+            reason: mode,
+          );
+        }
+        // The house itself came back as the backup has it.
         expect(
-          circuits.map((c) => (c as Map)['name']),
-          unorderedEquals(['Before', 'After']),
-          reason: mode,
+          leaks(await ok('automation.list', {'house': 'Bangalore'})),
+          contains('desk_at_seven'),
         );
-      }
-      // The house itself came back as the backup has it.
-      expect(
-        leaks(await ok('automation.list', {'house': 'Bangalore'})),
-        contains('desk_at_seven'),
-      );
-    });
+      },
+    );
 
     test('of the whole home still takes them', () async {
       await ok('learn.done', {'id': 'foundations-08'});

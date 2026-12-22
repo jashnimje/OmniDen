@@ -44,6 +44,7 @@ import '../settings/places_page.dart' show PlacesPage;
 import '../settings/settings_screen.dart';
 import 'links.dart';
 import '../workbench/workbench_page.dart';
+import '../projects/project_page.dart';
 
 /// What each tab shows and which pages links open. Screen builders change
 /// this file only: point a tab's [ShellTabSpec.root] at the new screen, and
@@ -162,6 +163,7 @@ Widget? shellPageFor(ShellLink link) => switch (link) {
   ),
   PinoutLink(:final board) => pinoutRoute(board),
   BenchLink(:final id) => WorkbenchPage(id: id),
+  ProjectLink(:final id) => ProjectPage(id: id),
   LessonLink(:final id, :final section, :final go) => LessonPage(
     id: id,
     section: section == null ? null : LessonSection.named(section),

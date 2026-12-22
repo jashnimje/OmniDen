@@ -505,6 +505,7 @@ void main() {
       const SampleLink('blink'),
       const PinoutLink('pico_w'),
       const BenchLink('c1'),
+      const ProjectLink('p1'),
     ];
     const actions = <ShellLink>[
       AddLink(),

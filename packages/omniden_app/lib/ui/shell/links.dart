@@ -33,6 +33,8 @@ enum AppScreen {
   samples(ShellTab.make, '/make/samples'),
   learn(ShellTab.make, '/make/learn'),
   workbench(ShellTab.make, '/make/workbench', ['/make/simulator']),
+  projects(ShellTab.make, '/make/projects'),
+  myParts(ShellTab.make, '/make/parts'),
   calculators(ShellTab.make, '/make/calculators'),
   pinouts(ShellTab.make, '/make/pinouts'),
   networkScanner(ShellTab.make, '/make/network'),
@@ -118,6 +120,7 @@ sealed class ShellLink {
         fullScreen: true,
       ),
       ['make', 'workbench' || 'simulator', final id] => BenchLink(id),
+      ['make', 'project', final id] => ProjectLink(id),
       ['make', 'pinout', final id] => PinoutLink(id),
       ['make', 'learn', 'track', final id] => TrackLink(id),
       ['make', 'learn', final id] => LessonLink(id),
@@ -341,6 +344,19 @@ class TrackLink extends ShellLink {
 
   @override
   String get location => '/make/learn/track/${ShellLink._seg(id)}';
+}
+
+/// One project, by its id (`p1`).
+class ProjectLink extends ShellLink {
+  const ProjectLink(this.id);
+
+  final String id;
+
+  @override
+  ShellTab get tab => ShellTab.make;
+
+  @override
+  String get location => '/make/project/${ShellLink._seg(id)}';
 }
 
 /// One circuit on the workbench, by its id (`c1`).

@@ -31,6 +31,8 @@ import 'host_presence.dart';
 import 'house_helpers.dart';
 import 'learn_commands.dart';
 import 'sim_commands.dart';
+import 'parts_commands.dart';
+import 'project_commands.dart';
 import 'home_stats_commands.dart';
 import 'host_key_commands.dart';
 import 'hub_runtime.dart';
@@ -391,6 +393,11 @@ class OmniEngine {
         ..restoreLessons = engine._learn.restore
         ..circuitsBackup = engine._sim.backupJson
         ..restoreCircuits = engine._sim.restore
+        ..partsBackup = engine._parts.backupJson
+        ..restoreParts = engine._parts.restore
+        ..projectsBackup = engine._projects.backupJson
+        ..restoreProjects = engine._projects.restore
+        ..restoreProjectPhotos = engine._projects.restorePhotos
         ..layoutsBackup = engine._homeView.layoutsBackup
         ..restoreLayouts = engine._homeView.restoreLayouts
         ..removedBackup = engine._removed.backupJson
@@ -488,7 +495,18 @@ class OmniEngine {
     call: handle,
     flashHex: _flashCommands.flashUnoHex,
   );
-  late final _sim = SimCommands(_core);
+  late final _sim = SimCommands(_core)
+    ..projectCircuits = () => _projects.circuitIds();
+  late final _parts = PartsCommands(_core);
+  late final _suggestions = SuggestionCommands(_core, _automationCommands);
+  late final _projects = ProjectCommands(
+    _core,
+    call: handle,
+    flashHex: _flashCommands.flashUnoHex,
+    parts: _parts,
+    home: () => _engineHome,
+    suggestions: _suggestions,
+  );
   late final _serialCommands = SerialCommands(_core);
   late final _deviceCommands = DeviceCommands(
     _core,
@@ -890,6 +908,8 @@ class OmniEngine {
       'board.ports': _flashCommands.ports,
       ..._learn.commands,
       ..._sim.commands,
+      ..._parts.commands,
+      ..._projects.commands,
       'serial.ports': _serialCommands.ports,
       'serial.open': _serialCommands.open,
       'serial.write': _serialCommands.write,
@@ -967,7 +987,7 @@ class OmniEngine {
       ..._homeCommands.commands,
       ..._homeView.commands,
       ...HomeStatsCommands(_core).commands,
-      ...SuggestionCommands(_core, _automationCommands).commands,
+      ..._suggestions.commands,
       ...RuleParseCommands(_core, _automationCommands).commands,
       ...RuleWordsCommands(_automationCommands).commands,
       ...DeviceMoveCommands(_core, handle).commands,

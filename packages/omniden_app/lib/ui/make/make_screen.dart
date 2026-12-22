@@ -17,6 +17,8 @@ import '../devices/open_device.dart';
 import '../help/screen_help.dart';
 import '../learn/learn_data.dart';
 import '../learn/learn_page.dart';
+import '../projects/my_parts_page.dart';
+import '../projects/projects_section.dart';
 import '../home/home_data.dart' show driversProvider;
 import '../shell/links.dart';
 import '../tools/ble_scanner_page.dart';
@@ -109,6 +111,8 @@ class MakeScreen extends ConsumerWidget {
     // On a wide window the sections sit in two columns, the boards and
     // learning on the left, the tools on the right.
     final left = <Widget>[
+      // A project is what a maker comes back to, so it leads.
+      const MakeProjectsSection(),
       // With one board, Your boards already is the way back to it.
       if (continueOn)
         OmniSection(
@@ -432,6 +436,8 @@ Widget? makePageFor(AppScreen screen) => switch (screen) {
   AppScreen.samples => const SamplesPage(),
   AppScreen.learn => const LearnPage(),
   AppScreen.workbench => const WorkbenchListPage(),
+  AppScreen.projects => const ProjectsPage(),
+  AppScreen.myParts => const MyPartsPage(),
   AppScreen.calculators => const CalculatorsPage(),
   AppScreen.pinouts => const PinoutsPage(),
   AppScreen.networkScanner => const NetworkScannerPage(),

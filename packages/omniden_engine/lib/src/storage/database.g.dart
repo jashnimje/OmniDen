@@ -5558,6 +5558,1481 @@ class SimEditRecordsCompanion extends UpdateCompanion<SimEditRow> {
   }
 }
 
+class $ProjectRecordsTable extends ProjectRecords
+    with TableInfo<$ProjectRecordsTable, ProjectRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProjectRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _circuitIdMeta = const VerificationMeta(
+    'circuitId',
+  );
+  @override
+  late final GeneratedColumn<String> circuitId = GeneratedColumn<String>(
+    'circuit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _docJsonMeta = const VerificationMeta(
+    'docJson',
+  );
+  @override
+  late final GeneratedColumn<String> docJson = GeneratedColumn<String>(
+    'doc_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _trustedMeta = const VerificationMeta(
+    'trusted',
+  );
+  @override
+  late final GeneratedColumn<bool> trusted = GeneratedColumn<bool>(
+    'trusted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("trusted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    circuitId,
+    docJson,
+    trusted,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'project_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProjectRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('circuit_id')) {
+      context.handle(
+        _circuitIdMeta,
+        circuitId.isAcceptableOrUnknown(data['circuit_id']!, _circuitIdMeta),
+      );
+    }
+    if (data.containsKey('doc_json')) {
+      context.handle(
+        _docJsonMeta,
+        docJson.isAcceptableOrUnknown(data['doc_json']!, _docJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_docJsonMeta);
+    }
+    if (data.containsKey('trusted')) {
+      context.handle(
+        _trustedMeta,
+        trusted.isAcceptableOrUnknown(data['trusted']!, _trustedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProjectRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProjectRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      circuitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}circuit_id'],
+      ),
+      docJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}doc_json'],
+      )!,
+      trusted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}trusted'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProjectRecordsTable createAlias(String alias) {
+    return $ProjectRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProjectRow extends DataClass implements Insertable<ProjectRow> {
+  final String id;
+  final String name;
+  final String? circuitId;
+  final String docJson;
+  final bool trusted;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ProjectRow({
+    required this.id,
+    required this.name,
+    this.circuitId,
+    required this.docJson,
+    required this.trusted,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || circuitId != null) {
+      map['circuit_id'] = Variable<String>(circuitId);
+    }
+    map['doc_json'] = Variable<String>(docJson);
+    map['trusted'] = Variable<bool>(trusted);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ProjectRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProjectRecordsCompanion(
+      id: Value(id),
+      name: Value(name),
+      circuitId: circuitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circuitId),
+      docJson: Value(docJson),
+      trusted: Value(trusted),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ProjectRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProjectRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      circuitId: serializer.fromJson<String?>(json['circuitId']),
+      docJson: serializer.fromJson<String>(json['docJson']),
+      trusted: serializer.fromJson<bool>(json['trusted']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'circuitId': serializer.toJson<String?>(circuitId),
+      'docJson': serializer.toJson<String>(docJson),
+      'trusted': serializer.toJson<bool>(trusted),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ProjectRow copyWith({
+    String? id,
+    String? name,
+    Value<String?> circuitId = const Value.absent(),
+    String? docJson,
+    bool? trusted,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => ProjectRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    circuitId: circuitId.present ? circuitId.value : this.circuitId,
+    docJson: docJson ?? this.docJson,
+    trusted: trusted ?? this.trusted,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ProjectRow copyWithCompanion(ProjectRecordsCompanion data) {
+    return ProjectRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      circuitId: data.circuitId.present ? data.circuitId.value : this.circuitId,
+      docJson: data.docJson.present ? data.docJson.value : this.docJson,
+      trusted: data.trusted.present ? data.trusted.value : this.trusted,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('docJson: $docJson, ')
+          ..write('trusted: $trusted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, circuitId, docJson, trusted, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProjectRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.circuitId == this.circuitId &&
+          other.docJson == this.docJson &&
+          other.trusted == this.trusted &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ProjectRecordsCompanion extends UpdateCompanion<ProjectRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String?> circuitId;
+  final Value<String> docJson;
+  final Value<bool> trusted;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ProjectRecordsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.circuitId = const Value.absent(),
+    this.docJson = const Value.absent(),
+    this.trusted = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProjectRecordsCompanion.insert({
+    required String id,
+    required String name,
+    this.circuitId = const Value.absent(),
+    required String docJson,
+    this.trusted = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       docJson = Value(docJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<ProjectRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? circuitId,
+    Expression<String>? docJson,
+    Expression<bool>? trusted,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (circuitId != null) 'circuit_id': circuitId,
+      if (docJson != null) 'doc_json': docJson,
+      if (trusted != null) 'trusted': trusted,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProjectRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String?>? circuitId,
+    Value<String>? docJson,
+    Value<bool>? trusted,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return ProjectRecordsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      circuitId: circuitId ?? this.circuitId,
+      docJson: docJson ?? this.docJson,
+      trusted: trusted ?? this.trusted,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (circuitId.present) {
+      map['circuit_id'] = Variable<String>(circuitId.value);
+    }
+    if (docJson.present) {
+      map['doc_json'] = Variable<String>(docJson.value);
+    }
+    if (trusted.present) {
+      map['trusted'] = Variable<bool>(trusted.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('docJson: $docJson, ')
+          ..write('trusted: $trusted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProjectCodeRecordsTable extends ProjectCodeRecords
+    with TableInfo<$ProjectCodeRecordsTable, ProjectCodeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProjectCodeRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _programMeta = const VerificationMeta(
+    'program',
+  );
+  @override
+  late final GeneratedColumn<String> program = GeneratedColumn<String>(
+    'program',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('main'),
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<int> number = GeneratedColumn<int>(
+    'number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    projectId,
+    program,
+    number,
+    source,
+    label,
+    note,
+    reason,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'project_code_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProjectCodeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('program')) {
+      context.handle(
+        _programMeta,
+        program.isAcceptableOrUnknown(data['program']!, _programMeta),
+      );
+    }
+    if (data.containsKey('number')) {
+      context.handle(
+        _numberMeta,
+        number.isAcceptableOrUnknown(data['number']!, _numberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_numberMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reasonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {projectId, program, number};
+  @override
+  ProjectCodeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProjectCodeRow(
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      program: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}program'],
+      )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}number'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProjectCodeRecordsTable createAlias(String alias) {
+    return $ProjectCodeRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProjectCodeRow extends DataClass implements Insertable<ProjectCodeRow> {
+  final String projectId;
+  final String program;
+  final int number;
+  final String source;
+  final String? label;
+  final String? note;
+
+  /// Why it was saved: `saved`, `start`, `flash`, `passed` or `import`.
+  final String reason;
+  final DateTime createdAt;
+  const ProjectCodeRow({
+    required this.projectId,
+    required this.program,
+    required this.number,
+    required this.source,
+    this.label,
+    this.note,
+    required this.reason,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['project_id'] = Variable<String>(projectId);
+    map['program'] = Variable<String>(program);
+    map['number'] = Variable<int>(number);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['reason'] = Variable<String>(reason);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ProjectCodeRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProjectCodeRecordsCompanion(
+      projectId: Value(projectId),
+      program: Value(program),
+      number: Value(number),
+      source: Value(source),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      reason: Value(reason),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ProjectCodeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProjectCodeRow(
+      projectId: serializer.fromJson<String>(json['projectId']),
+      program: serializer.fromJson<String>(json['program']),
+      number: serializer.fromJson<int>(json['number']),
+      source: serializer.fromJson<String>(json['source']),
+      label: serializer.fromJson<String?>(json['label']),
+      note: serializer.fromJson<String?>(json['note']),
+      reason: serializer.fromJson<String>(json['reason']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'projectId': serializer.toJson<String>(projectId),
+      'program': serializer.toJson<String>(program),
+      'number': serializer.toJson<int>(number),
+      'source': serializer.toJson<String>(source),
+      'label': serializer.toJson<String?>(label),
+      'note': serializer.toJson<String?>(note),
+      'reason': serializer.toJson<String>(reason),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ProjectCodeRow copyWith({
+    String? projectId,
+    String? program,
+    int? number,
+    String? source,
+    Value<String?> label = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    String? reason,
+    DateTime? createdAt,
+  }) => ProjectCodeRow(
+    projectId: projectId ?? this.projectId,
+    program: program ?? this.program,
+    number: number ?? this.number,
+    source: source ?? this.source,
+    label: label.present ? label.value : this.label,
+    note: note.present ? note.value : this.note,
+    reason: reason ?? this.reason,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ProjectCodeRow copyWithCompanion(ProjectCodeRecordsCompanion data) {
+    return ProjectCodeRow(
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      program: data.program.present ? data.program.value : this.program,
+      number: data.number.present ? data.number.value : this.number,
+      source: data.source.present ? data.source.value : this.source,
+      label: data.label.present ? data.label.value : this.label,
+      note: data.note.present ? data.note.value : this.note,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectCodeRow(')
+          ..write('projectId: $projectId, ')
+          ..write('program: $program, ')
+          ..write('number: $number, ')
+          ..write('source: $source, ')
+          ..write('label: $label, ')
+          ..write('note: $note, ')
+          ..write('reason: $reason, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    projectId,
+    program,
+    number,
+    source,
+    label,
+    note,
+    reason,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProjectCodeRow &&
+          other.projectId == this.projectId &&
+          other.program == this.program &&
+          other.number == this.number &&
+          other.source == this.source &&
+          other.label == this.label &&
+          other.note == this.note &&
+          other.reason == this.reason &&
+          other.createdAt == this.createdAt);
+}
+
+class ProjectCodeRecordsCompanion extends UpdateCompanion<ProjectCodeRow> {
+  final Value<String> projectId;
+  final Value<String> program;
+  final Value<int> number;
+  final Value<String> source;
+  final Value<String?> label;
+  final Value<String?> note;
+  final Value<String> reason;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ProjectCodeRecordsCompanion({
+    this.projectId = const Value.absent(),
+    this.program = const Value.absent(),
+    this.number = const Value.absent(),
+    this.source = const Value.absent(),
+    this.label = const Value.absent(),
+    this.note = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProjectCodeRecordsCompanion.insert({
+    required String projectId,
+    this.program = const Value.absent(),
+    required int number,
+    required String source,
+    this.label = const Value.absent(),
+    this.note = const Value.absent(),
+    required String reason,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : projectId = Value(projectId),
+       number = Value(number),
+       source = Value(source),
+       reason = Value(reason),
+       createdAt = Value(createdAt);
+  static Insertable<ProjectCodeRow> custom({
+    Expression<String>? projectId,
+    Expression<String>? program,
+    Expression<int>? number,
+    Expression<String>? source,
+    Expression<String>? label,
+    Expression<String>? note,
+    Expression<String>? reason,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (projectId != null) 'project_id': projectId,
+      if (program != null) 'program': program,
+      if (number != null) 'number': number,
+      if (source != null) 'source': source,
+      if (label != null) 'label': label,
+      if (note != null) 'note': note,
+      if (reason != null) 'reason': reason,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProjectCodeRecordsCompanion copyWith({
+    Value<String>? projectId,
+    Value<String>? program,
+    Value<int>? number,
+    Value<String>? source,
+    Value<String?>? label,
+    Value<String?>? note,
+    Value<String>? reason,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return ProjectCodeRecordsCompanion(
+      projectId: projectId ?? this.projectId,
+      program: program ?? this.program,
+      number: number ?? this.number,
+      source: source ?? this.source,
+      label: label ?? this.label,
+      note: note ?? this.note,
+      reason: reason ?? this.reason,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (program.present) {
+      map['program'] = Variable<String>(program.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<int>(number.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProjectCodeRecordsCompanion(')
+          ..write('projectId: $projectId, ')
+          ..write('program: $program, ')
+          ..write('number: $number, ')
+          ..write('source: $source, ')
+          ..write('label: $label, ')
+          ..write('note: $note, ')
+          ..write('reason: $reason, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PartStockRecordsTable extends PartStockRecords
+    with TableInfo<$PartStockRecordsTable, PartStockRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PartStockRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _countMeta = const VerificationMeta('count');
+  @override
+  late final GeneratedColumn<int> count = GeneratedColumn<int>(
+    'count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<double> price = GeneratedColumn<double>(
+    'price',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _supplierMeta = const VerificationMeta(
+    'supplier',
+  );
+  @override
+  late final GeneratedColumn<String> supplier = GeneratedColumn<String>(
+    'supplier',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _supplierPartMeta = const VerificationMeta(
+    'supplierPart',
+  );
+  @override
+  late final GeneratedColumn<String> supplierPart = GeneratedColumn<String>(
+    'supplier_part',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    kind,
+    name,
+    count,
+    price,
+    supplier,
+    supplierPart,
+    note,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'part_stock_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PartStockRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('count')) {
+      context.handle(
+        _countMeta,
+        count.isAcceptableOrUnknown(data['count']!, _countMeta),
+      );
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    }
+    if (data.containsKey('supplier')) {
+      context.handle(
+        _supplierMeta,
+        supplier.isAcceptableOrUnknown(data['supplier']!, _supplierMeta),
+      );
+    }
+    if (data.containsKey('supplier_part')) {
+      context.handle(
+        _supplierPartMeta,
+        supplierPart.isAcceptableOrUnknown(
+          data['supplier_part']!,
+          _supplierPartMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind};
+  @override
+  PartStockRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PartStockRow(
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      count: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}count'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price'],
+      ),
+      supplier: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}supplier'],
+      ),
+      supplierPart: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}supplier_part'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PartStockRecordsTable createAlias(String alias) {
+    return $PartStockRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class PartStockRow extends DataClass implements Insertable<PartStockRow> {
+  final String kind;
+  final String? name;
+  final int count;
+  final double? price;
+  final String? supplier;
+  final String? supplierPart;
+  final String? note;
+  final DateTime updatedAt;
+  const PartStockRow({
+    required this.kind,
+    this.name,
+    required this.count,
+    this.price,
+    this.supplier,
+    this.supplierPart,
+    this.note,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    map['count'] = Variable<int>(count);
+    if (!nullToAbsent || price != null) {
+      map['price'] = Variable<double>(price);
+    }
+    if (!nullToAbsent || supplier != null) {
+      map['supplier'] = Variable<String>(supplier);
+    }
+    if (!nullToAbsent || supplierPart != null) {
+      map['supplier_part'] = Variable<String>(supplierPart);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PartStockRecordsCompanion toCompanion(bool nullToAbsent) {
+    return PartStockRecordsCompanion(
+      kind: Value(kind),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      count: Value(count),
+      price: price == null && nullToAbsent
+          ? const Value.absent()
+          : Value(price),
+      supplier: supplier == null && nullToAbsent
+          ? const Value.absent()
+          : Value(supplier),
+      supplierPart: supplierPart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(supplierPart),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PartStockRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PartStockRow(
+      kind: serializer.fromJson<String>(json['kind']),
+      name: serializer.fromJson<String?>(json['name']),
+      count: serializer.fromJson<int>(json['count']),
+      price: serializer.fromJson<double?>(json['price']),
+      supplier: serializer.fromJson<String?>(json['supplier']),
+      supplierPart: serializer.fromJson<String?>(json['supplierPart']),
+      note: serializer.fromJson<String?>(json['note']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(kind),
+      'name': serializer.toJson<String?>(name),
+      'count': serializer.toJson<int>(count),
+      'price': serializer.toJson<double?>(price),
+      'supplier': serializer.toJson<String?>(supplier),
+      'supplierPart': serializer.toJson<String?>(supplierPart),
+      'note': serializer.toJson<String?>(note),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PartStockRow copyWith({
+    String? kind,
+    Value<String?> name = const Value.absent(),
+    int? count,
+    Value<double?> price = const Value.absent(),
+    Value<String?> supplier = const Value.absent(),
+    Value<String?> supplierPart = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    DateTime? updatedAt,
+  }) => PartStockRow(
+    kind: kind ?? this.kind,
+    name: name.present ? name.value : this.name,
+    count: count ?? this.count,
+    price: price.present ? price.value : this.price,
+    supplier: supplier.present ? supplier.value : this.supplier,
+    supplierPart: supplierPart.present ? supplierPart.value : this.supplierPart,
+    note: note.present ? note.value : this.note,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PartStockRow copyWithCompanion(PartStockRecordsCompanion data) {
+    return PartStockRow(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      name: data.name.present ? data.name.value : this.name,
+      count: data.count.present ? data.count.value : this.count,
+      price: data.price.present ? data.price.value : this.price,
+      supplier: data.supplier.present ? data.supplier.value : this.supplier,
+      supplierPart: data.supplierPart.present
+          ? data.supplierPart.value
+          : this.supplierPart,
+      note: data.note.present ? data.note.value : this.note,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PartStockRow(')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('count: $count, ')
+          ..write('price: $price, ')
+          ..write('supplier: $supplier, ')
+          ..write('supplierPart: $supplierPart, ')
+          ..write('note: $note, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    kind,
+    name,
+    count,
+    price,
+    supplier,
+    supplierPart,
+    note,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PartStockRow &&
+          other.kind == this.kind &&
+          other.name == this.name &&
+          other.count == this.count &&
+          other.price == this.price &&
+          other.supplier == this.supplier &&
+          other.supplierPart == this.supplierPart &&
+          other.note == this.note &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PartStockRecordsCompanion extends UpdateCompanion<PartStockRow> {
+  final Value<String> kind;
+  final Value<String?> name;
+  final Value<int> count;
+  final Value<double?> price;
+  final Value<String?> supplier;
+  final Value<String?> supplierPart;
+  final Value<String?> note;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PartStockRecordsCompanion({
+    this.kind = const Value.absent(),
+    this.name = const Value.absent(),
+    this.count = const Value.absent(),
+    this.price = const Value.absent(),
+    this.supplier = const Value.absent(),
+    this.supplierPart = const Value.absent(),
+    this.note = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PartStockRecordsCompanion.insert({
+    required String kind,
+    this.name = const Value.absent(),
+    this.count = const Value.absent(),
+    this.price = const Value.absent(),
+    this.supplier = const Value.absent(),
+    this.supplierPart = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       updatedAt = Value(updatedAt);
+  static Insertable<PartStockRow> custom({
+    Expression<String>? kind,
+    Expression<String>? name,
+    Expression<int>? count,
+    Expression<double>? price,
+    Expression<String>? supplier,
+    Expression<String>? supplierPart,
+    Expression<String>? note,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (name != null) 'name': name,
+      if (count != null) 'count': count,
+      if (price != null) 'price': price,
+      if (supplier != null) 'supplier': supplier,
+      if (supplierPart != null) 'supplier_part': supplierPart,
+      if (note != null) 'note': note,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PartStockRecordsCompanion copyWith({
+    Value<String>? kind,
+    Value<String?>? name,
+    Value<int>? count,
+    Value<double?>? price,
+    Value<String?>? supplier,
+    Value<String?>? supplierPart,
+    Value<String?>? note,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PartStockRecordsCompanion(
+      kind: kind ?? this.kind,
+      name: name ?? this.name,
+      count: count ?? this.count,
+      price: price ?? this.price,
+      supplier: supplier ?? this.supplier,
+      supplierPart: supplierPart ?? this.supplierPart,
+      note: note ?? this.note,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (count.present) {
+      map['count'] = Variable<int>(count.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<double>(price.value);
+    }
+    if (supplier.present) {
+      map['supplier'] = Variable<String>(supplier.value);
+    }
+    if (supplierPart.present) {
+      map['supplier_part'] = Variable<String>(supplierPart.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PartStockRecordsCompanion(')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('count: $count, ')
+          ..write('price: $price, ')
+          ..write('supplier: $supplier, ')
+          ..write('supplierPart: $supplierPart, ')
+          ..write('note: $note, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$OmniDatabase extends GeneratedDatabase {
   _$OmniDatabase(QueryExecutor e) : super(e);
   $OmniDatabaseManager get managers => $OmniDatabaseManager(this);
@@ -5581,6 +7056,12 @@ abstract class _$OmniDatabase extends GeneratedDatabase {
   late final $SimCircuitRecordsTable simCircuitRecords =
       $SimCircuitRecordsTable(this);
   late final $SimEditRecordsTable simEditRecords = $SimEditRecordsTable(this);
+  late final $ProjectRecordsTable projectRecords = $ProjectRecordsTable(this);
+  late final $ProjectCodeRecordsTable projectCodeRecords =
+      $ProjectCodeRecordsTable(this);
+  late final $PartStockRecordsTable partStockRecords = $PartStockRecordsTable(
+    this,
+  );
   late final Index deviceHistoryDevice = Index(
     'device_history_device',
     'CREATE INDEX device_history_device ON device_history (device_id, id)',
@@ -5608,6 +7089,9 @@ abstract class _$OmniDatabase extends GeneratedDatabase {
     lessonProgressRecords,
     simCircuitRecords,
     simEditRecords,
+    projectRecords,
+    projectCodeRecords,
+    partStockRecords,
     deviceHistoryDevice,
     historyRollupsSpanStart,
   ];
@@ -8717,6 +10201,808 @@ typedef $$SimEditRecordsTableProcessedTableManager =
       SimEditRow,
       PrefetchHooks Function()
     >;
+typedef $$ProjectRecordsTableCreateCompanionBuilder =
+    ProjectRecordsCompanion Function({
+      required String id,
+      required String name,
+      Value<String?> circuitId,
+      required String docJson,
+      Value<bool> trusted,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$ProjectRecordsTableUpdateCompanionBuilder =
+    ProjectRecordsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String?> circuitId,
+      Value<String> docJson,
+      Value<bool> trusted,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$ProjectRecordsTableFilterComposer
+    extends Composer<_$OmniDatabase, $ProjectRecordsTable> {
+  $$ProjectRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get circuitId => $composableBuilder(
+    column: $table.circuitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get docJson => $composableBuilder(
+    column: $table.docJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get trusted => $composableBuilder(
+    column: $table.trusted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProjectRecordsTableOrderingComposer
+    extends Composer<_$OmniDatabase, $ProjectRecordsTable> {
+  $$ProjectRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get circuitId => $composableBuilder(
+    column: $table.circuitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get docJson => $composableBuilder(
+    column: $table.docJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get trusted => $composableBuilder(
+    column: $table.trusted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProjectRecordsTableAnnotationComposer
+    extends Composer<_$OmniDatabase, $ProjectRecordsTable> {
+  $$ProjectRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get circuitId =>
+      $composableBuilder(column: $table.circuitId, builder: (column) => column);
+
+  GeneratedColumn<String> get docJson =>
+      $composableBuilder(column: $table.docJson, builder: (column) => column);
+
+  GeneratedColumn<bool> get trusted =>
+      $composableBuilder(column: $table.trusted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ProjectRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$OmniDatabase,
+          $ProjectRecordsTable,
+          ProjectRow,
+          $$ProjectRecordsTableFilterComposer,
+          $$ProjectRecordsTableOrderingComposer,
+          $$ProjectRecordsTableAnnotationComposer,
+          $$ProjectRecordsTableCreateCompanionBuilder,
+          $$ProjectRecordsTableUpdateCompanionBuilder,
+          (
+            ProjectRow,
+            BaseReferences<_$OmniDatabase, $ProjectRecordsTable, ProjectRow>,
+          ),
+          ProjectRow,
+          PrefetchHooks Function()
+        > {
+  $$ProjectRecordsTableTableManager(
+    _$OmniDatabase db,
+    $ProjectRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProjectRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProjectRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProjectRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> circuitId = const Value.absent(),
+                Value<String> docJson = const Value.absent(),
+                Value<bool> trusted = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectRecordsCompanion(
+                id: id,
+                name: name,
+                circuitId: circuitId,
+                docJson: docJson,
+                trusted: trusted,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<String?> circuitId = const Value.absent(),
+                required String docJson,
+                Value<bool> trusted = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectRecordsCompanion.insert(
+                id: id,
+                name: name,
+                circuitId: circuitId,
+                docJson: docJson,
+                trusted: trusted,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProjectRecordsTable, ProjectRow>(table),
+                  BaseReferences<
+                    _$OmniDatabase,
+                    $ProjectRecordsTable,
+                    ProjectRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProjectRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OmniDatabase,
+      $ProjectRecordsTable,
+      ProjectRow,
+      $$ProjectRecordsTableFilterComposer,
+      $$ProjectRecordsTableOrderingComposer,
+      $$ProjectRecordsTableAnnotationComposer,
+      $$ProjectRecordsTableCreateCompanionBuilder,
+      $$ProjectRecordsTableUpdateCompanionBuilder,
+      (
+        ProjectRow,
+        BaseReferences<_$OmniDatabase, $ProjectRecordsTable, ProjectRow>,
+      ),
+      ProjectRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ProjectCodeRecordsTableCreateCompanionBuilder =
+    ProjectCodeRecordsCompanion Function({
+      required String projectId,
+      Value<String> program,
+      required int number,
+      required String source,
+      Value<String?> label,
+      Value<String?> note,
+      required String reason,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$ProjectCodeRecordsTableUpdateCompanionBuilder =
+    ProjectCodeRecordsCompanion Function({
+      Value<String> projectId,
+      Value<String> program,
+      Value<int> number,
+      Value<String> source,
+      Value<String?> label,
+      Value<String?> note,
+      Value<String> reason,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$ProjectCodeRecordsTableFilterComposer
+    extends Composer<_$OmniDatabase, $ProjectCodeRecordsTable> {
+  $$ProjectCodeRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get program => $composableBuilder(
+    column: $table.program,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProjectCodeRecordsTableOrderingComposer
+    extends Composer<_$OmniDatabase, $ProjectCodeRecordsTable> {
+  $$ProjectCodeRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get program => $composableBuilder(
+    column: $table.program,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProjectCodeRecordsTableAnnotationComposer
+    extends Composer<_$OmniDatabase, $ProjectCodeRecordsTable> {
+  $$ProjectCodeRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get program =>
+      $composableBuilder(column: $table.program, builder: (column) => column);
+
+  GeneratedColumn<int> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$ProjectCodeRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$OmniDatabase,
+          $ProjectCodeRecordsTable,
+          ProjectCodeRow,
+          $$ProjectCodeRecordsTableFilterComposer,
+          $$ProjectCodeRecordsTableOrderingComposer,
+          $$ProjectCodeRecordsTableAnnotationComposer,
+          $$ProjectCodeRecordsTableCreateCompanionBuilder,
+          $$ProjectCodeRecordsTableUpdateCompanionBuilder,
+          (
+            ProjectCodeRow,
+            BaseReferences<
+              _$OmniDatabase,
+              $ProjectCodeRecordsTable,
+              ProjectCodeRow
+            >,
+          ),
+          ProjectCodeRow,
+          PrefetchHooks Function()
+        > {
+  $$ProjectCodeRecordsTableTableManager(
+    _$OmniDatabase db,
+    $ProjectCodeRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProjectCodeRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProjectCodeRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProjectCodeRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> projectId = const Value.absent(),
+                Value<String> program = const Value.absent(),
+                Value<int> number = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectCodeRecordsCompanion(
+                projectId: projectId,
+                program: program,
+                number: number,
+                source: source,
+                label: label,
+                note: note,
+                reason: reason,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String projectId,
+                Value<String> program = const Value.absent(),
+                required int number,
+                required String source,
+                Value<String?> label = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                required String reason,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProjectCodeRecordsCompanion.insert(
+                projectId: projectId,
+                program: program,
+                number: number,
+                source: source,
+                label: label,
+                note: note,
+                reason: reason,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProjectCodeRecordsTable, ProjectCodeRow>(table),
+                  BaseReferences<
+                    _$OmniDatabase,
+                    $ProjectCodeRecordsTable,
+                    ProjectCodeRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProjectCodeRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OmniDatabase,
+      $ProjectCodeRecordsTable,
+      ProjectCodeRow,
+      $$ProjectCodeRecordsTableFilterComposer,
+      $$ProjectCodeRecordsTableOrderingComposer,
+      $$ProjectCodeRecordsTableAnnotationComposer,
+      $$ProjectCodeRecordsTableCreateCompanionBuilder,
+      $$ProjectCodeRecordsTableUpdateCompanionBuilder,
+      (
+        ProjectCodeRow,
+        BaseReferences<
+          _$OmniDatabase,
+          $ProjectCodeRecordsTable,
+          ProjectCodeRow
+        >,
+      ),
+      ProjectCodeRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PartStockRecordsTableCreateCompanionBuilder =
+    PartStockRecordsCompanion Function({
+      required String kind,
+      Value<String?> name,
+      Value<int> count,
+      Value<double?> price,
+      Value<String?> supplier,
+      Value<String?> supplierPart,
+      Value<String?> note,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PartStockRecordsTableUpdateCompanionBuilder =
+    PartStockRecordsCompanion Function({
+      Value<String> kind,
+      Value<String?> name,
+      Value<int> count,
+      Value<double?> price,
+      Value<String?> supplier,
+      Value<String?> supplierPart,
+      Value<String?> note,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PartStockRecordsTableFilterComposer
+    extends Composer<_$OmniDatabase, $PartStockRecordsTable> {
+  $$PartStockRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get supplier => $composableBuilder(
+    column: $table.supplier,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get supplierPart => $composableBuilder(
+    column: $table.supplierPart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PartStockRecordsTableOrderingComposer
+    extends Composer<_$OmniDatabase, $PartStockRecordsTable> {
+  $$PartStockRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get supplier => $composableBuilder(
+    column: $table.supplier,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get supplierPart => $composableBuilder(
+    column: $table.supplierPart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PartStockRecordsTableAnnotationComposer
+    extends Composer<_$OmniDatabase, $PartStockRecordsTable> {
+  $$PartStockRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get count =>
+      $composableBuilder(column: $table.count, builder: (column) => column);
+
+  GeneratedColumn<double> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<String> get supplier =>
+      $composableBuilder(column: $table.supplier, builder: (column) => column);
+
+  GeneratedColumn<String> get supplierPart => $composableBuilder(
+    column: $table.supplierPart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PartStockRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$OmniDatabase,
+          $PartStockRecordsTable,
+          PartStockRow,
+          $$PartStockRecordsTableFilterComposer,
+          $$PartStockRecordsTableOrderingComposer,
+          $$PartStockRecordsTableAnnotationComposer,
+          $$PartStockRecordsTableCreateCompanionBuilder,
+          $$PartStockRecordsTableUpdateCompanionBuilder,
+          (
+            PartStockRow,
+            BaseReferences<
+              _$OmniDatabase,
+              $PartStockRecordsTable,
+              PartStockRow
+            >,
+          ),
+          PartStockRow,
+          PrefetchHooks Function()
+        > {
+  $$PartStockRecordsTableTableManager(
+    _$OmniDatabase db,
+    $PartStockRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PartStockRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PartStockRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PartStockRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> kind = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<int> count = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<String?> supplier = const Value.absent(),
+                Value<String?> supplierPart = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PartStockRecordsCompanion(
+                kind: kind,
+                name: name,
+                count: count,
+                price: price,
+                supplier: supplier,
+                supplierPart: supplierPart,
+                note: note,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String kind,
+                Value<String?> name = const Value.absent(),
+                Value<int> count = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<String?> supplier = const Value.absent(),
+                Value<String?> supplierPart = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PartStockRecordsCompanion.insert(
+                kind: kind,
+                name: name,
+                count: count,
+                price: price,
+                supplier: supplier,
+                supplierPart: supplierPart,
+                note: note,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PartStockRecordsTable, PartStockRow>(table),
+                  BaseReferences<
+                    _$OmniDatabase,
+                    $PartStockRecordsTable,
+                    PartStockRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PartStockRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OmniDatabase,
+      $PartStockRecordsTable,
+      PartStockRow,
+      $$PartStockRecordsTableFilterComposer,
+      $$PartStockRecordsTableOrderingComposer,
+      $$PartStockRecordsTableAnnotationComposer,
+      $$PartStockRecordsTableCreateCompanionBuilder,
+      $$PartStockRecordsTableUpdateCompanionBuilder,
+      (
+        PartStockRow,
+        BaseReferences<_$OmniDatabase, $PartStockRecordsTable, PartStockRow>,
+      ),
+      PartStockRow,
+      PrefetchHooks Function()
+    >;
 
 class $OmniDatabaseManager {
   final _$OmniDatabase _db;
@@ -8749,4 +11035,10 @@ class $OmniDatabaseManager {
       $$SimCircuitRecordsTableTableManager(_db, _db.simCircuitRecords);
   $$SimEditRecordsTableTableManager get simEditRecords =>
       $$SimEditRecordsTableTableManager(_db, _db.simEditRecords);
+  $$ProjectRecordsTableTableManager get projectRecords =>
+      $$ProjectRecordsTableTableManager(_db, _db.projectRecords);
+  $$ProjectCodeRecordsTableTableManager get projectCodeRecords =>
+      $$ProjectCodeRecordsTableTableManager(_db, _db.projectCodeRecords);
+  $$PartStockRecordsTableTableManager get partStockRecords =>
+      $$PartStockRecordsTableTableManager(_db, _db.partStockRecords);
 }
