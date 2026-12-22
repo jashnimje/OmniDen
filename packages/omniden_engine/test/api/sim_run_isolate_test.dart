@@ -4,7 +4,6 @@ library;
 import 'dart:io';
 
 import 'package:omniden_engine/omniden_engine.dart';
-import 'package:omniden_engine/src/api/sim_commands.dart';
 import 'package:test/test.dart';
 
 import '../devices/fake_mdns.dart';

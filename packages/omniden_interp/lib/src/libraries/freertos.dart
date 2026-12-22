@@ -185,7 +185,7 @@ NativeFn _create({required bool pinned}) => _fn((c) {
   final b = c.board;
   return Bound(c.t.int_, (s) {
     var onCore = core == null ? 0 : core(s) as int;
-    if (onCore < 0 || onCore > 1 || b.id == 'esp32c3') onCore = 0;
+    if (onCore < 0 || onCore >= b.cores) onCore = 0;
     final t = SketchTask(
       name(s) as String,
       entry: fn,
@@ -591,9 +591,9 @@ Map<String, String> freeRtosMacros(Board b) => {
   'configMAX_PRIORITIES': '25',
   'configMINIMAL_STACK_SIZE': '768',
   'tskNO_AFFINITY': '0x7FFFFFFF',
-  'ARDUINO_RUNNING_CORE': b.id == 'esp32c3' ? '0' : '1',
-  'CONFIG_ARDUINO_RUNNING_CORE': b.id == 'esp32c3' ? '0' : '1',
-  'portNUM_PROCESSORS': b.id == 'esp32c3' ? '1' : '2',
+  'ARDUINO_RUNNING_CORE': '${b.cores - 1}',
+  'CONFIG_ARDUINO_RUNNING_CORE': '${b.cores - 1}',
+  'portNUM_PROCESSORS': '${b.cores}',
   'pdMS_TO_TICKS(ms)': '((TickType_t)(ms))',
   'pdTICKS_TO_MS(t)': '((uint32_t)(t))',
   'configASSERT(x)': '((void)0)',

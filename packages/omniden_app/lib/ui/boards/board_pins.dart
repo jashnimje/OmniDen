@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' as catalog;
 import 'package:omniden_engine/omniden_engine.dart' show pinIdFor;
 
 import '../../api/engine_calls.dart';
@@ -194,7 +195,7 @@ String boardTypeLabel(String? board) => switch (board) {
   'pico_w' || 'picow' || 'rp2040' => 'Pico W',
   'uno' => 'Uno',
   'native' || 'virtual' || 'host' => 'Virtual board',
-  final b => b.toUpperCase(),
+  final b => catalog.builtInCatalog.boardById(b)?.name ?? b.toUpperCase(),
 };
 
 /// The extras of 5.1, as each firmware type is named for people.

@@ -103,7 +103,7 @@ class InterpretedChip implements Chip {
     }
     for (final MapEntry(key: pin, value: threshold) in w.touchPins.entries) {
       final v = hal.touchRead(pin);
-      final touched = sketch.board.id == 'esp32s3'
+      final touched = sketch.board.touchRisesWithFinger
           ? v > threshold
           : v < threshold;
       if (touched) return WakeCause.touchpad;

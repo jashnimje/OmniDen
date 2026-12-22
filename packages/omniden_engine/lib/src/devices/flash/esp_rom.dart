@@ -76,7 +76,11 @@ enum EspChip {
     magics: [0x6921506f, 0x1b31506f, 0x4881606f, 0x4361606f],
     imageId: 5,
   ),
-  esp32c6('ESP32-C6', magics: [0x2ce0806f], imageId: 13);
+  esp32c6('ESP32-C6', magics: [0x2ce0806f], imageId: 13),
+  // The H2 and P4 ROMs answer only by chip id (esptool's targets give them
+  // no magic value): 16 and 18, and the P4's bootloader sits at 0x2000.
+  esp32h2('ESP32-H2', magics: [], imageId: 16),
+  esp32p4('ESP32-P4', magics: [], imageId: 18, bootloader: 0x2000);
 
   const EspChip(
     this.label, {
@@ -109,7 +113,7 @@ enum EspChip {
 
   /// The chips with a USB Serial/JTAG port, whose RTC watchdog keeps
   /// running in the bootloader and would reset a long write.
-  bool get hasUsbJtag => this == esp32s3 || this == esp32c3 || this == esp32c6;
+  bool get hasUsbJtag => watchdogRegisters.containsKey(this);
 }
 
 /// One file to write and the flash address it goes to, as the build made
@@ -523,6 +527,24 @@ const watchdogRegisters = <EspChip, WatchdogRegisters>{
     wdtProtect: 0x600B1C00 + 0x18,
     swdConfig: 0x600B1C00 + 0x1C,
     swdProtect: 0x600B1C00 + 0x20,
+    swdKey: 0x50D83AA1,
+    swdAutoFeed: 1 << 18,
+  ),
+  // esptool's esp32h2.py and esp32p4.py: the LP watchdog, each at its own
+  // base and with the H2's registers one word further on than the C6's.
+  EspChip.esp32h2: (
+    wdtConfig0: 0x600B1C00,
+    wdtProtect: 0x600B1C00 + 0x1C,
+    swdConfig: 0x600B1C00 + 0x20,
+    swdProtect: 0x600B1C00 + 0x24,
+    swdKey: 0x50D83AA1,
+    swdAutoFeed: 1 << 18,
+  ),
+  EspChip.esp32p4: (
+    wdtConfig0: 0x50116000,
+    wdtProtect: 0x50116000 + 0x18,
+    swdConfig: 0x50116000 + 0x1C,
+    swdProtect: 0x50116000 + 0x20,
     swdKey: 0x50D83AA1,
     swdAutoFeed: 1 << 18,
   ),

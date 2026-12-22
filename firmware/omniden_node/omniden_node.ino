@@ -97,7 +97,12 @@
 #define OMNI_BOARD omni::BOARD_PICO_W
 #define OMNI_FW "omniden-node/2 pico_w"
 #define OMNI_ADC_MAX 1023
-#elif defined(ARDUINO_AVR_UNO) || defined(ARDUINO_AVR_NANO)
+#elif defined(ARDUINO_AVR_NANO)
+#include <Servo.h>
+#define OMNI_BOARD omni::BOARD_NANO
+#define OMNI_FW "omniden-node/2 nano"
+#define OMNI_ADC_MAX 1023
+#elif defined(ARDUINO_AVR_UNO)
 #include <Servo.h>
 #define OMNI_BOARD omni::BOARD_UNO
 #define OMNI_FW "omniden-node/2 uno"
@@ -450,6 +455,7 @@ static_assert(PIN_WIRE0_SDA == 4 && PIN_WIRE0_SCL == 5, "BOARD_PICO_W I2C pins")
 static_assert(SCK == 13 && MISO == 12 && MOSI == 11 && SS == 10, "BOARD_UNO SPI pins");
 #endif
 
+#if OMNI_HAS_RC522
 // An MFRC522 (datasheet 9.2), set up the way ISO 14443 type A needs it.
 class Rc522 : public omni::NfcTransceiver {
  public:
@@ -578,6 +584,7 @@ class Rc522 : public omni::NfcTransceiver {
   bool ok_ = false;
   unsigned long tried_ = 0;
 };
+#endif
 
 #if OMNI_HAS_PN532
 // A PN532 on I2C (user manual 6.2.4): every read starts with a status byte
@@ -695,27 +702,39 @@ class Pn532 {
 };
 #endif
 
+#if OMNI_HAS_RC522
 static Rc522 rc522;
+#endif
 #if OMNI_HAS_PN532
 static Pn532 pn532;
 #endif
 static uint8_t nfcRunning = omni::PERIPH_NONE;
 
 static void startNfc(uint8_t type, int ss, int rst) {
+#if OMNI_HAS_RC522
   if (nfcRunning == omni::PERIPH_NFC_RC522) rc522.end();
+#endif
 #if OMNI_HAS_PN532
   if (nfcRunning == omni::PERIPH_NFC_PN532) pn532.end();
   if (type == omni::PERIPH_NFC_PN532) pn532.begin();
 #endif
+#if OMNI_HAS_RC522
   if (type == omni::PERIPH_NFC_RC522) rc522.begin(ss, rst);
+#else
+  (void)ss;
+  (void)rst;
+#endif
   nfcRunning = type;
 }
 
 static int pollNfc(uint8_t* uid) {
+#if OMNI_HAS_RC522
   if (nfcRunning == omni::PERIPH_NFC_RC522) return rc522.read(uid);
+#endif
 #if OMNI_HAS_PN532
   if (nfcRunning == omni::PERIPH_NFC_PN532) return pn532.poll(uid);
 #endif
+  (void)uid;
   return 0;
 }
 
@@ -1289,7 +1308,14 @@ class BoardHal : public omni::Hal {
 #else
         return attachServo(pin);
 #endif
-      default: pinMode(pin, INPUT); return true;  // MODE_ADC, and MODE_NONE releases the pin
+      default:  // MODE_ADC, and MODE_NONE releases the pin
+#if defined(ARDUINO_ARCH_AVR)
+        // The Nano's A6 and A7 (20 and 21) are analog only: there is no
+        // digital pin behind them to set.
+        if (pin >= NUM_DIGITAL_PINS) return true;
+#endif
+        pinMode(pin, INPUT);
+        return true;
     }
   }
   // next is the mode that follows. A pin going from PWM to an output goes
@@ -1681,7 +1707,7 @@ class BoardSetupHal : public omni::SetupHal {
     (void)pin;
     return false;  // only RST wakes it, and its timer needs GPIO16 wired to RST
 #else
-    return omni::picoWCaps(pin) & omni::CAP_IN;
+    return omni::BOARD_PICO_W.caps(pin) & omni::CAP_IN;
 #endif
   }
   void sleep(uint32_t seconds, int pin, int level) override {

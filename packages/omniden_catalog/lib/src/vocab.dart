@@ -276,3 +276,12 @@ const pinNamings = {'numbered', 'sides', 'printed'};
 const usbSides = {'top', 'bottom'};
 const ledKinds = {'plain', 'rgb'};
 const ledLevels = {'high', 'low'};
+
+/// The firmware features a build can leave out to fit its board, each with
+/// the macro `omni_core.h` gates it on.
+const firmwareFeatures = {'nfc_rc522': 'OMNI_HAS_RC522'};
+
+/// What can wake a chip from deep sleep, as its core's sleep calls name
+/// them: a timer, one RTC pin (ext0), several (ext1), a touch pad, any GPIO
+/// (the C3's esp_deep_sleep_enable_gpio_wakeup) and the ULP coprocessor.
+const deepSleepWakeups = {'timer', 'ext0', 'ext1', 'touch', 'gpio', 'ulp'};

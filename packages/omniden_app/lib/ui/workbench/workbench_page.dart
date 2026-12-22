@@ -37,9 +37,11 @@ import 'workbench_controller.dart';
 import 'workbench_list_page.dart' show workbenchBoards, workbenchTitle;
 import '../projects/make_project_entry.dart';
 
-/// Where the workbench's simulator runs; tests use [LocalSimHost.new].
+/// Where the workbench's simulator runs: a session in the engine the app
+/// reaches. Tests use [LocalSimHost.new].
 final workbenchSimHostProvider = Provider<SimHostFactory>(
-  (ref) => IsolateSimHost.new,
+  (ref) =>
+      (source) => SessionSimHost(ref.read(engineConnectionProvider), source),
 );
 
 /// What the panel beside or under the bench shows.

@@ -6,11 +6,12 @@ import 'package:test/test.dart';
 /// printed.
 String _run(
   String src, {
-  Board board = Board.esp32,
+  Board? board,
   int ms = 1000,
   FakeHal? hal,
   void Function(SketchRun run)? check,
 }) {
+  board ??= Board.esp32;
   final h = hal ?? FakeHal();
   final run = Sketch.compile(src, board: board).start(h);
   run.runFor(Duration(milliseconds: ms));

@@ -9,6 +9,9 @@ environment:
 resolution: workspace
 
 dependencies:
+  # Every board the simulator runs comes from its file in boards/.
+  omniden_catalog:
+    path: ../omniden_catalog
   omniden_interp:
     path: ../omniden_interp
   yaml: ^3.1.0

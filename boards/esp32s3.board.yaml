@@ -130,6 +130,9 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 12
   max_ops_per_ms: 16000
+  serial_ports: [0, 1, 2]
+  touch_bits: 32
+  deep_sleep_wakeups: [timer, ext0, ext1, touch, ulp]
 
 firmware: {supported: true, profile: esp32s3, fqbn: "esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=app3M_fat9M_16MB"}
 suggest:

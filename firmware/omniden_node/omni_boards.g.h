@@ -17,6 +17,22 @@
 #define OMNI_GEN_FLASH
 #endif
 
+// Every firmware build, one "fqbn <profile>: <fqbn>" line each, which
+// check.sh builds and holds to the board's size limits.
+// fqbn esp8266: esp8266:esp8266:nodemcuv2
+// fqbn esp01: esp8266:esp8266:generic:eesz=1M
+// fqbn esp32: esp32:esp32:esp32
+// fqbn esp32s3: esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=app3M_fat9M_16MB
+// fqbn nano: arduino:avr:nano:cpu=atmega328
+// fqbn nano: arduino:avr:nano:cpu=atmega328old
+// fqbn pico_w: rp2040:rp2040:rpipicow:flash=2097152_1048576
+// fqbn uno: arduino:avr:uno
+
+// Nano (ARDUINO_AVR_NANO) leaves out, to fit:
+#if defined(ARDUINO_AVR_NANO)
+#define OMNI_HAS_RC522 0  // nfc_rc522
+#endif
+
 namespace omni {
 namespace gen {
 
@@ -64,6 +80,16 @@ static const uint8_t ESP8266_CAPS[18] OMNI_GEN_FLASH = {
 static const int8_t ESP8266_SPI[4] = {14, 12, 13, -1};
 static const int8_t ESP8266_I2C[2] = {4, 5};
 
+// Nano, boards/nano.board.yaml. Also: none.
+static const uint8_t NANO_PINS = 22;
+static const uint8_t NANO_CAPS[22] OMNI_GEN_FLASH = {
+    0, 0, 43, 47, 43, 47, 47, 43,  // GPIO 0
+    43, 39, 39, 47, 43, 43, 51, 51,  // GPIO 8
+    51, 51, 51, 51, 16, 16,  // GPIO 16
+};
+static const int8_t NANO_SPI[4] = {13, 12, 11, 10};
+static const int8_t NANO_I2C[2] = {18, 19};
+
 // Pico W, boards/pico_w.board.yaml. Also: none.
 static const uint8_t PICO_W_PINS = 30;
 static const uint8_t PICO_W_CAPS[30] OMNI_GEN_FLASH = {
@@ -75,7 +101,7 @@ static const uint8_t PICO_W_CAPS[30] OMNI_GEN_FLASH = {
 static const int8_t PICO_W_SPI[4] = {18, 16, 19, -1};
 static const int8_t PICO_W_I2C[2] = {4, 5};
 
-// Uno, boards/uno.board.yaml. Also: nano.
+// Uno, boards/uno.board.yaml. Also: none.
 static const uint8_t UNO_PINS = 20;
 static const uint8_t UNO_CAPS[20] OMNI_GEN_FLASH = {
     0, 0, 43, 47, 43, 47, 47, 43,  // GPIO 0

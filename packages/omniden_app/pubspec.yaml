@@ -21,6 +21,9 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   material_symbols_icons: ^4.2960.0
   nfc_manager: ^4.3.0
+  # Board drawings, firmware images and sample builds come from boards/.
+  omniden_catalog:
+    path: ../omniden_catalog
   omniden_engine:
     path: ../omniden_engine
   omniden_interp:
@@ -36,9 +39,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # test/catalog compares the app's board tables with the catalogue.
-  omniden_catalog:
-    path: ../omniden_catalog
   # The on-device smoke test in integration_test/, run on an emulator in CI.
   integration_test:
     sdk: flutter

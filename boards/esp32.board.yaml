@@ -36,7 +36,7 @@ adc:
   default_attenuation: 3
 dac: {bits: 8}
 touch: {rises_with_finger: false}
-pwm: {kind: ledc, channels: 16, max_bits: 20}
+pwm: {kind: ledc, channels: 16, max_bits: 20, groups: 2}
 buses:
   i2c: [{sda: 21, scl: 22}]
   spi: [{mosi: 23, miso: 19, sck: 18, ss: 5}]
@@ -115,6 +115,10 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 12
   max_ops_per_ms: 16000
+  serial_ports: [0, 1, 2]
+  touch_bits: 16
+  adc_widths: [9, 10, 11, 12]
+  deep_sleep_wakeups: [timer, ext0, ext1, touch, ulp]
 
 firmware: {supported: true, profile: esp32, image: esp32.bin, image_name: ESP32}
 release: {samples: true, samples_name: ESP32}

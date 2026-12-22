@@ -5147,6 +5147,10 @@ simulate:
   why: The simulator has no ESP-01 board yet. Its sketches run as the NodeMCU's.
 
 firmware: {supported: true, profile: esp01, fqbn: "esp8266:esp8266:generic:eesz=1M"}
+suggest:
+  # Both GPIOs are boot pins that must be high at power on, so a part that
+  # idles high or floats (a button to ground, a relay board) goes on them.
+  digital: [2, 0]
 ''',
   'esp32.board.yaml': r'''
 format: 1
@@ -5187,7 +5191,7 @@ adc:
   default_attenuation: 3
 dac: {bits: 8}
 touch: {rises_with_finger: false}
-pwm: {kind: ledc, channels: 16, max_bits: 20}
+pwm: {kind: ledc, channels: 16, max_bits: 20, groups: 2}
 buses:
   i2c: [{sda: 21, scl: 22}]
   spi: [{mosi: 23, miso: 19, sck: 18, ss: 5}]
@@ -5266,6 +5270,10 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 12
   max_ops_per_ms: 16000
+  serial_ports: [0, 1, 2]
+  touch_bits: 16
+  adc_widths: [9, 10, 11, 12]
+  deep_sleep_wakeups: [timer, ext0, ext1, touch, ulp]
 
 firmware: {supported: true, profile: esp32, image: esp32.bin, image_name: ESP32}
 release: {samples: true, samples_name: ESP32}
@@ -6378,6 +6386,8 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 12
   max_ops_per_ms: 12000
+  serial_ports: [0, 1]
+  deep_sleep_wakeups: [timer, gpio]
 
 firmware: {supported: false, why: "The firmware has pin profiles for the classic ESP32 and the S3 only, and its build stops on the C3 with an error. A C3 runs sketches in the simulator and takes its own programs, but cannot be an Omni Den board yet."}
 suggest:
@@ -6726,6 +6736,9 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 12
   max_ops_per_ms: 16000
+  serial_ports: [0, 1, 2]
+  touch_bits: 32
+  deep_sleep_wakeups: [timer, ext0, ext1, touch, ulp]
 
 firmware: {supported: true, profile: esp32s3, fqbn: "esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=app3M_fat9M_16MB"}
 suggest:
@@ -6759,7 +6772,7 @@ capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, deep_sl
 radios:
   wifi: 802.11 b/g/n, 2.4 GHz
 
-adc: {bits: 10, units: {1: ok}, full_scale: 3.2}
+adc: {bits: 10, units: {1: ok}, full_scale: 3.2, input_ohms: 320000}
 pwm: {kind: software, channels: 8, max_bits: 10}
 buses:
   i2c: [{sda: 4, scl: 5}]
@@ -6828,6 +6841,7 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 10
   max_ops_per_ms: 12000
+  serial_ports: [0, 1]
 
 firmware: {supported: true, profile: esp8266, image: esp8266.bin, image_name: "ESP8266 (NodeMCU, Wemos D1)"}
 release: {samples: true, samples_name: ESP8266 (NodeMCU)}
@@ -7234,9 +7248,21 @@ interp:
   eeprom_bytes: 1024
   adc_bits: 10
   max_ops_per_ms: 4000
+  serial_ports: [0]
   serial_defaults: false
 
-firmware: {supported: true, profile: uno}
+firmware:
+  supported: true
+  profile: nano
+  macro: ARDUINO_AVR_NANO
+  builds:
+    - {fqbn: "arduino:avr:nano:cpu=atmega328", note: the current bootloader (optiboot) at 115200 baud}
+    - {fqbn: "arduino:avr:nano:cpu=atmega328old", note: "the old bootloader at 57600 baud, on clones and boards made before 2018"}
+  leave_out:
+    - feature: nfc_rc522
+      why: "Both bootloaders leave 30720 bytes for the program, 1536 fewer than the Uno's, and leaving out the RC522 driver saves about 1.8 KB. A reader on a Nano tethered to a computer by USB sits beside that computer, where a tag reader is least use: put it on a Wi-Fi board by the door, which keeps it."
+  image: nano.hex
+  image_name: Nano
 release: {lessons: true}
 suggest:
   digital: [2, 4, 7, 8, 12, 3, 5, 6, 9, 10, 11]
@@ -7690,6 +7716,7 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 10
   max_ops_per_ms: 12000
+  serial_ports: [0, 1, 2]
 
 firmware: {supported: true, profile: pico_w, fqbn: "rp2040:rp2040:rpipicow:flash=2097152_1048576", image: pico_w.uf2, image_name: Pico W}
 release: {samples: true, samples_name: Pico W}
@@ -10769,9 +10796,10 @@ interp:
   eeprom_bytes: 1024
   adc_bits: 10
   max_ops_per_ms: 4000
+  serial_ports: [0]
   serial_defaults: false
 
-firmware: {supported: true, profile: uno, image: uno.hex, image_name: Uno or Nano}
+firmware: {supported: true, profile: uno, macro: ARDUINO_AVR_UNO, image: uno.hex, image_name: Uno}
 release: {samples: true, samples_name: Uno, lessons: true}
 suggest:
   digital: [2, 4, 7, 8, 12, 3, 5, 6, 9, 10, 11]

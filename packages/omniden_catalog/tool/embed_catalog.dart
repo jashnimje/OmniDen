@@ -4,15 +4,16 @@ import 'package:omniden_catalog/omniden_catalog.dart';
 
 /// Regenerates `lib/src/built_in_catalog.g.dart` from the repo's
 /// `boards/*.board.yaml`, and the firmware's pin table
-/// `firmware/omniden_node/omni_boards.g.h` from the same boards, so the
-/// catalogue loads the same way everywhere and the firmware cannot drift
-/// from it. Every board is checked on the way: a broken file stops it.
+/// `firmware/omniden_node/omni_boards.g.h` from the same boards, with the
+/// board, pin and core tables of the firmware README, so the catalogue
+/// loads the same way everywhere and the firmware cannot drift from it. Every board is checked on the way: a broken file stops it.
 ///
 /// Run from `packages/omniden_catalog`: `dart run tool/embed_catalog.dart`.
-/// With `--check` it writes nothing and fails when either file is stale.
+/// With `--check` it writes nothing and fails when any file is stale.
 const boardsDir = '../../boards';
 const dartPath = 'lib/src/built_in_catalog.g.dart';
 const headerPath = '../../firmware/omniden_node/omni_boards.g.h';
+const readmePath = '../../firmware/omniden_node/README.md';
 
 /// The generated Dart: each board file's source, keyed by file name.
 String generateBuiltInCatalog(Map<String, String> sources) {
@@ -36,12 +37,17 @@ String generateBuiltInCatalog(Map<String, String> sources) {
   return out.toString();
 }
 
-/// The two generated files, by path, from the boards in [dir].
+/// The generated files, by path, from the boards in [dir].
 Map<String, String> generateAll(Directory dir) {
   final sources = boardSources(dir);
+  final catalog = Catalog.parse(sources);
   return {
     dartPath: generateBuiltInCatalog(sources),
-    headerPath: firmwareHeader(Catalog.parse(sources)),
+    headerPath: firmwareHeader(catalog),
+    readmePath: withFirmwareReadme(
+      File(readmePath).readAsStringSync(),
+      catalog,
+    ),
   };
 }
 

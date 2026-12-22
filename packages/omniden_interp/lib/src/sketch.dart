@@ -24,7 +24,8 @@ class Sketch {
   /// Preprocesses, parses and compiles [source] for [board]. Throws a
   /// [SketchError] with a plain message and position when the sketch
   /// cannot run.
-  static Sketch compile(String source, {Board board = Board.uno}) {
+  static Sketch compile(String source, {Board? board}) {
+    board ??= Board.uno;
     final m = _build(source, board, _NullHal());
     return Sketch._(source, board, m.$2);
   }

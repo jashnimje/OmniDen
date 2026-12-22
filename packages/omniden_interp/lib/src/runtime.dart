@@ -278,7 +278,10 @@ class Machine {
 
   SketchTask _mainTask() {
     if (tasks.isEmpty) {
-      final main = SketchTask('loopTask', core: board.id == 'esp32c3' ? 0 : 1);
+      final main = SketchTask(
+        'loopTask',
+        core: board.isEsp32Family && board.cores == 1 ? 0 : 1,
+      );
       main.started = true;
       tasks.add(main);
       _active = main;

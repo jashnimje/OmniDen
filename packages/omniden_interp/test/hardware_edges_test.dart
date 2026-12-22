@@ -5,19 +5,16 @@ import 'package:test/test.dart';
 import 'hardware_fakes.dart';
 
 /// The less common paths of the hardware libraries.
-String _run(
-  String src,
-  FakeHal hal, {
-  Board board = Board.esp32,
-  int ms = 3000,
-}) {
+String _run(String src, FakeHal hal, {Board? board, int ms = 3000}) {
+  board ??= Board.esp32;
   final run = Sketch.compile(src, board: board).start(hal);
   run.runFor(Duration(milliseconds: ms));
   expect(run.error, isNull, reason: run.error?.describe);
   return hal.serialText;
 }
 
-SketchError _failure(String src, {Board board = Board.esp32}) {
+SketchError _failure(String src, {Board? board}) {
+  board ??= Board.esp32;
   final hal = FakeHal();
   try {
     final run = Sketch.compile(src, board: board).start(hal);

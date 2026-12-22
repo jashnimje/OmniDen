@@ -265,22 +265,25 @@ GridPoint _endPoint(BenchDoc doc, WireEnd end) => switch (end) {
   BoardEnd(:final pin) => _boardPinPoint(doc, pin),
 };
 
-/// Where the board's header pin [pin] is, near enough for a route: the
-/// first half of the header down its left edge, the rest down its right.
+/// Where the board's header pin [pin] is, near enough for a route: its
+/// place down the left edge or the right one, as its header row sits.
 GridPoint _boardPinPoint(BenchDoc doc, String pin) {
   final spec = doc.boardSpec;
   final r = spec.resolve(pin);
-  var i = spec.header.indexWhere(
-    (h) =>
-        h.label.toUpperCase() == pin.toUpperCase() ||
-        (r?.gpio != null && h.gpio == r!.gpio),
-  );
-  if (i < 0) i = 0;
-  final half = (spec.header.length + 1) ~/ 2;
-  return i < half
-      ? doc.boardAt + GridPoint(1, benchBoardHeaderTop + i)
-      : doc.boardAt +
-            GridPoint(benchBoardWidth - 1, benchBoardHeaderTop + i - half);
+  final h =
+      spec.header
+          .where(
+            (h) =>
+                h.label.toUpperCase() == pin.toUpperCase() ||
+                (r?.gpio != null && h.gpio == r!.gpio),
+          )
+          .firstOrNull ??
+      spec.header.first;
+  return doc.boardAt +
+      GridPoint(
+        h.side == 'right' ? benchBoardWidth - 1 : 1,
+        benchBoardHeaderTop + h.place,
+      );
 }
 
 /// A board pin as the format writes it, read as ours: `D13`, `GND`, `IO2`.

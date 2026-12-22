@@ -1,8 +1,9 @@
-// The engine's board tables against the catalogue: the GPIOs each board
-// type has (boardGpios), its boot strapping pins (strappingPins), the chips
-// board.flash writes (FlashCommands.chips) and the boards the MCP firmware
-// tool offers. Each table must equal the catalogue's view of it, apart from
-// what is listed here with its reason.
+// The engine's board tables, each read from the catalogue: the GPIOs each
+// board type has (boardGpios), its boot strapping pins (strappingPins), the
+// chips board.flash writes (FlashCommands.chips) and the boards the MCP
+// firmware tool offers. Each test pins the values the hand tables carried
+// before, and the differences they had are settled with a test of their
+// own that fails if one comes back.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,92 +12,64 @@ import 'package:mcp_dart/mcp_dart.dart';
 import 'package:omniden_catalog/omniden_catalog.dart';
 import 'package:omniden_engine/omniden_engine.dart';
 import 'package:omniden_engine/src/api/flash_commands.dart' show FlashCommands;
+import 'package:omniden_engine/src/devices/flash/esp_rom.dart' show EspChip;
 import 'package:test/test.dart';
-
-/// The `esp` chip id flashes whichever ESP chip answers on the port, so it
-/// is no one board's.
-const flashAnyEsp = 'esp';
-
-/// GPIOs the MCP tool's pin text names that the catalogue board does not
-/// have, with why: the firmware's ESP32 profile offers 37 and 38, which the
-/// ESP32-WROOM-32E module does not bring out.
-const mcpExtraPins = {
-  'esp32': {37, 38},
-};
-
-/// Contiguous inclusive ranges over [gpios], which must be sorted.
-List<(int, int)> ranges(List<int> gpios) {
-  final out = <(int, int)>[];
-  for (final g in gpios) {
-    if (out.isNotEmpty && out.last.$2 == g - 1) {
-      out[out.length - 1] = (out.last.$1, g);
-    } else {
-      out.add((g, g));
-    }
-  }
-  return out;
-}
 
 void main() {
   final catalog = builtInCatalog;
-  final profiles = catalog.firmwareProfiles;
 
-  test('boardGpios: a board type with GPIOs past 39 has its own entry, '
-      'with the pins its module keeps', () {
-    for (final MapEntry(key: type, value: b) in profiles.entries) {
-      final gpio = boardGpioOf(board: type);
-      if (b.gpios.last <= 39) {
-        expect(boardGpios.containsKey(type), isFalse, reason: type);
-        expect(gpio.ranges, BoardGpio.legacy.ranges, reason: type);
-        continue;
-      }
-      expect(gpio.ranges, ranges(b.gpios), reason: type);
-      expect(gpio.taken.keys.toSet(), {
-        for (final g in b.gpios)
-          if (b.pins[g]!.caps.any(
-            const {
-              PinCap.usb,
-              PinCap.flash,
-              PinCap.serial,
-              PinCap.reserved,
-              PinCap.radio,
-            }.contains,
-          ))
-            g,
-      }, reason: type);
-    }
-    expect(boardGpios.keys.toSet(), {
-      for (final MapEntry(key: type, value: b) in profiles.entries)
-        if (b.gpios.last > 39) type,
+  test('boardGpios: only the S3 differs from GPIO 0 to 39, with the pins its '
+      'module keeps and why', () {
+    expect(boardGpios.keys, ['esp32s3']);
+    final s3 = boardGpioOf(board: 'esp32s3');
+    expect(s3.ranges, [(0, 21), (26, 48)]);
+    expect(s3.taken.keys.toSet(), {
+      19,
+      20,
+      for (var g = 26; g <= 37; g++) g,
+      43,
+      44,
     });
+    expect(s3.taken[19], 'the native USB port (D-)');
+    expect(s3.taken[43], 'the USB serial port (UART0 TX)');
+    expect(s3.taken[44], 'the USB serial port (UART0 RX)');
+    for (final type in ['esp32', 'esp8266', 'esp01', 'pico_w', 'uno']) {
+      expect(boardGpioOf(board: type).ranges, BoardGpio.legacy.ranges);
+    }
   });
 
-  test('strappingPins: every firmware board type, with the pins that set '
-      'how it boots', () {
+  test('strappingPins: the pins the hand table had, from each firmware '
+      'profile', () {
     expect(strappingPins, {
-      for (final MapEntry(key: type, value: b) in profiles.entries)
-        if (b.pinsWith(PinCap.strapping).isNotEmpty)
-          type: b.pinsWith(PinCap.strapping).toSet(),
+      'esp01': {0, 2},
+      'esp8266': {0, 2, 15},
+      'esp32': {0, 2, 5, 12, 15},
+      'esp32s3': {0, 3, 45, 46},
     });
     expect(bootPinsOf({'board': 'esp01'}), [0, 2]);
   });
 
-  test('FlashCommands.chips: each chip a board file flashes over serial', () {
+  test('FlashCommands.chips: each chip a board file flashes over serial, the '
+      'H2 and P4 among them', () {
     final named = {
       for (final b in catalog.boards)
         for (final m in b.flash.methods)
           if ((m.method == 'esp_rom' || m.method == 'stk500') && m.chip != null)
             m.chip!,
     };
-    // The ESP32-H2 and P4 boards came with the board research. board.flash
-    // has no chip id for them yet, and the consumer switch adds them.
-    const notYetFlashed = {'esp32h2', 'esp32p4'};
-    expect(
-      FlashCommands.chips.keys.toSet().difference({flashAnyEsp}),
-      named.difference(notYetFlashed),
-    );
-    expect(named, containsAll(notYetFlashed));
+    expect(FlashCommands.chips.keys.first, 'esp');
+    expect(FlashCommands.chips.keys.skip(1).toSet(), named);
+    expect(named, containsAll(['esp32h2', 'esp32p4', 'esp32c6', 'esp32s2']));
     expect(catalog.board('nano').flashBy('stk500')!.chip, 'uno');
+    expect(FlashCommands.chips['uno'], 'an ATmega328P board, from a .hex file');
+    expect(FlashCommands.chips['esp32h2'], 'an ESP32-H2');
+    // Every ESP chip it names, the flasher writes.
+    for (final chip in named.difference({'uno'})) {
+      expect(EspChip.values.byName(chip).label, isNotEmpty, reason: chip);
+    }
+    expect(EspChip.esp32h2.imageId, 16);
+    expect(EspChip.esp32p4.bootloader, 0x2000);
+    expect(EspChip.esp32p4.hasUsbJtag, isTrue);
   });
 
   group('the MCP firmware tool', () {
@@ -130,8 +103,19 @@ void main() {
       await home.delete(recursive: true);
     });
 
-    test('offers firmware boards only, each with the catalogue\'s build, '
-        'Wi-Fi and pins', () async {
+    Future<Map<String, Object?>> firmware(String board) async {
+      final result = await client.callTool(
+        CallToolRequest(
+          name: 'generate_mcu_firmware',
+          arguments: {'board': board},
+        ),
+      );
+      return jsonDecode((result.content.single as TextContent).text)
+          as Map<String, Object?>;
+    }
+
+    test('offers every firmware profile, the S3 and the ESP-01 too, each '
+        'with the catalogue\'s build, Wi-Fi and pins', () async {
       final tools = await client.listTools();
       final tool = tools.tools.singleWhere(
         (t) => t.name == 'generate_mcu_firmware',
@@ -142,53 +126,37 @@ void main() {
             in ((schema['properties'] as Map)['board'] as Map)['enum'] as List)
           '$v',
       ];
-      expect(offered, isNotEmpty);
+      expect(offered.toSet(), catalog.firmwareProfiles.keys.toSet());
+      expect(offered, containsAll(['esp32s3', 'esp01']));
+      expect(tool.description, contains(offered.join(', ')));
+      final tables = firmwareTables(catalog);
       for (final id in offered) {
         final b = catalog.board(id);
-        expect(
-          b.firmware.profile,
-          id,
-          reason: 'the tool names firmware profiles',
-        );
-        final result = await client.callTool(
-          CallToolRequest(
-            name: 'generate_mcu_firmware',
-            arguments: {'board': id},
-          ),
-        );
-        final body = jsonDecode(
-          (result.content.single as TextContent).text,
-        ) as Map<String, Object?>;
+        final body = await firmware(id);
         expect(body['fqbn'], b.firmwareFqbn, reason: id);
         expect(
           (body['steps'] as List).join().contains('--ssid'),
           b.has(BoardCap.wifi),
           reason: id,
         );
-        // Every GPIO the pin text names, a range such as 12-19 in full.
-        final named = <int>{
-          for (final m in RegExp(
-            r'(\d+)(?:-(\d+))?',
-          ).allMatches(body['pins'] as String))
-            for (
-              var g = int.parse(m.group(1)!);
-              g <= int.parse(m.group(2) ?? m.group(1)!);
-              g++
-            )
-              g,
-        };
-        expect(
-          named.difference(b.pins.keys.toSet()),
-          mcpExtraPins[id] ?? isEmpty,
-          reason: id,
-        );
+        expect(body['pins'], firmwarePinText(tables[id]!), reason: id);
       }
-      // The S3 and the ESP-01 run the firmware too. The tool's own list
-      // predates them, and the consumer switch reads it from the catalogue.
+    });
+
+    test('the pin text names only GPIOs the board has: the ESP32\'s 37 and '
+        '38, which its module does not bring out, are gone', () async {
+      final pins = (await firmware('esp32'))['pins'] as String;
       expect(
-        catalog.firmwareProfiles.keys.toSet().difference(offered.toSet()),
-        {'esp32s3', 'esp01'},
+        pins,
+        'GPIO 0, 2, 4, 5, 12 to 19, 21 to 23, 25 to 27, 32, 33 in and out; '
+        '34 to 36, 39 input only; analog on 32 to 36, 39; pwm on 0, 2, 4, 5, '
+        '12 to 19, 21 to 23, 25 to 27, 32, 33; boot strapping 0, 2, 5, 12, '
+        '15, kept free of parts that pull them at power on; never 1, 3 (the '
+        'USB serial port), 6 to 11 (the flash)',
       );
+      final s3 = (await firmware('esp32s3'))['pins'] as String;
+      expect(s3, contains('boot strapping 0, 3, 45, 46'));
+      expect(s3, contains('19, 20 (the native USB port)'));
     });
   });
 }

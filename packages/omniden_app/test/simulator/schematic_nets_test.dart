@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/ui/simulator/schematic.dart';
 import 'package:omniden_app/ui/simulator/sim_controller.dart';
-import 'package:omniden_app/ui/simulator/sim_core.dart';
 import 'package:omniden_app/ui/simulator/sim_host.dart';
 
 bool _on(Offset p, Offset a, Offset b) {

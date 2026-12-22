@@ -302,7 +302,7 @@ const benchBoardHeaderTop = 4;
 
 /// The board's height on the grid, from its header's longer side.
 int benchBoardHeight(BoardSpec board) =>
-    benchBoardHeaderTop + (board.header.length + 1) ~/ 2 + 2;
+    benchBoardHeaderTop + board.headerRows + 2;
 
 /// One net worked out from the drawing.
 class BenchNet {

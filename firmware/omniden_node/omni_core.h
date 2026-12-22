@@ -8,6 +8,9 @@
 
 #include <stdint.h>
 
+// Each board's pin table, and the features a board's build leaves out.
+#include "omni_boards.g.h"
+
 // String literals stay in flash on AVR, where RAM is only 2 KB.
 #ifdef __AVR__
 #include <avr/pgmspace.h>
@@ -40,7 +43,8 @@ enum Mode : uint8_t { MODE_NONE, MODE_IN, MODE_IN_PULLUP, MODE_OUT, MODE_PWM, MO
 #define OMNI_SMALL_BOARD 0
 #endif
 #if OMNI_SMALL_BOARD
-const int MAX_PINS = 20;
+// GPIO 0 to 21: the Nano's A6 and A7 are 20 and 21.
+const int MAX_PINS = 22;
 const int MAX_WATCHES = 6;
 const int MAX_ARGS = 6;
 // The parts beyond IR, RF and NFC a board holds at once (a sensor, an LED
@@ -81,6 +85,12 @@ const int MAX_PARTS = 8;
 #endif
 #ifndef OMNI_HAS_RX
 #define OMNI_HAS_RX (!OMNI_SMALL_BOARD)
+#endif
+// The RC522 NFC reader. A board whose flash cannot hold it leaves it out
+// in its board file (firmware.leave_out), which omni_boards.g.h turns into
+// OMNI_HAS_RC522 0 for that board's core.
+#ifndef OMNI_HAS_RC522
+#define OMNI_HAS_RC522 1
 #endif
 // Wireless updates and deep sleep are for boards on Wi-Fi.
 #define OMNI_HAS_UPDATE OMNI_HAS_WIFI
@@ -127,22 +137,20 @@ bool named(const char* cmd, const char* literal);
 
 // The pins a board offers, and what each can do. Pins it must keep for itself
 // (flash, radio, USB serial) report no capabilities and are never offered.
+// Every board's table is generated from its file in boards/ into
+// omni_boards.g.h, so the firmware and the simulator read one description.
 struct BoardProfile {
   const char* name;
-  uint8_t (*caps)(int pin);
+  // One capability byte per GPIO from 0, in flash on AVR, and how many.
+  const uint8_t* capsTable;
+  uint8_t pinCount;
   // The hardware SPI bus: sck, miso, mosi, then the pin an SPI master must
   // keep as an output (the Uno's 10), or -1.
-  int8_t spi[4];
-  int8_t i2c[2];  // sda, scl of the default Wire bus
+  const int8_t* spi;
+  const int8_t* i2c;  // sda, scl of the default Wire bus
+  // What GPIO pin can do: 0 for a pin past the table or one the board keeps.
+  uint8_t caps(int pin) const;
 };
-
-uint8_t esp32Caps(int pin);
-uint8_t esp32s3Caps(int pin);
-uint8_t esp8266Caps(int pin);
-uint8_t esp01Caps(int pin);
-uint8_t picoWCaps(int pin);
-uint8_t unoCaps(int pin);
-uint8_t hostCaps(int pin);
 
 extern const BoardProfile BOARD_ESP32;
 extern const BoardProfile BOARD_ESP32S3;
@@ -152,6 +160,9 @@ extern const BoardProfile BOARD_ESP8266;
 extern const BoardProfile BOARD_ESP01;
 extern const BoardProfile BOARD_PICO_W;
 extern const BoardProfile BOARD_UNO;
+// A Nano: the Uno's pins with A6 and A7, analog only, and a build that
+// leaves out what its 30 KB of flash cannot hold (its board file says what).
+extern const BoardProfile BOARD_NANO;
 extern const BoardProfile BOARD_HOST;
 
 // A 433 MHz on-off keyed protocol from RCSwitch's table, in pulse lengths.

@@ -102,6 +102,8 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 12
   max_ops_per_ms: 12000
+  serial_ports: [0, 1]
+  deep_sleep_wakeups: [timer, gpio]
 
 firmware: {supported: false, why: "The firmware has pin profiles for the classic ESP32 and the S3 only, and its build stops on the C3 with an error. A C3 runs sketches in the simulator and takes its own programs, but cannot be an Omni Den board yet."}
 suggest:

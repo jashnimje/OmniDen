@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/ui/simulator/sim_controller.dart';
-import 'package:omniden_app/ui/simulator/sim_core.dart' show SimSource;
 import 'package:omniden_app/ui/simulator/sim_host.dart';
 import 'package:omniden_app/ui/simulator/sim_network.dart';
 import 'package:omniden_app/ui/simulator/simulator_page.dart';

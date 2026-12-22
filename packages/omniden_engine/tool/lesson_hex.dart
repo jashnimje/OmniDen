@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:omniden_catalog/omniden_catalog.dart' show builtInCatalog;
 import 'package:omniden_sim/omniden_sim.dart' show boardById;
 
 /// Compiles every lesson sketch and exercise answer under `lessons/` with
@@ -13,17 +14,23 @@ import 'package:omniden_sim/omniden_sim.dart' show boardById;
 /// `--check` compiles to a scratch folder and fails when a checked-in hex is
 /// missing or differs, which is what CI runs. `--only` keeps the sketches
 /// whose path holds TEXT. `--install-libs` installs the pinned libraries
-/// first. The core is pinned to arduino:avr 1.8.8, as the release builds
-/// pin it, because another core version compiles to other bytes.
+/// first. The boards and the core come from the catalogue: each board whose
+/// file puts it in the lesson builds, at the AVR core version its build
+/// entry pins, because another core version compiles to other bytes.
 const lessonsDir = '../../lessons';
-const avrCore = 'arduino:avr';
-const avrCoreVersion = '1.8.8';
+final _avr = builtInCatalog.board('uno').toolchains.arduino!;
+final avrCore = _avr.package;
+final avrCoreVersion = _avr.version;
 
 /// The libraries lesson sketches include, at the versions their hex was
 /// built with.
 const pinnedLibraries = ['LiquidCrystal I2C@1.1.2', 'Servo@1.3.0'];
 
-const _fqbn = {'uno': 'arduino:avr:uno', 'nano': 'arduino:avr:nano'};
+/// The build target of each lesson board.
+final _fqbn = {
+  for (final b in builtInCatalog.boards)
+    if (b.release.lessons) b.id: b.toolchains.arduino!.fqbn,
+};
 
 Future<void> main(List<String> args) async {
   final check = args.contains('--check');

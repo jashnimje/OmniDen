@@ -132,6 +132,7 @@ class Adc {
     this.attenuation = const [],
     this.defaultAttenuation = 0,
     this.fullScale,
+    this.inputOhms,
   });
 
   final int bits;
@@ -141,14 +142,23 @@ class Adc {
 
   /// The one full-scale voltage of a converter with no attenuation.
   final double? fullScale;
+
+  /// The load an analog header pin puts on a circuit, where the board
+  /// scales it down for the converter (the NodeMCU's 220 kOhm over
+  /// 100 kOhm on A0), in ohms.
+  final double? inputOhms;
 }
 
 class Pwm {
-  const Pwm({required this.kind, this.channels, this.maxBits});
+  const Pwm({required this.kind, this.channels, this.maxBits, this.groups = 1});
 
   final String kind;
   final int? channels;
   final int? maxBits;
+
+  /// How many groups the channels split into, each with timers of its own
+  /// (the classic ESP32's LEDC has a high and a low speed group).
+  final int groups;
 }
 
 class I2cBus {
@@ -585,6 +595,10 @@ class InterpFacts {
     this.maxOpsPerMs,
     this.interruptPins,
     this.serialDefaults = true,
+    this.serialPorts,
+    this.touchBits,
+    this.adcWidths = const [],
+    this.deepSleepWakeups = const [],
   });
 
   final String? name;
@@ -605,6 +619,37 @@ class InterpFacts {
 
   /// False where the core gives no default UART pins.
   final bool serialDefaults;
+
+  /// The hardware serial objects the core defines, by number: 0 is
+  /// `Serial`, 1 `Serial1`, 2 `Serial2`.
+  final List<int>? serialPorts;
+
+  /// The width of a `touchRead` reading (`touch_value_t`), in bits.
+  final int? touchBits;
+
+  /// The resolutions `analogSetWidth` takes, empty on a core without it.
+  final List<int> adcWidths;
+
+  /// What can wake the chip from deep sleep through the core's calls.
+  final List<String> deepSleepWakeups;
+}
+
+/// One build target of the firmware for a board, such as one bootloader
+/// option of a Nano.
+class FirmwareBuild {
+  const FirmwareBuild({required this.fqbn, this.note});
+
+  final String fqbn;
+  final String? note;
+}
+
+/// A firmware feature a build leaves out to fit its board, and why.
+class LeftOut {
+  const LeftOut({required this.feature, required this.why});
+
+  /// A key of `firmwareFeatures`: `nfc_rc522`.
+  final String feature;
+  final String why;
 }
 
 class Firmware {
@@ -612,6 +657,9 @@ class Firmware {
     required this.supported,
     this.profile,
     this.fqbn,
+    this.builds = const [],
+    this.macro,
+    this.leaveOut = const [],
     this.image,
     this.imageName,
     this.why,
@@ -625,6 +673,17 @@ class Firmware {
   /// The full build target of a firmware build, when it differs from the
   /// board's plain one.
   final String? fqbn;
+
+  /// Every build target, for a board built more than one way (a Nano's two
+  /// bootloaders). Empty when [fqbn] or the board's plain target is the one.
+  final List<FirmwareBuild> builds;
+
+  /// The macro the board's core defines (`ARDUINO_AVR_NANO`), which the
+  /// generated header keys [leaveOut] on.
+  final String? macro;
+
+  /// The features this board's build leaves out to fit, each with why.
+  final List<LeftOut> leaveOut;
 
   /// The prebuilt image the app ships, and what the firmware sheet calls it.
   final String? image;
@@ -779,7 +838,17 @@ class Board {
   FlashMethod? flashBy(String method) =>
       flash.methods.where((m) => m.method == method).firstOrNull;
 
-  /// The full build target of the Omni Den firmware for this board.
-  String? get firmwareFqbn =>
-      firmware.supported ? (firmware.fqbn ?? toolchains.arduino?.fqbn) : null;
+  /// The full build target of the Omni Den firmware for this board: the
+  /// first one when it is built more than one way.
+  String? get firmwareFqbn => firmwareFqbns.firstOrNull;
+
+  /// Every build target of the Omni Den firmware for this board.
+  List<String> get firmwareFqbns {
+    if (!firmware.supported) return const [];
+    if (firmware.builds.isNotEmpty) {
+      return [for (final b in firmware.builds) b.fqbn];
+    }
+    final one = firmware.fqbn ?? toolchains.arduino?.fqbn;
+    return one == null ? const [] : [one];
+  }
 }

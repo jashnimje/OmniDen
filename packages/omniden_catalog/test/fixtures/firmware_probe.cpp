@@ -1,6 +1,6 @@
-// Prints the firmware's hand-written pin profiles and the generated pin
-// table as JSON, so test/agreement/firmware_test.dart can compare both with
-// the catalogue. Built against firmware/omniden_node by that test.
+// Prints the firmware's pin profiles and the generated pin table as JSON,
+// so test/agreement/firmware_test.dart can compare both with the
+// catalogue. Built against firmware/omniden_node by that test.
 #include <stdio.h>
 
 #include "omni_boards.g.h"
@@ -30,6 +30,7 @@ int main() {
   printProfile(omni::BOARD_ESP01, false);
   printProfile(omni::BOARD_PICO_W, false);
   printProfile(omni::BOARD_UNO, false);
+  printProfile(omni::BOARD_NANO, false);
   printProfile(omni::BOARD_HOST, true);
   printf("},\"generated\":{");
   TABLE("esp32", ESP32, false);
@@ -37,7 +38,8 @@ int main() {
   TABLE("esp8266", ESP8266, false);
   TABLE("esp01", ESP01, false);
   TABLE("pico_w", PICO_W, false);
-  TABLE("uno", UNO, true);
+  TABLE("uno", UNO, false);
+  TABLE("nano", NANO, true);
   printf("}}\n");
   return 0;
 }

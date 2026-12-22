@@ -1,5 +1,7 @@
 #include "omni_core.h"
 
+#include "omni_boards.g.h"
+
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,86 +48,44 @@ static bool prefixed(const char* text, const char* literal) {
 
 // ---------------------------------------------------------------- profiles
 
+uint8_t BoardProfile::caps(int pin) const {
+  if (pin < 0 || pin >= pinCount) return 0;
+#ifdef __AVR__
+  return pgm_read_byte(capsTable + pin);
+#else
+  return capsTable[pin];
+#endif
+}
+
+// Each profile's pins and buses come from its board file, through
+// omni_boards.g.h. The bus pins are each core's SPI and Wire defaults
+// (pins_arduino.h), which omniden_node.ino checks at compile time.
+#define OMNI_PROFILE(id, NAME) \
+  {id, gen::NAME##_CAPS, gen::NAME##_PINS, gen::NAME##_SPI, gen::NAME##_I2C}
+const BoardProfile BOARD_ESP32 = OMNI_PROFILE("esp32", ESP32);
+const BoardProfile BOARD_ESP32S3 = OMNI_PROFILE("esp32s3", ESP32S3);
+const BoardProfile BOARD_ESP8266 = OMNI_PROFILE("esp8266", ESP8266);
+const BoardProfile BOARD_ESP01 = OMNI_PROFILE("esp01", ESP01);
+const BoardProfile BOARD_PICO_W = OMNI_PROFILE("pico_w", PICO_W);
+const BoardProfile BOARD_UNO = OMNI_PROFILE("uno", UNO);
+const BoardProfile BOARD_NANO = OMNI_PROFILE("nano", NANO);
+#undef OMNI_PROFILE
+
+// The native virtual board the host tests run is no board in boards/: 0 to
+// 15 are digital with PWM and servo, 16 to 19 inputs with a pull-up and ADC.
 static const uint8_t DIGITAL = CAP_IN | CAP_PULLUP | CAP_OUT;
-
-uint8_t esp32Caps(int pin) {
-  if (pin < 0 || pin > 39) return 0;
-  if (pin == 1 || pin == 3) return 0;  // UART0, the USB serial port
-  if (pin >= 6 && pin <= 11) return 0;  // SPI flash
-  if (pin == 20 || pin == 24 || (pin >= 28 && pin <= 31)) return 0;  // not bonded out
-  if (pin >= 34) return CAP_IN | CAP_ADC;  // input only, with no pull-up
-  uint8_t caps = DIGITAL | CAP_PWM | CAP_SERVO;
-  // Only ADC1 (32 to 39) reads while Wi-Fi is on; ADC2 pins are left digital.
-  if (pin == 32 || pin == 33) caps |= CAP_ADC;
-  if (pin == 0 || pin == 2 || pin == 5 || pin == 12 || pin == 15) caps |= CAP_STRAP;
-  return caps;
-}
-
-// An ESP32-S3 module with 16 MB of quad flash and 8 MB of octal PSRAM
-// (N16R8). GPIO 22 to 25 do not exist.
-uint8_t esp32s3Caps(int pin) {
-  if (pin < 0 || pin > 48 || (pin >= 22 && pin <= 25)) return 0;
-  if (pin == 19 || pin == 20) return 0;  // the native USB port
-  if (pin >= 26 && pin <= 32) return 0;  // the SPI flash
-  if (pin >= 33 && pin <= 37) return 0;  // the octal PSRAM
-  if (pin == 43 || pin == 44) return 0;  // UART0, the second USB port's bridge
-  if (pin == 45) return 0;  // strapping: high at boot picks 1.8 V flash
-  uint8_t caps = DIGITAL | CAP_PWM | CAP_SERVO;
-  // ADC1 is 1 to 10; ADC2 (11 to 20) does not read while Wi-Fi is on.
-  if (pin >= 1 && pin <= 10) caps |= CAP_ADC;
-  if (pin == 0 || pin == 3 || pin == 46) caps |= CAP_STRAP;
-  return caps;
-}
-
-uint8_t esp8266Caps(int pin) {
-  if (pin == 17) return CAP_ADC;  // A0 is analog only
-  if (pin == 0 || pin == 2 || pin == 15) return DIGITAL | CAP_PWM | CAP_SERVO | CAP_STRAP;
-  if (pin == 4 || pin == 5 || (pin >= 12 && pin <= 14)) return DIGITAL | CAP_PWM | CAP_SERVO;
-  if (pin == 16) return CAP_IN | CAP_OUT;  // a pull-down, not a pull-up
-  return 0;  // 1 and 3 are serial, 6 to 11 are flash
-}
-
-// Both of the ESP-01's GPIOs must be high at boot, or it starts in its
-// flash loader (GPIO0) or not at all (GPIO2).
-uint8_t esp01Caps(int pin) { return (pin == 0 || pin == 2) ? DIGITAL | CAP_PWM | CAP_SERVO | CAP_STRAP : 0; }
-
-uint8_t picoWCaps(int pin) {
-  if (pin >= 0 && pin <= 22) return DIGITAL | CAP_PWM | CAP_SERVO;
-  if (pin >= 26 && pin <= 28) return DIGITAL | CAP_PWM | CAP_SERVO | CAP_ADC;
-  return 0;  // 23, 24, 25 and 29 belong to the CYW43 radio
-}
-
-uint8_t unoCaps(int pin) {
-  if (pin >= 2 && pin <= 13) {
-    bool pwm = pin == 3 || pin == 5 || pin == 6 || pin == 9 || pin == 10 || pin == 11;
-    // The Servo library takes Timer1, which is the PWM on 9 and 10.
-    bool servo = pin != 9 && pin != 10;
-    return DIGITAL | (servo ? CAP_SERVO : 0) | (pwm ? CAP_PWM : 0);
-  }
-  if (pin >= 14 && pin <= 19) return DIGITAL | CAP_ADC;  // A0..A5
-  return 0;  // 0 and 1 are the USB serial port
-}
-
-uint8_t hostCaps(int pin) {
-  if (pin >= 0 && pin <= 15) return DIGITAL | CAP_PWM | CAP_SERVO;
-  if (pin >= 16 && pin <= 19) return CAP_IN | CAP_PULLUP | CAP_ADC;
-  return 0;
-}
-
-// The bus pins are each core's SPI and Wire defaults (pins_arduino.h), which
-// omniden_node.ino checks at compile time.
-const BoardProfile BOARD_ESP32 = {"esp32", esp32Caps, {18, 19, 23, -1}, {21, 22}};
-// The S3's SPI master needs no SS output; 10 is only the default chip select.
-const BoardProfile BOARD_ESP32S3 = {"esp32s3", esp32s3Caps, {12, 13, 11, -1}, {8, 9}};
-const BoardProfile BOARD_ESP8266 = {"esp8266", esp8266Caps, {14, 12, 13, -1}, {4, 5}};
-// The ESP-01 has no SPI pins, and its I2C goes on its only two GPIOs, which
-// a part's pull-ups keep high at boot as they must be.
-const BoardProfile BOARD_ESP01 = {"esp01", esp01Caps, {-1, -1, -1, -1}, {0, 2}};
-const BoardProfile BOARD_PICO_W = {"pico_w", picoWCaps, {18, 16, 19, -1}, {4, 5}};
-// An AVR SPI master drops out of master mode when its SS pin (10) is an
-// input pulled low, so 10 stays an output while the RC522 is on.
-const BoardProfile BOARD_UNO = {"uno", unoCaps, {13, 12, 11, 10}, {18, 19}};
-const BoardProfile BOARD_HOST = {"host", hostCaps, {13, 12, 11, -1}, {14, 15}};
+static const uint8_t HOST_CAPS[20] OMNI_GEN_FLASH = {
+    DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO,
+    DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO,
+    DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO,
+    DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO,
+    DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO, DIGITAL | CAP_PWM | CAP_SERVO,
+    DIGITAL | CAP_PWM | CAP_SERVO, CAP_IN | CAP_PULLUP | CAP_ADC,  CAP_IN | CAP_PULLUP | CAP_ADC,
+    CAP_IN | CAP_PULLUP | CAP_ADC,  CAP_IN | CAP_PULLUP | CAP_ADC,
+};
+static const int8_t HOST_SPI[4] = {13, 12, 11, -1};
+static const int8_t HOST_I2C[2] = {14, 15};
+const BoardProfile BOARD_HOST = {"host", HOST_CAPS, 20, HOST_SPI, HOST_I2C};
 
 // ---------------------------------------------------------------- NEC
 
@@ -254,6 +214,7 @@ bool periphBuiltIn(PeriphType type) {
   if (onI2c(type)) return OMNI_HAS_I2C;
   if (type == PERIPH_WS2812) return OMNI_HAS_LEDS;
   if (type == PERIPH_IR_RX || type == PERIPH_RF_RX) return OMNI_HAS_RX;
+  if (type == PERIPH_NFC_RC522) return OMNI_HAS_RC522;
   return true;
 }
 
@@ -2895,8 +2856,10 @@ bool Setup::handle(const char* cmd, const Args& args, long id, Out& out) {
     const char* name = args.str("type");
     PeriphType type = name ? periphFromName(name) : PERIPH_NONE;
     if (!type) {
-#if OMNI_SMALL_BOARD
+#if OMNI_SMALL_BOARD && OMNI_HAS_RC522
       core_.error(out, id, OMNI_P("type is ir, rf, nfc_rc522, dht22 or ds18b20"));
+#elif OMNI_SMALL_BOARD
+      core_.error(out, id, OMNI_P("type is ir, rf, dht22 or ds18b20"));
 #else
       core_.error(out, id,
                   OMNI_P("type is ir, rf, nfc_rc522, nfc_pn532, dht22, ds18b20, bme280, sht3x, aht20, bh1750, "

@@ -311,6 +311,69 @@ void main() {
     });
   }
 
+  group('firmware builds and what a build leaves out', () {
+    String fw(String body) =>
+        _with('firmware: {supported: false, why: none yet}', 'firmware: $body');
+    const lean =
+        '{supported: true, profile: tiny, macro: TINY_BOARD, '
+        'builds: [{fqbn: "a:b:c:x=1", note: one}, {fqbn: "a:b:c:x=2"}], '
+        'leave_out: [{feature: nfc_rc522, why: too big}]}';
+
+    test('reads every build, the macro and each feature left out', () {
+      final b = _parse(fw(lean)).board('tiny');
+      expect(b.firmwareFqbns, ['a:b:c:x=1', 'a:b:c:x=2']);
+      expect(b.firmwareFqbn, 'a:b:c:x=1');
+      expect(b.firmware.builds.first.note, 'one');
+      expect(b.firmware.macro, 'TINY_BOARD');
+      expect(b.firmware.leaveOut.single.feature, 'nfc_rc522');
+      expect(
+        firmwareHeader(_parse(fw(lean))),
+        contains('#if defined(TINY_BOARD)\n#define OMNI_HAS_RC522 0'),
+      );
+    });
+
+    for (final (what, body, reason) in [
+      (
+        'a feature the firmware cannot leave out',
+        lean.replaceFirst('nfc_rc522', 'wifi'),
+        'leave_out[0].feature is wifi',
+      ),
+      (
+        'leave_out with no macro to key it on',
+        lean.replaceFirst('macro: TINY_BOARD, ', ''),
+        'macro is needed to key leave_out on',
+      ),
+      (
+        'a macro that is no C name',
+        lean.replaceFirst('TINY_BOARD', 'tiny-board'),
+        'macro must be a C macro name',
+      ),
+      (
+        'both fqbn and builds',
+        lean.replaceFirst('macro:', 'fqbn: "a:b:c", macro:'),
+        'fqbn and builds cannot both be given',
+      ),
+      (
+        'a feature left out with no reason',
+        lean.replaceFirst(', why: too big', ''),
+        'why is missing',
+      ),
+    ]) {
+      test('refuses $what', () {
+        expect(
+          () => _parse(fw(body)),
+          throwsA(
+            isA<CatalogException>().having(
+              (e) => e.message,
+              'message',
+              contains(reason),
+            ),
+          ),
+        );
+      });
+    }
+  });
+
   test('an error names the file and the key', () {
     expect(
       () => _parse(_with('vendor: Test', 'vendor: Test\nvendr: x')),

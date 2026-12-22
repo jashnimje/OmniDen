@@ -261,7 +261,15 @@ void main() {
       expect(catalog.board('pico_w').debug.swd!.connector, contains('DEBUG'));
       expect(s3.firmwareFqbn, startsWith('esp32:esp32:esp32s3:CDCOnBoot=cdc'));
       expect(catalog.board('esp32c3').firmwareFqbn, isNull);
-      expect(catalog.board('nano').firmwareFqbn, 'arduino:avr:nano');
+      expect(catalog.board('nano').firmwareFqbns, [
+        'arduino:avr:nano:cpu=atmega328',
+        'arduino:avr:nano:cpu=atmega328old',
+      ]);
+      expect(
+        catalog.board('nano').firmwareFqbn,
+        'arduino:avr:nano:cpu=atmega328',
+      );
+      expect(catalog.board('uno').firmwareFqbns, ['arduino:avr:uno']);
     });
 
     test('physical rows number from their start and skip gaps', () {
@@ -313,13 +321,18 @@ void main() {
         'esp32',
         'esp32s3',
         'esp8266',
+        'nano',
         'pico_w',
         'uno',
       });
-      expect(
-        [for (final b in catalog.firmwareBoards('uno')) b.id],
-        ['uno', 'nano'],
-      );
+      expect([for (final b in catalog.firmwareBoards('uno')) b.id], ['uno']);
+      // The Nano has a profile of its own, built in two ways, and leaves
+      // the RC522 driver out to fit its 30720 bytes.
+      final nano = catalog.board('nano').firmware;
+      expect(nano.profile, 'nano');
+      expect(nano.macro, 'ARDUINO_AVR_NANO');
+      expect([for (final l in nano.leaveOut) l.feature], ['nfc_rc522']);
+      expect(nano.leaveOut.single.why, contains('30720'));
       expect(
         [for (final b in catalog.firmwareBoards('esp8266')) b.id],
         ['esp8266', 'd1_mini', 'nodemcu_v3_lolin_esp8266'],

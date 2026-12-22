@@ -4,12 +4,8 @@ import 'package:test/test.dart';
 
 import 'hardware_fakes.dart';
 
-String _run(
-  String src,
-  FakeHal hal, {
-  Board board = Board.esp32,
-  int ms = 3000,
-}) {
+String _run(String src, FakeHal hal, {Board? board, int ms = 3000}) {
+  board ??= Board.esp32;
   final run = Sketch.compile(src, board: board).start(hal);
   run.runFor(Duration(milliseconds: ms));
   expect(run.error, isNull, reason: run.error?.describe);

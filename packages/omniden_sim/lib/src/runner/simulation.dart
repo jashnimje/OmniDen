@@ -369,8 +369,18 @@ class Simulation {
     final pins = board.spi;
     if (pins == null) return;
     final (mosiPin, misoPin, sckPin, _) = pins;
-    final start = clock.now > _spiFreeAt ? clock.now : _spiFreeAt;
+    var start = clock.now > _spiFreeAt ? clock.now : _spiFreeAt;
     final bit = c.bitNs;
+    final half = bit ~/ 2;
+    // The clock idles at its polarity before the first edge, as the SPI
+    // peripheral sets it when the mode is configured: high in modes 2 and
+    // 3. Modes 1 and 3 clock on the byte's first instant, so the byte then
+    // starts half a bit after the line settles.
+    final idle = _history[sckPin]?.lastOrNull?.level ?? false;
+    if (idle != c.cpol) {
+      _record(sckPin, start, c.cpol);
+      if (c.cpha) start += half;
+    }
     _spiFreeAt = start + 8 * bit;
     spiLog.add(
       SpiRecord(
@@ -384,7 +394,6 @@ class Simulation {
         sckGpio: sckPin,
       ),
     );
-    final half = bit ~/ 2;
     for (var i = 0; i < 8; i++) {
       final shift = c.msbFirst ? 7 - i : i;
       final t = start + i * bit;

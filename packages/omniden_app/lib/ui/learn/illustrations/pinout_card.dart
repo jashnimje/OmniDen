@@ -11,11 +11,10 @@ import '../../boards/board_maps.dart';
 import '../../design/design.dart';
 
 /// The drawn map of the board a scene names.
+/// A scene names a board by its id or an alias, or by the short names
+/// the scene lines use for two of them.
 BoardMap? sceneBoardMap(String? board) => switch (board) {
-  'esp32c3' => esp32C3DevKitM1,
-  'nano' => arduinoNano,
   'd1mini' => d1Mini,
-  'nodemcu' => nodeMcu,
   'pico2w' => pico2W,
   _ => boardMapFor(board),
 };

@@ -16,26 +16,27 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' show builtInCatalog;
 
-/// arduino-cli's board id, the image it builds (after the sketch name) and
-/// the extension the release gives it.
-const _boards = {
-  'esp32': ('esp32:esp32:esp32', '.ino.merged.bin', 'bin'),
-  'esp8266': ('esp8266:esp8266:nodemcuv2', '.ino.bin', 'bin'),
-  'pico_w': ('rp2040:rp2040:rpipicow', '.ino.uf2', 'uf2'),
-  'uno': ('arduino:avr:uno', '.ino.hex', 'hex'),
+/// Each sample board in the catalogue: arduino-cli's board id, the image
+/// it builds (after the sketch name) and the extension the release gives
+/// it. arduino-cli exports an ESP32 build as one merged image.
+final _boards = {
+  for (final b in builtInCatalog.boards)
+    if (b.release.samples)
+      b.id: (
+        b.toolchains.arduino!.fqbn,
+        '.ino.${b.mcu.family == 'esp32' ? 'merged.' : ''}'
+            '${b.toolchains.arduino!.artifact}',
+        b.toolchains.arduino!.artifact,
+      ),
 };
 
-/// The GPIOs on each board's headers, as in lib/ui/boards/board_maps.dart
-/// (picoW, esp32DevKitC, nodeMcu, arduinoUno). Wiring may only use these.
+/// The GPIOs on each sample board's headers, from its board file. Wiring
+/// may only use these.
 final _headerGpios = <String, Set<int>>{
-  'esp32': {
-    ...[36, 39, 34, 35, 32, 33, 25, 26, 27, 14, 12, 13, 9, 10, 11],
-    ...[23, 22, 1, 3, 21, 19, 18, 5, 17, 16, 4, 0, 2, 15, 8, 7, 6],
-  },
-  'esp8266': {17, 10, 9, 8, 11, 7, 6, 16, 5, 4, 0, 2, 14, 12, 13, 15, 3, 1},
-  'pico_w': {for (var i = 0; i <= 22; i++) i, 26, 27, 28},
-  'uno': {for (var i = 0; i <= 19; i++) i},
+  for (final id in _boards.keys)
+    id: builtInCatalog.board(id).headerGpios.toSet(),
 };
 
 const _powerEnds = {'gnd', '3v3', '5v'};

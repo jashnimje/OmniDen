@@ -67,3 +67,7 @@ simulate:
   why: The simulator has no ESP-01 board yet. Its sketches run as the NodeMCU's.
 
 firmware: {supported: true, profile: esp01, fqbn: "esp8266:esp8266:generic:eesz=1M"}
+suggest:
+  # Both GPIOs are boot pins that must be high at power on, so a part that
+  # idles high or floats (a button to ground, a relay board) goes on them.
+  digital: [2, 0]

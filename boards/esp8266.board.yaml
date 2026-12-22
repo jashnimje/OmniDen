@@ -24,7 +24,7 @@ capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, deep_sl
 radios:
   wifi: 802.11 b/g/n, 2.4 GHz
 
-adc: {bits: 10, units: {1: ok}, full_scale: 3.2}
+adc: {bits: 10, units: {1: ok}, full_scale: 3.2, input_ohms: 320000}
 pwm: {kind: software, channels: 8, max_bits: 10}
 buses:
   i2c: [{sda: 4, scl: 5}]
@@ -93,6 +93,7 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 10
   max_ops_per_ms: 12000
+  serial_ports: [0, 1]
 
 firmware: {supported: true, profile: esp8266, image: esp8266.bin, image_name: "ESP8266 (NodeMCU, Wemos D1)"}
 release: {samples: true, samples_name: ESP8266 (NodeMCU)}

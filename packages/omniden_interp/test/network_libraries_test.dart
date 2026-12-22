@@ -4,12 +4,8 @@ import 'package:test/test.dart';
 
 /// Runs [src] on [board] for [ms] and returns what it printed, then `!`
 /// and the message of the error it stopped with, if any.
-String _run(
-  String src, {
-  Board board = Board.esp32,
-  FakeHal? hal,
-  int ms = 100,
-}) {
+String _run(String src, {Board? board, FakeHal? hal, int ms = 100}) {
+  board ??= Board.esp32;
   hal ??= FakeHal();
   final r = Sketch.compile(src, board: board).start(hal);
   r.runFor(Duration(milliseconds: ms));
@@ -28,7 +24,8 @@ List<Object> _resp(FakeNetwork net, int id) {
   return [r.$1, r.$2, r.$3, r.$4];
 }
 
-SketchError _compileError(String src, {Board board = Board.esp32}) {
+SketchError _compileError(String src, {Board? board}) {
+  board ??= Board.esp32;
   try {
     Sketch.compile(src, board: board);
   } on SketchError catch (e) {

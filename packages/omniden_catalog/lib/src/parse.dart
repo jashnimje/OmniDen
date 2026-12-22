@@ -528,6 +528,7 @@ Board parseBoard(String file, Map<String, Object?> map) {
     'attenuation',
     'default_attenuation',
     'full_scale',
+    'input_ohms',
   });
   Adc? adc;
   if (adcNode != null) {
@@ -572,6 +573,7 @@ Board parseBoard(String file, Map<String, Object?> map) {
       attenuation: ranges,
       defaultAttenuation: defaultAtt,
       fullScale: fullScale,
+      inputOhms: adcNode.optNumber('input_ohms'),
     );
   }
 
@@ -579,14 +581,20 @@ Board parseBoard(String file, Map<String, Object?> map) {
   final touchRises =
       top.child('touch', {'rises_with_finger'})?.flag('rises_with_finger') ??
       false;
-  final pwmNode = top.child('pwm', {'kind', 'channels', 'max_bits'});
+  final pwmNode = top.child('pwm', {'kind', 'channels', 'max_bits', 'groups'});
   final pwm = pwmNode == null
       ? null
       : Pwm(
           kind: pwmNode.oneOf('kind', pwmKinds),
           channels: pwmNode.optInt('channels'),
           maxBits: pwmNode.optInt('max_bits'),
+          groups: pwmNode.optInt('groups') ?? 1,
         );
+  if (pwm != null &&
+      (pwm.groups < 1 ||
+          (pwm.channels != null && pwm.channels! % pwm.groups != 0))) {
+    pwmNode!.fail('groups', 'must split the channels evenly');
+  }
 
   final busNode = top.child('buses', {'i2c', 'spi', 'uart'});
   final buses = busNode == null
@@ -723,12 +731,23 @@ Board parseBoard(String file, Map<String, Object?> map) {
     _interp(top, complete: simulate.has(SimPath.interp)),
     toolchainWidths(arch: mcu.arch, family: mcu.family),
   );
+  if (simulate.has(SimPath.interp) &&
+      capabilities.contains(BoardCap.touch) &&
+      interp?.touchBits == null) {
+    top.fail(
+      'interp.touch_bits',
+      'is needed on a touch board the interpreter runs',
+    );
+  }
   _checkCharSigned(top, toolchainWidths(arch: mcu.arch, family: mcu.family));
 
   final fwNode = top.need('firmware', {
     'supported',
     'profile',
     'fqbn',
+    'builds',
+    'macro',
+    'leave_out',
     'image',
     'image_name',
     'why',
@@ -737,10 +756,32 @@ Board parseBoard(String file, Map<String, Object?> map) {
     supported: fwNode.flag('supported'),
     profile: fwNode.optStr('profile'),
     fqbn: fwNode.optStr('fqbn'),
+    builds: [
+      for (final b in fwNode.children('builds', {'fqbn', 'note'}))
+        FirmwareBuild(fqbn: b.str('fqbn'), note: b.optStr('note')),
+    ],
+    macro: fwNode.optStr('macro'),
+    leaveOut: [
+      for (final l in fwNode.children('leave_out', {'feature', 'why'}))
+        LeftOut(
+          feature: l.oneOf('feature', firmwareFeatures.keys.toSet()),
+          why: l.str('why'),
+        ),
+    ],
     image: fwNode.optStr('image'),
     imageName: fwNode.optStr('image_name'),
     why: fwNode.optStr('why'),
   );
+  if (firmware.fqbn != null && firmware.builds.isNotEmpty) {
+    fwNode.fail('fqbn', 'and builds cannot both be given');
+  }
+  if (firmware.leaveOut.isNotEmpty && firmware.macro == null) {
+    fwNode.fail('macro', 'is needed to key leave_out on');
+  }
+  if (firmware.macro != null &&
+      !RegExp(r'^[A-Z][A-Z0-9_]*$').hasMatch(firmware.macro!)) {
+    fwNode.fail('macro', 'must be a C macro name');
+  }
   if (firmware.supported && firmware.profile == null) {
     fwNode.fail('profile', 'is needed on a supported board');
   }
@@ -1252,7 +1293,8 @@ InterpFacts? _interp(_Node top, {required bool complete}) {
     'char_signed',
     'chip_model', 'defines', 'pin_names', 'pin_modes', 'interrupt_modes',
     'interrupt_pins', 'eeprom_bytes', 'adc_bits', 'max_ops_per_ms',
-    'serial_defaults',
+    'serial_defaults', 'serial_ports', 'touch_bits', 'adc_widths',
+    'deep_sleep_wakeups',
   });
   if (node == null) {
     if (complete) {
@@ -1275,12 +1317,22 @@ InterpFacts? _interp(_Node top, {required bool complete}) {
       'eeprom_bytes',
       'adc_bits',
       'max_ops_per_ms',
+      'serial_ports',
     ]) {
       if (!node.hasKey(key)) {
         node.fail(key, 'is needed to simulate on the interpreter');
       }
     }
   }
+  List<int>? ints(String key) => node.hasKey(key)
+      ? [
+          for (final (i, v) in node.list(key).indexed)
+            if (v is int)
+              v
+            else
+              node.fail('$key[$i]', 'must be a whole number'),
+        ]
+      : null;
   Map<String, int> intMap(String key) => {
     for (final MapEntry(key: k, value: v) in node.rawMap(key).entries)
       k: v is int ? v : node.fail('$key.$k', 'must be a whole number'),
@@ -1313,6 +1365,19 @@ InterpFacts? _interp(_Node top, {required bool complete}) {
     adcBits: node.optInt('adc_bits'),
     maxOpsPerMs: node.optInt('max_ops_per_ms'),
     serialDefaults: node.flag('serial_defaults', otherwise: true),
+    serialPorts: ints('serial_ports'),
+    touchBits: node.optInt('touch_bits'),
+    adcWidths: ints('adc_widths') ?? const [],
+    deepSleepWakeups: [
+      for (final (i, w) in node.strings('deep_sleep_wakeups').indexed)
+        if (deepSleepWakeups.contains(w))
+          w
+        else
+          node.fail(
+            'deep_sleep_wakeups[$i]',
+            'is $w, not one of ${deepSleepWakeups.join(', ')}',
+          ),
+    ],
   );
 }
 
@@ -1351,6 +1416,10 @@ InterpFacts? _withWidths(_Node top, InterpFacts? facts, Widths? widths) {
     adcBits: facts?.adcBits,
     maxOpsPerMs: facts?.maxOpsPerMs,
     serialDefaults: facts?.serialDefaults ?? true,
+    serialPorts: facts?.serialPorts,
+    touchBits: facts?.touchBits,
+    adcWidths: facts?.adcWidths ?? const [],
+    deepSleepWakeups: facts?.deepSleepWakeups ?? const [],
   );
 }
 

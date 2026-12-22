@@ -394,7 +394,7 @@ Map<String, String> _methodMacros(Board b) {
 /// The web server libraries for [b], with the WiFi classes their sketches
 /// also use.
 List<Library> webServerLibraries(Board b) {
-  final esp8266 = b.id == 'esp8266' || b.id == 'd1_mini';
+  final esp8266 = b.isEsp8266;
   final cls = _webServerClass(esp8266 ? 'ESP8266WebServer' : 'WebServer', b);
   return [
     Library(

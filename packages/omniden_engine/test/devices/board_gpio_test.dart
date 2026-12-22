@@ -71,17 +71,17 @@ void main() async {
         expect(why(pin), contains('the native USB port'));
       }
       for (final pin in [26, 29, 32]) {
-        expect(why(pin), contains('wired to the flash memory'));
+        expect(why(pin), contains("the module's SPI flash and PSRAM"));
       }
       for (final pin in [33, 35, 37]) {
-        expect(why(pin), contains('wired to the PSRAM memory'));
+        expect(why(pin), contains("the module's octal PSRAM"));
       }
       expect(why(43), contains('the USB serial port (UART0 TX)'));
       expect(why(44), contains('the USB serial port (UART0 RX)'));
       expect(
         why(33),
-        r'$.led.pin GPIO 33 on the esp32s3 is wired to the PSRAM memory, so '
-        'it cannot be used: pick another pin',
+        r'$.led.pin GPIO 33 on the esp32s3 is the module'
+        "'s octal PSRAM, so it cannot be used: pick another pin",
       );
     });
 
@@ -207,7 +207,7 @@ void main() async {
         'provision': false,
       });
       expect(refused['ok'], isFalse);
-      expect('${refused['error']}', contains('wired to the PSRAM memory'));
+      expect('${refused['error']}', contains("the module's octal PSRAM"));
       final kept = await engine.handle('thing.configure', {
         'id': 'desk',
         'settings': {

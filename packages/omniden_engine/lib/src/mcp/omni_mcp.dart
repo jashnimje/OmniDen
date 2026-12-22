@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:mcp_dart/mcp_dart.dart';
+import 'package:omniden_catalog/omniden_catalog.dart'
+    show BoardCap, builtInCatalog, firmwarePinText, firmwareTables;
 
 import '../api/agent_policy.dart';
 import '../api/houses.dart' show houseViewCommands;
@@ -12,32 +14,16 @@ import 'tool_words.dart';
 
 typedef _Board = ({String fqbn, bool wifi, String pins});
 
-/// The boards firmware/omniden_node builds for, and the pins each offers
-/// (the board profiles in omni_core.cpp).
-const Map<String, _Board> _boards = {
-  'esp32': (
-    fqbn: 'esp32:esp32:esp32',
-    wifi: true,
-    pins:
-        'GPIO 0, 2, 4, 5, 12-19, 21-23, 25-27, 32, 33 any mode (1 and 3 are USB serial); '
-        '34-39 input only; analog on 32-39',
-  ),
-  'esp8266': (
-    fqbn: 'esp8266:esp8266:nodemcuv2',
-    wifi: true,
-    pins: 'GPIO 0, 2, 4, 5, 12-15 any mode; 16 digital only; A0 (17) analog',
-  ),
-  'pico_w': (
-    // 1 MB of flash for LittleFS, where a wireless update is staged.
-    fqbn: 'rp2040:rp2040:rpipicow:flash=2097152_1048576',
-    wifi: true,
-    pins: 'GPIO 0-22 any mode; 26-28 also analog; 23, 24, 25, 29 belong to the radio',
-  ),
-  'uno': (
-    fqbn: 'arduino:avr:uno',
-    wifi: false,
-    pins: 'D2-D13 (pwm on 3, 5, 6, 9, 10, 11); A0-A5 as 14-19 with analog',
-  ),
+/// The boards the firmware tool offers: each firmware profile in the
+/// catalogue, with its firmware build, whether it joins Wi-Fi, and its
+/// pins as the generated firmware table gives them.
+final Map<String, _Board> _boards = {
+  for (final t in firmwareTables(builtInCatalog).values)
+    t.profile: (
+      fqbn: t.board.firmwareFqbn!,
+      wifi: t.board.has(BoardCap.wifi),
+      pins: firmwarePinText(t),
+    ),
 };
 
 /// The MCP server over an engine opened in this process.
@@ -791,7 +777,7 @@ McpServer createOmniMcpServerFor(EngineConnection engine) {
     description:
         'How to put Omni Den on a board. Every board runs the same firmware (firmware/omniden_node), '
         'so nothing is generated: this returns the flash command for the board type, the USB setup '
-        'command, and the pins the board offers. board is esp32, esp8266, pico_w or uno.',
+        'command, and the pins the board offers. board is ${_boards.keys.join(', ')}.',
     inputSchema: JsonSchema.object(
       properties: {
         'board': JsonSchema.string(enumValues: _boards.keys.toList()),

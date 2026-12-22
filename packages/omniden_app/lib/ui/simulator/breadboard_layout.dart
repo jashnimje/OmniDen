@@ -18,15 +18,7 @@ import '../boards/board_maps.dart' as maps;
 const pitch = 14.0;
 
 /// The app's drawing of [board], or null when it has none.
-maps.BoardMap? simBoardMap(String board) =>
-    maps.boardMapFor(board) ??
-    switch (board) {
-      'nano' => maps.arduinoNano,
-      'pico2_w' => maps.pico2W,
-      'esp32c3' => maps.esp32C3DevKitM1,
-      'd1_mini' => maps.d1Mini,
-      _ => null,
-    };
+maps.BoardMap? simBoardMap(String board) => maps.boardMapFor(board);
 
 /// One header pin of the board in the drawing.
 class BoardPad {
@@ -465,6 +457,7 @@ class BreadboardLayout {
       }
     }
     _ceiling = top - 2 * _half;
+    final elbows = <WireRun Function()>[];
     for (final w in doc.wires) {
       // A board end is placed after the other end, so it can take the
       // nearest of the board's pins of that name.
@@ -515,9 +508,16 @@ class BreadboardLayout {
             : [a, Offset(b.dx, a.dy), b];
         jumper = true;
       } else {
-        points = _elbow(a, b);
+        // Laid once every other wire is, so it can keep off them.
+        elbows.add(
+          () => WireRun(_elbow(a, b, net), net, color: w.color, id: w.id),
+        );
+        continue;
       }
       wires.add(WireRun(points, net, color: w.color, jumper: jumper, id: w.id));
+    }
+    for (final elbow in elbows) {
+      wires.add(elbow());
     }
     if (untangle) _untangleJumpers();
   }
@@ -649,13 +649,83 @@ class BreadboardLayout {
   }
 
   /// [a] to [b] in straight runs: across to a line between the two, down
-  /// it, and across again.
-  List<Offset> _elbow(Offset a, Offset b) {
+  /// it, and across again. When that run would cross the board, and so its
+  /// header pins, or lie on a wire of another net, the wire takes the next
+  /// line over, or goes down first and across below or above the board.
+  List<Offset> _elbow(Offset a, Offset b, int net) {
     if (a.dx == b.dx || a.dy == b.dy) return [a, b];
-    final mid = (a.dx + b.dx) / 2;
-    // On a line between holes.
-    final x = origin.dx + ((mid - origin.dx) / pitch).floor() * pitch + _half;
-    return [a, Offset(x, a.dy), Offset(x, b.dy), b];
+    // On lines between holes.
+    double line(double at, double from) =>
+        from + ((at - from) / pitch).floor() * pitch + _half;
+    final x = line((a.dx + b.dx) / 2, origin.dx);
+    final y = line((a.dy + b.dy) / 2, origin.dy);
+    final first = [a, Offset(x, a.dy), Offset(x, b.dy), b];
+    for (final k in const [0, 1, -1, 2, -2, 3, -3]) {
+      final across = [
+        a,
+        Offset(x + k * pitch, a.dy),
+        Offset(x + k * pitch, b.dy),
+        b,
+      ];
+      if (_clear(across, net)) return across;
+      final down = [
+        a,
+        Offset(a.dx, y + k * pitch),
+        Offset(b.dx, y + k * pitch),
+        b,
+      ];
+      if (_clear(down, net)) return down;
+    }
+    return first;
+  }
+
+  /// Whether a wire of [net] along [points] stays off the board's body and
+  /// off every wire of another net laid so far, its bends included.
+  bool _clear(List<Offset> points, int net) {
+    final board = boardRect.deflate(1);
+    // A bend on another net's wire would read as a joint.
+    for (final bend in points.sublist(1, points.length - 1)) {
+      for (final w in wires) {
+        if (w.net == net) continue;
+        for (var j = 1; j < w.points.length; j++) {
+          if (segmentDistance(bend, w.points[j - 1], w.points[j]) < 1) {
+            return false;
+          }
+        }
+      }
+    }
+    for (var i = 1; i < points.length; i++) {
+      final (p, q) = (points[i - 1], points[i]);
+      if (Rect.fromPoints(p, q).inflate(0.5).overlaps(board)) return false;
+      for (final w in wires) {
+        if (w.net == net) continue;
+        for (var j = 1; j < w.points.length; j++) {
+          if (_onEachOther((p, q), (w.points[j - 1], w.points[j]))) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  /// Two runs on one line that overlap, so one would hide the other.
+  static bool _onEachOther((Offset, Offset) s, (Offset, Offset) t) {
+    final (a, b) = s;
+    final (c, d) = t;
+    if ((a.dy - b.dy).abs() < 0.01 &&
+        (c.dy - d.dy).abs() < 0.01 &&
+        (a.dy - c.dy).abs() < 0.01) {
+      return max(min(a.dx, b.dx), min(c.dx, d.dx)) + 1 <
+          min(max(a.dx, b.dx), max(c.dx, d.dx));
+    }
+    if ((a.dx - b.dx).abs() < 0.01 &&
+        (c.dx - d.dx).abs() < 0.01 &&
+        (a.dx - c.dx).abs() < 0.01) {
+      return max(min(a.dy, b.dy), min(c.dy, d.dy)) + 1 <
+          min(max(a.dy, b.dy), max(c.dy, d.dy));
+    }
+    return false;
   }
 
   /// The part whose body is under [at], if any.

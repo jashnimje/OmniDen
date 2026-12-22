@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:omniden_catalog/omniden_catalog.dart' as catalog;
+
 import 'api_error.dart';
 import 'command_args.dart';
 import 'engine_core.dart';
@@ -24,21 +26,37 @@ class FlashCommands {
   final EngineCore _core;
   final SerialLinks? _desktop;
 
-  /// The chips `board.flash` writes, and the file each takes. `esp` writes
-  /// whichever ESP chip is on the port.
-  static const chips = {
+  /// The chips `board.flash` writes, and the file each takes: `esp`, which
+  /// writes whichever ESP chip is on the port, then every chip a board file
+  /// flashes with the ESP ROM loader or STK500.
+  static final Map<String, String> chips = {
     'esp':
         'any ESP chip, found on the port: a .bin made for address 0 '
         '(arduino-cli --export-binaries gives the merged one), or several '
         'files at their addresses',
-    'esp32': 'an ESP32',
-    'esp32s2': 'an ESP32-S2',
-    'esp32s3': 'an ESP32-S3',
-    'esp32c3': 'an ESP32-C3',
-    'esp32c6': 'an ESP32-C6',
-    'esp8266': 'an ESP8266',
-    'uno': 'an Uno or Nano, from a .hex file',
+    for (final MapEntry(key: chip, value: parts) in _serialChips().entries)
+      chip: chip == unoChip
+          ? 'an ${parts.join(' or ')} board, from a .hex file'
+          : 'an ${EspChip.values.byName(chip).label}',
   };
+
+  /// The chip id STK500 boards flash as.
+  static const unoChip = 'uno';
+
+  /// Each chip id a board file flashes over serial, with the chip parts it
+  /// stands for, ids in order.
+  static Map<String, List<String>> _serialChips() {
+    final out = <String, Set<String>>{};
+    for (final b in catalog.builtInCatalog.boards) {
+      for (final m in b.flash.methods) {
+        if ((m.method == 'esp_rom' || m.method == 'stk500') && m.chip != null) {
+          out.putIfAbsent(m.chip!, () => {}).add(b.mcu.part);
+        }
+      }
+    }
+    final ids = out.keys.toList()..sort();
+    return {for (final id in ids) id: out[id]!.toList()..sort()};
+  }
 
   /// The serial ports a board can be flashed or set up on: the phone's USB
   /// ports, and a computer's USB serial ports.

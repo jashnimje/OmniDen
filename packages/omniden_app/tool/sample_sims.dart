@@ -6,19 +6,24 @@
 //   dart run tool/sample_sims.dart [--only id] [--check]
 //
 // --check only validates the circuits and that each hex is there and
-// loads. The build needs arduino-cli with arduino:avr 1.8.8 and the
+// loads. The build needs arduino-cli with the pinned AVR core and the
 // libraries index.json pins (dart run tool/samples.dart compile
 // --install-libs installs them).
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:omniden_catalog/omniden_catalog.dart' show builtInCatalog;
 import 'package:omniden_sim/omniden_sim.dart';
 
-const _core = 'arduino:avr';
-const _coreVersion = '1.8.8';
-
-/// The boards with a chip model, and their arduino-cli board ids.
-const _simBoards = {'uno': 'arduino:avr:uno', 'nano': 'arduino:avr:nano'};
+/// The boards with a chip model, and their arduino-cli board ids, from
+/// the catalogue, built at the core version their build entry pins.
+final _simBoards = {
+  for (final b in builtInCatalog.boards)
+    if (b.simulate.chipModel != null) b.id: b.toolchains.arduino!.fqbn,
+};
+final _avr = builtInCatalog.board('uno').toolchains.arduino!;
+final _core = _avr.package;
+final _coreVersion = _avr.version;
 
 Future<void> main(List<String> args) async {
   final only = _option(args, '--only');

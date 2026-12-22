@@ -382,6 +382,12 @@ class _AddPinPageState extends ConsumerState<AddPinPage> {
               ),
             ),
         ],
+        if (map != null && pin != null)
+          for (final note in pinNotes(map, pin))
+            OmniBanner.warning(
+              note.text,
+              key: const ValueKey('part-pin-warning'),
+            ),
         if (map != null)
           for (final note in voltageNotes(map, part))
             note.warn

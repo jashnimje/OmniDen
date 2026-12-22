@@ -7,7 +7,6 @@ import 'package:omniden_app/api/diagram_calls.dart';
 import 'package:omniden_app/api/engine_client.dart';
 import 'package:omniden_app/ui/automations/diagram/run_view.dart';
 import 'package:omniden_app/ui/simulator/sim_controller.dart';
-import 'package:omniden_app/ui/simulator/sim_core.dart' show SimSource;
 import 'package:omniden_app/ui/simulator/sim_host.dart';
 import 'package:omniden_app/ui/simulator/simulator_page.dart';
 import 'package:omniden_app/ui/tools/terminal_screen.dart';

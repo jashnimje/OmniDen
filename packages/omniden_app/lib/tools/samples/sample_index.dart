@@ -1,16 +1,18 @@
 import 'dart:convert';
 
+import 'package:omniden_catalog/omniden_catalog.dart' as catalog;
+
 /// The boards a sample is built for, with what each is called, the
-/// arduino-cli board id and the image file the release builds.
-const sampleBoards = {
-  'esp32': (name: 'ESP32', fqbn: 'esp32:esp32:esp32', ext: 'bin'),
-  'esp8266': (
-    name: 'ESP8266 (NodeMCU)',
-    fqbn: 'esp8266:esp8266:nodemcuv2',
-    ext: 'bin',
-  ),
-  'pico_w': (name: 'Pico W', fqbn: 'rp2040:rp2040:rpipicow', ext: 'uf2'),
-  'uno': (name: 'Uno', fqbn: 'arduino:avr:uno', ext: 'hex'),
+/// arduino-cli board id and the image file the release builds: every
+/// catalogue board whose file puts it in the sample builds.
+final Map<String, ({String name, String fqbn, String ext})> sampleBoards = {
+  for (final b in catalog.builtInCatalog.boards)
+    if (b.release.samples)
+      b.id: (
+        name: b.release.samplesName ?? b.name,
+        fqbn: b.toolchains.arduino!.fqbn,
+        ext: b.toolchains.arduino!.artifact,
+      ),
 };
 
 /// Where one wire of a sample goes: a GPIO, or ground, 3.3 V or 5 V.

@@ -10,7 +10,6 @@ import 'package:omniden_app/ui/learn/learn_data.dart';
 import 'package:omniden_app/ui/learn/lesson_build.dart';
 import 'package:omniden_app/ui/learn/lesson_page.dart';
 import 'package:omniden_app/ui/simulator/sim_controller.dart';
-import 'package:omniden_app/ui/simulator/sim_core.dart';
 import 'package:omniden_app/ui/simulator/sim_host.dart';
 import 'package:omniden_app/ui/simulator/simulator_block.dart';
 import 'package:omniden_app/ui/simulator/simulator_page.dart';
@@ -309,8 +308,8 @@ void main() {
     });
 
     test('a speed with no time run says so, never NaN', () {
-      final text = measureSpeed(
-        SimSource(
+      final text = measureSessionSpeed(
+        SessionSpec.resolve(
           circuit: asset('blink/circuit.yaml'),
           sketch: 'void setup() { while (1) }\n',
         ),

@@ -60,7 +60,7 @@ final _mdnsClass = NativeClass(
 /// The port each core's ArduinoOTA listens on.
 int _otaPort(Board b) => isEsp32Family(b)
     ? 3232
-    : (b.id == 'esp8266' || b.id == 'd1_mini')
+    : b.isEsp8266
     ? 8266
     : 2040;
 

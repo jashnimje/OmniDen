@@ -1,3 +1,5 @@
+import 'package:omniden_catalog/omniden_catalog.dart' as catalog;
+
 import '../../api/engine_calls.dart' show BoardGpio;
 import 'pin_parts.dart';
 
@@ -34,9 +36,21 @@ enum PinNaming { numbered, sides, printed }
 /// One side of a header pin.
 enum HeaderSide { left, right }
 
+/// The pin capabilities that keep a GPIO from being suggested for a part.
+const _held = {
+  catalog.PinCap.strapping,
+  catalog.PinCap.flash,
+  catalog.PinCap.usb,
+  catalog.PinCap.serial,
+  catalog.PinCap.reserved,
+  catalog.PinCap.radio,
+};
+
 /// A board's headers as seen from above with the USB socket where
 /// [usbAtTop] says, each [left] and [right] row from the top down, and the
-/// GPIOs to use first for each kind of part.
+/// GPIOs to use first for each kind of part. Every map is drawn from the
+/// board's file in `boards/`: its header rows, its `suggest` lists, and
+/// what each pin is for.
 class BoardMap {
   const BoardMap({
     required this.id,
@@ -51,7 +65,79 @@ class BoardMap {
     required this.analog,
     this.avoid = const {},
     this.servo,
+    this.warnings = const {},
   });
+
+  /// The drawing of [b]'s headers. Null when the board has no header row
+  /// down its left or right edge to draw.
+  static BoardMap? fromCatalog(catalog.Board b) {
+    List<HeaderPin> side(String s) => [
+      for (final r in b.physical.rows)
+        if (r.side == s && r.location == 'edge')
+          for (final e in r.pins)
+            e.isGap
+                ? const HeaderPin.gap()
+                : HeaderPin(
+                    e.number!,
+                    e.label,
+                    gpio: e.gpio,
+                    use: switch (e.power) {
+                      catalog.PowerRail.gnd => HeaderUse.ground,
+                      catalog.PowerRail.v3v3 => HeaderUse.threeVolt,
+                      catalog.PowerRail.v5 => HeaderUse.fiveVolt,
+                      catalog.PowerRail.vin || null => null,
+                    },
+                  ),
+    ];
+    final left = side('left');
+    final right = side('right');
+    if (left.isEmpty && right.isEmpty) return null;
+    final suggest = b.suggest;
+    final listed = {...?suggest?.digital, ...?suggest?.analog};
+    // A strapping pin the file suggests is offered with its warning: on a
+    // board such as the ESP-01 every GPIO is one.
+    bool offered(int g) {
+      final held = b.pins[g]!.caps.intersection(_held);
+      return held.isEmpty ||
+          (listed.contains(g) &&
+              held.every((c) => c == catalog.PinCap.strapping));
+    }
+
+    final avoid = {
+      for (final g in b.gpios)
+        if (!offered(g)) g,
+    };
+    final header = b.headerGpios;
+    return BoardMap(
+      id: b.id,
+      name: b.name,
+      logicVolts: b.power.logicVolts,
+      left: left,
+      right: right,
+      naming: PinNaming.values.byName(b.physical.naming),
+      source: b.source,
+      usbAtTop: b.physical.usb == 'top',
+      avoid: avoid,
+      digital:
+          suggest?.digital ??
+          [
+            for (final g in header)
+              if (b.pins[g]!.has(catalog.PinCap.digital) && !avoid.contains(g))
+                g,
+          ],
+      analog:
+          suggest?.analog ??
+          [
+            for (final g in header)
+              if (b.readsAnalog(g, wifiOn: true) && !avoid.contains(g)) g,
+          ],
+      servo: suggest?.servo,
+      warnings: {
+        for (final g in header)
+          if (!avoid.contains(g)) g: ?_warning(b, g),
+      },
+    );
+  }
 
   final String id;
   final String name;
@@ -62,7 +148,7 @@ class BoardMap {
   final List<HeaderPin> right;
   final PinNaming naming;
 
-  /// Where the map was checked.
+  /// The page the board's facts were checked against.
   final String source;
   final bool usbAtTop;
 
@@ -73,8 +159,13 @@ class BoardMap {
   final List<int>? servo;
 
   /// GPIOs never suggested even when the board offers them: flash, USB,
-  /// serial and boot pins and the on-board LED.
+  /// serial, radio and boot pins.
   final Set<int> avoid;
+
+  /// What to know about a GPIO that is offered but shares something: an
+  /// on-board LED that lights with it, a boot pin the board has no other
+  /// choice than.
+  final Map<int, String> warnings;
 
   bool get is3v3 => logicVolts < 5;
 
@@ -139,375 +230,43 @@ class BoardMap {
   String gpioLabel(int gpio) => pinForGpio(gpio)?.$2.label ?? 'GPIO $gpio';
 }
 
-/// The map for the board type a describe reports, or null for a board
-/// this app has no drawing of.
-BoardMap? boardMapFor(String? board) => switch (board) {
-  'pico_w' || 'picow' || 'rp2040' => picoW,
-  'esp32' => esp32DevKitC,
-  'esp32s3' || 'esp32-s3' => esp32S3DevKitC1,
-  'esp8266' => nodeMcu,
-  'uno' => arduinoUno,
-  _ => null,
+/// The warning for offering [gpio] of [b], or null when it needs none.
+String? _warning(catalog.Board b, int gpio) {
+  final pin = b.pins[gpio]!;
+  if (pin.has(catalog.PinCap.led)) {
+    return 'GPIO $gpio also drives the board\'s own LED, so the LED lights '
+        'with it, and a sensor\'s weak output may not pull it all the way.';
+  }
+  if (pin.has(catalog.PinCap.strapping)) {
+    return 'GPIO $gpio is a boot pin${pin.why == null ? '' : ': ${pin.why}'}. '
+        'Keep a part on it from pulling it the wrong way at power on.';
+  }
+  return null;
+}
+
+/// Every board the app can draw, by id: each catalogue board with a header
+/// row down its left or right edge.
+final Map<String, BoardMap> boardMaps = {
+  for (final b in catalog.builtInCatalog.boards) b.id: ?BoardMap.fromCatalog(b),
 };
 
-const _g = HeaderUse.ground;
+/// The map for a board id or any of its aliases, as a describe reply, a
+/// circuit or a lesson names it, or null for a board this app has no
+/// drawing of.
+BoardMap? boardMapFor(String? board) => board == null
+    ? null
+    : boardMaps[catalog.builtInCatalog.boardById(board)?.id];
 
-HeaderPin _gp(int number, int gpio, [String? label]) =>
-    HeaderPin(number, label ?? 'GP$gpio', gpio: gpio);
-
-/// Pico W, USB at the top: pins 1 to 20 down the left, 40 to
-/// 21 down the right. GP23, 24, 25 and 29 belong to the radio and are not
-/// on the headers.
-final picoW = BoardMap(
-  id: 'pico_w',
-  name: 'Pico W',
-  logicVolts: 3.3,
-  naming: PinNaming.numbered,
-  usbAtTop: true,
-  source:
-      'Raspberry Pi Pico W datasheet and pinout diagram (raspberrypi.com, '
-      'documentation/microcontrollers/images/picow-pinout.svg)',
-  left: [
-    _gp(1, 0),
-    _gp(2, 1),
-    const HeaderPin(3, 'GND', use: _g),
-    _gp(4, 2),
-    _gp(5, 3),
-    _gp(6, 4),
-    _gp(7, 5),
-    const HeaderPin(8, 'GND', use: _g),
-    _gp(9, 6),
-    _gp(10, 7),
-    _gp(11, 8),
-    _gp(12, 9),
-    const HeaderPin(13, 'GND', use: _g),
-    _gp(14, 10),
-    _gp(15, 11),
-    _gp(16, 12),
-    _gp(17, 13),
-    const HeaderPin(18, 'GND', use: _g),
-    _gp(19, 14),
-    _gp(20, 15),
-  ],
-  right: [
-    const HeaderPin(40, 'VBUS 5V', use: HeaderUse.fiveVolt),
-    const HeaderPin(39, 'VSYS'),
-    const HeaderPin(38, 'GND', use: _g),
-    const HeaderPin(37, '3V3_EN'),
-    const HeaderPin(36, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(35, 'ADC_VREF'),
-    _gp(34, 28),
-    const HeaderPin(33, 'AGND', use: _g),
-    _gp(32, 27),
-    _gp(31, 26),
-    const HeaderPin(30, 'RUN'),
-    _gp(29, 22),
-    const HeaderPin(28, 'GND', use: _g),
-    _gp(27, 21),
-    _gp(26, 20),
-    _gp(25, 19),
-    _gp(24, 18),
-    const HeaderPin(23, 'GND', use: _g),
-    _gp(22, 17),
-    _gp(21, 16),
-  ],
-  // The firmware's SPI (16, 18, 19) and I2C (4, 5) pins come last, so an
-  // NFC reader can still be added later.
-  digital: [
-    15,
-    14,
-    13,
-    12,
-    11,
-    10,
-    22,
-    21,
-    20,
-    9,
-    8,
-    7,
-    6,
-    3,
-    2,
-    17,
-    0,
-    1,
-    16,
-    18,
-    19,
-    4,
-    5,
-  ],
-  analog: [26, 27, 28],
-);
-
-HeaderPin _io(int number, int gpio) => HeaderPin(number, 'IO$gpio', gpio: gpio);
-
-/// Espressif ESP32-DevKitC V4, USB at the bottom: J2 on the left and J3
-/// on the right, each 1 to 19 from the top.
-final esp32DevKitC = BoardMap(
-  id: 'esp32',
-  name: 'ESP32 DevKitC',
-  logicVolts: 3.3,
-  naming: PinNaming.sides,
-  usbAtTop: false,
-  source:
-      'Espressif ESP32-DevKitC V4 user guide, header blocks J2 and J3 '
-      '(docs.espressif.com, esp-dev-kits/esp32/esp32-devkitc)',
-  left: [
-    const HeaderPin(1, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(2, 'EN'),
-    const HeaderPin(3, 'VP', gpio: 36),
-    const HeaderPin(4, 'VN', gpio: 39),
-    _io(5, 34),
-    _io(6, 35),
-    _io(7, 32),
-    _io(8, 33),
-    _io(9, 25),
-    _io(10, 26),
-    _io(11, 27),
-    _io(12, 14),
-    _io(13, 12),
-    const HeaderPin(14, 'GND', use: _g),
-    _io(15, 13),
-    const HeaderPin(16, 'D2', gpio: 9),
-    const HeaderPin(17, 'D3', gpio: 10),
-    const HeaderPin(18, 'CMD', gpio: 11),
-    const HeaderPin(19, '5V', use: HeaderUse.fiveVolt),
-  ],
-  right: [
-    const HeaderPin(1, 'GND', use: _g),
-    _io(2, 23),
-    _io(3, 22),
-    const HeaderPin(4, 'TX', gpio: 1),
-    const HeaderPin(5, 'RX', gpio: 3),
-    _io(6, 21),
-    const HeaderPin(7, 'GND', use: _g),
-    _io(8, 19),
-    _io(9, 18),
-    _io(10, 5),
-    _io(11, 17),
-    _io(12, 16),
-    _io(13, 4),
-    _io(14, 0),
-    _io(15, 2),
-    _io(16, 15),
-    const HeaderPin(17, 'D1', gpio: 8),
-    const HeaderPin(18, 'D0', gpio: 7),
-    const HeaderPin(19, 'CLK', gpio: 6),
-  ],
-  // 0, 2, 5, 12 and 15 set how it boots, 6 to 11 are the flash and 1 and
-  // 3 the USB serial port. The SPI and I2C pins (18, 19, 21, 22, 23) come
-  // late, for an NFC reader.
-  avoid: {0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 15},
-  digital: [
-    27,
-    26,
-    25,
-    33,
-    32,
-    14,
-    13,
-    4,
-    16,
-    17,
-    34,
-    35,
-    36,
-    39,
-    23,
-    22,
-    21,
-    19,
-    18,
-  ],
-  // Only ADC1 reads while Wi-Fi is on.
-  analog: [34, 35, 32, 33, 36, 39],
-);
-
-HeaderPin _s3(int number, int gpio) => HeaderPin(number, '$gpio', gpio: gpio);
-
-/// Espressif ESP32-S3-DevKitC-1 v1.1, USB at the bottom: J1 on the left and
-/// J3 on the right, each 1 to 22 from the top.
-final esp32S3DevKitC1 = BoardMap(
-  id: 'esp32s3',
-  name: 'ESP32-S3 DevKitC-1',
-  logicVolts: 3.3,
-  naming: PinNaming.sides,
-  usbAtTop: false,
-  source:
-      'Espressif ESP32-S3-DevKitC-1 v1.1 user guide, header blocks J1 and J3 '
-      '(docs.espressif.com, esp-dev-kits/esp32s3/esp32-s3-devkitc-1)',
-  left: [
-    const HeaderPin(1, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(2, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(3, 'RST'),
-    _s3(4, 4),
-    _s3(5, 5),
-    _s3(6, 6),
-    _s3(7, 7),
-    _s3(8, 15),
-    _s3(9, 16),
-    _s3(10, 17),
-    _s3(11, 18),
-    _s3(12, 8),
-    _s3(13, 3),
-    _s3(14, 46),
-    _s3(15, 9),
-    _s3(16, 10),
-    _s3(17, 11),
-    _s3(18, 12),
-    _s3(19, 13),
-    _s3(20, 14),
-    const HeaderPin(21, '5V', use: HeaderUse.fiveVolt),
-    const HeaderPin(22, 'G', use: _g),
-  ],
-  right: [
-    const HeaderPin(1, 'G', use: _g),
-    const HeaderPin(2, 'TX', gpio: 43),
-    const HeaderPin(3, 'RX', gpio: 44),
-    _s3(4, 1),
-    _s3(5, 2),
-    _s3(6, 42),
-    _s3(7, 41),
-    _s3(8, 40),
-    _s3(9, 39),
-    _s3(10, 38),
-    _s3(11, 37),
-    _s3(12, 36),
-    _s3(13, 35),
-    _s3(14, 0),
-    _s3(15, 45),
-    _s3(16, 48),
-    _s3(17, 47),
-    _s3(18, 21),
-    _s3(19, 20),
-    _s3(20, 19),
-    const HeaderPin(21, 'G', use: _g),
-    const HeaderPin(22, 'G', use: _g),
-  ],
-  // 0, 3, 45 and 46 set how it boots, 19 and 20 are USB, 35 to 37 the
-  // octal flash and PSRAM, 38 the RGB LED and 43 and 44 the serial port.
-  // The engine takes GPIOs up to 39, so 40 to 48 are not suggested.
-  avoid: {0, 3, 19, 20, 35, 36, 37, 38, 43, 44, 45, 46},
-  digital: [4, 5, 6, 7, 15, 16, 17, 18, 8, 9, 10, 11, 12, 13, 14, 1, 2, 21, 39],
-  analog: [4, 5, 6, 7, 1, 2, 8, 9, 10],
-);
-
-/// NodeMCU DevKit 1.0 (ESP8266), USB at the bottom: 15 pins a side, A0
-/// and D0 at the top.
-final nodeMcu = BoardMap(
-  id: 'esp8266',
-  name: 'ESP8266 NodeMCU',
-  logicVolts: 3.3,
-  naming: PinNaming.sides,
-  usbAtTop: false,
-  source:
-      'NodeMCU DevKit 1.0 pin map (github.com/nodemcu/nodemcu-devkit-v1.0, '
-      'Documents/NODEMCU_DEVKIT_V1.0_PINMAP.png)',
-  left: [
-    // The firmware reads A0 as GPIO 17.
-    const HeaderPin(1, 'A0', gpio: 17),
-    const HeaderPin(2, 'RSV'),
-    const HeaderPin(3, 'RSV'),
-    const HeaderPin(4, 'SD3', gpio: 10),
-    const HeaderPin(5, 'SD2', gpio: 9),
-    const HeaderPin(6, 'SD1', gpio: 8),
-    const HeaderPin(7, 'CMD', gpio: 11),
-    const HeaderPin(8, 'SD0', gpio: 7),
-    const HeaderPin(9, 'CLK', gpio: 6),
-    const HeaderPin(10, 'GND', use: _g),
-    const HeaderPin(11, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(12, 'EN'),
-    const HeaderPin(13, 'RST'),
-    const HeaderPin(14, 'GND', use: _g),
-    const HeaderPin(15, 'Vin 5V', use: HeaderUse.fiveVolt),
-  ],
-  right: [
-    const HeaderPin(1, 'D0', gpio: 16),
-    const HeaderPin(2, 'D1', gpio: 5),
-    const HeaderPin(3, 'D2', gpio: 4),
-    const HeaderPin(4, 'D3', gpio: 0),
-    const HeaderPin(5, 'D4', gpio: 2),
-    const HeaderPin(6, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(7, 'GND', use: _g),
-    const HeaderPin(8, 'D5', gpio: 14),
-    const HeaderPin(9, 'D6', gpio: 12),
-    const HeaderPin(10, 'D7', gpio: 13),
-    const HeaderPin(11, 'D8', gpio: 15),
-    const HeaderPin(12, 'RX', gpio: 3),
-    const HeaderPin(13, 'TX', gpio: 1),
-    const HeaderPin(14, 'GND', use: _g),
-    const HeaderPin(15, '3V3', use: HeaderUse.threeVolt),
-  ],
-  // D3 (0), D4 (2) and D8 (15) set how it boots, 6 to 11 are the flash
-  // and 1 and 3 the USB serial port.
-  avoid: {0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 15},
-  digital: [14, 12, 13, 5, 4, 16],
-  analog: [17],
-);
-
-HeaderPin _d(int number, int pin) => HeaderPin(number, 'pin $pin', gpio: pin);
-
-HeaderPin _a(int number, int n) => HeaderPin(number, 'A$n', gpio: 14 + n);
-
-/// Uno R3 seen from above as on its official pinout, USB at the
-/// top: the power and analog headers down the left, the two digital
-/// headers down the right.
-final arduinoUno = BoardMap(
-  id: 'uno',
-  name: 'Uno',
-  logicVolts: 5,
-  naming: PinNaming.printed,
-  usbAtTop: true,
-  source:
-      'Arduino Uno Rev3 full pinout, A000066 (docs.arduino.cc, '
-      'resources/pinouts/A000066-full-pinout.pdf)',
-  left: [
-    const HeaderPin(1, 'NC'),
-    const HeaderPin(2, 'IOREF'),
-    const HeaderPin(3, 'RESET'),
-    const HeaderPin(4, '3.3V', use: HeaderUse.threeVolt),
-    const HeaderPin(5, '5V', use: HeaderUse.fiveVolt),
-    const HeaderPin(6, 'GND', use: _g),
-    const HeaderPin(7, 'GND', use: _g),
-    const HeaderPin(8, 'VIN'),
-    const HeaderPin.gap(),
-    _a(9, 0),
-    _a(10, 1),
-    _a(11, 2),
-    _a(12, 3),
-    _a(13, 4),
-    _a(14, 5),
-  ],
-  right: [
-    const HeaderPin(1, 'SCL', gpio: 19),
-    const HeaderPin(2, 'SDA', gpio: 18),
-    const HeaderPin(3, 'AREF'),
-    const HeaderPin(4, 'GND', use: _g),
-    _d(5, 13),
-    _d(6, 12),
-    _d(7, 11),
-    _d(8, 10),
-    _d(9, 9),
-    _d(10, 8),
-    const HeaderPin.gap(),
-    _d(11, 7),
-    _d(12, 6),
-    _d(13, 5),
-    _d(14, 4),
-    _d(15, 3),
-    _d(16, 2),
-    _d(17, 1),
-    _d(18, 0),
-  ],
-  // 0 and 1 are the USB serial port and 13 has the on-board LED.
-  avoid: {0, 1, 13},
-  digital: [2, 4, 7, 8, 12, 3, 5, 6, 9, 10, 11],
-  analog: [14, 15, 16, 17, 18, 19],
-  // The Servo library takes Timer1, so 9 and 10 offer no servo.
-  servo: [5, 6, 3, 2, 4, 7, 8, 11, 12],
-);
+final picoW = boardMaps['pico_w']!;
+final pico2W = boardMaps['pico2_w']!;
+final esp32DevKitC = boardMaps['esp32']!;
+final esp32S3DevKitC1 = boardMaps['esp32s3']!;
+final esp32C3DevKitM1 = boardMaps['esp32c3']!;
+final nodeMcu = boardMaps['esp8266']!;
+final d1Mini = boardMaps['d1_mini']!;
+final arduinoUno = boardMaps['uno']!;
+final arduinoNano = boardMaps['nano']!;
+final esp01 = boardMaps['esp01']!;
 
 /// The free, safe pin to suggest for [part] on [map]: one the board offers
 /// for the part's job ([gpios] from its describe, every header GPIO when it
@@ -610,8 +369,12 @@ List<({bool warn, String text})> voltageNotes(BoardMap map, PinPart part) => [
           'A small servo runs from the 5 V pin. A bigger one needs its own 5 V '
           'supply, with its ground joined to the board\'s.',
     ),
-  if (map.id == 'pico_w' && part.power == PartPower.fiveVolt)
-    (warn: false, text: 'VBUS gives 5 V while the Pico W is powered over USB.'),
+  if (part.power == PartPower.fiveVolt &&
+      (map.powerPin(part.power)?.$2.label.startsWith('VBUS') ?? false))
+    (
+      warn: false,
+      text: 'VBUS gives 5 V while the ${map.name} is powered over USB.',
+    ),
 ];
 
 /// The wiring of [part] with its signal on GPIO [gpio] for a board with no
@@ -625,173 +388,8 @@ List<String> genericWiringLines(PinPart part, int gpio) => [
     }}',
 ];
 
-/// Espressif ESP32-C3-DevKitM-1, USB at the bottom: J1 on the left and J3
-/// on the right, each 1 to 15 from the top. GPIO 11 (the flash supply) and
-/// 12 to 17 (the flash) are not on the headers.
-final esp32C3DevKitM1 = BoardMap(
-  id: 'esp32c3',
-  name: 'ESP32-C3 DevKitM-1',
-  logicVolts: 3.3,
-  naming: PinNaming.sides,
-  usbAtTop: false,
-  source:
-      'Espressif ESP32-C3-DevKitM-1 user guide, header blocks J1 and J3 and '
-      'pin layout (docs.espressif.com, esp-dev-kits/esp32c3/esp32-c3-devkitm-1)',
-  left: [
-    const HeaderPin(1, 'GND', use: _g),
-    const HeaderPin(2, '3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(3, '3V3', use: HeaderUse.threeVolt),
-    _io(4, 2),
-    _io(5, 3),
-    const HeaderPin(6, 'GND', use: _g),
-    const HeaderPin(7, 'RST'),
-    const HeaderPin(8, 'GND', use: _g),
-    _io(9, 0),
-    _io(10, 1),
-    _io(11, 10),
-    const HeaderPin(12, 'GND', use: _g),
-    const HeaderPin(13, '5V', use: HeaderUse.fiveVolt),
-    const HeaderPin(14, '5V', use: HeaderUse.fiveVolt),
-    const HeaderPin(15, 'GND', use: _g),
-  ],
-  right: [
-    const HeaderPin(1, 'GND', use: _g),
-    const HeaderPin(2, 'TX', gpio: 21),
-    const HeaderPin(3, 'RX', gpio: 20),
-    const HeaderPin(4, 'GND', use: _g),
-    _io(5, 9),
-    _io(6, 8),
-    const HeaderPin(7, 'GND', use: _g),
-    _io(8, 7),
-    _io(9, 6),
-    _io(10, 5),
-    _io(11, 4),
-    const HeaderPin(12, 'GND', use: _g),
-    _io(13, 18),
-    _io(14, 19),
-    const HeaderPin(15, 'GND', use: _g),
-  ],
-  // 2, 8 and 9 set how it boots (8 also drives the RGB LED), 12 to 17 are
-  // the flash, 18 and 19 the chip's own USB and 20 and 21 the serial port.
-  avoid: {2, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21},
-  // The ADC pins come last, so they stay free for an analog part.
-  digital: [10, 7, 6, 5, 4, 3, 1, 0],
-  // ADC1 is GPIO 0 to 4. GPIO 5 is on ADC2, which Wi-Fi shares, and 2 is a
-  // boot pin.
-  analog: [4, 3, 0, 1],
-);
-
-/// LOLIN (WEMOS) D1 mini (ESP8266), USB at the bottom: 8 pins a side, RST
-/// and TX at the top.
-final d1Mini = BoardMap(
-  id: 'd1_mini',
-  name: 'D1 mini',
-  logicVolts: 3.3,
-  naming: PinNaming.sides,
-  usbAtTop: false,
-  source:
-      'LOLIN D1 mini pin table and V4.0.0 pinout (wemos.cc, en/latest/d1/'
-      'd1_mini.html and d1_mini_3.1.0.html)',
-  left: [
-    const HeaderPin(1, 'RST'),
-    // The firmware reads A0 as GPIO 17. It takes up to 3.2 V.
-    const HeaderPin(2, 'A0', gpio: 17),
-    const HeaderPin(3, 'D0', gpio: 16),
-    const HeaderPin(4, 'D5', gpio: 14),
-    const HeaderPin(5, 'D6', gpio: 12),
-    const HeaderPin(6, 'D7', gpio: 13),
-    const HeaderPin(7, 'D8', gpio: 15),
-    const HeaderPin(8, '3V3', use: HeaderUse.threeVolt),
-  ],
-  right: [
-    const HeaderPin(1, 'TX', gpio: 1),
-    const HeaderPin(2, 'RX', gpio: 3),
-    const HeaderPin(3, 'D1', gpio: 5),
-    const HeaderPin(4, 'D2', gpio: 4),
-    const HeaderPin(5, 'D3', gpio: 0),
-    const HeaderPin(6, 'D4', gpio: 2),
-    const HeaderPin(7, 'GND', use: _g),
-    const HeaderPin(8, '5V', use: HeaderUse.fiveVolt),
-  ],
-  // D3 (0), D4 (2, also the on-board LED) and D8 (15) set how it boots,
-  // TX (1) and RX (3) are the USB serial port and 6 to 11, not on the
-  // headers, are the flash.
-  avoid: {0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 15},
-  digital: [14, 12, 13, 5, 4, 16],
-  analog: [17],
-);
-
-/// Nano (ATmega328P) seen from above as on its official pinout,
-/// USB at the top: D13, power and the analog pins down the left, D12 to D0
-/// down the right.
-final arduinoNano = BoardMap(
-  id: 'nano',
-  name: 'Nano',
-  logicVolts: 5,
-  naming: PinNaming.printed,
-  usbAtTop: true,
-  source:
-      'Arduino Nano full pinout, A000005 (docs.arduino.cc, '
-      'resources/pinouts/A000005-full-pinout.pdf)',
-  left: [
-    _d(1, 13),
-    const HeaderPin(2, '+3V3', use: HeaderUse.threeVolt),
-    const HeaderPin(3, 'AREF'),
-    _a(4, 0),
-    _a(5, 1),
-    _a(6, 2),
-    _a(7, 3),
-    _a(8, 4),
-    _a(9, 5),
-    // A6 and A7 read analog only. They have no digital pin number, so they
-    // take the next two after A5: 20 and 21.
-    _a(10, 6),
-    _a(11, 7),
-    const HeaderPin(12, '+5V', use: HeaderUse.fiveVolt),
-    const HeaderPin(13, 'RESET'),
-    const HeaderPin(14, 'GND', use: _g),
-    const HeaderPin(15, 'VIN'),
-  ],
-  right: [
-    _d(1, 12),
-    _d(2, 11),
-    _d(3, 10),
-    _d(4, 9),
-    _d(5, 8),
-    _d(6, 7),
-    _d(7, 6),
-    _d(8, 5),
-    _d(9, 4),
-    _d(10, 3),
-    _d(11, 2),
-    const HeaderPin(12, 'GND', use: _g),
-    const HeaderPin(13, 'RESET'),
-    _d(14, 0),
-    _d(15, 1),
-  ],
-  // 0 and 1 are the USB serial port and 13 has the on-board LED.
-  avoid: {0, 1, 13},
-  digital: [2, 4, 7, 8, 12, 3, 5, 6, 9, 10, 11],
-  // A4 and A5 (18, 19) are the I2C pins, so they come last.
-  analog: [14, 15, 16, 17, 20, 21, 18, 19],
-  // The Servo library takes Timer1, so 9 and 10 offer no servo.
-  servo: [5, 6, 3, 2, 4, 7, 8, 11, 12],
-);
-
-/// Pico 2 W: the Pico W's 40 pins, pin for pin, with the same
-/// GP23, 24, 25 and 29 kept for the radio. What differs is the chip: an
-/// RP2350 with 520 kB of RAM and 4 MB of flash in place of the RP2040.
-final pico2W = BoardMap(
-  id: 'pico2_w',
-  name: 'Pico 2 W',
-  logicVolts: 3.3,
-  naming: PinNaming.numbered,
-  usbAtTop: true,
-  source:
-      'Raspberry Pi Pico 2 W datasheet and pinout diagram (raspberrypi.com, '
-      'documentation/microcontrollers/images/pico2w-pinout.svg)',
-  left: picoW.left,
-  right: picoW.right,
-  digital: picoW.digital,
-  analog: picoW.analog,
-);
+/// What to know about putting a part on GPIO [gpio] of [map]: the
+/// warning for a pin that is offered but shares something.
+List<({bool warn, String text})> pinNotes(BoardMap map, int gpio) => [
+  if (map.warnings[gpio] case final w?) (warn: true, text: w),
+];

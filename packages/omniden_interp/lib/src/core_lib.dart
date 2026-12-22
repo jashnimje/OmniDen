@@ -1066,9 +1066,9 @@ Library _core(Board b) {
     objects: {
       ..._serialObjects,
       if (esp) 'ESP': ('EspClass', (m) => Object()),
-      if (!b.isAvr || b.id == 'mega')
+      if (b.serialPorts.contains(1))
         'Serial1': ('HardwareSerial', (m) => SerialPort(m, 1)),
-      if (b.id == 'esp32' || b.id == 'esp32s3' || b.isRp2)
+      if (b.serialPorts.contains(2))
         'Serial2': ('HardwareSerial', (m) => SerialPort(m, 2)),
     },
   );

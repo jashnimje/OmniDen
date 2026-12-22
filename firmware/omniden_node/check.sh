@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the native core tests, then compiles the sketch for every supported
-# board. Needs a C++ compiler and arduino-cli with the four cores and the two
+# board. Needs a C++ compiler and arduino-cli with the cores and the two
 # libraries installed (see README.md). Build output goes to
 # ~/.cache/omniden/firmware.
 set -euo pipefail
@@ -14,6 +14,9 @@ c++ "${flags[@]}" -o "$out/core_test" host/core_test.cpp omni_core.cpp
 # The same tests with the Uno's limits, which are the tightest.
 c++ "${flags[@]}" -DOMNI_SMALL -o "$out/core_test_small" host/core_test.cpp omni_core.cpp
 "$out/core_test_small"
+# And as the Nano builds it, without the RC522 driver.
+c++ "${flags[@]}" -DOMNI_SMALL -DOMNI_HAS_RC522=0 -o "$out/core_test_lean" host/core_test.cpp omni_core.cpp
+"$out/core_test_lean"
 # -O1, as the engine tests build it.
 c++ "${flags[@]}" -O1 -o "$out/host_board" host/host_board.cpp omni_core.cpp
 # The virtual board keeps the firmware's line limit and records the password.
@@ -78,45 +81,66 @@ grep -qF '"event":"ack","cmd":"pin.melody","pin":5,"id":3' "$out/host_lcd.out"
 test "$(grep -o '"event":"sim.tone","pin":5,"hz":[0-9]*' "$out/host_lcd.out" | cut -d: -f4 | tr '\n' ' ')" = "440 0 880 0 "
 echo "host board checks passed"
 
-# The Pico W build keeps 1 MB of flash for LittleFS, where a wireless update
-# is staged before its loader copies it in. The ESP32-S3 (N16R8) build has
-# USB CDC on boot, octal PSRAM, and 16 MB of flash with two 3 MB app slots.
-# The ESP-01 is the Generic ESP8266 Module with 1 MB and no filesystem,
-# which leaves about 500 KB for an update.
-boards=(
-  arduino:avr:uno
-  esp8266:esp8266:nodemcuv2
-  esp8266:esp8266:generic:eesz=1M
-  rp2040:rp2040:rpipicow:flash=2097152_1048576
-  esp32:esp32:esp32
-  esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=app3M_fat9M_16MB
-)
-for fqbn in "${boards[@]}"; do
-  echo "== $fqbn"
+# Every firmware profile's build target comes from its board file, written
+# into omni_boards.g.h as a "// fqbn <profile>: <fqbn>" line. The Pico W
+# build keeps 1 MB of flash for LittleFS, where a wireless update is staged
+# before its loader copies it in. The ESP32-S3 (N16R8) build has USB CDC on
+# boot, octal PSRAM, and 16 MB of flash with two 3 MB app slots. The ESP-01
+# is the Generic ESP8266 Module with 1 MB and no filesystem, which leaves
+# about 500 KB for an update.
+profiles=()
+boards=()
+while IFS=' ' read -r profile fqbn; do
+  profiles+=("${profile%:}")
+  boards+=("$fqbn")
+done < <(sed -n 's|^// fqbn ||p' omni_boards.g.h)
+test "${#boards[@]}" -gt 0 || {
+  echo "omni_boards.g.h names no builds"
+  exit 1
+}
+command -v jq > /dev/null || {
+  echo "check.sh needs jq to read arduino-cli's size report"
+  exit 1
+}
+for i in "${!boards[@]}"; do
+  fqbn="${boards[$i]}"
+  profile="${profiles[$i]}"
+  echo "== $profile $fqbn"
   build="$out/${fqbn//[:,=]/_}"
   log="$build.log"
+  json="$build.json"
   mkdir -p "$build"
   /bin/rm -f "$build"/omniden_node.ino.*
-  arduino-cli compile --fqbn "$fqbn" --warnings all --build-path "$build" . > "$log" 2>&1 || {
+  arduino-cli compile --fqbn "$fqbn" --warnings all --build-path "$build" --format json . > "$json" 2> "$log.err" || true
+  jq -r '(.compiler_out // ""), (.compiler_err // "")' "$json" > "$log" 2> /dev/null || cat "$json" > "$log"
+  cat "$log.err" >> "$log"
+  # The size gate: the program against upload.maximum_size and the globals
+  # against upload.maximum_data_size, so a board the firmware has outgrown
+  # fails here.
+  fits=0
+  report="$(./size_gate.sh "$profile" "$json" "$log")" || fits=$?
+  echo "$report"
+  if [ "$(jq -r '.success' "$json" 2> /dev/null)" != true ] || [ "$fits" != 0 ]; then
     cat "$log"
+    echo "$fqbn did not build, or does not fit its board"
     exit 1
-  }
-  grep -E "Sketch uses|Global variables|IRAM|Code in flash|Variables and constants" "$log" || true
+  fi
+  data="$(sed -n 's/^size .* data: \([0-9]*\) of.*/\1/p' <<< "$report")"
+  grep -E "IRAM|Code in flash|Variables and constants" "$log" || true
   # A warning in the sketch's own files fails the check; the cores' do not.
   if grep -E "(omni_core|omniden_node)[^ :]*:[0-9]+:[0-9]+: warning:" "$log"; then
     exit 1
   fi
   test -n "$(find "$build" -maxdepth 1 -name 'omniden_node.ino.*')"
-  # The Uno's globals stay under 1100 bytes, so its stack keeps room.
-  if [ "$fqbn" = arduino:avr:uno ]; then
-    ram="$(sed -n 's/^Global variables use \([0-9]*\) bytes.*/\1/p' "$log")"
-    test "$ram" -lt 1100 || {
-      echo "the Uno's globals are $ram bytes, 1100 or more"
+  # An AVR board's globals stay under 1100 bytes, so its stack keeps room.
+  if [ "$profile" = uno ] || [ "$profile" = nano ]; then
+    test -n "$data" && test "$data" -lt 1100 || {
+      echo "the $profile's globals are ${data:-unknown} bytes, 1100 or more"
       exit 1
     }
   fi
   # An ESP-01 update has to fit the room its 1 MB layout leaves.
-  if [ "$fqbn" = esp8266:esp8266:generic:eesz=1M ]; then
+  if [ "$profile" = esp01 ]; then
     size="$(wc -c < "$build/omniden_node.ino.bin")"
     test "$size" -lt 500000 || {
       echo "the ESP-01 image is $size bytes, too big for its update slot"

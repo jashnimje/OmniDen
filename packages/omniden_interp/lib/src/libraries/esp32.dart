@@ -44,7 +44,8 @@ _Ledc _ledc(Machine m) =>
 /// resolution, so a ninth combination on the ESP32 (fifth on the S3 and C3)
 /// cannot be had.
 bool _timerFree(Board b, _Ledc l, int channel, int freq, int bits) {
-  final groupOf = b.id == 'esp32' ? (int ch) => ch ~/ 8 : (int _) => 0;
+  final perGroup = b.ledc.$1 ~/ b.ledcGroups;
+  int groupOf(int ch) => ch ~/ perGroup;
   final timers = <(int, int)>{
     for (final e in l.channels.entries)
       if (e.key != channel && groupOf(e.key) == groupOf(channel))
@@ -382,7 +383,7 @@ _Touch _touch(Machine m) =>
 /// Whether a reading counts as a touch: on the ESP32 it falls below the
 /// threshold, on the S3 it rises above it.
 bool _isTouch(Board b, int value, int threshold) =>
-    b.id == 'esp32s3' ? value > threshold : value < threshold;
+    b.touchRisesWithFinger ? value > threshold : value < threshold;
 
 /// Looks at the touch pins with an interrupt once a millisecond of
 /// simulated time, and fires each on the move into a touch.
@@ -454,7 +455,7 @@ final Map<String, NativeFn> _touchFunctions = {
     c.need(1);
     final pin = c.u8(0);
     final m = c.m;
-    final ty = c.board.id == 'esp32s3' ? c.t.ulong : c.t.ushort;
+    final ty = c.board.touchBits == 32 ? c.t.ulong : c.t.ushort;
     return Bound(ty, (s) {
       final p = _touchPin(m.board, pin(s) as int);
       if (p < 0) return 0;
@@ -626,7 +627,7 @@ final Map<String, NativeFn> _sleepFunctions = {
   }),
   'esp_sleep_enable_ext0_wakeup': _f((c) {
     c.need(2);
-    if (c.board.id == 'esp32c3') {
+    if (!c.board.deepSleepWakeups.contains('ext0')) {
       c.error(
         'The ESP32-C3 has no ext0 wake. Use esp_deep_sleep_enable_gpio_wakeup.',
       );
@@ -816,7 +817,7 @@ NativeClass espClassFor(Board b) {
       if (esp32) ...{
         'getChipModel': NativeFn((c) => Bound(c.t.string, (_) => b.chipModel)),
         'getChipRevision': _const((t) => t.uchar, 3),
-        'getChipCores': _const((t) => t.uchar, b.id == 'esp32c3' ? 1 : 2),
+        'getChipCores': _const((t) => t.uchar, b.cores),
         'getHeapSize': _const((t) => t.ulong, 327680),
         'getMinFreeHeap': _const((t) => t.ulong, 270336),
         'getMaxAllocHeap': _const((t) => t.ulong, 110592),
@@ -903,9 +904,7 @@ Map<String, String> esp32Macros(Board b) => {
   'NOTE_Bb': '10',
   'NOTE_B': '11',
   'NOTE_MAX': '12',
-  'SOC_GPIO_PIN_COUNT': b.id == 'esp32c3'
-      ? '22'
-      : (b.id == 'esp32s3' ? '49' : '40'),
+  'SOC_GPIO_PIN_COUNT': '${b.gpioCount}',
   'LEDC_TIMER_8_BIT': '8',
   'LEDC_TIMER_10_BIT': '10',
   'LEDC_TIMER_12_BIT': '12',
@@ -939,7 +938,7 @@ Map<String, NativeFn> esp32Functions(Board b) {
     ..._sleepFunctions,
     if (b.dacPins.isNotEmpty) ..._dacFunctions,
     if (b.touchPins.isNotEmpty) ..._touchFunctions,
-    if (b.id == 'esp32')
+    if (b.adcWidths.isNotEmpty)
       'analogSetWidth': _f((c) {
         c.need(1);
         final bits = c.u8(0);

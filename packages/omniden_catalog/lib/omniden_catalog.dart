@@ -11,6 +11,12 @@ export 'src/firmware_header.dart'
         FirmwareTable,
         firmwareCaps,
         firmwareHeader,
+        firmwareBuilds,
+        firmwarePinText,
+        firmwareReadme,
+        readmeSections,
+        withFirmwareReadme,
+        gpioList,
         firmwareTables;
 export 'src/model.dart';
 export 'src/parse.dart'

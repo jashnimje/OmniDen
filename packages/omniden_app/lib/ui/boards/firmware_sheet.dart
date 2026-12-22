@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' as catalog;
 import 'package:path_provider/path_provider.dart';
 
 import '../../api/screen_calls.dart';
@@ -12,16 +13,26 @@ import '../../state/providers.dart';
 import '../design/design.dart';
 import 'usb_board.dart';
 
-/// The boards Omni Den ships firmware for, with what each is called and
-/// the asset the app carries.
-const firmwareChips = {
-  'esp32': (name: 'ESP32', asset: 'assets/firmware/esp32.bin'),
-  'esp8266': (
-    name: 'ESP8266 (NodeMCU, Wemos D1)',
-    asset: 'assets/firmware/esp8266.bin',
-  ),
-  'uno': (name: 'Uno or Nano', asset: 'assets/firmware/uno.hex'),
-  'pico_w': (name: 'Pico W', asset: picoFirmwareAsset),
+/// The boards Omni Den ships firmware for, by firmware profile, with what
+/// each is called and the asset the app carries: every catalogue board
+/// whose file names a prebuilt image.
+final Map<String, ({String name, String asset, String flashChip, String ext})>
+firmwareChips = {
+  for (final b in catalog.builtInCatalog.boards)
+    if (b.firmware.image case final image?)
+      b.firmware.profile!: (
+        name: b.firmware.imageName ?? b.name,
+        asset: 'assets/firmware/$image',
+        flashChip:
+            [
+              for (final m in b.flash.methods)
+                if ((m.method == 'esp_rom' || m.method == 'stk500') &&
+                    m.chip != null)
+                  m.chip!,
+            ].firstOrNull ??
+            b.id,
+        ext: image.split('.').last,
+      ),
 };
 
 /// Where writing a Pico W's program stands. It is written to the drive
@@ -87,6 +98,9 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
   String? _picoError;
 
   bool get _isPico => _chip == 'pico_w';
+
+  /// An AVR board's image: one .hex, written whole, never erased first.
+  bool get _isHex => firmwareChips[_chip]!.ext == 'hex';
 
   @override
   void initState() {
@@ -181,7 +195,7 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
   void _setUpPico() => Navigator.of(context).pop(true);
 
   Future<void> _pickOwn() async {
-    final ext = _chip == 'uno' ? 'hex' : 'bin';
+    final ext = firmwareChips[_chip]!.ext;
     final files = await ref.read(phoneFilesProvider).pick(extensions: [ext]);
     if (files.isEmpty || !mounted) return;
     setState(() => _own = files.first);
@@ -247,9 +261,11 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
       // ESP32, S2, S3, C3 or C6 is on the port. Its header names the chip
       // it was built for, and a mismatch is refused before anything is
       // written.
-      'chip': _own != null && _chip == 'esp32' ? 'esp' : _chip,
+      'chip': _own != null && _chip == 'esp32'
+          ? 'esp'
+          : firmwareChips[_chip]!.flashChip,
       'file': file,
-      if (_erase && _chip != 'uno') 'erase': true,
+      if (_erase && !_isHex) 'erase': true,
     });
     if (!mounted) return;
     setState(() {
@@ -347,7 +363,7 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
             icon: OmniIcons.edit,
             title: _own == null ? 'The Omni Den program' : _own!.name,
             subtitle: _own == null
-                ? 'Or tap to write your own ${_chip == 'uno' ? '.hex' : '.bin'}, compiled on a computer'
+                ? 'Or tap to write your own .${firmwareChips[_chip]!.ext}, compiled on a computer'
                 : _chip == 'esp32'
                 ? 'Your own program, for an ESP32, S2, S3, C3 or C6. Tap to '
                       'choose another'
@@ -356,7 +372,7 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
             chevron: true,
             onTap: _pickOwn,
           ),
-          if (_chip != 'uno')
+          if (!_isHex)
             OmniListRow(
               key: const ValueKey('fw-erase'),
               icon: OmniIcons.delete,

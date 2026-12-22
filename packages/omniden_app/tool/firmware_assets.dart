@@ -8,31 +8,35 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:omniden_catalog/omniden_catalog.dart';
 
-// The Pico W build keeps 1 MB of flash for LittleFS, where a wireless
-// update is staged.
-const _boards = {
-  'esp32': ('esp32:esp32:esp32', 'omniden_node.ino.merged.bin', 'esp32.bin'),
-  'esp8266': (
-    'esp8266:esp8266:nodemcuv2',
-    'omniden_node.ino.bin',
-    'esp8266.bin',
-  ),
-  'uno': ('arduino:avr:uno', 'omniden_node.ino.hex', 'uno.hex'),
-  'pico_w': (
-    'rp2040:rp2040:rpipicow:flash=2097152_1048576',
-    'omniden_node.ino.uf2',
-    'pico_w.uf2',
-  ),
+/// Each prebuilt image the catalogue ships, by firmware profile: the
+/// firmware build target (the Pico W's keeps 1 MB of flash for LittleFS,
+/// where a wireless update is staged), the file arduino-cli builds, and the
+/// asset name. arduino-cli exports an ESP32 build as one merged image, with
+/// its bootloader and partition table, and every other build by its type.
+final _boards = {
+  for (final b in builtInCatalog.boards)
+    if (b.firmware.image case final image?)
+      b.firmware.profile!: (
+        b.firmwareFqbn!,
+        'omniden_node.ino.${b.mcu.family == 'esp32' ? 'merged.' : ''}'
+            '${b.toolchains.arduino!.artifact}',
+        image,
+      ),
 };
 
 /// The image `omni board update` sends to a board on Wi-Fi: the app alone,
-/// without the ESP32's bootloader and partition table. The ESP8266's flash
-/// image is already that.
-const _updates = {
-  'esp32': ('omniden_node.ino.bin', 'esp32-ota.bin'),
-  'esp8266': ('omniden_node.ino.bin', 'esp8266.bin'),
-  'pico_w': ('omniden_node.ino.bin', 'pico_w-ota.bin'),
+/// without the ESP32's bootloader and partition table. A board whose build
+/// is already that image (the ESP8266's) sends its flash image.
+final _updates = {
+  for (final MapEntry(key: profile, value: (_, built, image))
+      in _boards.entries)
+    if (builtInCatalog.board(profile).has(BoardCap.wifi))
+      profile: (
+        'omniden_node.ino.bin',
+        built == 'omniden_node.ino.bin' ? image : '$profile-ota.bin',
+      ),
 };
 
 /// The merged ESP32 image is padded with 0xFF to the whole 4 MiB flash.

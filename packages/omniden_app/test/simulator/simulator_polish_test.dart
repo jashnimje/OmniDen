@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:omniden_app/ui/simulator/breadboard_layout.dart';
 import 'package:omniden_app/ui/simulator/sim_controller.dart';
 import 'package:omniden_app/ui/simulator/sim_host.dart';
-import 'package:omniden_app/ui/simulator/simulator_block.dart';
 import 'package:omniden_app/ui/simulator/simulator_page.dart';
 import 'package:omniden_app/ui/theme.dart';
 

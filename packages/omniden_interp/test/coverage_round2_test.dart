@@ -4,7 +4,8 @@ import 'package:test/test.dart';
 
 /// Runs [src] on [board] and returns what it printed, then `!` and the
 /// message of the error it stopped with, if any.
-String _out(String src, {Board board = Board.uno, FakeHal? hal, int ms = 100}) {
+String _out(String src, {Board? board, FakeHal? hal, int ms = 100}) {
+  board ??= Board.uno;
   hal ??= FakeHal();
   final r = Sketch.compile(src, board: board).start(hal);
   r.runFor(Duration(milliseconds: ms));
@@ -16,7 +17,8 @@ String _out(String src, {Board board = Board.uno, FakeHal? hal, int ms = 100}) {
 String _sk(String body, {String before = ''}) =>
     '$before\nvoid setup() {\n  Serial.begin(9600);\n$body\n}\nvoid loop() {}\n';
 
-SketchError _compileError(String src, {Board board = Board.uno}) {
+SketchError _compileError(String src, {Board? board}) {
+  board ??= Board.uno;
   try {
     Sketch.compile(src, board: board);
   } on SketchError catch (e) {
@@ -31,8 +33,9 @@ void _rejects(
   String src,
   String message, {
   required int line,
-  Board board = Board.uno,
+  Board? board,
 }) {
+  board ??= Board.uno;
   test(name, () {
     final e = _compileError(src, board: board);
     expect(e.message, contains(message));

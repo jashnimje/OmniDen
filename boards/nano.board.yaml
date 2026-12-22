@@ -133,9 +133,21 @@ interp:
   eeprom_bytes: 1024
   adc_bits: 10
   max_ops_per_ms: 4000
+  serial_ports: [0]
   serial_defaults: false
 
-firmware: {supported: true, profile: uno}
+firmware:
+  supported: true
+  profile: nano
+  macro: ARDUINO_AVR_NANO
+  builds:
+    - {fqbn: "arduino:avr:nano:cpu=atmega328", note: the current bootloader (optiboot) at 115200 baud}
+    - {fqbn: "arduino:avr:nano:cpu=atmega328old", note: "the old bootloader at 57600 baud, on clones and boards made before 2018"}
+  leave_out:
+    - feature: nfc_rc522
+      why: "Both bootloaders leave 30720 bytes for the program, 1536 fewer than the Uno's, and leaving out the RC522 driver saves about 1.8 KB. A reader on a Nano tethered to a computer by USB sits beside that computer, where a tag reader is least use: put it on a Wi-Fi board by the door, which keeps it."
+  image: nano.hex
+  image_name: Nano
 release: {lessons: true}
 suggest:
   digital: [2, 4, 7, 8, 12, 3, 5, 6, 9, 10, 11]

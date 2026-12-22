@@ -85,7 +85,7 @@ void writeBytes(Object? p, List<int> bytes, IntType elem, SourceLoc loc) {
 
 /// Whether [b] is one of the ESP32 chips, whose cores share the Wi-Fi,
 /// web server and BLE libraries.
-bool isEsp32Family(Board b) => b.id.startsWith('esp32');
+bool isEsp32Family(Board b) => b.isEsp32Family;
 
 class WifiModel {
   WifiModel(this.m);

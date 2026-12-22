@@ -14,6 +14,7 @@ final pinoutBoards = [
   pico2W,
   arduinoUno,
   arduinoNano,
+  esp01,
 ];
 
 class PinoutsPage extends StatelessWidget {

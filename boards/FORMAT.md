@@ -143,6 +143,7 @@ A map from radio (`wifi`, `ble`, `bt_classic`, `thread`, `zigbee`, `lora`) to on
 | `attenuation` | A list of `[dB, volts that read 0, volts that read full scale]`, in the order of the core's attenuation codes. |
 | `default_attenuation` | The index of the attenuation a sketch starts at. |
 | `full_scale` | The volts that read full scale, for a converter with one fixed range. Use either this or `attenuation`. |
+| `input_ohms` | The load an analog header pin puts on a circuit where the board scales it down for the converter: 320000 for the NodeMCU's 220 kOhm over 100 kOhm on A0. The simulator puts it between the pin and ground. |
 
 A pin on a unit that is `blocked_by_wifi` has the derived flag `analog_no_wifi`, which the catalogue answers from `adc.units`. It is never written on a pin.
 
@@ -150,7 +151,7 @@ A pin on a unit that is `blocked_by_wifi` has the derived flag `analog_no_wifi`,
 
 - `dac: {bits: 8}`.
 - `touch: {rises_with_finger: true}` on chips where a finger raises the reading (the S2 and S3); the ESP32's falls.
-- `pwm: {kind, channels, max_bits}`, where `kind` is `ledc` (the ESP32 family), `timer`, `slice` (RP2) or `software`.
+- `pwm: {kind, channels, max_bits, groups}`, where `kind` is `ledc` (the ESP32 family), `timer`, `slice` (RP2) or `software`. `groups` (default 1) is how many groups the channels split into, each with timers of its own: 2 on the classic ESP32, whose LEDC has a high and a low speed group.
 
 ### `buses`
 
@@ -311,7 +312,7 @@ The C type widths come from the board's toolchain, which its `mcu.arch` names, s
 
 Sources: GCC's target headers (`gcc/config/avr/avr.h` sets a 16-bit int and pointer and `DEFAULT_SIGNED_CHAR 1`, and `gcc/config.gcc` makes 32 bits the AVR double when the build names no other; `gcc/config/xtensa/xtensa.h` and `gcc/config/riscv/riscv.h` set `DEFAULT_SIGNED_CHAR 0`); the Arm AAPCS32 (a plain `char` is an unsigned byte); the RISC-V psABI (`char` is unsigned, and int, long and pointers are 4 bytes on ILP32). The compilers the cores install agree: `avr-gcc -dM -E` gives `__SIZEOF_INT__ 2`, `__SIZEOF_LONG__ 4`, `__SIZEOF_DOUBLE__ 4`, `__SIZEOF_POINTER__ 2` and no `__CHAR_UNSIGNED__`, and the Arm, Xtensa (ESP32, S3, ESP8266) and RISC-V ESP compilers give 4, 4, 8, 4 and `__CHAR_UNSIGNED__`. A Linux board takes its widths from the system image it runs, so it gives none and lists `interp` as unverified.
 
-The facts that change how a sketch runs on the interpreter: `name`, `int_bits`, `long_bits`, `double_bits`, `pointer_bytes`, `char_signed`, `chip_model` (what `ESP.getChipModel()` gives), `defines`, `pin_names`, `pin_modes`, `interrupt_modes`, `interrupt_pins` (AVR interrupt numbers to their pins), `eeprom_bytes` (the core's EEPROM, emulated or not), `adc_bits` (the default `analogRead` resolution, which can differ from the converter's), `max_ops_per_ms` (the instruction cap per simulated millisecond) and `serial_defaults` (`false` when the core gives no default UART pins, as the AVR cores do). A board with an interpreter path ready gives them all. A board with only a planned path may give any of them, and takes its widths from its toolchain.
+The facts that change how a sketch runs on the interpreter: `name`, `int_bits`, `long_bits`, `double_bits`, `pointer_bytes`, `char_signed`, `chip_model` (what `ESP.getChipModel()` gives), `defines`, `pin_names`, `pin_modes`, `interrupt_modes`, `interrupt_pins` (AVR interrupt numbers to their pins), `eeprom_bytes` (the core's EEPROM, emulated or not), `adc_bits` (the default `analogRead` resolution, which can differ from the converter's), `max_ops_per_ms` (the instruction cap per simulated millisecond), `serial_defaults` (`false` when the core gives no default UART pins, as the AVR cores do), `serial_ports` (the hardware serial objects the core defines, 0 for `Serial`, 1 for `Serial1`, 2 for `Serial2`: the ESP32 core's `SOC_UART_NUM`, which counts the ESP8266's transmit-only UART1 too), `touch_bits` (the width of `touch_value_t`: 16 on the ESP32's first touch sensor, 32 on the S2's and S3's), `adc_widths` (the resolutions `analogSetWidth` takes, left out where the core has none: only the classic ESP32 core has it) and `deep_sleep_wakeups` (what wakes the chip from deep sleep through the core's calls: `timer`, `ext0`, `ext1`, `touch`, `gpio`, `ulp`). A board with an interpreter path ready gives them all, apart from `adc_widths` and `deep_sleep_wakeups`, which are empty when left out, and `touch_bits`, which only a touch board needs. A board with only a planned path may give any of them, and takes its widths from its toolchain.
 
 ### `firmware`
 
@@ -320,7 +321,7 @@ firmware: {supported: true, profile: esp32s3, fqbn: "esp32:esp32:esp32s3:CDCOnBo
 firmware: {supported: false, why: The firmware's build stops on the C3, which it has no pin profile for yet.}
 ```
 
-`profile` is the firmware's `BoardProfile` name, and the generated pin table is built from the board whose id is that profile. `fqbn` is the full build target of a firmware build when it differs from `toolchains.arduino.fqbn`. `image` names the prebuilt image the app ships (`esp32.bin`), and `image_name` what the firmware sheet calls it.
+`profile` is the firmware's `BoardProfile` name, and the generated pin table is built from the board whose id is that profile. `fqbn` is the full build target of a firmware build when it differs from `toolchains.arduino.fqbn`. `builds` lists the targets of a board built more than one way, each `{fqbn, note}`, such as a Nano's two bootloaders, in place of `fqbn`. `check.sh` builds every one and fails one that passes its board's size limits. `macro` is the macro the board's core defines (`ARDUINO_AVR_NANO`). `leave_out` lists the firmware features a build leaves out to fit its board, each `{feature, why}`, with `feature` one of `nfc_rc522`. The generated header defines that feature's macro to 0 under the board's `macro`, the firmware README lists each with its reason, and a build that leaves something out keeps every safety check. `image` names the prebuilt image the app ships (`esp32.bin`), and `image_name` what the firmware sheet calls it.
 
 ### `release` and `suggest`
 

@@ -6,10 +6,11 @@ import 'package:test/test.dart';
 
 String run(
   String src, {
-  Board board = Board.uno,
+  Board? board,
   Duration time = const Duration(seconds: 1),
   FakeHal? hal,
 }) {
+  board ??= Board.uno;
   final h = hal ?? FakeHal();
   final r = Sketch.compile(src, board: board).start(h);
   r.runFor(time);

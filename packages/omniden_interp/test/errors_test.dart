@@ -2,7 +2,8 @@ import 'package:omniden_interp/omniden_interp.dart';
 import 'package:omniden_interp/testing.dart';
 import 'package:test/test.dart';
 
-SketchError compileError(String src, {Board board = Board.uno}) {
+SketchError compileError(String src, {Board? board}) {
+  board ??= Board.uno;
   try {
     Sketch.compile(src, board: board);
   } on SketchError catch (e) {

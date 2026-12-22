@@ -70,6 +70,32 @@ void loop() {}
     expect(((sck['levels'] as List).last as List)[1], 1);
   });
 
+  // The clock idles high in modes 2 and 3, so the line is high when the
+  // byte starts and each of its eight bits starts with a falling edge.
+  for (final mode in [2, 3]) {
+    test('in mode $mode the clock idles high before the first byte, so the '
+        'trace has all eight leading edges', () {
+      final t = trace(
+        'SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE$mode));',
+      );
+      final sck = (t['pins'] as List).firstWhere(
+        (p) => (p as Map)['pin'] == 'IO18',
+      ) as Map;
+      final levels = [
+        for (final l in sck['levels'] as List) ((l as List)[1] as num).toInt(),
+      ];
+      var falling = 0;
+      for (var i = 1; i < levels.length; i++) {
+        if (levels[i - 1] == 1 && levels[i] == 0) falling++;
+      }
+      expect(falling, 8, reason: 'levels $levels');
+      expect(sck['rising'], 8);
+      expect(levels.first, 1, reason: 'idle high when the byte starts');
+      expect(levels.last, 1, reason: 'idle again after the byte');
+      expect(byte(t)['mode'], mode);
+    });
+  }
+
   test('with no settings the bus stays at 1 MHz, mode 0, highest bit '
       'first', () {
     final b = byte(trace(''));

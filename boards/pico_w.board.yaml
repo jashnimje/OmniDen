@@ -121,6 +121,7 @@ interp:
   eeprom_bytes: 4096
   adc_bits: 10
   max_ops_per_ms: 12000
+  serial_ports: [0, 1, 2]
 
 firmware: {supported: true, profile: pico_w, fqbn: "rp2040:rp2040:rpipicow:flash=2097152_1048576", image: pico_w.uf2, image_name: Pico W}
 release: {samples: true, samples_name: Pico W}

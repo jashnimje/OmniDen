@@ -4,7 +4,8 @@ import 'package:test/test.dart';
 
 /// Runs [body] as setup() on [board] and returns the serial text, or the
 /// error the run stopped with.
-String _run(String body, {Board board = Board.uno, String before = ''}) {
+String _run(String body, {Board? board, String before = ''}) {
+  board ??= Board.uno;
   final hal = FakeHal();
   final r = Sketch.compile(
     '$before\nvoid setup() { Serial.begin(9600); $body }\nvoid loop() {}\n',

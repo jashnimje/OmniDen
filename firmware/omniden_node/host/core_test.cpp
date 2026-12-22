@@ -212,24 +212,25 @@ static std::string run(Core& core, const char* line) {
 
 static void testProfiles() {
   // Board profiles keep their reserved pins.
-  CHECK(picoWCaps(25) == 0 && picoWCaps(23) == 0 && picoWCaps(29) == 0);
-  CHECK(picoWCaps(26) & CAP_ADC);
-  CHECK(esp32Caps(6) == 0 && esp32Caps(11) == 0);
-  CHECK(esp32Caps(1) == 0 && esp32Caps(3) == 0);  // UART0, the USB serial port
-  CHECK(esp32Caps(34) == (CAP_IN | CAP_ADC));
-  CHECK(!(esp32Caps(4) & CAP_ADC));  // ADC2: not while Wi-Fi is on
-  CHECK(esp8266Caps(17) == CAP_ADC && esp8266Caps(1) == 0 && esp8266Caps(9) == 0);
-  CHECK(unoCaps(0) == 0 && unoCaps(1) == 0);
-  CHECK((unoCaps(9) & CAP_PWM) && !(unoCaps(8) & CAP_PWM));
+  CHECK(BOARD_PICO_W.caps(25) == 0 && BOARD_PICO_W.caps(23) == 0 && BOARD_PICO_W.caps(29) == 0);
+  CHECK(BOARD_PICO_W.caps(26) & CAP_ADC);
+  CHECK(BOARD_ESP32.caps(6) == 0 && BOARD_ESP32.caps(11) == 0);
+  CHECK(BOARD_ESP32.caps(1) == 0 && BOARD_ESP32.caps(3) == 0);  // UART0, the USB serial port
+  CHECK(BOARD_ESP32.caps(34) == (CAP_IN | CAP_ADC));
+  CHECK(!(BOARD_ESP32.caps(4) & CAP_ADC));  // ADC2: not while Wi-Fi is on
+  CHECK(BOARD_ESP8266.caps(17) == CAP_ADC && BOARD_ESP8266.caps(1) == 0 && BOARD_ESP8266.caps(9) == 0);
+  CHECK(BOARD_UNO.caps(0) == 0 && BOARD_UNO.caps(1) == 0);
+  CHECK((BOARD_UNO.caps(9) & CAP_PWM) && !(BOARD_UNO.caps(8) & CAP_PWM));
   // The Servo library takes Timer1, the PWM timer of 9 and 10.
-  CHECK(!(unoCaps(9) & CAP_SERVO) && !(unoCaps(10) & CAP_SERVO) && (unoCaps(8) & CAP_SERVO));
+  CHECK(!(BOARD_UNO.caps(9) & CAP_SERVO) && !(BOARD_UNO.caps(10) & CAP_SERVO) && (BOARD_UNO.caps(8) & CAP_SERVO));
 
   // Every input has a pull-up except ESP32 34 to 39 and ESP8266 16.
   for (int pin = 0; pin < 49; pin++) {
-    uint8_t (*profiles[])(int) = {esp32Caps, esp32s3Caps, esp8266Caps, esp01Caps, picoWCaps, unoCaps, hostCaps};
+    const BoardProfile* profiles[] = {&BOARD_ESP32,  &BOARD_ESP32S3, &BOARD_ESP8266, &BOARD_ESP01,
+                                      &BOARD_PICO_W, &BOARD_UNO,     &BOARD_HOST};
     for (unsigned i = 0; i < sizeof(profiles) / sizeof(profiles[0]); i++) {
-      uint8_t caps = profiles[i](pin);
-      bool noPullup = (profiles[i] == esp32Caps && pin >= 34) || (profiles[i] == esp8266Caps && pin == 16);
+      uint8_t caps = profiles[i]->caps(pin);
+      bool noPullup = (profiles[i] == &BOARD_ESP32 && pin >= 34) || (profiles[i] == &BOARD_ESP8266 && pin == 16);
       if (caps & CAP_IN) CHECK(!(caps & CAP_PULLUP) == noPullup);
       if (!(caps & CAP_IN)) CHECK(!(caps & CAP_PULLUP));
     }
@@ -918,7 +919,8 @@ static void testPeriphNames() {
   CHECK(periphFromName("nfc_rc522") == PERIPH_NFC_RC522 && periphFromName("nfc_pn532") == PERIPH_NFC_PN532);
   CHECK(periphFromName("nfc") == PERIPH_NONE && periphFromName("") == PERIPH_NONE && periphFromName("IR") == PERIPH_NONE);
   CHECK(strcmp(periphName(PERIPH_NFC_RC522), "nfc_rc522") == 0 && periphName(PERIPH_NONE) == 0);
-  CHECK(periphBuiltIn(PERIPH_IR) && periphBuiltIn(PERIPH_NFC_RC522) && !periphBuiltIn(PERIPH_NONE));
+  CHECK(periphBuiltIn(PERIPH_IR) && !periphBuiltIn(PERIPH_NONE));
+  CHECK(periphBuiltIn(PERIPH_NFC_RC522) == (OMNI_HAS_RC522 != 0));
   CHECK(periphBuiltIn(PERIPH_NFC_PN532) == (OMNI_HAS_PN532 != 0));
 
   // An RC522 takes its own pins and the SPI bus; the Uno's also keeps 10.
@@ -956,6 +958,7 @@ static void testPeriphNames() {
 }
 
 // periph.set and periph.clear on the host profile: SPI 13, 12, 11, I2C 14, 15.
+#if OMNI_HAS_RC522
 static void testPeriphCommands() {
   FakeHal hal;
   Settings settings;
@@ -1120,6 +1123,40 @@ static void testPeriphSettings() {
   sanitizeSettings(s, BOARD_ESP32);
   CHECK(s.periph.nfc == (OMNI_HAS_PN532 ? PERIPH_NFC_PN532 : PERIPH_NONE) && s.periph.nfcSs == -1 && s.periph.nfcRst == -1);
 }
+
+#endif
+
+#if !OMNI_HAS_RC522
+// A build that leaves the RC522 out, as the Nano's does: the reader is
+// refused with why, describe does not offer it, and one kept in flash from
+// a fuller build is dropped while the other parts stay.
+static void testWithoutRc522() {
+  FakeHal hal;
+  Settings settings;
+  memset(&settings, 0, sizeof(settings));
+  settings.periph = periphs(-1, -1, PERIPH_NONE, -1, -1);
+  strcpy(settings.node, "nano");
+  Core core(settings.node, "fw", BOARD_NANO, hal);
+  FakeSetupHal setupHal;
+  Setup setup(core, settings, setupHal, 38950);
+  core.setExtension(&setup);
+  setup.fromSerial = true;
+  std::string r = run(core, "{\"cmd\":\"periph.set\",\"type\":\"nfc_rc522\",\"pins\":{\"ss\":8,\"rst\":9},\"id\":1}");
+  CHECK(has(r, "this board's firmware has no driver for that type"));
+  std::string d = run(core, "{\"cmd\":\"describe\"}");
+  CHECK(!has(d, "nfc_rc522") && has(d, "\"ir\""));
+  CHECK(has(run(core, "{\"cmd\":\"periph.set\",\"type\":\"zz\"}"), "type is ir, rf, dht22 or ds18b20"));
+  Settings s;
+  memset(&s, 0, sizeof(s));
+  strcpy(s.node, "good");
+  s.periph = periphs(3, 7, PERIPH_NFC_RC522, 8, 9);
+  sanitizeSettings(s, BOARD_NANO);
+  CHECK(s.periph.irPin == 3 && s.periph.rfPin == 7 && s.periph.nfc == PERIPH_NONE && s.periph.nfcSs == -1);
+  // The Nano's A6 and A7 read analog only.
+  CHECK(BOARD_NANO.caps(20) == CAP_ADC && BOARD_NANO.caps(21) == CAP_ADC);
+  CHECK(BOARD_NANO.caps(13) == BOARD_UNO.caps(13) && BOARD_UNO.caps(20) == 0);
+}
+#endif
 
 static void testNfcDebounce() {
   NfcDebounce d(1000);
@@ -2046,39 +2083,41 @@ static void testSleep() {
 
 // The ESP32-S3 and ESP-01 profiles, and the strapping pins every board flags.
 static void testNewProfiles() {
-  // The S3 never offers its USB, flash, PSRAM or UART0 pins, nor GPIO45,
-  // and GPIO 22 to 25 do not exist.
-  const int never[] = {19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 43, 44, 45, 49, -1};
-  for (unsigned i = 0; i < sizeof(never) / sizeof(never[0]); i++) CHECK(esp32s3Caps(never[i]) == 0);
+  // The S3 never offers its USB, flash, PSRAM or UART0 pins, and GPIO 22
+  // to 25 do not exist. GPIO 45 picks the flash voltage at boot, so it is a
+  // strapping pin, offered with its warning as the ESP32's GPIO 12 is.
+  const int never[] = {19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 43, 44, 49, -1};
+  for (unsigned i = 0; i < sizeof(never) / sizeof(never[0]); i++) CHECK(BOARD_ESP32S3.caps(never[i]) == 0);
   int offered = 0;
   for (int pin = 0; pin <= 48; pin++) {
-    uint8_t c = esp32s3Caps(pin);
+    uint8_t c = BOARD_ESP32S3.caps(pin);
     if (!c) continue;
     offered++;
-    // ADC1 is 1 to 10; 0, 3 and 46 are strapping pins.
+    // ADC1 is 1 to 10; 0, 3, 45 and 46 are strapping pins.
     CHECK((c & CAP_ADC) == ((pin >= 1 && pin <= 10) ? CAP_ADC : 0));
-    CHECK((c & CAP_STRAP) == ((pin == 0 || pin == 3 || pin == 46) ? CAP_STRAP : 0));
+    CHECK((c & CAP_STRAP) == ((pin == 0 || pin == 3 || pin == 45 || pin == 46) ? CAP_STRAP : 0));
     CHECK((c & (CAP_IN | CAP_PULLUP | CAP_OUT | CAP_PWM | CAP_SERVO)) == (CAP_IN | CAP_PULLUP | CAP_OUT | CAP_PWM | CAP_SERVO));
   }
-  // 0 to 18, 21, 38 to 42, and 46 to 48. 38 or 48 is the RGB LED.
-  CHECK(offered == 28);
-  CHECK(esp32s3Caps(38) && esp32s3Caps(48) && esp32s3Caps(21) && esp32s3Caps(47));
+  // 0 to 18, 21, 38 to 42, and 45 to 48. 38 or 48 is the RGB LED.
+  CHECK(offered == 29);
+  CHECK(BOARD_ESP32S3.caps(45) == (CAP_IN | CAP_PULLUP | CAP_OUT | CAP_PWM | CAP_SERVO | CAP_STRAP));
+  CHECK(BOARD_ESP32S3.caps(38) && BOARD_ESP32S3.caps(48) && BOARD_ESP32S3.caps(21) && BOARD_ESP32S3.caps(47));
   // The S3's bus pins are pins it offers.
-  for (int i = 0; i < 3; i++) CHECK(esp32s3Caps(BOARD_ESP32S3.spi[i]) != 0);
-  CHECK(BOARD_ESP32S3.spi[3] == -1 && esp32s3Caps(BOARD_ESP32S3.i2c[0]) && esp32s3Caps(BOARD_ESP32S3.i2c[1]));
+  for (int i = 0; i < 3; i++) CHECK(BOARD_ESP32S3.caps(BOARD_ESP32S3.spi[i]) != 0);
+  CHECK(BOARD_ESP32S3.spi[3] == -1 && BOARD_ESP32S3.caps(BOARD_ESP32S3.i2c[0]) && BOARD_ESP32S3.caps(BOARD_ESP32S3.i2c[1]));
 
   // The classic ESP32 and the ESP8266 flag theirs too.
   const int esp32Strap[] = {0, 2, 5, 12, 15};
-  for (unsigned i = 0; i < 5; i++) CHECK(esp32Caps(esp32Strap[i]) & CAP_STRAP);
-  CHECK(!(esp32Caps(4) & CAP_STRAP) && !(esp32Caps(13) & CAP_STRAP) && !(esp32Caps(34) & CAP_STRAP));
-  CHECK((esp8266Caps(0) & CAP_STRAP) && (esp8266Caps(2) & CAP_STRAP) && (esp8266Caps(15) & CAP_STRAP));
-  CHECK(!(esp8266Caps(4) & CAP_STRAP) && !(esp8266Caps(16) & CAP_STRAP));
-  for (int pin = 0; pin < 20; pin++) CHECK(!(unoCaps(pin) & CAP_STRAP) && !(picoWCaps(pin) & CAP_STRAP));
+  for (unsigned i = 0; i < 5; i++) CHECK(BOARD_ESP32.caps(esp32Strap[i]) & CAP_STRAP);
+  CHECK(!(BOARD_ESP32.caps(4) & CAP_STRAP) && !(BOARD_ESP32.caps(13) & CAP_STRAP) && !(BOARD_ESP32.caps(34) & CAP_STRAP));
+  CHECK((BOARD_ESP8266.caps(0) & CAP_STRAP) && (BOARD_ESP8266.caps(2) & CAP_STRAP) && (BOARD_ESP8266.caps(15) & CAP_STRAP));
+  CHECK(!(BOARD_ESP8266.caps(4) & CAP_STRAP) && !(BOARD_ESP8266.caps(16) & CAP_STRAP));
+  for (int pin = 0; pin < 20; pin++) CHECK(!(BOARD_UNO.caps(pin) & CAP_STRAP) && !(BOARD_PICO_W.caps(pin) & CAP_STRAP));
 
   // The ESP-01 offers GPIO0 and GPIO2 only, both strapping pins; 1 and 3
   // stay its serial port.
   for (int pin = -1; pin <= 48; pin++) {
-    uint8_t c = esp01Caps(pin);
+    uint8_t c = BOARD_ESP01.caps(pin);
     if (pin == 0 || pin == 2) {
       CHECK(c == (CAP_IN | CAP_PULLUP | CAP_OUT | CAP_PWM | CAP_SERVO | CAP_STRAP));
     } else {
@@ -2094,9 +2133,13 @@ static void testNewProfiles() {
   CHECK(has(d, "{\"pin\":0,\"caps\":[\"in\",\"pullup\",\"out\",\"pwm\",\"servo\",\"strap\"]}"));
   CHECK(has(d, "{\"pin\":3,\"caps\":[\"in\",\"pullup\",\"out\",\"pwm\",\"servo\",\"adc\",\"strap\"]}"));
   CHECK(has(d, "{\"pin\":11,\"caps\":[\"in\",\"pullup\",\"out\",\"pwm\",\"servo\"]}"));
-  CHECK(has(d, "{\"pin\":48,") && !has(d, "{\"pin\":45,") && !has(d, "{\"pin\":43,") && !has(d, "{\"pin\":35,"));
+  // GPIO 45 is offered as a strapping pin, so describe flags it and a part
+  // can use it once the chip has started.
+  CHECK(has(d, "{\"pin\":45,\"caps\":[\"in\",\"pullup\",\"out\",\"pwm\",\"servo\",\"strap\"]}"));
+  CHECK(has(d, "{\"pin\":48,") && !has(d, "{\"pin\":43,") && !has(d, "{\"pin\":35,"));
   CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":48,\"mode\":\"out\"}"), "\"event\":\"ack\""));
-  CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":45,\"mode\":\"in\"}"), "pin not available"));
+  CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":45,\"mode\":\"in\"}"), "\"event\":\"ack\""));
+  CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":35,\"mode\":\"in\"}"), "pin not available"));
   CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":20,\"mode\":\"in\"}"), "pin not available"));
   CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":11,\"mode\":\"adc\"}"), "cannot do that mode"));
   CHECK(has(run(s3, "{\"cmd\":\"pin.mode\",\"pin\":10,\"mode\":\"adc\"}"), "\"event\":\"ack\""));
@@ -2190,7 +2233,8 @@ static void testSettingsUpgrade() {
   CHECK(!upgradeSettings(again) && memcmp(&again, &s, sizeof(s)) == 0);
   sanitizeSettings(again, OMNI_SMALL_BOARD ? BOARD_UNO : BOARD_ESP32);
   CHECK(again.periph.parts[0].type == PERIPH_DHT22 && again.periph.parts[0].pin == 15);
-  CHECK(again.periph.irPin == 4 && again.periph.rfPin == 2 && again.periph.nfc == PERIPH_NFC_RC522);
+  CHECK(again.periph.irPin == 4 && again.periph.rfPin == 2 &&
+        again.periph.nfc == (OMNI_HAS_RC522 ? PERIPH_NFC_RC522 : PERIPH_NONE));
 #if !OMNI_SMALL_BOARD
   CHECK(again.periph.parts[1].type == PERIPH_WS2812 && again.periph.parts[2].type == PERIPH_BH1750);
 #endif
@@ -2548,9 +2592,13 @@ int main() {
   testLink();
   testNestedArgs();
   testPeriphNames();
+#if OMNI_HAS_RC522
   testPeriphCommands();
   testUnoReader();
   testPeriphSettings();
+#else
+  testWithoutRc522();
+#endif
   testNfcDebounce();
   testNfcPolling();
   testCrcA();

@@ -150,7 +150,8 @@ class SimBoardHal implements BoardHal {
       _warn(
         'input_only_output',
         '${p.label} is input only, so pinMode(OUTPUT) does nothing.',
-        'GPIO 34 to 39 on the ESP32 have no output stage; the core refuses the mode and the pin stays an input.',
+        'GPIO ${gpioWords([for (final g in _spec.gpios)
+          if (_spec.usesOf(g).contains(PinUse.inputOnly)) g])} on the ${_spec.name} have no output stage; the core refuses the mode and the pin stays an input.',
         ['board.${p.label}'],
         severity: Severity.danger,
       );
@@ -201,16 +202,36 @@ class SimBoardHal implements BoardHal {
   int _attenuation(int pin) =>
       _atten[pin] ?? _allAtten ?? _spec.adc.defaultAttenuation;
 
-  /// Whether [pin] is on the ESP32's second ADC while Wi-Fi is on, which
-  /// the chip cannot read.
+  /// Whether an analog read on [pin] fails: an ADC unit Wi-Fi shares
+  /// while Wi-Fi is on, or one the chip's errata say not to use. The
+  /// warning names the board's own pins.
   bool _adc2Blocked(int pin) {
-    if (!_spec.adc2Pins.contains(pin) || !network.wifiConnected) return false;
-    _warn(
-      'adc2_with_wifi',
-      '${_spec.labelOf(pin)} is on the second ADC, which cannot read while Wi-Fi is on.',
-      'The ESP32\'s Wi-Fi radio uses ADC2, so analogRead on GPIO 0, 2, 4, 12 to 15 and 25 to 27 fails; use GPIO 32 to 39.',
-      ['board.${_spec.labelOf(pin)}'],
-    );
+    final wifi = _spec.adcBlockedByWifi(pin) && network.wifiConnected;
+    final errata = _spec.adcUnusable(pin);
+    if (!wifi && !errata) return false;
+    final unit = 'ADC${_spec.source.pins[pin]?.adcUnit ?? 2}';
+    final failing = [
+      for (final g in _spec.gpios)
+        if (wifi ? _spec.adcBlockedByWifi(g) : _spec.adcUnusable(g)) g,
+    ];
+    final good = _spec.analogWithWifi;
+    final instead = good.isEmpty ? '' : '; use GPIO ${gpioWords(good)}';
+    final label = _spec.labelOf(pin);
+    if (wifi) {
+      _warn(
+        'adc2_with_wifi',
+        '$label is on $unit, which cannot read while Wi-Fi is on.',
+        'The ${_spec.name}\'s Wi-Fi radio uses $unit, so analogRead on GPIO ${gpioWords(failing)} fails$instead.',
+        ['board.$label'],
+      );
+    } else {
+      _warn(
+        'adc2_unusable',
+        '$label is on $unit, which the chip\'s errata say not to use.',
+        'The ${_spec.name}\'s $unit gives wrong readings, so its core refuses it and analogRead on GPIO ${gpioWords(failing)} gives 0$instead.',
+        ['board.$label'],
+      );
+    }
     return true;
   }
 

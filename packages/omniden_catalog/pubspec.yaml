@@ -13,10 +13,4 @@ dependencies:
 
 dev_dependencies:
   lints: ^6.0.0
-  # The agreement tests compare the catalogue with the tables these
-  # packages still carry.
-  omniden_interp:
-    path: ../omniden_interp
-  omniden_sim:
-    path: ../omniden_sim
   test: ^1.25.6

@@ -180,12 +180,21 @@ class Wiring {
       _addTerminal(net, Terminal.board(g, null, 'board.$label'));
       net.terminals.add('board.$label');
     }
-    // The NodeMCU and the D1 mini scale A0 for the chip's 1 V ADC with
-    // 220 kOhm over 100 kOhm to ground, so the header pin is a 320 kOhm
-    // load, and a resistor in front of it stretches the range.
-    final a0 = pins[17], ground = rails[Rail.ground];
-    if (board.family.id == 'esp8266-3v3' && a0 != null && ground != null) {
-      network.addElement(Resistor('board.A0', a0.net, ground, 320000));
+    // A board that scales an analog pin down for its converter (the
+    // NodeMCU and the D1 mini put 220 kOhm over 100 kOhm on A0 for the
+    // chip's 1 V ADC) loads the circuit with that divider, as its board
+    // file's adc.input_ohms says, and a resistor in front of it stretches
+    // the range.
+    final load = board.source.adc?.inputOhms;
+    final ground = rails[Rail.ground];
+    if (load != null && ground != null) {
+      for (final g in board.gpios) {
+        final pin = pins[g];
+        if (pin == null || !board.usesOf(g).contains(PinUse.analog)) continue;
+        network.addElement(
+          Resistor('board.${board.labelOf(g)}', pin.net, ground, load),
+        );
+      }
     }
     for (final MapEntry(key: rail, value: net) in rails.entries) {
       _addTerminal(net, Terminal.board(null, rail, 'board.${_railName(rail)}'));

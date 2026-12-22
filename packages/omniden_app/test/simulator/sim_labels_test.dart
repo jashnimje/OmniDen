@@ -7,7 +7,6 @@ import 'package:omniden_app/ui/simulator/breadboard_painter.dart';
 import 'package:omniden_app/ui/simulator/circuit_view.dart';
 import 'package:omniden_app/ui/simulator/schematic.dart';
 import 'package:omniden_app/ui/simulator/sim_controller.dart';
-import 'package:omniden_app/ui/simulator/sim_core.dart';
 import 'package:omniden_app/ui/simulator/sim_host.dart';
 import 'package:omniden_app/ui/simulator/sim_labels.dart';
 import 'package:omniden_app/ui/theme.dart';

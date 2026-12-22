@@ -4,13 +4,14 @@ import 'package:test/test.dart';
 
 String _run(
   String body, {
-  Board board = Board.esp32,
+  Board? board,
   FakeHal? hal,
   int ms = 100,
   String globals = '',
   Map<String, Object?>? retained,
   void Function(SketchRun run)? check,
 }) {
+  board ??= Board.esp32;
   final h = hal ?? FakeHal();
   final run = Sketch.compile(
     '$globals\nvoid setup() {\n  Serial.begin(115200);\n$body\n}\nvoid loop() { delay(1000); }\n',
@@ -48,12 +49,13 @@ void main() {
         expect(Board.byId(id)?.id, id);
       }
       expect(Board.byId('mega'), isNull);
+      // In catalogue order, by id.
       expect(
         [
           for (final b in Board.all)
             if (b.isEsp32Family) b.id,
         ],
-        ['esp32', 'esp32s3', 'esp32c3'],
+        ['esp32', 'esp32c3', 'esp32s3'],
       );
       expect(Board.d1Mini.isEsp8266, isTrue);
       expect(Board.pico2W.isRp2, isTrue);

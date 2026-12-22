@@ -1,7 +1,7 @@
-// The firmware's hand-written pin profiles (omni_core.cpp BoardProfile and
-// its caps functions) against the catalogue, and the generated pin table
-// against both. A small C++ probe, built here against the firmware's own
-// sources, prints each profile's capability byte for GPIO 0 to 63.
+// The firmware's pin profiles (omni_core.cpp BoardProfile) read the
+// generated pin table, and this proves they hold the catalogue's values. A
+// small C++ probe, built here against the firmware's own sources, prints
+// each profile's capability byte for GPIO 0 to 63.
 @TestOn('mac-os || linux')
 library;
 
@@ -12,20 +12,6 @@ import 'package:omniden_catalog/omniden_catalog.dart';
 import 'package:test/test.dart';
 
 const firmwareDir = '../../firmware/omniden_node';
-
-/// Pins where the firmware and the catalogue differ, as `profile gpio`,
-/// each with its reason. The consumer switch has the firmware read the
-/// generated table, which ends them.
-const knownDifferences = {
-  // The firmware's ESP32 profile is per chip and offers GPIO 37 and 38 as
-  // inputs. The ESP32-WROOM-32E module on the DevKitC brings out neither.
-  'esp32 37', 'esp32 38',
-  // The S3's GPIO 45 picks the flash voltage at boot, as the ESP32's GPIO
-  // 12 does. Espressif's guides make both strapping GPIOs, usable once the
-  // chip has started, and the firmware offers GPIO 12 with its strap
-  // warning. It gives GPIO 45 nothing at all.
-  'esp32s3 45',
-};
 
 /// Profiles the firmware has that are no board: the native virtual board
 /// its host tests run.
@@ -85,8 +71,33 @@ void main() {
       expect(_ints(fw['spi']), t.spi, reason: '$profile SPI');
       expect(_ints(fw['i2c']), t.i2c, reason: '$profile I2C');
     }
-    expect(differences, knownDifferences);
+    expect(differences, isEmpty);
   }, skip: hasCompiler ? false : 'no C++ compiler');
+
+  test('the differences the hand-written profiles had are settled', () {
+    final firmware = probe()!['firmware'] as Map;
+    List<int> caps(String profile) => _ints((firmware[profile] as Map)['caps']);
+    // The ESP32-WROOM-32E module on the DevKitC brings out neither GPIO 37
+    // nor 38, so the firmware no longer offers them.
+    expect(caps('esp32')[37], 0);
+    expect(caps('esp32')[38], 0);
+    // The S3's GPIO 45 is a strapping GPIO, offered with its warning as the
+    // ESP32's GPIO 12 is.
+    expect(caps('esp32s3')[45], caps('esp32')[12]);
+    expect(caps('esp32s3')[45] & FirmwareCap.strap, FirmwareCap.strap);
+  }, skip: hasCompiler ? false : 'no C++ compiler');
+
+  test('omni_core.cpp has no hand-written pin tables left', () {
+    final core = File('$firmwareDir/omni_core.cpp').readAsStringSync();
+    expect(core, contains('#include "omni_boards.g.h"'));
+    expect(core, isNot(matches(RegExp(r'uint8_t \w+Caps\(int pin\)'))));
+    for (final t in tables.values) {
+      expect(
+        core,
+        contains('OMNI_PROFILE("${t.profile}", ${t.profile.toUpperCase()})'),
+      );
+    }
+  });
 
   test('the generated header compiles and holds the catalogue\'s tables', () {
     final generated = probe()!['generated'] as Map;
@@ -115,7 +126,13 @@ void main() {
     expect(tables['pico_w']!.caps.length, 30);
     expect(
       firmwareHeader(catalog),
-      contains('// Uno, boards/uno.board.yaml. Also: nano.'),
+      contains('// Uno, boards/uno.board.yaml. Also: none.'),
+    );
+    expect(
+      firmwareHeader(catalog),
+      contains(
+        '#if defined(ARDUINO_AVR_NANO)\n#define OMNI_HAS_RC522 0  // nfc_rc522\n#endif',
+      ),
     );
   });
 

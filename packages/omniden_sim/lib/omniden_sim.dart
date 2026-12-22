@@ -12,6 +12,7 @@ export 'src/bench/from_circuit.dart';
 export 'src/bench/geometry.dart';
 export 'src/bench/practice.dart';
 export 'src/bench/si.dart';
+export 'src/boards/board_table.dart';
 export 'src/boards/boards.dart';
 export 'src/bus/i2c.dart';
 export 'src/bus/onewire.dart';

@@ -1,3 +1,5 @@
+import 'package:omniden_catalog/omniden_catalog.dart' as catalog;
+
 import '../manifest/capability.dart';
 import '../manifest/driver_manifest.dart';
 import '../manifest/driver_registry.dart';
@@ -218,34 +220,58 @@ class BoardGpio {
 }
 
 /// The GPIO numbers of the board types that differ from
-/// [BoardGpio.legacy], by the name the firmware reports.
-///
-/// An ESP32-S3 N16R8 has GPIO 0 to 21 and 26 to 48. Its native USB port,
-/// the flash, the octal PSRAM and UART0 hold some of them.
-const boardGpios = {
-  'esp32s3': BoardGpio(
-    [(0, 21), (26, 48)],
-    board: 'esp32s3',
-    taken: {
-      19: 'the native USB port (D-)',
-      20: 'the native USB port (D+)',
-      26: 'wired to the flash memory',
-      27: 'wired to the flash memory',
-      28: 'wired to the flash memory',
-      29: 'wired to the flash memory',
-      30: 'wired to the flash memory',
-      31: 'wired to the flash memory',
-      32: 'wired to the flash memory',
-      33: 'wired to the PSRAM memory',
-      34: 'wired to the PSRAM memory',
-      35: 'wired to the PSRAM memory',
-      36: 'wired to the PSRAM memory',
-      37: 'wired to the PSRAM memory',
-      43: 'the USB serial port (UART0 TX)',
-      44: 'the USB serial port (UART0 RX)',
-    },
-  ),
+/// [BoardGpio.legacy], by the name the firmware reports: each firmware
+/// profile in the catalogue with GPIOs past 39, with the pins its module
+/// keeps for itself (the native USB port, the flash and PSRAM, the console
+/// UART) and why each is kept.
+final Map<String, BoardGpio> boardGpios = {
+  for (final MapEntry(key: type, value: b)
+      in catalog.builtInCatalog.firmwareProfiles.entries)
+    if (b.gpios.last > 39)
+      type: BoardGpio(_ranges(b.gpios), board: type, taken: _taken(b)),
 };
+
+/// The pin capabilities that keep a GPIO from a part.
+const _takenCaps = {
+  catalog.PinCap.usb,
+  catalog.PinCap.flash,
+  catalog.PinCap.serial,
+  catalog.PinCap.reserved,
+  catalog.PinCap.radio,
+};
+
+/// Contiguous inclusive ranges over [gpios], lowest first.
+List<(int, int)> _ranges(List<int> gpios) {
+  final out = <(int, int)>[];
+  for (final g in gpios) {
+    if (out.isNotEmpty && out.last.$2 == g - 1) {
+      out[out.length - 1] = (out.last.$1, g);
+    } else {
+      out.add((g, g));
+    }
+  }
+  return out;
+}
+
+/// The GPIOs [b] keeps, each with what holds it: the board file's `why`,
+/// or for a console UART pin which port and line it is.
+Map<int, String> _taken(catalog.Board b) => {
+  for (final g in b.gpios)
+    if (b.pins[g]!.caps.any(_takenCaps.contains))
+      g: b.pins[g]!.why ?? _keptFor(b, b.pins[g]!),
+};
+
+String _keptFor(catalog.Board b, catalog.Pin p) {
+  for (final u in b.buses.uart) {
+    if (u.tx == p.gpio || u.rx == p.gpio) {
+      return 'the USB serial port (UART${u.port} ${u.tx == p.gpio ? 'TX' : 'RX'})';
+    }
+  }
+  if (p.has(catalog.PinCap.flash)) return 'wired to the flash memory';
+  if (p.has(catalog.PinCap.radio)) return 'wired to the radio';
+  if (p.has(catalog.PinCap.usb)) return 'the native USB port';
+  return 'kept by the board';
+}
 
 /// The setting a board keeps its type in (`esp32`, `esp32s3`), from its
 /// describe, so its pins are checked against the GPIOs it has.
@@ -993,13 +1019,14 @@ List<String> boardKeyWarnings(Map<String, Object?> describe) => [
         'it up over USB again (omni board setup) to secure it.',
 ];
 
-/// The GPIOs that set how each board boots. A button or load on one can
-/// keep the board from starting or send it into its flash loader.
-const strappingPins = {
-  'esp01': {0, 2},
-  'esp8266': {0, 2, 15},
-  'esp32': {0, 2, 5, 12, 15},
-  'esp32s3': {0, 3, 45, 46},
+/// The GPIOs that set how each board boots, by firmware profile, from the
+/// catalogue's strapping pins. A button or load on one can keep the board
+/// from starting or send it into its flash loader.
+final Map<String, Set<int>> strappingPins = {
+  for (final MapEntry(key: type, value: b)
+      in catalog.builtInCatalog.firmwareProfiles.entries)
+    if (b.pinsWith(catalog.PinCap.strapping).isNotEmpty)
+      type: b.pinsWith(catalog.PinCap.strapping).toSet(),
 };
 
 /// The boot strapping GPIOs of the board [describe] names, in order.
