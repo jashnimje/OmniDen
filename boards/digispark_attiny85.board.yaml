@@ -1,0 +1,99 @@
+format: 1
+id: digispark_attiny85
+name: Digispark ATtiny85
+aliases: [digispark-attiny85]
+vendor: Digistump
+source: https://raw.githubusercontent.com/digistump/DigistumpArduino/master/digistump-avr/boards.txt
+sources:
+  - https://raw.githubusercontent.com/digistump/DigistumpArduino/master/digistump-avr/cores/tiny/core_build_options.h
+  - https://raw.githubusercontent.com/digistump/arduino-boards-index/master/package_digistump_index.json
+  - https://raw.githubusercontent.com/micronucleus/micronucleus/master/firmware/usbconfig.h
+  - https://raw.githubusercontent.com/micronucleus/micronucleus/master/firmware/configuration/t85_default/bootloaderconfig.h
+  - https://raw.githubusercontent.com/micronucleus/micronucleus/master/firmware/configuration/t85_default/Makefile.inc
+  - https://github.com/micronucleus/micronucleus/releases
+  - https://raw.githubusercontent.com/SpenceKonde/ATTinyCore/OldMaster---DO-NOT-SUBMIT-PRs-here-Use-2.0.0-dev/avr/boards.txt
+  - https://github.com/platformio/platform-atmelavr/blob/develop/boards/digispark-tiny.json
+unverified: [power.input_volts, physical.size_mm, physical.row_spacing_in, physical.breadboard, physical.rows, leds]
+notes:
+  - The upload order is reversed. Start the upload, then plug the board in.
+  - P3 has a 1.5 k pull-up for USB, so it reads HIGH unless driven, and anything on P3 or P4 can stop the board enumerating.
+  - Only about 6 KB of flash is free for a sketch, 6012 bytes with the Digistump core and micronucleus 1.x or 6586 bytes with ATTinyCore and micronucleus 2.x.
+  - P5 is RESET. Clones sometimes ship with reset turned off (high fuse 0x5d), which makes P5 a weak GPIO but blocks ISP recovery.
+  - The Digistump core runs the chip at 16.5 MHz from the PLL, tuned against USB frames. Without USB the clock drifts, so addressable LED and soft serial timing varies.
+  - Windows needs the micronucleus libusb driver, and Linux needs a udev rule for 16d0:0753.
+  - The Digistump index and website are unreliable, so mirror the package or build with ATTinyCore 1.5.2 (ATTinyCore:avr:attinyx5micr).
+  - There is no hardware UART. DigiCDC emulates a USB serial port in software, and SoftSerial runs on other pins.
+  - The native USB is software low-speed USB (V-USB) on P3 (D-) and P4 (D+), used by DigiKeyboard and DigiCDC.
+  - The Digistump core runs millis on Timer1, where ATTinyCore uses Timer0.
+  - The LED is on P1 on most boards. Some early Model A boards put it on P0.
+  - Most makers solder only the 6-pin row and plug it into one side of a breadboard, since the two headers are at right angles.
+  - The micronucleus 2.x bootloader sits at 0x1a00.
+
+mcu: {part: ATtiny85, chip: attiny85, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 16.5}
+memory: {flash_kb: 8, sram_kb: 0.5, eeprom_bytes: 512}
+power: {logic_volts: 5, input_volts: [7, 35], five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, timers, interrupts, eeprom, deep_sleep, usb_native, hid]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 3}
+buses:
+  i2c: [{sda: PB0, scl: PB2}]
+  spi: [{mosi: PB1, miso: PB0, sck: PB2}]
+
+pins:
+  PB0: [digital, pullup, pwm]
+  PB1: [digital, pullup, pwm, led]
+  PB2: {caps: [digital, pullup, analog], adc: [1, 1]}
+  PB3: {caps: [digital, analog, usb], adc: [1, 3], why: "USB D- while the bootloader or a V-USB sketch runs, with a 1.5 k pull-up to 5 V"}
+  PB4: {caps: [digital, pwm, analog, usb], adc: [1, 2], why: USB D+ while the bootloader or a V-USB sketch runs}
+  PB5: {caps: [reserved, analog], adc: [1, 0], why: "the RESET pin. It is a weak GPIO only with high fuse 0x5d, which blocks ISP"}
+pin_aliases: {P0: PB0, P1: PB1, P2: PB2, P3: PB3, P4: PB4, P5: PB5}
+leds: [{gpio: PB1, kind: plain, active: high, note: P0 on some early Model A boards}]
+
+physical:
+  size_mm: [26, 19]
+  pitch_mm: 2.54
+  usb: top
+  naming: printed
+  label: "{port}"
+  rows:
+    - id: io
+      side: left
+      count: 6
+      pins:
+        - {gpio: PB0, label: P0}
+        - {gpio: PB1, label: P1}
+        - {gpio: PB2, label: P2}
+        - {gpio: PB3, label: P3}
+        - {gpio: PB4, label: P4}
+        - {gpio: PB5, label: P5}
+    - id: power
+      side: bottom
+      count: 3
+      pins:
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+
+toolchains:
+  arduino:
+    package: digistump:avr
+    version: 1.6.7
+    index: https://raw.githubusercontent.com/digistump/arduino-boards-index/master/package_digistump_index.json
+    fqbn: digistump:avr:digispark-tiny
+    artifact: hex
+    char_signed: true
+  platformio: {platform: atmelavr, board: digispark-tiny}
+  sdk: {name: avr-libc, target: attiny85}
+flash:
+  methods:
+    - {method: micronucleus, entry: power_on, rescan: true, tool: micronucleus, note: start the upload and then plug the board in within 60 s}
+  bootloader: Micronucleus runs at power-on and hands over to the sketch after about 6 s with no host traffic.
+  usb:
+    - {id: "16d0:0753", port: native, mode: bootloader, what: the micronucleus bootloader}
+
+simulate:
+  paths: [{path: chip, model: attiny85, fidelity: cycle, status: planned}]
+  why: The simulator's chip model covers the ATmega328P only.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ATtiny85 yet.}

@@ -1,0 +1,161 @@
+format: 1
+id: arduino_uno_r4_minima
+name: UNO R4 Minima
+aliases: [arduino-uno-r4-minima]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/uno-r4-minima/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00080-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/variants/MINIMA/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/variants/MINIMA/pins_arduino.h
+  - https://github.com/arduino/ArduinoCore-renesas/releases
+  - https://github.com/platformio/platform-renesas-ra/tree/develop/boards
+  - https://github.com/ARM-software/abi-aa/blob/main/aapcs32/aapcs32.rst
+unverified: [physical.row_spacing_in, physical.breadboard, physical.rows.J2, pins.15.adc, pins.16.adc, pins.17.adc, pins.18.adc, pins.19.adc, toolchains.arduino.artifact]
+notes:
+  - Each pin sources or sinks only 8 mA, far below the UNO R3's 20 mA, so LEDs need bigger resistors or a transistor.
+  - The 3V3 pin comes from the RA4M1's internal USB regulator and is weak. Do not power 3.3 V modules from it.
+  - Uploads use DFU, not a serial bootloader. A sketch that crashes USB needs a double tap of RESET to recover.
+  - Libraries that touch AVR registers (PORTB, TCCR1A, the avr/ headers) do not compile.
+  - The port-to-pin map differs from the UNO R4 WiFi (D3 is P104 here and P105 on the WiFi), so a direct-register sketch does not port between the two boards.
+  - CAN is on D4 (TX) and D5 (RX) here but on D10 and D13 on the UNO R4 WiFi. It needs an external transceiver.
+  - analogRead returns 10 bits until analogReadResolution(14) is called. The converter also reads 12 bits.
+  - The BOOT pin on the power header selects the RA4M1 boot mode and replaces the UNO R3's NC pin. Do not drive it.
+  - The RA4M1 op amp sits on A1 (+), A2 (-) and A3 (out).
+  - The 8 kB data flash stands in for EEPROM through the core's EEPROM library.
+  - A4 and A5 also read analog, but their RA4M1 ADC channels are not recorded here.
+  - The docs list D2 and D3 as the interrupt pins.
+
+mcu: {part: RA4M1, chip: ra4m1, family: renesas, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 5, input_volts: [6, 24], five_volt_tolerant: true}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, can, usb_native, hid, rtc]
+
+adc: {bits: 14, units: {1: ok}, full_scale: 5}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 18, scl: 19}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: P301}
+  1: {caps: [digital], port: P302}
+  2: {caps: [digital], port: P105}
+  3: {caps: [digital, pwm], port: P104}
+  4: {caps: [digital], port: P103}
+  5: {caps: [digital, pwm], port: P102}
+  6: {caps: [digital, pwm], port: P106}
+  7: {caps: [digital], port: P107}
+  8: {caps: [digital], port: P304}
+  9: {caps: [digital, pwm], port: P303}
+  10: {caps: [digital, pwm], port: P112}
+  11: {caps: [digital, pwm], port: P109}
+  12: {caps: [digital], port: P110}
+  13: {caps: [digital, led], port: P111}
+  14: {caps: [digital, analog, dac], adc: [1, 9], dac: 0, port: P014}
+  15: {caps: [digital, analog], adc: [1, 0], port: P000}
+  16: {caps: [digital, analog], adc: [1, 1], port: P001}
+  17: {caps: [digital, analog], adc: [1, 2], port: P002}
+  18: {caps: [digital, pullup], port: P101}
+  19: {caps: [digital, pullup], port: P100}
+  20: {caps: [reserved], port: P500, why: kept by the core to measure the analog supply voltage}
+  21: {caps: [reserved], port: P012, why: drives the TX LED, wired_to: the TX LED}
+  22: {caps: [reserved], port: P013, why: drives the RX LED, wired_to: the RX LED}
+  P108: {caps: [reserved], why: SWDIO on the 10-pin header J2}
+  P300: {caps: [reserved], why: SWCLK on the 10-pin header J2}
+  P501: {caps: [digital], wired_to: "the spare UART's TX, on header J2 only"}
+  P502: {caps: [digital], wired_to: "the spare UART's RX, on header J2 only"}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [68.85, 53.34]
+  pitch_mm: 2.54
+  row_spacing_in: 1.9
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: JANALOG
+      side: left
+      count: 14
+      pins:
+        - {label: BOOT}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: 3V3, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gap: true}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+    - id: JDIGITAL
+      side: right
+      count: 18
+      pins:
+        - {gpio: 19, label: SCL}
+        - {gpio: 18, label: SDA}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - {gap: true}
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - 1
+        - 0
+    - id: J2
+      side: bottom
+      location: connector
+      count: 10
+      pins:
+        - {label: +5V, power: 5v}
+        - {label: SWDIO}
+        - {label: GND, power: gnd}
+        - {label: SWCLK}
+        - {label: GND, power: gnd}
+        - {label: NC}
+        - {label: RX}
+        - {label: TX}
+        - {label: GND, power: gnd}
+        - {label: NC}
+
+toolchains:
+  arduino: {package: arduino:renesas_uno, version: 1.6.0, fqbn: arduino:renesas_uno:minima, artifact: bin, char_signed: false}
+  platformio: {platform: renesas-ra, board: uno_r4_minima}
+  sdk: {name: renesas-fsp, target: R7FA4M1AB3CFM}
+flash:
+  methods:
+    - {method: dfu, entry: none, rescan: true, address: "0x00010000", tool: dfu-util, note: "dfu-util detaches the sketch's DFU runtime interface into the bootloader, alt interface 0, no 1200 baud touch"}
+    - {method: dfu, entry: double_tap, rescan: true, address: "0x00010000", tool: dfu-util, note: "recovery, double tap RESET right after power up and the LED fades while the bootloader waits"}
+  bootloader: The sketch's DFU runtime interface lets dfu-util detach it into the bootloader, and a double tap of RESET enters it by hand.
+  usb:
+    - {id: "2341:0069", port: native, what: the RA4M1 running a sketch}
+    - {id: "2341:0369", port: native, mode: bootloader, what: the DFU bootloader}
+debug:
+  swd: {connector: the 10-pin 0.05 in SWD header J2, probe: CMSIS-DAP or J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no RA4M1 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the RA4M1 yet.}

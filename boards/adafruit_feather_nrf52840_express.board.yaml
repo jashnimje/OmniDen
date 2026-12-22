@@ -1,0 +1,184 @@
+format: 1
+id: adafruit_feather_nrf52840_express
+name: Adafruit Feather nRF52840 Express
+aliases: [adafruit-feather-nrf52840-express]
+vendor: Adafruit
+source: https://www.adafruit.com/product/4062
+sources:
+  - https://learn.adafruit.com/introducing-the-adafruit-nrf52840-feather/pinouts
+  - https://learn.adafruit.com/introducing-the-adafruit-nrf52840-feather/downloads
+  - https://github.com/adafruit/Adafruit-nRF52-Bluefruit-Feather-PCB/blob/master/Adafruit%20Feather%20nRF52840%20pinout.pdf
+  - https://raw.githubusercontent.com/adafruit/Adafruit_nRF52_Arduino/master/variants/feather_nrf52840_express/variant.cpp
+  - https://raw.githubusercontent.com/adafruit/Adafruit_nRF52_Arduino/master/boards.txt
+  - https://github.com/adafruit/Adafruit_nRF52_Arduino/releases
+  - https://raw.githubusercontent.com/adafruit/Adafruit_nRF52_Bootloader/master/src/boards/feather_nrf52840_express/board.h
+  - https://learn.adafruit.com/adafruit-feather/feather-specification
+  - https://github.com/platformio/platform-nordicnrf52/tree/develop/boards
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+  - https://www.adafruit.com/product/4516
+unverified: [toolchains.arduino.artifact, toolchains.circuitpython, toolchains.sdk]
+notes:
+  - D2 is one half of the NFC antenna and ships in GPIO mode. Turning NFC on means erasing UICR, which erases the whole chip and needs a J-Link to restore the bootloader.
+  - AREF (A7) is the comparator reference, not the ADC reference. analogReference changes the SAADC gain instead.
+  - There are no I2C pullups on the board, so bare sensors need external ones.
+  - Arduino upload uses adafruit-nrfutil and needs the S140 SoftDevice in flash. Flashing a plain Zephyr or nRF Connect image over SWD wipes the Adafruit bootloader.
+  - A6 is the battery divider on P0.29 and is not on the header, so A6 in code is no pin a maker can wire.
+  - A2 to A5, AREF and D2 are low-speed pins, as are P0.29, P0.09, P1.02, P1.15 and P1.10. Toggling them above about 10 kHz degrades BLE range, so fast PWM and bit-banged signals belong on the other pins.
+  - The Feather nRF52840 Sense (4516, FQBN adafruit:nrf52:feather52840sense) shares this header. It moves LED_BUILTIN to D13 (P1.09), makes D3 a plain P1.11, puts a PDM mic on P0.00 and P0.01 in place of the 32 kHz crystal, and adds sensors. It has no file yet.
+  - The Sense changed its LSM6DS33 for an LSM6DS3TR-C in 2024-01, which needs a different driver. Code that writes D3 does nothing visible on the Sense.
+  - Arduino reads the ADC at 12 bits over 0 to 3.6 V (0.6 V reference with 1/6 gain), about 0.879 mV per step. CircuitPython uses 1/4 gain with a VDD/4 reference. Oversampling reaches 14 bits.
+  - The 2 MB QSPI flash holds the CircuitPython filesystem. Arduino keeps InternalFS (LittleFS) on the internal flash.
+  - Thread and Zigbee run on the 802.15.4 radio in silicon, but the Adafruit Arduino core does not support them.
+  - Standard drive is about 2 mA per pin and high drive about 10 mA, set per pin. The total GPIO current limit was not found.
+  - EN is pulled high, and pulling it to GND switches the 3.3 V regulator off. A LiPo on BAT takes 3.5 V to 4.2 V through the JST PH socket, with an onboard charger and CHG LED.
+  - PWM runs on three modules with 12 channels, and each group of four channels shares a frequency.
+  - SWD comes out on a 2x5 0.05 in Cortex debug header, with SWO on P1.00. Arduino debug output can go over Segger RTT (debug_output=rtt).
+  - The UF2 bootloader reports the board id nRF52840-Feather-revE.
+  - There is no official MicroPython build for this board.
+  - The board has four corner mounting holes per the Feather spec.
+
+mcu: {part: nRF52840, chip: nrf52840, family: nrf52, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 64}
+module: {id: mdbt50q, part: Raytac MDBT50Q}
+memory: {flash_kb: 1024, sram_kb: 256}
+power: {logic_volts: 3.3, input_volts: [4.5, 5.2], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, ble, deep_sleep, nvs, usb_native, i2s, thread, zigbee]
+radios:
+  ble: Bluetooth 5 LE on the S140 6.1.1 SoftDevice
+  thread: "IEEE 802.15.4 Thread, in silicon only"
+  zigbee: "IEEE 802.15.4 Zigbee, in silicon only"
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.6}
+pwm: {kind: timer, channels: 12}
+buses:
+  i2c: [{sda: P0.12, scl: P0.11}]
+  spi: [{mosi: P0.13, miso: P0.15, sck: P0.14}]
+  uart: [{port: 1, tx: P0.25, rx: P0.24}]
+
+pins:
+  P0.00: {caps: [reserved], why: the 32.768 kHz crystal, wired_to: the 32.768 kHz crystal}
+  P0.01: {caps: [reserved], why: the 32.768 kHz crystal, wired_to: the 32.768 kHz crystal}
+  P0.02: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  P0.03: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  P0.04: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  P0.05: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 3]}
+  P0.06: [digital, pullup, pulldown, pwm, servo]
+  P0.07: [digital, pullup, pulldown, pwm, servo]
+  P0.08: [digital, pullup, pulldown, pwm, servo]
+  P0.09: {caps: [reserved], why: "NFC1, only on a bottom test point"}
+  P0.10: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: the bootloader reads it at reset as its OTA DFU button, wired_to: the NFC2 antenna pad}
+  P0.11: [digital, pullup, pulldown, pwm, servo]
+  P0.12: [digital, pullup, pulldown, pwm, servo]
+  P0.13: [digital, pullup, pulldown, pwm, servo]
+  P0.14: [digital, pullup, pulldown, pwm, servo]
+  P0.15: [digital, pullup, pulldown, pwm, servo]
+  P0.16: {caps: [digital, led], wired_to: the NeoPixel data input}
+  P0.17: {caps: [flash], why: IO0 of the 2 MB QSPI flash}
+  P0.18: {caps: [reserved], why: "nRESET, on the RST pin and the reset switch"}
+  P0.19: {caps: [flash], why: CLK of the 2 MB QSPI flash}
+  P0.20: {caps: [flash], why: CS of the 2 MB QSPI flash}
+  P0.21: {caps: [flash], why: IO3 of the 2 MB QSPI flash}
+  P0.22: {caps: [flash], why: IO1 of the 2 MB QSPI flash}
+  P0.23: {caps: [flash], why: IO2 of the 2 MB QSPI flash}
+  P0.24: [digital, pullup, pulldown, pwm, servo]
+  P0.25: [digital, pullup, pulldown, pwm, servo]
+  P0.26: [digital, pullup, pulldown, pwm, servo]
+  P0.27: [digital, pullup, pulldown, pwm, servo]
+  P0.28: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 4]}
+  P0.29: {caps: [analog], adc: [1, 5], wired_to: the battery voltage divider (VBAT)}
+  P0.30: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 6]}
+  P0.31: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 7]}
+  P1.00: {caps: [reserved], why: SWO for the debug header}
+  P1.02: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: held low at reset it starts the bootloader, wired_to: the user switch (active low)}
+  P1.08: [digital, pullup, pulldown, pwm, servo]
+  P1.09: [digital, pullup, pulldown, pwm, servo]
+  P1.10: {caps: [digital, pullup, pulldown, pwm, servo, led], wired_to: the blue LED (LED_CONN)}
+  P1.14: {caps: [digital], wired_to: the NeoPixel's power gate}
+  P1.15: {caps: [digital, pullup, pulldown, pwm, servo, led], wired_to: the red LED (LED_BUILTIN)}
+pin_aliases: {D0: P0.25, D1: P0.24, D2: P0.10, D3: P1.15, D4: P1.10, D5: P1.08, D6: P0.07, D7: P1.02, D8: P0.16, D9: P0.26, D10: P0.27, D11: P0.06, D12: P0.08, D13: P1.09, D14: P0.04, D15: P0.05, D16: P0.30, D17: P0.28, D18: P0.02, D19: P0.03, D21: P0.31, D22: P0.12, D23: P0.11, D24: P0.15, D25: P0.13, D26: P0.14, D34: P1.14, A0: P0.04, A1: P0.05, A2: P0.30, A3: P0.28, A4: P0.02, A5: P0.03, A6: P0.29, A7: P0.31}
+leds:
+  - {gpio: P1.15, kind: plain, active: high, note: "red D3, LED_BUILTIN and the bootloader status"}
+  - {gpio: P1.10, kind: plain, active: high, note: "blue D4, LED_CONN"}
+  - {gpio: P0.16, kind: rgb, active: high, enable_gpio: P1.14, note: "one NeoPixel on D8, powered through the gate on P1.14 (D34)"}
+buttons: [{name: USER, gpio: P1.02}, {name: RESET, gpio: P0.18}]
+
+physical:
+  size_mm: [51, 23]
+  pitch_mm: 2.54
+  row_spacing_in: 0.8
+  breadboard: {straddles: true, free_holes: [2, 1]}
+  usb: top
+  naming: printed
+  label: "{port}"
+  rows:
+    - id: L
+      side: left
+      count: 16
+      pins:
+        - {gpio: P0.18, label: RST}
+        - {label: 3V, power: 3v3}
+        - {gpio: P0.31, label: AREF}
+        - {label: GND, power: gnd}
+        - {gpio: P0.04, label: A0}
+        - {gpio: P0.05, label: A1}
+        - {gpio: P0.30, label: A2}
+        - {gpio: P0.28, label: A3}
+        - {gpio: P0.02, label: A4}
+        - {gpio: P0.03, label: A5}
+        - {gpio: P0.14, label: SCK}
+        - {gpio: P0.13, label: MO}
+        - {gpio: P0.15, label: MI}
+        - {gpio: P0.24, label: RX}
+        - {gpio: P0.25, label: TX}
+        - {gpio: P0.10, label: D2}
+    - id: R
+      side: right
+      count: 12
+      pins:
+        - {gap: true}
+        - {gap: true}
+        - {gap: true}
+        - {gap: true}
+        - {label: BAT}
+        - {label: EN}
+        - {label: USB, power: 5v}
+        - {gpio: P1.09, label: D13}
+        - {gpio: P0.08, label: D12}
+        - {gpio: P0.06, label: D11}
+        - {gpio: P0.27, label: D10}
+        - {gpio: P0.26, label: D9}
+        - {gpio: P0.07, label: D6}
+        - {gpio: P1.08, label: D5}
+        - {gpio: P0.11, label: SCL}
+        - {gpio: P0.12, label: SDA}
+
+toolchains:
+  arduino:
+    package: adafruit:nrf52
+    version: 1.7.0
+    index: https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+    fqbn: adafruit:nrf52:feather52840
+    artifact: zip
+    char_signed: false
+  platformio: {platform: nordicnrf52, board: adafruit_feather_nrf52840}
+  circuitpython: {board: feather_nrf52840_express}
+  sdk: {name: Zephyr, target: adafruit_feather_nrf52840}
+flash:
+  methods:
+    - {method: nrfutil, entry: touch_1200, rescan: true, tool: adafruit-nrfutil, note: "DFU over CDC serial, with the S140 6.1.1 SoftDevice already in flash"}
+    - {method: uf2, entry: double_tap, rescan: true, volume: FTHR840BOOT, family_id: "0xada52840"}
+    - {method: jlink, entry: none, note: "SWD on the 2x5 header, which also restores the bootloader after a full erase"}
+    - {method: cmsis_dap, entry: none, note: SWD on the 2x5 header with pyOCD or OpenOCD}
+  bootloader: Open the port at 1200 baud, double-tap RESET (the UF2 drive appears and the red LED pulses), or hold the user switch (P1.02) while pressing RESET.
+  usb:
+    - {id: "239a:8029", port: native, what: a sketch with USB CDC}
+    - {id: "239a:802a", port: native, what: a sketch}
+    - {id: "239a:0029", port: native, mode: bootloader, what: the UF2 bootloader}
+    - {id: "239a:002a", port: native, mode: bootloader, what: the bootloader with CDC only}
+debug:
+  swd: {connector: the 2x5 0.05 in Cortex debug header, probe: Segger J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no nRF52840 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the nRF52840 yet.}

@@ -1,0 +1,187 @@
+format: 1
+id: nordic_nrf52840_dk
+name: nRF52840 DK (PCA10056)
+aliases: [nordic-nrf52840-dk]
+vendor: Nordic Semiconductor
+source: https://docs.nordicsemi.com/bundle/ug_nrf52840_dk/page/UG/dk/intro.html
+sources:
+  - https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/boards/nordic/nrf52840dk/nrf52840dk_nrf52840.dts
+  - https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/boards/nordic/nrf52840dk/nrf52840dk_nrf52840-pinctrl.dtsi
+  - https://docs.zephyrproject.org/latest/boards/nordic/nrf52840dk/doc/index.html
+  - https://github.com/platformio/platform-nordicnrf52/tree/develop/boards
+  - https://micropython.org/download/?port=nrf
+unverified: [physical.size_mm, physical.row_spacing_in, physical.usb, physical.rows, power.logic_volts, power.input_volts, flash.methods, flash.usb, pins.P0.02, toolchains.circuitpython]
+notes:
+  - Arduino D numbers do not follow the port numbers and skip P1.09, so D8 is P1.10.
+  - The four LEDs are active low, so writing HIGH turns them off.
+  - P0.05 to P0.08 are the virtual COM port UART to the J-Link. Wiring anything else to them fights the serial console.
+  - Zephyr keeps spi0 off because it shares hardware with i2c0. On the nRF, TWI0 and SPI0 share an instance, and so do TWI1 and SPI1.
+  - P0.09 and P0.10 are NFC pins on Nordic images. Using them as GPIO needs CONFIG_NFCT_PINS_AS_GPIOS or the UICR setting.
+  - This is not an Arduino board. arduino-cli has no core for it, so builds go through Zephyr or MicroPython.
+  - The Adafruit nRF52 core has a DK variant that PlatformIO builds as nrf52840_dk_adafruit, and its Arduino FQBN (adafruit:nrf52:pca10056) is not confirmed.
+  - VDD is adjustable from 1.7 V to 3.6 V. The DK runs at 3.0 V by default, which was not confirmed.
+  - Standard drive is about 2 mA per pin and high drive about 10 mA. The total GPIO current limit was not found.
+  - An 8 MB Macronix MX25R6435F QSPI flash (JEDEC id C2 28 17) sits on P0.17 and P0.19 to P0.23.
+  - Every P0 and P1 pin also comes out on extra dual-row headers, whose order was not recorded.
+  - The interface MCU is an Atmel SAM3U2C on older kits and an nRF5340 running J-Link OB on newer ones, which was not confirmed.
+  - The J-Link drive takes a .hex file copied to it. Its label JLINK was not confirmed.
+  - Debug in and Debug out 10-pin 0.05 in connectors debug external nRF51 and nRF52 targets.
+  - The nRF USB port (J3) enumerates with whatever id the sketch sets.
+  - The board runs from either USB port, a CR2032 coin cell or an external supply.
+  - The ADC reaches 14 bits with oversampling.
+  - The radio also runs ANT and Matter over Thread. The board has a PCB antenna, an SWF RF connector and a current measurement header.
+  - The DK can also emulate an nRF52811 (Zephyr target nrf52840dk/nrf52811), and the nRF5 SDK names the board PCA10056.
+
+mcu: {part: nRF52840, chip: nrf52840, family: nrf52, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 64}
+memory: {flash_kb: 1024, sram_kb: 256}
+power: {logic_volts: 3.0, input_volts: [1.7, 3.6], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, ble, thread, zigbee, deep_sleep, nvs, usb_native, i2s, nfc]
+radios:
+  ble: "Bluetooth 5 LE, with 2M PHY and Coded PHY long range"
+  thread: IEEE 802.15.4 Thread
+  zigbee: IEEE 802.15.4 Zigbee
+
+adc: {bits: 12, units: {1: ok}}
+pwm: {kind: timer, channels: 16}
+buses:
+  i2c: [{sda: P0.26, scl: P0.27}, {sda: P0.30, scl: P0.31}]
+  spi: [{mosi: P1.13, miso: P1.14, sck: P1.15, ss: P1.12}, {mosi: P0.30, miso: P1.08, sck: P0.31}]
+  uart: [{port: 0, tx: P0.06, rx: P0.08, console: true}, {port: 1, tx: P1.02, rx: P1.01}]
+
+pins:
+  P0.00: {caps: [reserved], why: the 32.768 kHz crystal, wired_to: the 32.768 kHz crystal}
+  P0.01: {caps: [reserved], why: the 32.768 kHz crystal, wired_to: the 32.768 kHz crystal}
+  P0.02: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 0]}
+  P0.03: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 1]}
+  P0.04: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 2]}
+  P0.05: {caps: [digital, pullup, pulldown, pwm], wired_to: RTS of the J-Link virtual COM port}
+  P0.06: {caps: [digital, pullup, pulldown, pwm, serial], wired_to: TX to the J-Link virtual COM port}
+  P0.07: {caps: [digital, pullup, pulldown, pwm], wired_to: CTS of the J-Link virtual COM port}
+  P0.08: {caps: [digital, pullup, pulldown, pwm, serial], wired_to: RX from the J-Link virtual COM port}
+  P0.09: {caps: [reserved], why: NFC on Nordic images until CONFIG_NFCT_PINS_AS_GPIOS or the UICR frees it, wired_to: the NFC antenna connector}
+  P0.10: {caps: [reserved], why: NFC on Nordic images until CONFIG_NFCT_PINS_AS_GPIOS or the UICR frees it, wired_to: the NFC antenna connector}
+  P0.11: {caps: [digital, pullup, pulldown, pwm], wired_to: button SW1 (active low)}
+  P0.12: {caps: [digital, pullup, pulldown, pwm], wired_to: button SW2 (active low)}
+  P0.13: {caps: [digital, pullup, pulldown, pwm, led], wired_to: LED1 (green)}
+  P0.14: {caps: [digital, pullup, pulldown, pwm, led], wired_to: LED2 (green)}
+  P0.15: {caps: [digital, pullup, pulldown, pwm, led], wired_to: LED3 (green)}
+  P0.16: {caps: [digital, pullup, pulldown, pwm, led], wired_to: LED4 (green)}
+  P0.17: {caps: [flash], why: CSN of the 8 MB QSPI flash}
+  P0.18: {caps: [reserved], why: "nRESET, on the RESET header pin"}
+  P0.19: {caps: [flash], why: SCK of the 8 MB QSPI flash}
+  P0.20: {caps: [flash], why: IO0 of the 8 MB QSPI flash}
+  P0.21: {caps: [flash], why: IO1 of the 8 MB QSPI flash}
+  P0.22: {caps: [flash], why: IO2 of the 8 MB QSPI flash}
+  P0.23: {caps: [flash], why: IO3 of the 8 MB QSPI flash}
+  P0.24: {caps: [digital, pullup, pulldown, pwm], wired_to: button SW3 (active low)}
+  P0.25: {caps: [digital, pullup, pulldown, pwm], wired_to: button SW4 (active low)}
+  P0.26: [digital, pullup, pulldown, pwm]
+  P0.27: [digital, pullup, pulldown, pwm]
+  P0.28: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 4]}
+  P0.29: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 5]}
+  P0.30: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 6]}
+  P0.31: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 7]}
+  P1.00: [digital, pullup, pulldown, pwm]
+  P1.01: [digital, pullup, pulldown, pwm]
+  P1.02: [digital, pullup, pulldown, pwm]
+  P1.03: [digital, pullup, pulldown, pwm]
+  P1.04: [digital, pullup, pulldown, pwm]
+  P1.05: [digital, pullup, pulldown, pwm]
+  P1.06: [digital, pullup, pulldown, pwm]
+  P1.07: [digital, pullup, pulldown, pwm]
+  P1.08: [digital, pullup, pulldown, pwm]
+  P1.09: [digital, pullup, pulldown, pwm]
+  P1.10: [digital, pullup, pulldown, pwm]
+  P1.11: [digital, pullup, pulldown, pwm]
+  P1.12: [digital, pullup, pulldown, pwm]
+  P1.13: [digital, pullup, pulldown, pwm]
+  P1.14: [digital, pullup, pulldown, pwm]
+  P1.15: [digital, pullup, pulldown, pwm]
+pin_aliases: {D0: P1.01, D1: P1.02, D2: P1.03, D3: P1.04, D4: P1.05, D5: P1.06, D6: P1.07, D7: P1.08, D8: P1.10, D9: P1.11, D10: P1.12, D11: P1.13, D12: P1.14, D13: P1.15, D14: P0.26, D15: P0.27, A0: P0.03, A1: P0.04, A2: P0.28, A3: P0.29, A4: P0.30, A5: P0.31}
+leds:
+  - {gpio: P0.13, kind: plain, active: low, note: LED1}
+  - {gpio: P0.14, kind: plain, active: low, note: LED2}
+  - {gpio: P0.15, kind: plain, active: low, note: LED3}
+  - {gpio: P0.16, kind: plain, active: low, note: LED4}
+buttons: [{name: SW1, gpio: P0.11}, {name: SW2, gpio: P0.12}, {name: SW3, gpio: P0.24}, {name: SW4, gpio: P0.25}, {name: SW5 BOOT}]
+
+physical:
+  size_mm: [136, 63]
+  pitch_mm: 2.54
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: "{port}"
+  rows:
+    - id: POWER
+      side: left
+      count: 8
+      pins:
+        - {label: NC}
+        - {label: VDD (IOREF)}
+        - {gpio: P0.18, label: RESET}
+        - {label: VDD}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: ANALOG
+      side: left
+      count: 6
+      pins:
+        - {gpio: P0.03, label: A0}
+        - {gpio: P0.04, label: A1}
+        - {gpio: P0.28, label: A2}
+        - {gpio: P0.29, label: A3}
+        - {gpio: P0.30, label: A4}
+        - {gpio: P0.31, label: A5}
+    - id: DIGITAL_LOW
+      side: right
+      count: 8
+      pins:
+        - {gpio: P1.01, label: D0}
+        - {gpio: P1.02, label: D1}
+        - {gpio: P1.03, label: D2}
+        - {gpio: P1.04, label: D3}
+        - {gpio: P1.05, label: D4}
+        - {gpio: P1.06, label: D5}
+        - {gpio: P1.07, label: D6}
+        - {gpio: P1.08, label: D7}
+    - id: DIGITAL_HIGH
+      side: right
+      count: 10
+      pins:
+        - {gpio: P1.10, label: D8}
+        - {gpio: P1.11, label: D9}
+        - {gpio: P1.12, label: D10}
+        - {gpio: P1.13, label: D11}
+        - {gpio: P1.14, label: D12}
+        - {gpio: P1.15, label: D13}
+        - {label: GND, power: gnd}
+        - {gpio: P0.02, label: AREF}
+        - {gpio: P0.26, label: SDA}
+        - {gpio: P0.27, label: SCL}
+
+toolchains:
+  platformio: {platform: nordicnrf52, board: nrf52840_dk, char_signed: false}
+  micropython: {firmware: PCA10056}
+  circuitpython: {board: pca10056}
+  sdk: {name: nRF Connect SDK, target: nrf52840dk/nrf52840, char_signed: false}
+flash:
+  methods:
+    - {method: nrfutil, entry: none, note: "west flash's default runner, through the onboard J-Link OB over SWD"}
+    - {method: jlink, entry: none, note: "the onboard J-Link OB over SWD, with nrfjprog or the J-Link tools"}
+    - {method: openocd, entry: none, note: through the onboard J-Link OB}
+    - {method: mass_storage, entry: none, volume: JLINK, note: copy a .hex file to the J-Link drive}
+  bootloader: None is needed for SWD. SW5 BOOT is the reset and boot switch, and no UF2 bootloader comes installed.
+  usb:
+    - {id: "1366:1015", port: debugger, what: the J-Link OB with its CDC virtual COM port, note: the PID depends on the J-Link OB firmware}
+    - {id: "1366:1051", port: debugger, what: the J-Link OB with its CDC virtual COM port, note: the PID depends on the J-Link OB firmware}
+debug:
+  swd: {connector: the onboard J-Link OB, probe: Segger J-Link OB}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no nRF52840 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the nRF52840 yet.}

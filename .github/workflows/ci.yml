@@ -46,7 +46,10 @@ jobs:
             --in=coverage --out=coverage/lcov.info --report-on=lib
           dart ../../tool/coverage_gate.dart coverage/lcov.info 88.0 omniden_engine
 
-  # The simulator and the sketch interpreter, both pure Dart.
+  # The simulator, the sketch interpreter and the board catalogue, all pure
+  # Dart. The catalogue also fails on a stale embedded catalogue or firmware
+  # pin table, and its firmware agreement test builds the firmware's core
+  # with the runner's C++ compiler.
   dart-packages:
     runs-on: ubuntu-latest
     strategy:
@@ -55,6 +58,7 @@ jobs:
         include:
           - { package: omniden_sim, minimum: '89.5' }
           - { package: omniden_interp, minimum: '79.0' }
+          - { package: omniden_catalog, minimum: '95.5' }
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -69,6 +73,10 @@ jobs:
         run: |
           dart analyze
           dart format --output=none --set-exit-if-changed lib test tool
+          if [ -f tool/embed_catalog.dart ]; then
+            dart run tool/embed_catalog.dart --check
+            dart run tool/check_boards.dart
+          fi
           dart test --coverage=coverage
       - name: ${{ matrix.package }} coverage
         working-directory: packages/${{ matrix.package }}

@@ -1,0 +1,129 @@
+format: 1
+id: pico_w
+name: Pico W
+aliases: [picow, rp2040, raspberry-pi-pico-w]
+vendor: Raspberry Pi
+source: https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf
+sources:
+  - https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html
+  - https://github.com/earlephilhower/arduino-pico/blob/master/boards.txt
+  - https://github.com/earlephilhower/arduino-pico/blob/master/variants/rpipicow/pins_arduino.h
+unverified: [toolchains.platformio]
+notes:
+  - The LED is on the radio chip, not on a GPIO, so it lights only once the radio is up.
+  - GP23, GP24, GP25 and GP29 belong to the radio and are not on the headers.
+  - VBUS gives 5 V only while the board runs from USB.
+
+mcu: {part: RP2040, chip: rp2040, family: rp2, arch: arm, core: Arm Cortex-M0+, cores: 2, clock_mhz: 133}
+memory: {flash_kb: 2048, sram_kb: 264}
+power: {logic_volts: 3.3, vin_volts: 4.7, input_volts: [1.8, 5.5], five_volt_tolerant: false}
+electrical: {family: rp2-3v3, output_ohms: 50, rated_ma: 12, max_ma: 16, pull_up_ohms: 50000, pull_down_ohms: 50000, max_input_volts: 3.6}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, ble, deep_sleep, usb_native, pio]
+radios:
+  wifi: 802.11n, 2.4 GHz, on an Infineon CYW43439
+  ble: Bluetooth 5.2, on the same CYW43439
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+pwm: {kind: slice, channels: 16, max_bits: 16}
+buses:
+  i2c: [{sda: 4, scl: 5}, {sda: 26, scl: 27}]
+  spi: [{mosi: 19, miso: 16, sck: 18, ss: 17}, {mosi: 15, miso: 12, sck: 14, ss: 13}]
+  uart: [{port: 1, tx: 0, rx: 1}, {port: 2, tx: 8, rx: 9}]
+
+pins:
+  "0-22": [digital, pullup, pulldown, pwm, servo]
+  "23-25": {caps: [radio], why: wired to the CYW43439 radio}
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  28: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  29: {caps: [radio], why: shared by the radio and the VSYS voltage reading}
+leds: [{radio_pin: 0, kind: plain, active: high, note: "on the radio's WL_GPIO0, LED_BUILTIN 64 in the core"}]
+buttons: [{name: BOOTSEL}]
+
+physical:
+  size_mm: [51, 21]
+  pitch_mm: 2.54
+  row_spacing_in: 0.7
+  breadboard: {straddles: true, free_holes: [2, 2]}
+  usb: top
+  naming: numbered
+  label: GP{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 20
+      pins: [0, 1, {label: GND, power: gnd}, 2, 3, 4, 5, {label: GND, power: gnd}, 6, 7, 8, 9, {label: GND, power: gnd}, 10, 11, 12, 13, {label: GND, power: gnd}, 14, 15]
+    - id: right
+      side: right
+      count: 20
+      start: 40
+      step: -1
+      pins:
+        - {label: VBUS 5V, power: 5v}
+        - {label: VSYS, power: vin}
+        - {label: GND, power: gnd}
+        - {label: 3V3_EN}
+        - {label: 3V3, power: 3v3}
+        - {label: ADC_VREF}
+        - 28
+        - {label: AGND, power: gnd}
+        - 27
+        - 26
+        - {label: RUN}
+        - 22
+        - {label: GND, power: gnd}
+        - 21
+        - 20
+        - 19
+        - 18
+        - {label: GND, power: gnd}
+        - 17
+        - 16
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:rpipicow
+    artifact: uf2
+  platformio: {platform: raspberrypi, board: rpipicow}
+  micropython: {firmware: RPI_PICO_W}
+  sdk: {name: pico-sdk, target: pico_w}
+flash:
+  methods:
+    - {method: uf2, chip: rp2040, entry: bootsel, volume: RPI-RP2, family_id: "0xe48bff56"}
+    - {method: uf2, chip: rp2040, entry: touch_1200, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56", note: the Arduino core opens its loader on a 1200 baud touch}
+    - {method: picotool, chip: rp2040, entry: bootsel}
+    - {method: openocd, entry: none, note: SWD through the debug pads with a debugprobe}
+  bootloader: Hold BOOTSEL while plugging it in, and it shows an RPI-RP2 drive to copy a .uf2 file to.
+  usb:
+    - {id: "2e8a:f00a", port: native, what: the board running a sketch from the Arduino core}
+    - {id: "2e8a:0003", port: native, mode: bootloader, what: the RP2040 boot ROM drive}
+    - {id: "2e8a:0005", port: native, what: the board running MicroPython}
+    - {id: "2e8a:000a", port: native, what: a Pico SDK program with USB stdio}
+debug:
+  swd: {connector: the 3-pin DEBUG header, probe: debugprobe}
+
+simulate:
+  paths: [{path: interp, fidelity: source}]
+interp:
+  name: Pico W
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+  chip_model: RP2040
+  defines: {ARDUINO: '10819', ARDUINO_ARCH_RP2040: '1', ARDUINO_RASPBERRY_PI_PICO_W: '1', PICO_RP2040: '1'}
+  pin_names: {LED_BUILTIN: 64, A0: 26, A1: 27, A2: 28, A3: 29}
+  pin_modes: {INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, INPUT_PULLDOWN: 3}
+  interrupt_modes: {CHANGE: 2, FALLING: 3, RISING: 4}
+  eeprom_bytes: 4096
+  adc_bits: 10
+  max_ops_per_ms: 12000
+
+firmware: {supported: true, profile: pico_w, fqbn: "rp2040:rp2040:rpipicow:flash=2097152_1048576", image: pico_w.uf2, image_name: Pico W}
+release: {samples: true, samples_name: Pico W}
+suggest:
+  digital: [15, 14, 13, 12, 11, 10, 22, 21, 20, 9, 8, 7, 6, 3, 2, 17, 0, 1, 16, 18, 19, 4, 5]
+  analog: [26, 27, 28]

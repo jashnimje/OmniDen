@@ -1,0 +1,61 @@
+format: 1
+id: raspberry_pi_zero_2_w_gpio_header
+name: Raspberry Pi Zero 2 W, 40-pin header
+aliases: [raspberry-pi-zero-2-w-gpio-header]
+vendor: Raspberry Pi
+inherits: raspberry_pi_4_gpio_header
+source: https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-product-brief.pdf
+sources:
+  - https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/gpio-on-raspberry-pi.adoc
+  - https://pip.raspberrypi.com/documents/RP-008249-DS
+  - https://gpiozero.readthedocs.io/en/latest/api_pins.html
+  - https://github.com/raspberrypi/utils/tree/master/pinctrl
+unverified: [physical.size_mm, physical.usb, interp]
+notes:
+  - This board covers the 40-pin header as a target, not the computer. Programs run on the Pi under Linux.
+  - The header map is the Pi 4's, pin for pin.
+  - The header is unpopulated on the Zero 2 W, so soldering pins is a setup step. The Zero 2 WH comes with it fitted.
+  - GPIO 14 and 15 are the mini UART ttyS0 by default, whose baud rate follows the core clock. The disable-bt overlay gives the PL011 to the header.
+  - Only 512 MB of RAM, so heavy toolchains such as a local compiler are slow on it.
+  - No pin is 5 V tolerant. Each GPIO takes up to 16 mA and all of them together 50 mA. The default drive is 8 mA.
+  - There is no analog input on the header.
+  - The two micro-USB ports look alike, and only the inner one carries data.
+  - Pins are keyed by BCM GPIO number, which is not the physical pin number. Physical pin 11 is GPIO 17.
+  - GPIO 2 and 3 have 1.8 k pull-ups that cannot be turned off, so they read high and make poor button inputs.
+  - GPIO 0 and 1 belong to the HAT ID EEPROM.
+  - The SoC family has no UART2 to UART5, and SPI1 needs an overlay.
+  - Hardware PWM has two channels, PWM0 on GPIO 12 or 18 and PWM1 on GPIO 13 or 19. PCM and I2S are on GPIO 18 to 21.
+  - lgpio, RPi.GPIO and pigpio all work with gpiozero on this SoC family. pinctrl reads and sets pin modes.
+  - The data port can run USB gadget mode, as a USB Ethernet or serial device.
+  - 2.4 GHz Wi-Fi and Bluetooth are on the board, not on the header.
+  - The original Pi Zero W (BCM2835, one core) has the same header map.
+
+mcu: {part: RP3A0, chip: rp3a0, family: linux, arch: arm, core: Arm Cortex-A53, cores: 4, clock_mhz: 1000}
+
+physical:
+  size_mm: [65, 30]
+  pitch_mm: 2.54
+  row_spacing_in: 0.1
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: bottom
+  naming: numbered
+  label: GPIO{gpio}
+  rows:
+    - id: odd
+      side: left
+      count: 20
+      start: 1
+      step: 2
+      pins: [{label: 3V3, power: 3v3}, 2, 3, 4, {label: GND, power: gnd}, 17, 27, 22, {label: 3V3, power: 3v3}, 10, 9, 11, {label: GND, power: gnd}, 0, 5, 6, 13, 19, 26, {label: GND, power: gnd}]
+    - id: even
+      side: right
+      count: 20
+      start: 2
+      step: 2
+      pins: [{label: 5V, power: 5v}, {label: 5V, power: 5v}, {label: GND, power: gnd}, 14, 15, 18, {label: GND, power: gnd}, 23, 24, {label: GND, power: gnd}, 25, 8, 7, 1, {label: GND, power: gnd}, 12, {label: GND, power: gnd}, 16, 20, 21]
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no RP3A0 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Raspberry Pi Zero 2 W header yet.}

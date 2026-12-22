@@ -1,0 +1,123 @@
+format: 1
+id: esp32
+name: ESP32 DevKitC
+aliases: [esp32-devkitc-wroom-32]
+vendor: Espressif
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html
+sources:
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/esp32/pins_arduino.h
+unverified: [physical.size_mm]
+notes:
+  - Only ADC1 (GPIO 32 to 39) reads while Wi-Fi is on.
+  - GPIO 34 to 39 are inputs only, with no pull-ups.
+  - GPIO 12 high at boot picks 1.8 V flash, and the board does not start.
+  - GPIO 6 to 11 are the module's flash. Using them stops the board.
+
+mcu: {part: ESP32-D0WD-V3, chip: esp32, family: esp32, arch: xtensa, core: Xtensa LX6, cores: 2, clock_mhz: 240}
+module:
+  id: wroom32e
+  part: ESP32-WROOM-32E
+  variants:
+    - {id: wrover_e, part: ESP32-WROVER-E, note: its PSRAM takes GPIO 16 and 17}
+memory: {flash_kb: 4096, sram_kb: 520}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+electrical: {family: esp32-3v3, output_ohms: 33, rated_ma: 20, max_ma: 40, pull_up_ohms: 45000, pull_down_ohms: 45000, max_input_volts: 3.6}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, ble, bt_classic, deep_sleep, nvs]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+  ble: Bluetooth 4.2 LE
+  bt_classic: Bluetooth 4.2 BR/EDR
+
+adc:
+  bits: 12
+  units: {1: ok, 2: blocked_by_wifi}
+  attenuation: [[0, 0.1, 1.1], [2.5, 0.1, 1.5], [6, 0.15, 2.2], [11, 0.15, 3.1]]
+  default_attenuation: 3
+dac: {bits: 8}
+touch: {rises_with_finger: false}
+pwm: {kind: ledc, channels: 16, max_bits: 20}
+buses:
+  i2c: [{sda: 21, scl: 22}]
+  spi: [{mosi: 23, miso: 19, sck: 18, ss: 5}]
+  uart: [{port: 0, tx: 1, rx: 3, console: true}, {port: 1, tx: 27, rx: 26}, {port: 2, tx: 25, rx: 4}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 1], touch: 1, why: low at reset starts the flash loader}
+  1: [digital, pullup, pulldown, serial]
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 2], touch: 2, why: must be low or floating to enter the flash loader}
+  3: [digital, pullup, pulldown, serial]
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 0], touch: 0}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: sets the SDIO slave timing at boot}
+  "6-11": {caps: [flash], why: the module's SPI flash}
+  12: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 5], touch: 5, why: high at boot picks 1.8 V flash and the board does not start}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 4], touch: 4}
+  14: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 6], touch: 6}
+  15: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 3], touch: 3, why: low at boot silences the boot log}
+  "16-19": [digital, pullup, pulldown, pwm, servo]
+  "21-23": [digital, pullup, pulldown, pwm, servo]
+  25: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 8], dac: 1}
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 9], dac: 2}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 7], touch: 7}
+  32: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 9}
+  33: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 8}
+  34: {caps: [input_only, analog], adc: [1, 6]}
+  35: {caps: [input_only, analog], adc: [1, 7]}
+  36: {caps: [input_only, analog], adc: [1, 0]}
+  39: {caps: [input_only, analog], adc: [1, 3]}
+buttons: [{name: EN}, {name: Boot, gpio: 0}]
+
+physical:
+  size_mm: [54.4, 27.94]
+  pitch_mm: 2.54
+  row_spacing_in: 1.0
+  breadboard: {straddles: true, free_holes: [0, 1]}
+  usb: bottom
+  naming: sides
+  label: IO{gpio}
+  rows:
+    - id: J2
+      side: left
+      count: 19
+      pins: [{label: 3V3, power: 3v3}, {label: EN}, {gpio: 36, label: VP}, {gpio: 39, label: VN}, 34, 35, 32, 33, 25, 26, 27, 14, 12, {label: GND, power: gnd}, 13, {gpio: 9, label: D2}, {gpio: 10, label: D3}, {gpio: 11, label: CMD}, {label: 5V, power: 5v}]
+    - id: J3
+      side: right
+      count: 19
+      pins: [{label: GND, power: gnd}, 23, 22, {gpio: 1, label: TX}, {gpio: 3, label: RX}, 21, {label: GND, power: gnd}, 19, 18, 5, 17, 16, 4, 0, 2, 15, {gpio: 8, label: D1}, {gpio: 7, label: D0}, {gpio: 6, label: CLK}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:esp32, artifact: bin}
+  platformio: {platform: espressif32, board: esp32dev}
+  micropython: {firmware: ESP32_GENERIC}
+  sdk: {name: esp-idf, target: esp32}
+flash:
+  methods: [{method: esp_rom, chip: esp32, baud: 921600, entry: auto_reset, address: "0x1000"}]
+  bootloader: The USB bridge pulls EN and GPIO 0 on DTR and RTS, or hold Boot and press EN.
+  usb:
+    - {id: "10c4:ea60", port: bridge, what: CP2102N USB to UART bridge}
+    - {id: "1a86:55d4", port: bridge, what: CH9102 USB to UART bridge on later boards}
+debug:
+  jtag: {tck: 13, tdo: 15, tdi: 12, tms: 14, probe: ESP-Prog}
+
+simulate:
+  paths: [{path: interp, fidelity: source}]
+interp:
+  name: ESP32
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+  chip_model: ESP32-D0WD-V3
+  defines: {ARDUINO: '10819', ESP32: '1', ARDUINO_ARCH_ESP32: '1', ARDUINO_ESP32_DEV: '1', ESP_PLATFORM: '1'}
+  pin_names: {LED_BUILTIN: 2, A0: 36, A3: 39, A4: 32, A5: 33, A6: 34, A7: 35, SDA: 21, SCL: 22, SS: 5, MOSI: 23, MISO: 19, SCK: 18, TX: 1, RX: 3, T0: 4, T1: 0, T2: 2, T3: 15, T4: 13, T5: 12, T6: 14, T7: 27, T8: 33, T9: 32, DAC1: 25, DAC2: 26}
+  pin_modes: {INPUT: 1, OUTPUT: 3, INPUT_PULLUP: 5, INPUT_PULLDOWN: 9}
+  interrupt_modes: {RISING: 1, FALLING: 2, CHANGE: 3, ONLOW: 4, ONHIGH: 5}
+  eeprom_bytes: 4096
+  adc_bits: 12
+  max_ops_per_ms: 16000
+
+firmware: {supported: true, profile: esp32, image: esp32.bin, image_name: ESP32}
+release: {samples: true, samples_name: ESP32}
+suggest:
+  digital: [27, 26, 25, 33, 32, 14, 13, 4, 16, 17, 34, 35, 36, 39, 23, 22, 21, 19, 18]
+  analog: [34, 35, 32, 33, 36, 39]

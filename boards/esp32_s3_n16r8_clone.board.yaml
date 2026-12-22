@@ -1,0 +1,63 @@
+format: 1
+id: esp32_s3_n16r8_clone
+name: YD-ESP32-S3 N16R8 clone
+aliases: [esp32-s3-n16r8-clone]
+vendor: VCC-GND Studio (and clone makers)
+inherits: esp32s3
+source: https://github.com/vcc-gnd/YD-ESP32-S3
+sources:
+  - https://raw.githubusercontent.com/vcc-gnd/YD-ESP32-S3/main/README.md
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/variants/esp32s3/pins_arduino.h
+  - https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html
+unverified: [flash.usb, physical.size_mm, physical.row_spacing_in, physical.breadboard]
+notes:
+  - The RGB LED is on GPIO 48, not 38. Many clones leave the RGB solder jumper open, so the LED stays dark until it is bridged.
+  - The UART port is a WCH CH343P. Older systems show no port until the WCH driver is installed.
+  - The TX and RX LEDs load GPIO 43 and 44.
+  - Clone power stages brown out when Wi-Fi starts. Use a short, good USB cable or a 5 V supply on the 5V pin.
+  - Sellers label N8R2 boards as N16R8 and the other way round. Check with esptool.py flash_id and the boot log's PSRAM line before picking the board file.
+  - GPIO 35 to 37 are the octal PSRAM, though the header shows them.
+  - Clones are reported to boot straight into the flash loader at times, so a waiting for download banner after power-up is a board fault, not the sketch.
+  - Clones may carry a third-party S3 module with poor RF matching in place of the genuine ESP32-S3-WROOM-1-N16R8.
+  - Some clones have an IN-OUT solder jumper that ties the 5V pin to USB VBUS, and a USB-OTG jumper that lets the native port supply VBUS in host mode.
+  - The genuine board uses a dedicated 1 A regulator. Clones often fit an AMS1117 behind a high-drop diode.
+
+pins:
+  38: [digital, pullup, pulldown, pwm, servo]
+  43: {caps: [digital, pullup, pulldown, serial], wired_to: the TX LED}
+  44: {caps: [digital, pullup, pulldown, serial], wired_to: the RX LED}
+  48: {caps: [led], wired_to: "the WS2812 RGB LED, through the RGB solder jumper on many clones"}
+leds: [{gpio: 48, kind: rgb, active: high}]
+
+physical:
+  size_mm: [69, 25.5]
+  pitch_mm: 2.54
+  row_spacing_in: 1.0
+  breadboard: {straddles: true, free_holes: [0, 1]}
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: P1
+      side: left
+      count: 22
+      pins: [{label: 3V3, power: 3v3}, {label: 3V3, power: 3v3}, {label: RST}, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, {label: 5V, power: 5v}, {label: G, power: gnd}]
+    - id: P2
+      side: right
+      count: 22
+      pins: [{label: G, power: gnd}, {gpio: 43, label: TX}, {gpio: 44, label: RX}, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19, {label: G, power: gnd}, {label: G, power: gnd}]
+
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s3, baud: 921600, entry: auto_reset, address: "0x0", note: the port marked COM or UART}
+    - {method: esp_rom, chip: esp32s3, entry: auto_reset, address: "0x0", note: the native port marked USB}
+  bootloader: Hold BOOT and press RST, or let either USB-C port pulse reset and GPIO 0.
+  usb:
+    - {id: "1a86:55d3", port: bridge, what: CH343P USB to UART bridge}
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so tell them apart by probing"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no YD-ESP32-S3 board yet.
+
+firmware: {supported: false, why: "The clone builds as the N16R8, which the firmware's S3 build is for, but the firmware is unproven on it."}

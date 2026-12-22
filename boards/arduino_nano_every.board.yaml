@@ -1,0 +1,147 @@
+format: 1
+id: arduino_nano_every
+name: Nano Every
+aliases: [arduino-nano-every]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/nano-every/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00028-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-megaavr/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-megaavr/master/variants/nona4809/pins_arduino.h
+  - https://api.github.com/repos/arduino/ArduinoCore-megaavr/tags
+  - https://ww1.microchip.com/downloads/en/DeviceDoc/ATmega4808-4809-Data-Sheet-DS40002173A.pdf
+  - https://docs.platformio.org/en/latest/boards/atmelmegaavr/nano_every.html
+unverified: [power.input_volts]
+notes:
+  - The ATmega4809 is not an ATmega328P. Register code (PORTB, TCCR1A, ADMUX) works only through the core's 328 emulation mode, and timer register tricks do not work at all.
+  - D11 has no PWM, and the SPI SS pin is D8.
+  - A4 and A5 each tie two chip pins together. Driving PF2 as an output while I2C runs fights PA2.
+  - USB power below about 4.8 V browns out the buck converter, so some hubs and long cables cause random resets.
+  - Uploads need the 1200 baud touch, which a terminal holding the port open blocks.
+  - Libraries that depend on AVR timer registers (older IRremote, TimerOne, FastLED timing on old releases) fail to build or misbehave.
+  - VIN takes up to 21 V through the MPM3610 buck converter.
+  - Serial is USART3 on PB4 and PB5, wired to the SAMD11 USB bridge and not on the headers. Serial1 is D0 and D1.
+  - The AREF pin (PD7) can be used as a GPIO, though the core gives it no pin number.
+  - Every pin can trigger an interrupt.
+  - The 4809 has no DAC, despite the A0/DAC0 label in the datasheet.
+  - There is no bootloader, so all 48 KB of flash belong to the sketch.
+  - The I2C lines have no pull-ups on the board.
+  - The pads on the underside carry the SAMD11 bridge's SWD, not the ATmega4809's UPDI.
+  - The 3.3 V pin comes from an AP2112K regulator, with up to 200 mA recommended for parts on it.
+
+mcu: {part: ATmega4809, chip: atmega4809, family: megaavr, arch: avr, core: AVRxt, cores: 1, clock_mhz: 16}
+memory: {flash_kb: 48, sram_kb: 6, eeprom_bytes: 256}
+power: {logic_volts: 5, five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 5}
+buses:
+  i2c: [{sda: 22, scl: 23}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 8}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: PC5}
+  1: {caps: [digital], port: PC4}
+  2: {caps: [digital, pullup], port: PA0}
+  3: {caps: [digital, pullup, pwm], port: PF5}
+  4: {caps: [digital, pullup], port: PC6}
+  5: {caps: [digital, pullup, pwm], port: PB2}
+  6: {caps: [digital, pullup, pwm], port: PF4}
+  7: {caps: [digital, pullup], port: PA1}
+  8: {caps: [digital, pullup], port: PE3}
+  9: {caps: [digital, pullup, pwm], port: PB0}
+  10: {caps: [digital, pullup, pwm], port: PB1}
+  11: {caps: [digital, pullup], port: PE0}
+  12: {caps: [digital, pullup], port: PE1}
+  13: {caps: [digital, pullup, led], port: PE2}
+  14: {caps: [digital, pullup, analog], adc: [1, 3], port: PD3}
+  15: {caps: [digital, pullup, analog], adc: [1, 2], port: PD2}
+  16: {caps: [digital, pullup, analog], adc: [1, 1], port: PD1}
+  17: {caps: [digital, pullup, analog], adc: [1, 0], port: PD0}
+  18: {caps: [digital, pullup, analog], adc: [1, 12], port: PF2, wired_to: "the A4/SDA header pin, shared with D22 (PA2)"}
+  19: {caps: [digital, pullup, analog], adc: [1, 13], port: PF3, wired_to: "the A5/SCL header pin, shared with D23 (PA3)"}
+  20: {caps: [digital, pullup, analog], adc: [1, 4], port: PD4}
+  21: {caps: [digital, pullup, analog], adc: [1, 5], port: PD5}
+  22: {caps: [digital, pullup], port: PA2, wired_to: "the A4/SDA header pin, shared with D18 (PF2)"}
+  23: {caps: [digital, pullup], port: PA3, wired_to: "the A5/SCL header pin, shared with D19 (PF3)"}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [45, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: left
+      side: left
+      count: 15
+      pins:
+        - 13
+        - {label: +3V3, power: 3v3}
+        - {label: AREF}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4/SDA}
+        - {gpio: 19, label: A5/SCL}
+        - {gpio: 20, label: A6}
+        - {gpio: 21, label: A7}
+        - {label: +5V, power: 5v}
+        - {label: RST}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: right
+      side: right
+      count: 15
+      pins:
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {gpio: 0, label: RX}
+        - {gpio: 1, label: TX}
+    - id: swd
+      side: bottom
+      location: back
+      count: 5
+      pins:
+        - {label: +3V3, power: 3v3}
+        - {label: SWDIO}
+        - {label: SWCLK}
+        - {gap: true}
+        - {label: GND, power: gnd}
+        - {label: RST}
+
+toolchains:
+  arduino: {package: arduino:megaavr, version: 1.8.8, fqbn: arduino:megaavr:nona4809, artifact: hex, char_signed: true}
+  platformio: {platform: atmelmegaavr, board: nano_every}
+  sdk: {name: avr-libc, target: atmega4809}
+flash:
+  methods:
+    - {method: updi, protocol: jtag2updi, baud: 115200, entry: touch_1200, rescan: true, note: the SAMD11 bridge acts as the UPDI programmer and writes the fuses at upload}
+  bootloader: Opening the SAMD11's port at 1200 baud switches it from serial bridge to UPDI programmer. The ATmega4809 has no bootloader.
+  usb:
+    - {id: "2341:0058", port: bridge, mode: both, what: the SAMD11 USB serial bridge and UPDI programmer, note: "the same id in serial and programming mode, so tell them apart by probing"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ATmega4809 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ATmega4809 yet.}

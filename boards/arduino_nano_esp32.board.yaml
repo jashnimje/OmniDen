@@ -1,0 +1,167 @@
+format: 1
+id: arduino_nano_esp32
+name: Nano ESP32
+aliases: [arduino-nano-esp32]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/nano-esp32/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00083-datasheet.pdf
+  - https://docs.arduino.cc/tutorials/nano-esp32/cheat-sheet/
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/arduino_nano_nora/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/boards.txt
+  - https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf
+  - https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/xtensa/xtensa.h
+  - https://github.com/espressif/arduino-esp32/releases
+  - https://micropython.org/download/ARDUINO_NANO_ESP32/
+unverified: [flash.usb, pins.33-37, pwm.channels, adc.attenuation, toolchains.arduino.artifact]
+notes:
+  - Pins here are keyed by ESP32-S3 GPIO number. With the default By Arduino pin numbering, digitalWrite(2, HIGH) drives the D2 header pin (GPIO 5). With By GPIO number it drives GPIO 2, which is A1. Libraries written for a generic ESP32 that use raw GPIO numbers misbehave in the default mode, so use the Dx and Ax constants.
+  - In the default numbering A0 to A7 are Arduino pins 17 to 24, and the RGB LED is 14 (red), 15 (green) and 16 (blue).
+  - A4 to A7, D8 and D9 are on ADC2 and return nothing useful while Wi-Fi runs.
+  - B0 (GPIO 46) and B1 (GPIO 0) replace AREF and RST. Pulling B1 low at reset enters ROM download mode, so a Nano shield that grounds the RST position can stop the board booting.
+  - The RGB LED is active low and its pins are strapping pins. Do not use them for external circuits.
+  - Boards from the first production batch have the RGB LED's green and blue swapped. CircuitPython ships a separate arduino_nano_esp32s3_inverted_statusled build for them.
+  - There is no 5 V pin. VBUS is live only when the board runs from USB.
+  - Two Arduino cores both define nano_nora, Arduino's fork arduino:esp32 2.0.18-arduino.5 and Espressif's esp32:esp32. Library compatibility differs between core 2.x and 3.x or later.
+  - The Arduino docs list A4 to A7 as ADC2_CH1 to CH4. The ESP32-S3 datasheet maps GPIO 11 to 14 to ADC2_CH0 to CH3, which this file uses.
+  - There is no BOOT button. Short the B1 pad to GND instead.
+  - Each pin sources up to 40 mA and sinks up to 28 mA.
+  - The FQBN menus pick PinNumbers (default or byGPIONumber), USBMode (default TinyUSB or hwcdc for debugging) and PartitionScheme (default, spiffs, huge_app, matter, matter_8MB).
+  - I2S defaults to SCK on D7, FS on D8, SD out on D9 and SD in on D10. The S3's TWAI (CAN) controller works on any GPIO with an external transceiver.
+  - Serial0 carries RTS on GPIO 45 (LED_BLUE), CTS on D3, DTR on A0 and DSR on D4.
+  - esptool writes the bootloader at 0x0, the partitions at 0x8000, boot_app0 at 0xe000, the recovery image at 0xf70000 and the app at 0x10000. The 16 MB flash runs DIO at 80 MHz in the build.
+  - Sketches can also update over the air (esp_ota).
+
+mcu: {part: ESP32-S3, chip: esp32s3, family: esp32, arch: xtensa, core: Xtensa LX7, cores: 2, clock_mhz: 240}
+module: {id: nora_w106, part: u-blox NORA-W106-10B}
+memory: {flash_kb: 16384, sram_kb: 512, psram_kb: 8192}
+power: {logic_volts: 3.3, input_volts: [6, 21], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, touch, i2c, spi, uart, i2s, can, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native, psram]
+radios:
+  wifi: Wi-Fi 4 (802.11 b/g/n), 2.4 GHz
+  ble: Bluetooth 5.0 LE
+
+adc: {bits: 12, units: {1: ok, 2: blocked_by_wifi}}
+touch: {rises_with_finger: true}
+pwm: {kind: ledc, channels: 5}
+buses:
+  i2c: [{sda: 11, scl: 12}]
+  spi: [{mosi: 38, miso: 47, sck: 48, ss: 21}]
+  uart: [{port: 0, tx: 43, rx: 44}]
+
+pins:
+  0: {caps: [strapping, led], why: low at reset starts the ROM download mode}
+  1: {caps: [digital, analog, touch, pwm], adc: [1, 0], touch: 1}
+  2: {caps: [digital, analog, touch, pwm], adc: [1, 1], touch: 2}
+  3: {caps: [digital, analog, touch, pwm, strapping], adc: [1, 2], touch: 3, why: picks the JTAG source at boot}
+  4: {caps: [digital, analog, touch, pwm], adc: [1, 3], touch: 4}
+  5: {caps: [digital, analog, touch, pwm], adc: [1, 4], touch: 5}
+  6: {caps: [digital, analog, touch, pwm], adc: [1, 5], touch: 6}
+  7: {caps: [digital, analog, touch, pwm], adc: [1, 6], touch: 7}
+  8: {caps: [digital, analog, touch, pwm], adc: [1, 7], touch: 8}
+  9: {caps: [digital, analog, touch, pwm], adc: [1, 8], touch: 9}
+  10: {caps: [digital, analog, touch, pwm], adc: [1, 9], touch: 10}
+  11: {caps: [digital, analog, touch, pwm], adc: [2, 0], touch: 11}
+  12: {caps: [digital, analog, touch, pwm], adc: [2, 1], touch: 12}
+  13: {caps: [digital, analog, touch, pwm], adc: [2, 2], touch: 13}
+  14: {caps: [digital, analog, touch, pwm], adc: [2, 3], touch: 14}
+  17: {caps: [digital, analog, pwm], adc: [2, 6]}
+  18: {caps: [digital, analog, pwm], adc: [2, 7]}
+  19: {caps: [usb], why: the native USB port (D-)}
+  20: {caps: [usb], why: the native USB port (D+)}
+  21: [digital, pwm]
+  "26-32": {caps: [flash], why: "the module's QSPI flash, not on the headers"}
+  "33-37": {caps: [flash], why: "the module's octal PSRAM, not on the headers"}
+  38: [digital, pwm]
+  43: [digital, pwm]
+  44: [digital, pwm]
+  45: {caps: [strapping, led], why: picks the flash voltage at boot}
+  46: {caps: [strapping, led], why: "BOOT0, read at boot with GPIO 0 to pick the boot mode"}
+  47: [digital, pwm]
+  48: [digital, pwm, led]
+pin_aliases: {D0: 44, D1: 43, D2: 5, D3: 6, D4: 7, D5: 8, D6: 9, D7: 10, D8: 17, D9: 18, D10: 21, D11: 38, D12: 47, D13: 48, A0: 1, A1: 2, A2: 3, A3: 4, A4: 11, A5: 12, A6: 13, A7: 14, B0: 46, B1: 0, LED_RED: 46, LED_GREEN: 0, LED_BLUE: 45}
+leds:
+  - {gpio: 48, kind: plain, active: high, note: the orange LED_BUILTIN on D13}
+  - {gpio: 46, kind: plain, active: low, note: the red channel of the RGB LED}
+  - {gpio: 0, kind: plain, active: low, note: "the green channel of the RGB LED, blue on first-batch boards"}
+  - {gpio: 45, kind: plain, active: low, note: "the blue channel of the RGB LED, green on first-batch boards"}
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [45, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: JP1
+      side: left
+      count: 15
+      pins:
+        - {gpio: 48, label: D13}
+        - {label: +3V3, power: 3v3}
+        - {gpio: 46, label: B0}
+        - {gpio: 1, label: A0}
+        - {gpio: 2, label: A1}
+        - {gpio: 3, label: A2}
+        - {gpio: 4, label: A3}
+        - {gpio: 11, label: A4}
+        - {gpio: 12, label: A5}
+        - {gpio: 13, label: A6}
+        - {gpio: 14, label: A7}
+        - {label: VBUS, power: 5v}
+        - {gpio: 0, label: B1}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: JP2
+      side: right
+      count: 15
+      pins:
+        - {gpio: 47, label: D12}
+        - {gpio: 38, label: D11}
+        - {gpio: 21, label: D10}
+        - {gpio: 18, label: D9}
+        - {gpio: 17, label: D8}
+        - {gpio: 10, label: D7}
+        - {gpio: 9, label: D6}
+        - {gpio: 8, label: D5}
+        - {gpio: 7, label: D4}
+        - {gpio: 6, label: D3}
+        - {gpio: 5, label: D2}
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {gpio: 44, label: D0/RX}
+        - {gpio: 43, label: D1/TX}
+
+toolchains:
+  arduino:
+    package: esp32:esp32
+    version: 3.3.13
+    index: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    fqbn: esp32:esp32:nano_nora
+    artifact: bin
+    char_signed: false
+    pin_numbering: board
+  platformio: {platform: espressif32, board: arduino_nano_esp32}
+  micropython: {firmware: ARDUINO_NANO_ESP32}
+  circuitpython: {board: arduino_nano_esp32s3}
+  sdk: {name: esp-idf, target: esp32s3}
+flash:
+  methods:
+    - {method: dfu, entry: none, tool: dfu-util, note: "over the TinyUSB DFU interface the sketch keeps open (dfu_on_boot), no 1200 baud touch"}
+    - {method: dfu, entry: double_tap, tool: dfu-util, note: "press RESET, then again when the RGB LED flashes, and the bootloader pulses green slowly"}
+    - {method: esp_rom, chip: esp32s3, entry: manual, rescan: true, address: "0x0", note: "ROM download mode, short B1 (GPIO 0) to GND and press RESET"}
+  bootloader: Press RESET, then again when the RGB LED flashes, for the Arduino bootloader. Short B1 to GND and press RESET for the ROM download mode.
+  usb:
+    - {id: "2341:0070", port: native, mode: both, what: a running sketch and the Arduino DFU bootloader, note: "the same id in both, so tell them apart by the DFU interface class"}
+    - {id: "303a:1001", port: native, mode: both, what: ESP32-S3 USB Serial/JTAG, note: "the ROM download mode and the hwcdc USB mode share this id, so tell them apart by probing"}
+debug:
+  jtag: {connector: "the USB-C port, with USBMode=hwcdc", probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no Nano ESP32 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Nano ESP32 yet.}

@@ -1,0 +1,168 @@
+format: 1
+id: arduino_nano_33_iot
+name: Nano 33 IoT
+aliases: [arduino-nano-33-iot]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/nano-33-iot/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00027-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/variants/nano_33_iot/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/variants/nano_33_iot/variant.h
+  - https://github.com/arduino/nina-fw
+  - https://github.com/adafruit/circuitpython/tree/main/ports/atmel-samd/boards/arduino_nano_33_iot
+  - https://api.github.com/repos/arduino/ArduinoCore-samd/releases/latest
+unverified: [debug.swd, toolchains.arduino.artifact]
+notes:
+  - 3.3 V only and not 5 V tolerant. A 5 V sensor on any pin can kill the SAMD21.
+  - The 5V pin (VUSB) is dead until the SJ1 jumper on the bottom is soldered.
+  - A4 and A5 have pull-ups and the IMU and crypto chip on them, so analog reads there are unreliable.
+  - A4 to A7 are also wired to NINA GPIOs. If the NINA firmware drives them, the two chips fight.
+  - Only some pins have external interrupts (D2, D3, D9, D10, D11, D13, A1, A5, A7 per the variant), although the docs say all digital pins do.
+  - PWM channels share timers. D5, D6, D9, D10, A2 and A3 are all on TCC0, so they share one frequency.
+  - There is no EEPROM, and EEPROM.h is not available. FlashStorage emulates one in flash.
+  - Each pin sources or sinks at most 7 mA.
+  - The u-blox NINA-W102 (an ESP32 with 2 MB flash) carries Wi-Fi and Bluetooth. Sketches use WiFiNINA and ArduinoBLE, and the NINA firmware (arduino/nina-fw) is updated with the firmware updater sketch and esptool (chip esp32).
+  - Running Wi-Fi and BLE at the same time on the stock NINA firmware is not confirmed.
+  - The 6-axis IMU is an LSM6DS3 per the docs and library, but the datasheet names LSM6DSOXTR and LSM6DSL, so the fitted part changed across production runs. An ATECC608A crypto chip shares the I2C bus at 0x60, with the IMU at 0x6A.
+  - The docs' tech-spec line "256 KB SRAM, 1MB flash" is wrong for the SAMD21, which has 256 kB flash and 32 kB SRAM.
+  - The bootloader takes 8 kB of the flash.
+  - USB host mode works only when the board runs from VUSB with the jumper closed.
+
+mcu: {part: ATSAMD21G18A, chip: samd21g18a, family: samd, arch: arm, core: Arm Cortex-M0+, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 3.3, input_volts: [5, 18], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, i2s, wifi, ble, bt_classic, usb_native]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on the u-blox NINA-W102
+  ble: Bluetooth 4.2 LE, on the NINA-W102
+  bt_classic: Bluetooth 4.2 BR/EDR, on the NINA-W102
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 10}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 18, scl: 19}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: PB23}
+  1: {caps: [digital], port: PB22}
+  2: {caps: [digital, pwm], port: PB10}
+  3: {caps: [digital, pwm], port: PB11}
+  4: {caps: [digital, pwm], port: PA07}
+  5: {caps: [digital, pwm], port: PA05}
+  6: {caps: [digital, pwm], port: PA04}
+  7: {caps: [digital], port: PA06}
+  8: {caps: [digital], port: PA18}
+  9: {caps: [digital, pwm], port: PA20}
+  10: {caps: [digital, pwm], port: PA21}
+  11: {caps: [digital, pwm], port: PA16}
+  12: {caps: [digital, pwm], port: PA19}
+  13: {caps: [digital, led], port: PA17}
+  14: {caps: [digital, analog, dac], adc: [1, 0], dac: 0, port: PA02}
+  15: {caps: [digital, analog], adc: [1, 10], port: PB02}
+  16: {caps: [digital, analog, pwm], adc: [1, 19], port: PA11}
+  17: {caps: [digital, analog, pwm], adc: [1, 18], port: PA10}
+  18: {caps: [digital, analog, pullup], adc: [1, 2], port: PB08, wired_to: "NINA GPIO13, a board pull-up, the IMU and the crypto chip"}
+  19: {caps: [digital, analog, pwm, pullup], adc: [1, 3], port: PB09, wired_to: "NINA GPIO14, a board pull-up, the IMU and the crypto chip"}
+  20: {caps: [digital, analog], adc: [1, 17], port: PA09, wired_to: NINA GPIO32}
+  21: {caps: [digital, analog], adc: [1, 11], port: PB03, wired_to: NINA GPIO21}
+  26: {caps: [radio], port: PA27, why: wired to NINA_GPIO0 on the NINA-W102}
+  27: {caps: [radio], port: PA08, why: wired to NINA_RESETN on the NINA-W102}
+  28: {caps: [radio], port: PA28, why: wired to NINA_ACK on the NINA-W102}
+  PA12: {caps: [radio], why: SPI1 to the NINA-W102}
+  PA13: {caps: [radio], why: SPI1 to the NINA-W102}
+  PA14: {caps: [radio], why: SPI1 to the NINA-W102}
+  PA15: {caps: [radio], why: SPI1 to the NINA-W102}
+  PA22: {caps: [radio], why: SerialNina to the NINA-W102}
+  PA23: {caps: [radio], why: SerialNina to the NINA-W102}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [45, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: A
+      side: left
+      count: 15
+      pins:
+        - {gpio: 13, label: D13}
+        - {label: +3V3, power: 3v3}
+        - {label: AREF}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+        - {gpio: 20, label: A6}
+        - {gpio: 21, label: A7}
+        - {label: VUSB, power: 5v}
+        - {label: RST}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: D
+      side: right
+      count: 15
+      start: 30
+      step: -1
+      pins:
+        - {gpio: 12, label: D12}
+        - {gpio: 11, label: D11}
+        - {gpio: 10, label: D10}
+        - {gpio: 9, label: D9}
+        - {gpio: 8, label: D8}
+        - {gpio: 7, label: D7}
+        - {gpio: 6, label: D6}
+        - {gpio: 5, label: D5}
+        - {gpio: 4, label: D4}
+        - {gpio: 3, label: D3}
+        - {gpio: 2, label: D2}
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {gpio: 0, label: RX}
+        - {gpio: 1, label: TX}
+    - id: SWD
+      side: bottom
+      location: back
+      count: 6
+      pins:
+        - {label: +3V3, power: 3v3}
+        - {label: SWDIO}
+        - {label: SWCLK}
+        - {label: UPDI}
+        - {label: GND, power: gnd}
+        - {label: RESET}
+
+toolchains:
+  arduino: {package: arduino:samd, version: 1.8.14, fqbn: arduino:samd:nano_33_iot, artifact: bin, char_signed: false}
+  platformio: {platform: atmelsam, board: nano_33_iot}
+  circuitpython: {board: arduino_nano_33_iot}
+  sdk: {name: asf, target: ATSAMD21G18A}
+flash:
+  methods:
+    - {method: bossac, protocol: sam-ba, entry: touch_1200, rescan: true}
+    - {method: bossac, protocol: sam-ba, entry: double_tap, rescan: true, note: recovery with a double tap of RESET while the LED pulses}
+  bootloader: A 1200 baud touch on the CDC port starts the bootloader, which comes back as a new port. A double tap of RESET does it by hand.
+  usb:
+    - {id: "2341:8057", port: native, what: the SAMD21 running a sketch}
+    - {id: "2341:0057", port: native, mode: bootloader, what: the SAM-BA bootloader}
+debug:
+  swd: {connector: "the 3x2 SWD test pads under the NINA module, SWDIO on PA31 and SWCLK on PA30", probe: CMSIS-DAP or J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD21 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD21 yet.}

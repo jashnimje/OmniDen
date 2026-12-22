@@ -1,0 +1,63 @@
+format: 1
+id: pico2_w
+name: Pico 2 W
+vendor: Raspberry Pi
+inherits: pico_w
+aliases: [raspberry-pi-pico-2-w]
+source: https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf
+sources:
+  - https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html
+  - https://github.com/earlephilhower/arduino-pico/blob/master/boards.txt
+unverified: [toolchains.platformio]
+notes:
+  - The Pico W's 40 pins, pin for pin, with the same GP23, GP24, GP25 and GP29 kept for the radio.
+  - The RP2350 also boots its two RISC-V cores, which the Arduino core builds for as a separate option.
+
+mcu:
+  part: RP2350
+  chip: rp2350
+  family: rp2
+  arch: arm
+  core: Arm Cortex-M33
+  cores: 2
+  clock_mhz: 150
+  stepping: A2
+  errata:
+    - {id: E9, stepping: A2, note: "an input with its pull-down on can latch high, so use an external pull-down"}
+memory: {flash_kb: 4096, sram_kb: 520}
+pwm: {kind: slice, channels: 24, max_bits: 16}
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:rpipico2w
+    artifact: uf2
+  platformio: {platform: raspberrypi, board: rpipico2w}
+  micropython: {firmware: RPI_PICO2_W}
+  sdk: {name: pico-sdk, target: pico2_w}
+flash:
+  methods:
+    - {method: uf2, chip: rp2350, entry: bootsel, volume: RP2350, family_id: "0xe48bff59", note: the Arm image}
+    - {method: uf2, chip: rp2350, entry: bootsel, volume: RP2350, family_id: "0xe48bff5a", note: the RISC-V image}
+    - {method: uf2, chip: rp2350, entry: touch_1200, rescan: true, volume: RP2350, family_id: "0xe48bff59"}
+    - {method: picotool, chip: rp2350, entry: bootsel, note: picotool 2.x}
+    - {method: openocd, entry: none, note: SWD through the debug pads with a debugprobe}
+  bootloader: Hold BOOTSEL while plugging it in, and it shows an RP2350 drive to copy a .uf2 file to.
+  usb:
+    - {id: "2e8a:f00f", port: native, what: the board running a sketch from the Arduino core}
+    - {id: "2e8a:000f", port: native, mode: bootloader, what: the RP2350 boot ROM drive}
+    - {id: "2e8a:0005", port: native, what: the board running MicroPython}
+    - {id: "2e8a:0009", port: native, what: a Pico SDK program with USB stdio}
+
+simulate:
+  paths: [{path: interp, fidelity: source}]
+interp:
+  name: Pico 2 W
+  chip_model: RP2350
+  defines: {ARDUINO: '10819', ARDUINO_ARCH_RP2040: '1', ARDUINO_RASPBERRY_PI_PICO_2W: '1', PICO_RP2350: '1', F_CPU: 150000000L}
+  max_ops_per_ms: 14000
+
+firmware: {supported: false, why: "The firmware builds only for the Pico W (ARDUINO_RASPBERRY_PI_PICO_W), so its build stops on the Pico 2 W."}
+release: {samples: false, lessons: false}

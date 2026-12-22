@@ -1,0 +1,135 @@
+format: 1
+id: arduino_pro_mini_5v
+name: Pro Mini 5 V 16 MHz
+aliases: [arduino-pro-mini-5v]
+vendor: Arduino
+source: https://docs.arduino.cc/retired/boards/arduino-pro-mini/
+sources:
+  - https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/Arduino-Pro-Mini-v14.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/variants/standard/pins_arduino.h
+  - https://github.com/platformio/platform-atmelavr/blob/develop/boards/pro16MHzatmega328.json
+unverified: [power.input_volts, physical.rows]
+notes:
+  - Building for the 3.3 V 8 MHz board on this 5 V 16 MHz board, or the reverse, makes uploads fail and timing run at half or double speed.
+  - A4 to A7 sit on inner pads whose place differs between clones, so a drawing must not assume where they are.
+  - An adapter with no DTR, or a CTS and DTR mix-up on the 6-pin header, means pressing RESET at the right moment.
+  - The MIC5205 regulator gives 150 mA, so servos or LED strips powered from VCC through RAW overheat it.
+  - Remove the power LED and the regulator for microamp sleep current.
+  - The board is a SparkFun design, now sold mostly as clones, some with an ATmega168.
+  - Debugging is debugWIRE on RST, once the DTR capacitor path is removed.
+  - The bootloader takes 2 KB of the 32 KB flash, which leaves 30720 bytes for a sketch.
+  - On a breadboard the FTDI row and the inner pads stay unpopulated or take right-angle headers.
+
+mcu: {part: ATmega328P, chip: atmega328p, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 16}
+memory: {flash_kb: 32, sram_kb: 2, eeprom_bytes: 1024}
+power: {logic_volts: 5, input_volts: [5, 12], five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 6}
+buses:
+  i2c: [{sda: 18, scl: 19}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10, ss_output: true}]
+  uart: [{port: 0, tx: 1, rx: 0, console: true}]
+
+pins:
+  0: {caps: [digital, serial], port: PD0}
+  1: {caps: [digital, serial], port: PD1}
+  2: {caps: [digital, pullup], port: PD2}
+  3: {caps: [digital, pullup, pwm], port: PD3}
+  4: {caps: [digital, pullup], port: PD4}
+  5: {caps: [digital, pullup, pwm], port: PD5}
+  6: {caps: [digital, pullup, pwm], port: PD6}
+  7: {caps: [digital, pullup], port: PD7}
+  8: {caps: [digital, pullup], port: PB0}
+  9: {caps: [digital, pullup, pwm, servo], port: PB1}
+  10: {caps: [digital, pullup, pwm, servo], port: PB2}
+  11: {caps: [digital, pullup, pwm], port: PB3}
+  12: {caps: [digital, pullup], port: PB4}
+  13: {caps: [digital, pullup, led], port: PB5}
+  14: {caps: [digital, pullup, analog], adc: [1, 0], port: PC0}
+  15: {caps: [digital, pullup, analog], adc: [1, 1], port: PC1}
+  16: {caps: [digital, pullup, analog], adc: [1, 2], port: PC2}
+  17: {caps: [digital, pullup, analog], adc: [1, 3], port: PC3}
+  18: {caps: [digital, pullup, analog], adc: [1, 4], port: PC4}
+  19: {caps: [digital, pullup, analog], adc: [1, 5], port: PC5}
+  20: {caps: [analog], adc: [1, 6], port: ADC6}
+  21: {caps: [analog], adc: [1, 7], port: ADC7}
+  PB6: {caps: [reserved], why: the oscillator}
+  PB7: {caps: [reserved], why: the oscillator}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [33, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: ftdi
+      side: top
+      count: 6
+      pins:
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VCC, power: 5v}
+        - {gpio: 0, label: RXI}
+        - {gpio: 1, label: TXO}
+        - {label: DTR}
+    - id: left
+      side: left
+      count: 12
+      pins:
+        - {gpio: 1, label: TXO}
+        - {gpio: 0, label: RXI}
+        - {label: RST}
+        - {label: GND, power: gnd}
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+    - id: right
+      side: right
+      count: 12
+      pins:
+        - {label: RAW, power: vin}
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {label: VCC, power: 5v}
+        - {gpio: 17, label: A3}
+        - {gpio: 16, label: A2}
+        - {gpio: 15, label: A1}
+        - {gpio: 14, label: A0}
+        - 13
+        - 12
+        - 11
+        - 10
+
+toolchains:
+  arduino: {package: arduino:avr, version: 1.8.8, fqbn: arduino:avr:pro:cpu=16MHzatmega328, artifact: hex, char_signed: true}
+  platformio: {platform: atmelavr, board: pro16MHzatmega328}
+  sdk: {name: avr-libc, target: atmega328p}
+flash:
+  methods:
+    - {method: stk500, protocol: arduino, baud: 57600, entry: auto_reset, note: through a USB serial adapter on the FTDI header}
+    - {method: isp, entry: none, note: "through D10 to D13, RST, VCC and GND with an external programmer"}
+  bootloader: The adapter's DTR (the GRN pin) resets the chip through a 100 nF capacitor. An adapter with no DTR needs RESET pressed as the upload starts.
+  usb:
+    - {id: "0403:6001", port: bridge, what: an FTDI FT232R USB serial adapter}
+    - {id: "10c4:ea60", port: bridge, what: a CP2102 USB serial adapter}
+    - {id: "1a86:7523", port: bridge, what: a CH340 USB serial adapter}
+
+simulate:
+  paths: [{path: chip, model: atmega328p, fidelity: cycle, status: planned}]
+  why: The simulator has no Pro Mini board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Pro Mini yet.}

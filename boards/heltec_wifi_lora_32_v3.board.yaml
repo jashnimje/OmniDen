@@ -1,0 +1,130 @@
+format: 1
+id: heltec_wifi_lora_32_v3
+name: Heltec WiFi LoRa 32 V3
+aliases: [heltec-wifi-lora-32-v3]
+vendor: Heltec Automation
+source: https://docs.heltec.org/en/node/esp32/wifi_lora_32/index.html
+sources:
+  - https://resource.heltec.cn/download/WiFi_LoRa_32_V3/Wi-Fi_LoRa32_V3.2_Pinmap.png
+  - https://resource.heltec.cn/download/WiFi_LoRa_32_V3
+  - https://docs.heltec.org/en/node/esp32/wifi_lora_32/hardware_update_log.html
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/heltec_wifi_lora_32_V3/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://github.com/platformio/platform-espressif32/blob/develop/boards/heltec_wifi_lora_32_V3.json
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards/heltec_esp32s3_wifi_lora_v3
+unverified: [physical.size_mm, physical.row_spacing_in, physical.breadboard, debug.jtag]
+notes:
+  - Transmitting LoRa without an antenna on the IPEX connector can damage the SX1262.
+  - The OLED stays dark until Vext (GPIO 36) is driven low and the OLED reset (GPIO 21) is pulsed.
+  - The default Wire pins (GPIO 41 and 42) are not the OLED's pins (GPIO 17 and 18), so the display needs Wire.begin(17, 18) or Wire1.
+  - The core's default SPI pins (SS 8, MOSI 10, MISO 11, SCK 9) are the LoRa radio. An external SPI part needs its own pins passed to SPI.begin.
+  - GPIO 1 reads the battery through a divider that GPIO 37 switches on. V3.2 changed the polarity and needs a pull-up, and the divider ratio is not in the variant.
+  - It charges a 3.7 V Li-Po on its SH1.25-2P connector.
+  - V3 has no PSRAM, even though the Arduino board entry sets psram_type=qspi.
+  - Guides for the V2 (SX1276, DIO0 on GPIO 26, OLED on GPIO 4 and 15) do not apply to the V3.
+  - The variant names GPIO 14 DIO0, but on the SX1262 it is DIO1.
+  - The radio needs a LoRa library for the SX1262.
+  - The USB-C port goes to the CP2102. The S3's native USB (GPIO 19 and 20) reaches the header only, so USB Serial/JTAG needs a cable wired to those pins.
+  - The HTIT-WB32LA covers 863 to 928 MHz and the HTIT-WB32LAF 470 to 510 MHz.
+  - V3.1 fixed powering from a USB-C to USB-C cable. V3.2 changed the charger to an LGS4056H and Vext to a regulator.
+  - The V4 (ESP32-S3R2, 16 MB external flash, no CP2102, 40-pin header) is a different board.
+
+mcu: {part: ESP32-S3FN8, chip: esp32s3, family: esp32, arch: xtensa, core: Xtensa LX7, cores: 2, clock_mhz: 240}
+memory: {flash_kb: 8192, sram_kb: 512}
+power: {logic_volts: 3.3, vin_volts: 5, five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, touch, i2c, uart, timers, interrupts, wifi, ble, lora, deep_sleep, nvs, usb_native, display]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+  ble: Bluetooth 5 LE
+  lora: "Semtech SX1262 with a TCXO, 21 dBm at most, on an IPEX connector"
+
+adc:
+  bits: 12
+  units: {1: ok, 2: blocked_by_wifi}
+touch: {rises_with_finger: true}
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 41, scl: 42}]
+  uart: [{port: 0, tx: 43, rx: 44, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, strapping], why: "low at reset starts the flash loader. It is the PRG button"}
+  1: {caps: [digital, analog, touch], adc: [1, 0], touch: 1, wired_to: "the battery voltage divider, switched on by GPIO 37"}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 1], touch: 2}
+  3: {caps: [digital, pullup, pulldown, pwm, analog, touch, strapping], adc: [1, 2], touch: 3, why: picks the JTAG source at boot when the eFuses allow it}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 3], touch: 4}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 5}
+  6: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 6}
+  7: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 6], touch: 7}
+  8: {caps: [radio], why: "the SX1262's NSS", wired_to: the SX1262 LoRa radio}
+  9: {caps: [radio], why: "the SX1262's SCK", wired_to: the SX1262 LoRa radio}
+  10: {caps: [radio], why: "the SX1262's MOSI", wired_to: the SX1262 LoRa radio}
+  11: {caps: [radio], why: "the SX1262's MISO", wired_to: the SX1262 LoRa radio}
+  12: {caps: [radio], why: "the SX1262's RST", wired_to: the SX1262 LoRa radio}
+  13: {caps: [radio], why: "the SX1262's BUSY", wired_to: the SX1262 LoRa radio}
+  14: {caps: [radio], why: "the SX1262's DIO1", wired_to: the SX1262 LoRa radio}
+  17: {caps: [reserved], why: "the OLED's I2C SDA", wired_to: the OLED}
+  18: {caps: [reserved], why: "the OLED's I2C SCL", wired_to: the OLED}
+  19: {caps: [digital, analog, usb], adc: [2, 8], why: "the native USB D-, on the header and not on the USB-C port"}
+  20: {caps: [digital, analog, usb], adc: [2, 9], why: "the native USB D+, on the header and not on the USB-C port"}
+  21: {caps: [digital], wired_to: "the OLED's reset"}
+  26: [digital, pullup, pulldown, pwm, servo]
+  "27-32": {caps: [flash], why: the in-package flash}
+  "33-34": [digital, pullup, pulldown, pwm, servo]
+  35: {caps: [digital, pwm, led]}
+  36: {caps: [digital], wired_to: "the Vext switch. Low powers the OLED and the Ve pins"}
+  37: {caps: [digital, pwm], wired_to: the battery divider enable}
+  "38-42": [digital, pullup, pulldown, pwm, servo]
+  43: {caps: [digital, pullup, pulldown, serial], wired_to: the CP2102 RX}
+  44: {caps: [digital, pullup, pulldown, serial], wired_to: the CP2102 TX}
+  45: {caps: [digital, strapping], why: "high at reset picks 1.8 V flash, so keep it low"}
+  46: {caps: [digital, strapping], why: with GPIO 0 picks the boot mode at reset}
+  "47-48": [digital, pullup, pulldown, pwm, servo]
+leds: [{gpio: 35, kind: plain, active: high, note: white}]
+buttons: [{name: PRG, gpio: 0}, {name: RST}]
+
+physical:
+  size_mm: [50.2, 25.5]
+  pitch_mm: 2.54
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: J3
+      side: left
+      count: 18
+      start: 18
+      step: -1
+      pins: [7, 6, 5, 4, 3, 2, 1, 38, 39, 40, 41, 42, 45, 46, 37, {label: 3V3, power: 3v3}, {label: 3V3, power: 3v3}, {label: GND, power: gnd}]
+    - id: J2
+      side: right
+      count: 18
+      start: 18
+      step: -1
+      pins: [19, 20, 21, 26, 48, 47, 33, 34, 35, 36, 0, {label: RST}, {gpio: 43, label: TX}, {gpio: 44, label: RX}, {label: Ve}, {label: Ve}, {label: 5V, power: 5v}, {label: GND, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:heltec_wifi_lora_32_V3, artifact: bin}
+  platformio: {platform: espressif32, board: heltec_wifi_lora_32_V3}
+  micropython: {firmware: ESP32_GENERIC_S3}
+  circuitpython: {board: heltec_esp32s3_wifi_lora_v3}
+  sdk: {name: esp-idf, target: esp32s3}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s3, baud: 921600, entry: auto_reset, address: "0x0"}
+  bootloader: The CP2102 pulls reset and GPIO 0 on DTR and RTS, or hold PRG and press RST.
+  usb:
+    - {id: "10c4:ea60", port: bridge, what: CP2102 USB to UART bridge}
+debug:
+  jtag: {tck: 39, tdo: 40, tdi: 41, tms: 42, probe: ESP-Prog}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no Heltec WiFi LoRa 32 V3 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Heltec WiFi LoRa 32 V3 yet.}

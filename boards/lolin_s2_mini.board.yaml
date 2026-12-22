@@ -1,0 +1,129 @@
+format: 1
+id: lolin_s2_mini
+name: LOLIN S2 Mini
+aliases: [lolin-s2-mini]
+vendor: LOLIN (WEMOS)
+source: https://www.wemos.cc/en/latest/s2/s2_mini.html
+sources:
+  - https://www.wemos.cc/en/latest/_static/boards/s2_mini_v1.0.0_4_16x9.jpg
+  - https://www.wemos.cc/en/latest/_static/files/sch_s2_mini_v1.0.0.pdf
+  - https://www.wemos.cc/en/latest/_static/files/dim_s2_mini_v1.0.0.pdf
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/lolin_s2_mini/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://github.com/platformio/platform-espressif32/blob/develop/boards/lolin_s2_mini.json
+  - https://micropython.org/download/LOLIN_S2_MINI/
+  - https://circuitpython.org/board/lolin_s2_mini/
+unverified: [mcu.part, memory.psram_kb, buses.uart, flash.methods, physical.row_spacing_in, physical.breadboard]
+notes:
+  - The inner and outer rows share breadboard strips, so plugging all 32 pins into one breadboard shorts pairs such as GPIO 3 and 1.
+  - It has native USB only. After a crash or a deep sleep the port vanishes, so hold 0 and press RST to recover.
+  - After flashing from the ROM loader you must press RST, since the S2 cannot reset itself out of USB download mode.
+  - The PSRAM build flag is on by default. Later lots on the ESP32-S2FH4 have no PSRAM, and psramFound() is false on them.
+  - It has Wi-Fi and no Bluetooth.
+  - The TX 39 and RX 37 printed on generic cards are not UART0. The boot log goes to the USB CDC console.
+  - The outer rows follow the D1 mini footprint, so D1 mini shields fit.
+  - The ADC is 13 bits, so analogRead reads up to 8191 unless analogReadResolution(12) is set.
+  - ADC2 (GPIO 11 to 20) is also used by Wi-Fi, so it reads only while Wi-Fi is off.
+  - JTAG is on GPIO 39 to 42, but GPIO 41 and 42 are not on the headers.
+
+mcu: {part: ESP32-S2FN4R2, chip: esp32s2, family: esp32, arch: xtensa, core: Xtensa LX7, cores: 1, clock_mhz: 240}
+memory: {flash_kb: 4096, sram_kb: 320, psram_kb: 2048}
+power: {logic_volts: 3.3, vin_volts: 5, five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, deep_sleep, nvs, usb_native, psram, can, i2s]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+
+adc:
+  bits: 13
+  units: {1: ok, 2: blocked_by_wifi}
+dac: {bits: 8}
+touch: {rises_with_finger: true}
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 33, scl: 35}]
+  spi: [{mosi: 11, miso: 9, sck: 7, ss: 12}]
+  uart: [{port: 0, tx: 39, rx: 37}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, strapping], why: "low at reset starts the flash loader. It is the 0 button, not on the headers"}
+  1: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 0], touch: 1}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 1], touch: 2}
+  3: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 2], touch: 3}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 3], touch: 4}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 5}
+  6: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 6}
+  7: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 6], touch: 7}
+  8: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 7], touch: 8}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 8], touch: 9}
+  10: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 9], touch: 10}
+  11: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 0], touch: 11}
+  12: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 1], touch: 12}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 2], touch: 13}
+  14: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 3], touch: 14}
+  15: {caps: [digital, pullup, pulldown, pwm, analog, led], adc: [2, 4]}
+  16: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 5]}
+  17: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 6], dac: 1}
+  18: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 7], dac: 2}
+  19: {caps: [usb], why: "the USB-C port (D-), not on the headers"}
+  20: {caps: [usb], why: "the USB-C port (D+), not on the headers"}
+  21: [digital, pullup, pulldown, pwm, servo]
+  "26-32": {caps: [flash], why: the in-package flash and PSRAM}
+  "33-40": [digital, pullup, pulldown, pwm, servo]
+  "41-42": {caps: [reserved], why: not on the headers}
+  "43-44": {caps: [reserved], why: "UART0, not broken out"}
+  45: {caps: [reserved, strapping], why: "high at reset picks 1.8 V flash. It is not on the headers"}
+  46: {caps: [reserved, strapping], why: "with GPIO 0 picks the boot mode at reset. It is not on the headers"}
+leds: [{gpio: 15, kind: plain, active: high, note: blue}]
+buttons: [{name: RST}, {name: "0", gpio: 0}]
+
+physical:
+  size_mm: [34.3, 25.4]
+  pitch_mm: 2.54
+  row_spacing_in: 0.9
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: LO
+      side: left
+      count: 8
+      pins: [{label: EN}, 3, 5, 7, 9, 11, 12, {label: 3.3V, power: 3v3}]
+    - id: LI
+      side: left
+      count: 8
+      pins: [1, 2, 4, 6, 8, 10, 13, 14]
+    - id: RI
+      side: right
+      count: 8
+      pins: [40, 38, 36, 34, 21, 17, {label: GND, power: gnd}, 15]
+    - id: RO
+      side: right
+      count: 8
+      pins: [39, 37, 35, 33, 18, 16, {label: GND, power: gnd}, {label: VBUS, power: 5v}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:lolin_s2_mini, artifact: bin}
+  platformio: {platform: espressif32, board: lolin_s2_mini}
+  micropython: {firmware: LOLIN_S2_MINI}
+  circuitpython: {board: lolin_s2_mini}
+  sdk: {name: esp-idf, target: esp32s2}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s2, baud: 921600, entry: touch_1200, rescan: true, address: "0x1000", note: while the running sketch exposes USB CDC}
+    - {method: esp_rom, chip: esp32s2, baud: 921600, entry: boot_button, rescan: true, address: "0x1000", note: "hold 0, press and release RST, then release 0"}
+    - {method: uf2, chip: esp32s2, note: "only after CircuitPython has installed its TinyUF2 bootloader"}
+  bootloader: Hold 0, press and release RST, then release 0. The port comes back as the ROM download device. Press RST after an upload.
+  usb:
+    - {id: "303a:80c2", port: native, what: the board running a sketch with USB CDC}
+    - {id: "303a:0002", port: native, mode: bootloader, what: the ROM download mode}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-S2 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-S2 yet.}

@@ -1,0 +1,127 @@
+format: 1
+id: seeed_xiao_samd21
+name: Seeed Studio XIAO SAMD21
+aliases: [seeed-xiao-samd21]
+vendor: Seeed Studio
+source: https://wiki.seeedstudio.com/Seeeduino-XIAO/
+sources:
+  - https://github.com/Seeed-Studio/ArduinoCore-samd/blob/master/variants/XIAO_m0/variant.cpp
+  - https://github.com/Seeed-Studio/ArduinoCore-samd/blob/master/variants/XIAO_m0/variant.h
+  - https://github.com/Seeed-Studio/ArduinoCore-samd/blob/master/boards.txt
+  - https://github.com/Seeed-Studio/ArduinoCore-samd/releases
+  - https://ww1.microchip.com/downloads/en/DeviceDoc/SAM_D21_DA1_Family_DataSheet_DS40001882F.pdf
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [physical.row_spacing_in, physical.breadboard, physical.rows, toolchains.arduino.artifact]
+notes:
+  - The user LED is active low, so digitalWrite(LED_BUILTIN, HIGH) turns it off.
+  - D5 and D7 share EXTINT9, so interrupts on both at once do not work.
+  - D0 has no PWM. It is the DAC pin.
+  - There is no reset button. A double tap needs tweezers across the RST pads beside the USB connector.
+  - A crashed sketch that breaks USB needs the double tap reset before it takes an upload again.
+  - The VIN pads on the back are not a battery input. There is no charger and no protection.
+  - The UF2 bootloader takes 8 KB of the flash.
+  - The UF2 drive is said to be named Arduino, though that was not confirmed.
+  - The chip has a QTouch peripheral, but which pads can sense touch was not confirmed.
+  - The chip has an I2S peripheral, but its pins are not broken out on this board, though that was not confirmed.
+  - The ADC converts 12 bits, and the Arduino core reads 10 bits until analogReadResolution(12).
+  - The core emulates storage in flash with FlashStorage. There is no EEPROM.
+  - The order of the back pads was not confirmed. The SERCOM numbers come from the SAMD21 mux table.
+  - The XIAO M0 Plus adds back pads and a battery charger, and needs a file of its own.
+  - The core has options usbstack=arduino or tinyusb and debug, though that was not confirmed.
+
+mcu: {part: ATSAMD21G18A, chip: samd21g18a, family: samd, arch: arm, core: Arm Cortex-M0+, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, deep_sleep, nvs, usb_native]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 10}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 4, scl: 5}]
+  spi: [{mosi: 10, miso: 9, sck: 8, ss: 4}]
+  uart: [{port: 1, tx: 6, rx: 7}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, analog, dac], adc: [1, 0], dac: 0, port: PA02}
+  1: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 4], port: PA04}
+  2: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 18], port: PA10}
+  3: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 19], port: PA11}
+  4: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 16], port: PA08}
+  5: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 17], port: PA09}
+  6: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 2], port: PB08}
+  7: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 3], port: PB09}
+  8: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 7], port: PA07}
+  9: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 5], port: PA05}
+  10: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 6], port: PA06}
+  11: {caps: [digital, led], port: PA19}
+  12: {caps: [digital, led], port: PA18}
+  13: {caps: [digital, led], port: PA17}
+  14: {caps: [reserved], port: PA28, why: the USB host enable}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+  PA30: {caps: [reserved], why: SWCLK on the SWD pads}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, A0: 0, A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, A7: 7, A8: 8, A9: 9, A10: 10, DAC: 0}
+leds:
+  - {gpio: 13, kind: plain, active: low, note: "the orange user LED, LED_BUILTIN"}
+  - {gpio: 12, kind: plain, active: low, note: the RX LED}
+  - {gpio: 11, kind: plain, active: low, note: the TX LED}
+
+physical:
+  size_mm: [21, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [2, 3]}
+  usb: top
+  naming: printed
+  label: D{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 7
+      pins: [0, 1, 2, 3, 4, 5, 6]
+    - id: right
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, 10, 9, 8, 7]
+    - id: back
+      side: bottom
+      count: 5
+      location: back
+      pins: [{label: SWD PA30}, {label: SWD PA31}, {label: RST}, {label: VIN, power: vin}, {label: GND, power: gnd}]
+
+toolchains:
+  arduino:
+    package: Seeeduino:samd
+    version: 1.8.6
+    index: https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+    fqbn: Seeeduino:samd:seeed_XIAO_m0
+    artifact: bin
+    char_signed: false
+  platformio: {platform: atmelsam, board: seeed_xiao}
+  micropython: {firmware: SEEED_XIAO_SAMD21}
+  circuitpython: {board: seeeduino_xiao}
+  sdk: {name: zephyr, target: xiao_samd21}
+flash:
+  methods:
+    - {method: bossac, chip: samd21g18a, entry: touch_1200, rescan: true, address: "0x2000", note: SAM-BA over the UF2 bootloader's CDC port}
+    - {method: uf2, chip: samd21g18a, entry: double_tap, rescan: true, family_id: "0x68ed2b88"}
+    - {method: openocd, chip: samd21g18a, entry: none, note: SWD on the back pads with target/at91samdXX.cfg}
+  bootloader: Short the two RST pads beside the USB connector twice quickly, and the orange LED pulses while the bootloader waits.
+  usb:
+    - {id: "2886:802f", port: native, what: the board running a sketch}
+    - {id: "2886:002f", port: native, mode: bootloader, what: the UF2 bootloader}
+debug:
+  swd: {connector: the SWDIO and SWCLK pads on the back, probe: CMSIS-DAP}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD21 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD21 yet.}

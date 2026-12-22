@@ -1,0 +1,68 @@
+format: 1
+id: stm32_nucleo_f446re
+name: Nucleo-64 F446RE
+aliases: [stm32-nucleo-f446re]
+vendor: STMicroelectronics
+inherits: stm32_nucleo_f401re
+source: https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf
+sources:
+  - https://www.st.com/resource/en/datasheet/stm32f446re.pdf
+  - https://raw.githubusercontent.com/stm32duino/Arduino_Core_STM32/main/boards.txt
+  - https://raw.githubusercontent.com/stm32duino/Arduino_Core_STM32/main/variants/STM32F4xx/F446R(C-E)T/variant_NUCLEO_F446RE.h
+  - https://raw.githubusercontent.com/stm32duino/Arduino_Core_STM32/main/variants/STM32F4xx/F446R(C-E)T/PeripheralPins.c
+  - https://raw.githubusercontent.com/platformio/platform-ststm32/develop/boards/nucleo_f446re.json
+  - https://github.com/micropython/micropython/tree/master/ports/stm32/boards/NUCLEO_F446RE
+  - https://github.com/adafruit/circuitpython/tree/main/ports/stm/boards/nucleo_f446re
+  - https://github.com/zephyrproject-rtos/zephyr/tree/main/boards/st/nucleo_f446re
+notes:
+  - The Nucleo-F401RE's headers and morpho pins, pin for pin, on the same MB1136 board.
+  - PA4 and PA5 are not 5 V tolerant on the F446, since they carry the DAC outputs (TTa, 3.6 V at most). The same header pins are 5 V tolerant on the F401RE.
+  - D13 (PA5) is SPI SCK, DAC_OUT2 and the LD2 LED at once, so a DAC output on D13 is loaded by the LED.
+  - D0 and D1 belong to the ST-LINK virtual COM port by default (SB13, SB14).
+  - A4 and A5 are not I2C without solder bridge changes (SB46 and SB52 on, SB51 and SB56 off).
+  - CAN needs an external transceiver such as the SN65HVD230. CAN1 sits on PB8 and PB9 (D15 and D14, the I2C pins) or on PA11 and PA12. CAN2 sits on PB5 and PB6 (D4 and D10) or on PB12 and PB13.
+  - Running at 180 MHz with USB needs the 48 MHz clock from PLLSAI or a lower core clock. stm32duino sets this up in SystemClock_Config, but custom clock code often breaks USB. This is general F446 behaviour, not confirmed on this core.
+  - The chip also has QSPI, SAI, SPDIF-RX and HDMI-CEC, and the core's variant enables the DAC and QSPI modules.
+  - USB OTG FS on PA11 and PA12, and OTG HS with its FS PHY on PB14 and PB15, reach only the morpho header.
+  - PC6 and PC7 are Fast-mode Plus pins (FTf).
+  - The SRAM has 4 KB of backup SRAM on top.
+  - Zephyr builds it as nucleo_f446re, and OpenOCD drives it with board/st_nucleo_f4.cfg.
+
+mcu: {part: STM32F446RET6, chip: stm32f446re, family: stm32, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 180}
+memory: {flash_kb: 512, sram_kb: 128}
+power: {logic_volts: 3.3, input_volts: [7, 12], five_volt_tolerant: true}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, usb_native, can, i2s, rtc, deep_sleep, sdio]
+
+adc: {bits: 12, units: {1: ok, 2: ok, 3: ok}, full_scale: 3.3}
+dac: {bits: 12}
+
+pins:
+  PA4: {caps: [digital, analog, dac], adc: [1, 4], dac: 1, five_volt_tolerant: false}
+  PA5: {caps: [digital, analog, dac, pwm, led], adc: [1, 5], dac: 2, five_volt_tolerant: false, wired_to: the green LD2 LED through SB21}
+
+toolchains:
+  arduino:
+    package: STMicroelectronics:stm32
+    version: 3.1.0
+    index: https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
+    fqbn: STMicroelectronics:stm32:Nucleo_64:pnum=NUCLEO_F446RE,upload_method=MassStorage
+    artifact: bin
+    char_signed: false
+  platformio: {platform: ststm32, board: nucleo_f446re}
+  micropython: {firmware: NUCLEO_F446RE}
+  circuitpython: {board: nucleo_f446re}
+  sdk: {name: STM32CubeF4, target: STM32F446xx}
+flash:
+  methods:
+    - {method: mass_storage, entry: none, volume: NODE_F446RE, note: stm32duino MassStorage copies the .bin to the ST-LINK drive}
+    - {method: stlink, entry: none, tool: STM32CubeProgrammer, note: SWD through the onboard ST-LINK/V2-1}
+    - {method: openocd, entry: none, note: board/st_nucleo_f4.cfg through the onboard ST-LINK/V2-1}
+  bootloader: None is needed with the ST-LINK. The chip's ROM bootloader starts with BOOT0 (CN7 pin 7) tied to VDD.
+  usb:
+    - {id: "0483:374b", port: debugger, mode: both, what: "the ST-LINK/V2-1 (mass storage, virtual COM port and debug)", note: "the same id whether or not a sketch runs, so the flasher tells the board by its NODE_F446RE drive"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no STM32F446 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the STM32F446 yet.}

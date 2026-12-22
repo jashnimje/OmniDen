@@ -1,0 +1,162 @@
+format: 1
+id: adafruit_feather_m0
+name: Adafruit Feather M0 Basic Proto
+aliases: [adafruit-feather-m0]
+vendor: Adafruit
+source: https://learn.adafruit.com/adafruit-feather-m0-basic-proto/pinouts
+sources:
+  - https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+  - https://github.com/adafruit/ArduinoCore-samd/blob/master/boards.txt
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/variants/feather_m0/variant.cpp
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/variants/feather_m0_express/variant.cpp
+  - https://github.com/adafruit/Adafruit-Feather-M0-Basic-Proto-PCB
+  - https://learn.adafruit.com/adafruit-feather/feather-specification
+  - https://raw.githubusercontent.com/adafruit/uf2-samdx1/master/boards/feather_m0_express/board_config.h
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [toolchains.platformio, toolchains.circuitpython, touch]
+notes:
+  - D9 is the battery divider (100k and 100k). Using it as a GPIO or analog input reads the LiPo voltage, about 2 V on a LiPo, and fights external circuits.
+  - Arduino pin numbers for SDA, SCL and SPI differ between the Basic and the Express, so hard-coded numbers break across them. Use the SDA, SCL and MOSI macros.
+  - A0 is the only DAC pin. analogWrite on A0 gives a true analog voltage, not PWM.
+  - A sketch that crashes the USB stack makes the port vanish. Double-tap RESET to get back to the bootloader.
+  - There are no I2C pullups on the board.
+  - The Adafruit SAMD core needs the Arduino SAMD core (arduino:samd) installed too.
+  - Arduino reads the ADC at 10 bits by default, and analogReadResolution(12) gives the full 12.
+  - AREF is PA03 and takes 3.3 V at most. A1 to A5 are limited to 3.3 V as well.
+  - RX also reaches AIN19 and TX AIN18, which the Express variant names A10 and A11.
+  - D4 (PA08) is the NMI line. Interrupts run on any EXTINT line.
+  - Touch runs on the PTC through the FreeTouch library.
+  - The 3V regulator supplies 500 mA peak. EN is pulled up, and pulling it to GND turns the regulator off. A LiPo on BAT (JST PH) charges through the onboard charger with a CHG LED.
+  - Per-pin current is 10 mA at most and 7 mA recommended, with 65 mA per port power group and 130 mA for the package. These figures come from the CPX pinout for the same chip.
+  - The core defines RX and TX LEDs on PB03 and PA27, which the Feather does not fit. This was not confirmed.
+  - The Basic ships with the Arduino SAM-BA bootloader. UF2 on it needs a bootloader update, which was not confirmed.
+  - The RFM69, LoRa, WINC1500 and Adalogger Feathers share this pin map and use D2 to D8 for their add-on.
+  - The board has four corner mounting holes per the Feather spec.
+
+mcu: {part: ATSAMD21G18A, chip: samd21g18a, family: samd, arch: arm, core: Arm Cortex-M0+, cores: 1, clock_mhz: 48}
+module:
+  id: basic
+  part: ATSAMD21G18A
+  variants:
+    - {id: express, part: ATSAMD21G18A with a 2 MB GD25Q16C SPI flash, note: "Feather M0 Express (3403), FQBN adafruit:samd:adafruit_feather_m0_express. NeoPixel on D8 (PA06), SPI flash on SERCOM2 (PA14 MISO, PA08 MOSI, PA09 SCK, PA13 CS), Wire on D26 and D27, SPI on D28 to D30, UF2 to FEATHERBOOT (0x68ed2b88), USB 239a:801b and 239a:001b"}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 3.3, five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, usb_native, i2s, deep_sleep]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 10}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 20, scl: 21}]
+  spi: [{mosi: 23, miso: 22, sck: 24}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown], port: PA11}
+  1: {caps: [digital, pullup, pulldown], port: PA10}
+  2: {caps: [reserved], port: PA14, why: not broken out on the headers}
+  3: {caps: [reserved], port: PA09, why: not broken out on the headers}
+  4: {caps: [reserved], port: PA08, why: not broken out on the headers}
+  5: {caps: [digital, pullup, pulldown, pwm, servo], port: PA15}
+  6: {caps: [digital, pullup, pulldown, pwm, servo], port: PA20}
+  7: {caps: [reserved], port: PA21, why: not broken out on the headers}
+  8: {caps: [reserved], port: PA06, why: not broken out on the headers}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 7], touch: 5, port: PA07, wired_to: the battery divider (VBAT/2)}
+  10: {caps: [digital, pullup, pulldown, pwm, servo], port: PA18}
+  11: {caps: [digital, pullup, pulldown, pwm, servo], port: PA16}
+  12: {caps: [digital, pullup, pulldown, pwm, servo], port: PA19}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, led], port: PA17, wired_to: the red LED}
+  14: {caps: [digital, pullup, pulldown, analog, dac, touch], adc: [1, 0], dac: 0, touch: 0, port: PA02}
+  15: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 2], touch: 14, port: PB08}
+  16: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 3], touch: 15, port: PB09}
+  17: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 2, port: PA04}
+  18: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 3, port: PA05}
+  19: {caps: [digital, pullup, pulldown, analog, touch], adc: [1, 10], touch: 8, port: PB02}
+  20: {caps: [digital, pullup, pulldown], port: PA22}
+  21: {caps: [digital, pullup, pulldown], port: PA23}
+  22: {caps: [digital, pullup, pulldown], port: PA12}
+  23: {caps: [digital, pullup, pulldown], port: PB10}
+  24: {caps: [digital, pullup, pulldown], port: PB11}
+  PA03: {caps: [reserved], why: "the AREF pin (VREFA), the ADC's external reference"}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+  PA28: {caps: [reserved], why: the USB host enable}
+  PA30: {caps: [reserved], why: SWCLK on the SWD pads}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D5: 5, D6: 6, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A7: 9}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [51, 23]
+  pitch_mm: 2.54
+  row_spacing_in: 0.8
+  breadboard: {straddles: true, free_holes: [2, 1]}
+  usb: top
+  naming: printed
+  label: "{gpio}"
+  rows:
+    - id: L
+      side: left
+      count: 16
+      pins:
+        - {label: RST}
+        - {label: 3V, power: 3v3}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+        - {gpio: 24, label: SCK}
+        - {gpio: 23, label: MO}
+        - {gpio: 22, label: MI}
+        - {gpio: 0, label: RX}
+        - {gpio: 1, label: TX}
+        - {label: GND, power: gnd}
+    - id: R
+      side: right
+      count: 12
+      pins:
+        - {gap: true}
+        - {gap: true}
+        - {gap: true}
+        - {gap: true}
+        - {label: BAT}
+        - {label: EN}
+        - {label: USB, power: 5v}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 6
+        - 5
+        - {gpio: 21, label: SCL}
+        - {gpio: 20, label: SDA}
+
+toolchains:
+  arduino: {package: adafruit:samd, version: 1.7.17, index: https://adafruit.github.io/arduino-board-index/package_adafruit_index.json, fqbn: adafruit:samd:adafruit_feather_m0, artifact: bin}
+  platformio: {platform: atmelsam, board: adafruit_feather_m0}
+  circuitpython: {board: feather_m0_basic}
+flash:
+  methods:
+    - {method: bossac, entry: touch_1200, rescan: true, tool: bossac, note: "bossac 1.8 over SAM-BA on the USB CDC port. A double-tap on RESET enters the bootloader too"}
+    - {method: cmsis_dap, entry: none, note: SWD on the bottom pads for bootloader recovery}
+    - {method: jlink, entry: none, note: SWD on the bottom pads for bootloader recovery}
+  bootloader: Open the port at 1200 baud, or double-tap RESET and the D13 LED pulses.
+  usb:
+    - {id: "239a:800b", port: native, what: a sketch with USB CDC}
+    - {id: "239a:000b", port: native, mode: bootloader, what: the SAM-BA bootloader}
+    - {id: "239a:0015", port: native, what: a further id boards.txt lists for the board, note: its role is not stated}
+debug:
+  swd: {connector: "the bottom pads SWCLK (PA30) and SWDIO (PA31), with RST and GND", probe: J-Link or CMSIS-DAP}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD21 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD21 yet.}

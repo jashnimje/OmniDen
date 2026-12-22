@@ -1,0 +1,236 @@
+format: 1
+id: arduino_mega_2560
+name: Mega 2560 Rev3
+aliases: [arduino-mega-2560]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/mega-2560/
+sources:
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/variants/mega/pins_arduino.h
+  - https://ww1.microchip.com/downloads/en/devicedoc/atmel-2549-8-bit-avr-microcontroller-atmega640-1280-1281-2560-2561_datasheet.pdf
+  - https://raw.githubusercontent.com/arduino-libraries/Servo/master/src/avr/ServoTimers.h
+  - https://github.com/platformio/platform-atmelavr/blob/develop/boards/megaatmega2560.json
+notes:
+  - I2C is on D20 and D21 and SPI on D50 to D53. Uno shields that expect I2C on A4 and A5 or SPI on D11 to D13 do not work.
+  - The Servo library takes Timer5 first, which stops PWM on D44 to D46. tone() takes Timer2, which stops PWM on D9 and D10.
+  - Only D10 to D13, D50 to D53, A8 to A15, D0, D14 and D15 have pin change interrupts. Many pins have none.
+  - attachInterrupt 0 to 5 are D2, D3, D21, D20, D19 and D18.
+  - D53 (SS) must stay an output while SPI runs as master.
+  - PROGMEM data above 64 KB needs the far reads such as pgm_read_byte_far. Plain PROGMEM reads there return the wrong data.
+  - The 8 KB of SRAM is still small for heavy String use.
+  - Clone boards often have a CH340 and no 16U2, so tricks that reprogram the USB bridge do not apply.
+  - JTAG on A4 to A7 is off in the Arduino fuses, and the ATmega2560 has no debugWIRE.
+  - The 256 KB flash keeps 8 KB for the bootloader, which leaves 253952 bytes for a sketch.
+
+mcu: {part: ATmega2560, chip: atmega2560, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 16}
+memory: {flash_kb: 256, sram_kb: 8, eeprom_bytes: 4096}
+power: {logic_volts: 5, input_volts: [7, 12], five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 15}
+buses:
+  i2c: [{sda: 20, scl: 21}]
+  spi: [{mosi: 51, miso: 50, sck: 52, ss: 53, ss_output: true}]
+  uart: [{port: 0, tx: 1, rx: 0, console: true}, {port: 1, tx: 18, rx: 19}, {port: 2, tx: 16, rx: 17}, {port: 3, tx: 14, rx: 15}]
+
+pins:
+  0: {caps: [digital, serial], port: PE0}
+  1: {caps: [digital, serial], port: PE1}
+  2: {caps: [digital, pullup, pwm], port: PE4}
+  3: {caps: [digital, pullup, pwm], port: PE5}
+  4: {caps: [digital, pullup, pwm], port: PG5}
+  5: {caps: [digital, pullup, pwm], port: PE3}
+  6: {caps: [digital, pullup, pwm], port: PH3}
+  7: {caps: [digital, pullup, pwm], port: PH4}
+  8: {caps: [digital, pullup, pwm], port: PH5}
+  9: {caps: [digital, pullup, pwm], port: PH6}
+  10: {caps: [digital, pullup, pwm], port: PB4}
+  11: {caps: [digital, pullup, pwm, servo], port: PB5}
+  12: {caps: [digital, pullup, pwm], port: PB6}
+  13: {caps: [digital, pullup, pwm, led], port: PB7}
+  14: {caps: [digital], port: PJ1}
+  15: {caps: [digital], port: PJ0}
+  16: {caps: [digital], port: PH1}
+  17: {caps: [digital], port: PH0}
+  18: {caps: [digital], port: PD3}
+  19: {caps: [digital], port: PD2}
+  20: {caps: [digital, pullup], port: PD1}
+  21: {caps: [digital, pullup], port: PD0}
+  22: {caps: [digital, pullup], port: PA0}
+  23: {caps: [digital, pullup], port: PA1}
+  24: {caps: [digital, pullup], port: PA2}
+  25: {caps: [digital, pullup], port: PA3}
+  26: {caps: [digital, pullup], port: PA4}
+  27: {caps: [digital, pullup], port: PA5}
+  28: {caps: [digital, pullup], port: PA6}
+  29: {caps: [digital, pullup], port: PA7}
+  30: {caps: [digital, pullup], port: PC7}
+  31: {caps: [digital, pullup], port: PC6}
+  32: {caps: [digital, pullup], port: PC5}
+  33: {caps: [digital, pullup], port: PC4}
+  34: {caps: [digital, pullup], port: PC3}
+  35: {caps: [digital, pullup], port: PC2}
+  36: {caps: [digital, pullup], port: PC1}
+  37: {caps: [digital, pullup], port: PC0}
+  38: {caps: [digital, pullup], port: PD7}
+  39: {caps: [digital, pullup], port: PG2}
+  40: {caps: [digital, pullup], port: PG1}
+  41: {caps: [digital, pullup], port: PG0}
+  42: {caps: [digital, pullup], port: PL7}
+  43: {caps: [digital, pullup], port: PL6}
+  44: {caps: [digital, pullup, pwm], port: PL5}
+  45: {caps: [digital, pullup, pwm], port: PL4}
+  46: {caps: [digital, pullup, pwm], port: PL3}
+  47: {caps: [digital, pullup], port: PL2}
+  48: {caps: [digital, pullup], port: PL1}
+  49: {caps: [digital, pullup], port: PL0}
+  50: {caps: [digital, pullup], port: PB3}
+  51: {caps: [digital, pullup], port: PB2}
+  52: {caps: [digital, pullup], port: PB1}
+  53: {caps: [digital, pullup], port: PB0}
+  54: {caps: [digital, pullup, analog], adc: [1, 0], port: PF0}
+  55: {caps: [digital, pullup, analog], adc: [1, 1], port: PF1}
+  56: {caps: [digital, pullup, analog], adc: [1, 2], port: PF2}
+  57: {caps: [digital, pullup, analog], adc: [1, 3], port: PF3}
+  58: {caps: [digital, pullup, analog], adc: [1, 4], port: PF4}
+  59: {caps: [digital, pullup, analog], adc: [1, 5], port: PF5}
+  60: {caps: [digital, pullup, analog], adc: [1, 6], port: PF6}
+  61: {caps: [digital, pullup, analog], adc: [1, 7], port: PF7}
+  62: {caps: [digital, pullup, analog], adc: [1, 8], port: PK0}
+  63: {caps: [digital, pullup, analog], adc: [1, 9], port: PK1}
+  64: {caps: [digital, pullup, analog], adc: [1, 10], port: PK2}
+  65: {caps: [digital, pullup, analog], adc: [1, 11], port: PK3}
+  66: {caps: [digital, pullup, analog], adc: [1, 12], port: PK4}
+  67: {caps: [digital, pullup, analog], adc: [1, 13], port: PK5}
+  68: {caps: [digital, pullup, analog], adc: [1, 14], port: PK6}
+  69: {caps: [digital, pullup, analog], adc: [1, 15], port: PK7}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, D15: 15, D16: 16, D17: 17, D18: 18, D19: 19, D20: 20, D21: 21, D22: 22, D23: 23, D24: 24, D25: 25, D26: 26, D27: 27, D28: 28, D29: 29, D30: 30, D31: 31, D32: 32, D33: 33, D34: 34, D35: 35, D36: 36, D37: 37, D38: 38, D39: 39, D40: 40, D41: 41, D42: 42, D43: 43, D44: 44, D45: 45, D46: 46, D47: 47, D48: 48, D49: 49, D50: 50, D51: 51, D52: 52, D53: 53, A0: 54, A1: 55, A2: 56, A3: 57, A4: 58, A5: 59, A6: 60, A7: 61, A8: 62, A9: 63, A10: 64, A11: 65, A12: 66, A13: 67, A14: 68, A15: 69}
+leds: [{gpio: 13, kind: plain, active: high, note: buffered by an op-amp}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [101.52, 53.3]
+  pitch_mm: 2.54
+  row_spacing_in: 1.9
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: power
+      side: left
+      count: 8
+      pins:
+        - {label: NC}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: 3.3V, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: analog-low
+      side: left
+      count: 8
+      pins:
+        - {gpio: 54, label: A0}
+        - {gpio: 55, label: A1}
+        - {gpio: 56, label: A2}
+        - {gpio: 57, label: A3}
+        - {gpio: 58, label: A4}
+        - {gpio: 59, label: A5}
+        - {gpio: 60, label: A6}
+        - {gpio: 61, label: A7}
+    - id: analog-high
+      side: left
+      count: 8
+      pins:
+        - {gpio: 62, label: A8}
+        - {gpio: 63, label: A9}
+        - {gpio: 64, label: A10}
+        - {gpio: 65, label: A11}
+        - {gpio: 66, label: A12}
+        - {gpio: 67, label: A13}
+        - {gpio: 68, label: A14}
+        - {gpio: 69, label: A15}
+    - id: digital-high
+      side: right
+      count: 10
+      pins:
+        - {gpio: 21, label: SCL}
+        - {gpio: 20, label: SDA}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+    - id: digital-pwm-low
+      side: right
+      count: 8
+      pins:
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - {gpio: 1, label: TX0}
+        - {gpio: 0, label: RX0}
+    - id: comm
+      side: right
+      count: 8
+      pins:
+        - {gpio: 14, label: TX3}
+        - {gpio: 15, label: RX3}
+        - {gpio: 16, label: TX2}
+        - {gpio: 17, label: RX2}
+        - {gpio: 18, label: TX1}
+        - {gpio: 19, label: RX1}
+        - {gpio: 20, label: SDA}
+        - {gpio: 21, label: SCL}
+    - id: double
+      side: bottom
+      count: 36
+      pins: [{label: 5V, power: 5v}, {label: 5V, power: 5v}, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, {label: GND, power: gnd}, {label: GND, power: gnd}]
+    - id: icsp
+      side: bottom
+      location: icsp
+      count: 6
+      pins:
+        - {gpio: 50, label: MISO}
+        - {label: 5V, power: 5v}
+        - {gpio: 52, label: SCK}
+        - {gpio: 51, label: MOSI}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+
+toolchains:
+  arduino: {package: arduino:avr, version: 1.8.8, fqbn: arduino:avr:mega:cpu=atmega2560, artifact: hex, char_signed: true}
+  platformio: {platform: atmelavr, board: megaatmega2560}
+  sdk: {name: avr-libc, target: atmega2560}
+flash:
+  methods:
+    - {method: stk500v2, protocol: wiring, baud: 115200, entry: auto_reset}
+    - {method: isp, entry: none, note: through the ICSP header with an external programmer}
+  bootloader: The USB bridge resets the board on DTR through a 100 nF capacitor, and the STK500v2 bootloader takes the upload.
+  usb:
+    - {id: "2341:0010", port: bridge, what: ATmega16U2 USB to serial on the Mega 2560}
+    - {id: "2341:0042", port: bridge, what: ATmega16U2 USB to serial on the Mega 2560 R3}
+    - {id: "2a03:0010", port: bridge, what: ATmega16U2 USB to serial on the Mega 2560}
+    - {id: "2a03:0042", port: bridge, what: ATmega16U2 USB to serial on the Mega 2560 R3}
+    - {id: "2341:0210", port: bridge, what: ATmega16U2 USB to serial}
+    - {id: "2341:0242", port: bridge, what: ATmega16U2 USB to serial}
+    - {id: "03eb:2fef", port: bridge, mode: bootloader, what: the ATmega16U2 in DFU mode}
+    - {id: "1a86:7523", port: bridge, what: CH340 USB to serial on clone boards}
+debug:
+  jtag: {tck: 58, tdo: 60, tdi: 61, tms: 59, probe: Atmel-ICE}
+
+simulate:
+  paths: [{path: chip, model: atmega2560, fidelity: cycle, status: planned}]
+  why: The simulator's chip model covers the ATmega328P only.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ATmega2560 yet.}

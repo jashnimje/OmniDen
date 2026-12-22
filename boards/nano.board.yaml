@@ -1,0 +1,143 @@
+format: 1
+id: nano
+name: Nano
+aliases: [arduino-nano]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/nano/
+sources:
+  - https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf
+  - https://docs.arduino.cc/resources/datasheets/A000005-datasheet.pdf
+notes:
+  - A6 and A7 read analog only. They have no digital pin number, so they take 20 and 21.
+  - Boards with the old bootloader upload at 57600 baud, which the core's ATmega328P (Old Bootloader) option selects.
+  - Clone boards use a CH340 USB bridge, which needs its driver on older systems.
+
+mcu: {part: ATmega328P, chip: atmega328p, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 16}
+memory: {flash_kb: 32, sram_kb: 2, eeprom_bytes: 1024}
+power: {logic_volts: 5, vin_volts: 4.6, input_volts: [7, 12], five_volt_tolerant: true}
+electrical: {family: avr-5v, output_ohms: 25, rated_ma: 20, max_ma: 40, pull_up_ohms: 35000}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom]
+
+adc: {bits: 10, units: {1: ok}, full_scale: 5}
+pwm: {kind: timer, channels: 6, max_bits: 8}
+buses:
+  i2c: [{sda: 18, scl: 19}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10, ss_output: true}]
+  uart: [{port: 0, tx: 1, rx: 0, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, serial], port: PD0}
+  1: {caps: [digital, pullup, serial], port: PD1}
+  2: {caps: [digital, pullup, servo], port: PD2}
+  3: {caps: [digital, pullup, pwm, servo], port: PD3}
+  4: {caps: [digital, pullup, servo], port: PD4}
+  5: {caps: [digital, pullup, pwm, servo], port: PD5}
+  6: {caps: [digital, pullup, pwm, servo], port: PD6}
+  7: {caps: [digital, pullup, servo], port: PD7}
+  8: {caps: [digital, pullup, servo], port: PB0}
+  9: {caps: [digital, pullup, pwm], port: PB1}
+  10: {caps: [digital, pullup, pwm], port: PB2}
+  11: {caps: [digital, pullup, pwm, servo], port: PB3}
+  12: {caps: [digital, pullup, servo], port: PB4}
+  13: {caps: [digital, pullup, servo, led], port: PB5}
+  14: {caps: [digital, pullup, analog], adc: [1, 0], port: PC0}
+  15: {caps: [digital, pullup, analog], adc: [1, 1], port: PC1}
+  16: {caps: [digital, pullup, analog], adc: [1, 2], port: PC2}
+  17: {caps: [digital, pullup, analog], adc: [1, 3], port: PC3}
+  18: {caps: [digital, pullup, analog], adc: [1, 4], port: PC4}
+  19: {caps: [digital, pullup, analog], adc: [1, 5], port: PC5}
+  20: {caps: [analog], adc: [1, 6], port: ADC6}
+  21: {caps: [analog], adc: [1, 7], port: ADC7}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [45, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: left
+      side: left
+      count: 15
+      pins:
+        - 13
+        - {label: +3V3, power: 3v3}
+        - {label: AREF}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+        - {gpio: 20, label: A6}
+        - {gpio: 21, label: A7}
+        - {label: +5V, power: 5v}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: right
+      side: right
+      count: 15
+      pins:
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - {label: GND, power: gnd}
+        - {label: RESET}
+        - 0
+        - 1
+
+toolchains:
+  arduino: {package: arduino:avr, version: 1.8.8, fqbn: arduino:avr:nano, artifact: hex}
+  platformio: {platform: atmelavr, board: nanoatmega328new}
+  sdk: {name: avr-libc, target: atmega328p}
+flash:
+  methods:
+    - {method: stk500, chip: uno, baud: 115200, protocol: arduino, entry: auto_reset}
+    - {method: stk500, chip: uno, baud: 57600, protocol: arduino, entry: auto_reset, note: "the old bootloader, which clone boards still ship"}
+    - {method: isp, entry: none, note: through the 2x3 ICSP header with any avrdude programmer}
+  bootloader: The USB bridge resets the board on DTR, and the bootloader listens for 1 s.
+  usb:
+    - {id: "0403:6001", port: bridge, what: FT232RL USB to serial}
+    - {id: "1a86:7523", port: bridge, what: CH340 USB to serial on clone boards}
+    - {id: "1a86:55d4", port: bridge, what: CH9102 USB to serial on clone boards}
+    - {id: "10c4:ea60", port: bridge, what: CP2102 USB to serial on clone boards}
+
+simulate:
+  paths: [{path: chip, model: atmega328p, fidelity: cycle}, {path: interp, fidelity: source}]
+interp:
+  name: Nano
+  int_bits: 16
+  double_bits: 32
+  pointer_bytes: 2
+  char_signed: true
+  chip_model: Nano
+  defines: {ARDUINO: '10819', ARDUINO_AVR_NANO: '1', ARDUINO_ARCH_AVR: '1', __AVR__: '1', __AVR_ATmega328P__: '1', F_CPU: 16000000L}
+  pin_names: {LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13}
+  pin_modes: {INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2}
+  interrupt_modes: {CHANGE: 1, FALLING: 2, RISING: 3}
+  interrupt_pins: [2, 3]
+  eeprom_bytes: 1024
+  adc_bits: 10
+  max_ops_per_ms: 4000
+  serial_defaults: false
+
+firmware: {supported: true, profile: uno}
+release: {lessons: true}
+suggest:
+  digital: [2, 4, 7, 8, 12, 3, 5, 6, 9, 10, 11]
+  analog: [14, 15, 16, 17, 20, 21, 18, 19]
+  servo: [5, 6, 3, 2, 4, 7, 8, 11, 12]

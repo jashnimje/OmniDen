@@ -1,0 +1,152 @@
+format: 1
+id: arduino_portenta_h7
+name: Portenta H7
+aliases: [arduino-portenta-h7]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/portenta-h7/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00042-ABX00045-ABX00046-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/variants/PORTENTA_H7_M7/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/variants/PORTENTA_H7_M7/pins_arduino.h
+  - https://raw.githubusercontent.com/platformio/platform-ststm32/develop/boards/portenta_h7_m7.json
+  - https://micropython.org/download/ARDUINO_PORTENTA_H7/
+unverified: [physical.row_spacing_in, physical.breadboard, physical.rows, power.five_volt_tolerant, flash.usb, toolchains.arduino.artifact]
+notes:
+  - This is a brief record. The two 80-pin high-density connectors J1 and J2 are summarised, not listed pin by pin.
+  - A0 to A3 are analog-only _C pads, so digitalRead(A0) does not work.
+  - D8 and A5 sit on the same STM32 pin (PC3), and so do D10 and A4 (PC2), so using SPI and those analog inputs together conflicts.
+  - Two cores and two FQBNs. Code for the M4 (arduino:mbed_portenta:envie_m4) does nothing until the M7 sketch calls bootM4().
+  - Most interfaces live on the high-density connectors and need a carrier board.
+  - The RGB LED (common anode, active low) is on PK5 (red), PK6 (green) and PK7 (blue), with no Arduino pin numbers recorded here. Which channel LED_BUILTIN is is not confirmed.
+  - The high-density connectors carry Ethernet (LAN8742AI RMII PHY), two FDCAN, USB HS and FS, MIPI DSI, a DCMI camera, a PDM microphone, I2S, SPI1, I2C0 to I2C2, an SD card, 7 more ADC channels, PWM, GPIO, SWD and JTAG, VIN, VBAT, VSYS and VREF.
+  - I2C1 is shared with the SE050 (0x48), the PMIC (0x08) and the ANX7625, I2C0 is free, and I2C2 (PH12, PH11) is shared with the camera. Wire1 is the crypto bus.
+  - Up to 4 UARTs are on the high-density connectors.
+  - The 2 MB internal flash and 1 MB RAM sit beside 16 MB of external QSPI NOR flash and 8 MB of SDRAM.
+  - USB-C carries USB HS through an external PHY, and on the H7 DisplayPort alt mode through an ANX7625.
+  - Power comes from USB-C, 5 V on VIN of the high-density connector, or a single-cell 3.7 V LiPo (700 mAh at least) on J4, through an NXP PF1550 PMIC with a charger and a MAX17262 fuel gauge (part suffix not confirmed).
+  - An ATECC608 and an NXP SE050C2 secure element are on board, with an ESLOV I2C connector (J5) and a U.FL antenna connector.
+  - Arduino does not state the pin current. The STM32H747 limits are about 20 mA per pin and 140 mA total, not confirmed here.
+  - Many STM32H7 pins are 5 V tolerant at the chip, but Arduino specifies 3.3 V and some lines have level shifters.
+  - BOOT0 is only reachable through a carrier's DIP switch.
+  - The Zephyr beta core arduino:zephyr_main 1.1.0 also supports the board.
+
+mcu: {part: STM32H747XI, chip: stm32h747xi, family: stm32, arch: arm, core: Arm Cortex-M7 plus Cortex-M4F, cores: 2, clock_mhz: 480}
+module:
+  id: abx00042
+  part: Portenta H7 (ABX00042)
+  variants:
+    - {id: abx00045, part: Portenta H7 Lite (ABX00045), note: "no Wi-Fi, no SE050, no video"}
+    - {id: abx00046, part: Portenta H7 Lite Connected (ABX00046), note: "Wi-Fi and BLE, no video"}
+memory: {flash_kb: 2048, sram_kb: 1024}
+power: {logic_volts: 3.3, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, can, i2s, timers, interrupts, wifi, ble, ethernet, usb_native, camera, display]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on a Murata LBEE5KL1DX (CYW4343W), absent on the H7 Lite
+  ble: Bluetooth 5 LE through Cordio (4.2 through the Arduino stack), on the same module
+
+adc: {bits: 16, units: {1: ok, 2: ok, 3: ok}}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 11, scl: 12}]
+  spi: [{mosi: 8, miso: 10, sck: 9, ss: 7}]
+  uart: [{port: 1, tx: 14, rx: 13}]
+
+pins:
+  0: {caps: [digital, pwm], port: PH15}
+  1: {caps: [digital, pwm], port: PK1}
+  2: {caps: [digital, pwm], port: PJ11}
+  3: {caps: [digital, pwm], port: PG7}
+  4: {caps: [digital, pwm], port: PC7}
+  5: {caps: [digital, pwm], port: PC6}
+  6: {caps: [digital, pwm], port: PA8}
+  7: {caps: [digital], port: PI0}
+  8: {caps: [digital], port: PC3}
+  9: {caps: [digital], port: PI1}
+  10: {caps: [digital], port: PC2}
+  11: {caps: [digital], port: PH8}
+  12: {caps: [digital], port: PH7}
+  13: {caps: [digital], port: PA10}
+  14: {caps: [digital], port: PA9}
+  15: {caps: [analog], adc: [2, 0], port: PA0_C}
+  16: {caps: [analog], adc: [2, 1], port: PA1_C}
+  17: {caps: [analog], adc: [3, 0], port: PC2_C}
+  18: {caps: [analog], adc: [3, 1], port: PC3_C}
+  19: {caps: [digital, analog], adc: [1, 12], wired_to: "the same STM32 pin as D10, PC2"}
+  20: {caps: [digital, analog], adc: [1, 13], wired_to: "the same STM32 pin as D8, PC3"}
+  21: {caps: [digital, analog, dac], adc: [1, 18], dac: 1, port: PA4}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, A0: 15, A1: 16, A2: 17, A3: 18, A4: 19, A5: 20, A6: 21}
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [66.04, 25.4]
+  pitch_mm: 2.54
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: JANALOG
+      side: left
+      count: 14
+      pins:
+        - {label: AREF}
+        - {gpio: 15, label: A0}
+        - {gpio: 16, label: A1}
+        - {gpio: 17, label: A2}
+        - {gpio: 18, label: A3}
+        - {gpio: 19, label: A4}
+        - {gpio: 20, label: A5}
+        - {gpio: 21, label: A6}
+        - {gpio: 0, label: D0}
+        - {gpio: 1, label: D1}
+        - {gpio: 2, label: D2}
+        - {gpio: 3, label: D3}
+        - {gpio: 4, label: D4}
+        - {gpio: 5, label: D5}
+    - id: JDIGITAL
+      side: right
+      count: 14
+      pins:
+        - {label: +5V, power: 5v}
+        - {label: VIN, power: vin}
+        - {label: +3V3, power: 3v3}
+        - {label: GND, power: gnd}
+        - {label: RESET}
+        - {gpio: 14, label: D14/TX}
+        - {gpio: 13, label: D13/RX}
+        - {gpio: 12, label: D12/SCL}
+        - {gpio: 11, label: D11/SDA}
+        - {gpio: 10, label: D10/CIPO}
+        - {gpio: 9, label: D9/SCK}
+        - {gpio: 8, label: D8/COPI}
+        - {gpio: 7, label: D7/CS}
+        - {gpio: 6, label: D6}
+
+toolchains:
+  arduino: {package: arduino:mbed_portenta, version: 4.6.0, fqbn: arduino:mbed_portenta:envie_m7, artifact: bin, char_signed: false}
+  platformio: {platform: ststm32, board: portenta_h7_m7}
+  micropython: {firmware: ARDUINO_PORTENTA_H7}
+  sdk: {name: stm32cube, target: STM32H747XIHx}
+flash:
+  methods:
+    - {method: dfu, entry: touch_1200, rescan: true, tool: dfu-util, note: to the Arduino bootloader over USB-C}
+    - {method: dfu, entry: double_tap, rescan: true, tool: dfu-util, note: "recovery, double tap RESET and the green LED fades in and out"}
+    - {method: dfu, entry: manual, rescan: true, tool: dfu-util, note: "the STM32 ROM DFU, entered with BOOT0 on a carrier"}
+    - {method: stlink, entry: none, note: "SWD on the high-density connectors, through a carrier, with an ST-Link or a J-Link"}
+  bootloader: A 1200 baud touch starts the Arduino bootloader. A double tap of RESET does it by hand, and BOOT0 on a carrier starts the STM32 ROM DFU.
+  usb:
+    - {id: "2341:025b", port: native, what: the M7 running a sketch}
+    - {id: "2341:035b", port: native, mode: bootloader, what: the Arduino DFU bootloader}
+    - {id: "2341:045b", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "2341:055b", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "0483:df11", port: native, mode: bootloader, what: the STM32 ROM DFU}
+debug:
+  swd: {connector: "the high-density connectors J1 and J2, through the Portenta Breakout or Max Carrier", probe: "ST-Link or J-Link on the breakout's 10-pin Cortex header"}
+  jtag: {connector: "the high-density connectors J1 and J2, through the Portenta Breakout or Max Carrier", probe: "ST-Link or J-Link on the breakout's 10-pin Cortex header"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no STM32H747 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the STM32H747 yet.}

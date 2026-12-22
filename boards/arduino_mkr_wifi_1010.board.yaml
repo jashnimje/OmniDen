@@ -1,0 +1,162 @@
+format: 1
+id: arduino_mkr_wifi_1010
+name: MKR WiFi 1010
+aliases: [arduino-mkr-wifi-1010]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/mkr-wifi-1010/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00023-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/variants/mkrwifi1010/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/variants/mkrwifi1010/variant.h
+unverified: [physical.row_spacing_in, physical.breadboard, pins.33, pins.34, toolchains.arduino.artifact]
+notes:
+  - 3.3 V only, not 5 V tolerant.
+  - VIN is limited to 5.5 V. Feeding the 7 to 12 V that other Arduino boards take kills it.
+  - LED_BUILTIN is D6, not D13.
+  - I2C is on D11 and D12. The datasheet table wrongly labels A4 and A5 as SDA and SCL.
+  - Serial1 on D13 and D14 is also the NINA UART. Traffic there during a NINA firmware update corrupts the update.
+  - The charger forces at least 512 mA into a connected LiPo, so cells under 1024 mAh overheat.
+  - A single-cell 3.7 V LiPo plugs into the JST PH connector, charged by a BQ24195L PMIC that also sits on the I2C bus. ADC_BATTERY (pin 32, PB09) reads its voltage.
+  - An ATECC508A crypto chip shares the I2C bus.
+  - Each pin sources or sinks at most 7 mA.
+  - The u-blox NINA-W102 (an ESP32 with 2 MB flash) carries Wi-Fi and Bluetooth. Its firmware (arduino/nina-fw) is updated with the firmware updater sketch and esptool (chip esp32).
+  - The SAMD21 reaches the NINA over SPI1 (PA12 to PA15, no Arduino pin numbers recorded here). SerialNina is an alias for Serial1.
+  - The RGB LED is on NINA GPIOs and is driven through WiFiNINA (WiFiDrv::analogWrite on 25 to 27). Those numbers are not confirmed.
+  - The +5V header pin is an output tied to USB power.
+  - USB host mode works only when the board runs from VUSB with the jumper shorted.
+  - Sketches can also be uploaded over the air (arduino_ota).
+  - Other MKR boards (Zero, 1000, WAN 1310, GSM, NB) share the MKR header but differ in their internal pins.
+
+mcu: {part: ATSAMD21G18A, chip: samd21g18a, family: samd, arch: arm, core: Arm Cortex-M0+, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 3.3, input_volts: [5, 5.5], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, i2s, rtc, wifi, ble, bt_classic, usb_native]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on the u-blox NINA-W102
+  ble: Bluetooth 4.2 LE, on the NINA-W102
+  bt_classic: Bluetooth 4.2 BR/EDR, on the NINA-W102
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 10}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 11, scl: 12}]
+  spi: [{mosi: 8, miso: 10, sck: 9, ss: 4}]
+  uart: [{port: 1, tx: 14, rx: 13}]
+
+pins:
+  0: {caps: [digital, pwm], port: PA22}
+  1: {caps: [digital, pwm], port: PA23}
+  2: {caps: [digital, analog, pwm], adc: [1, 18], port: PA10}
+  3: {caps: [digital, analog, pwm], adc: [1, 19], port: PA11}
+  4: {caps: [digital, pwm], port: PB10}
+  5: {caps: [digital, pwm], port: PB11}
+  6: {caps: [digital, pwm, led], port: PA20}
+  7: {caps: [digital, pwm], port: PA21}
+  8: {caps: [digital, pwm], port: PA16}
+  9: {caps: [digital], port: PA17}
+  10: {caps: [digital, pwm], port: PA19}
+  11: {caps: [digital, analog], adc: [1, 16], port: PA08}
+  12: {caps: [digital, analog], adc: [1, 17], port: PA09}
+  13: {caps: [digital], port: PB23, wired_to: the NINA-W102 UART TX}
+  14: {caps: [digital], port: PB22, wired_to: the NINA-W102 UART RX}
+  15: {caps: [digital, analog, dac], adc: [1, 0], dac: 0, port: PA02}
+  16: {caps: [digital, analog], adc: [1, 10], port: PB02}
+  17: {caps: [digital, analog], adc: [1, 11], port: PB03}
+  18: {caps: [digital, analog, pwm], adc: [1, 4], port: PA04}
+  19: {caps: [digital, analog, pwm], adc: [1, 5], port: PA05}
+  20: {caps: [digital, analog], adc: [1, 6], port: PA06}
+  21: {caps: [digital, analog], adc: [1, 7], port: PA07}
+  24: {caps: [reserved], port: PA24, why: enables USB host mode}
+  25: {caps: [reserved], port: PA03, why: "the AREF pin (VREFA), the ADC's external reference"}
+  30: {caps: [radio], port: PA27, why: wired to NINA_GPIO0 on the NINA-W102}
+  31: {caps: [radio], port: PB08, why: wired to NINA_RESETN on the NINA-W102}
+  32: {caps: [reserved], port: PB09, why: "ADC_BATTERY, reads the LiPo voltage"}
+  33: {caps: [reserved], port: PA00, why: the 32.768 kHz crystal}
+  34: {caps: [reserved], port: PA01, why: the 32.768 kHz crystal}
+  35: {caps: [radio], port: PA28, why: wired to NINA_ACK on the NINA-W102}
+  PA30: {caps: [reserved], why: SWCLK on the SWD pads}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, A0: 15, A1: 16, A2: 17, A3: 18, A4: 19, A5: 20, A6: 21}
+leds: [{gpio: 6, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [61.5, 25]
+  pitch_mm: 2.54
+  row_spacing_in: 0.9
+  breadboard: {straddles: true, free_holes: [1, 1]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: top
+      side: left
+      count: 14
+      pins:
+        - {gpio: 25, label: AREF}
+        - {gpio: 15, label: A0}
+        - {gpio: 16, label: A1}
+        - {gpio: 17, label: A2}
+        - {gpio: 18, label: A3}
+        - {gpio: 19, label: A4}
+        - {gpio: 20, label: A5}
+        - {gpio: 21, label: A6}
+        - {gpio: 0, label: D0}
+        - {gpio: 1, label: D1}
+        - {gpio: 2, label: D2}
+        - {gpio: 3, label: D3}
+        - {gpio: 4, label: D4}
+        - {gpio: 5, label: D5}
+    - id: bottom
+      side: right
+      count: 14
+      start: 28
+      step: -1
+      pins:
+        - {label: +5V, power: 5v}
+        - {label: VIN, power: vin}
+        - {label: +3V3, power: 3v3}
+        - {label: GND, power: gnd}
+        - {label: RESETN}
+        - {gpio: 14, label: D14/TX}
+        - {gpio: 13, label: D13/RX}
+        - {gpio: 12, label: D12/SCL}
+        - {gpio: 11, label: D11/SDA}
+        - {gpio: 10, label: D10/MISO}
+        - {gpio: 9, label: D9/SCK}
+        - {gpio: 8, label: D8/MOSI}
+        - {gpio: 7, label: D7}
+        - {gpio: 6, label: D6}
+    - id: SWD
+      side: bottom
+      location: back
+      count: 5
+      pins:
+        - {label: +3V3, power: 3v3}
+        - {label: SWDIO}
+        - {label: RESETN}
+        - {label: SWCLK}
+        - {label: GND, power: gnd}
+
+toolchains:
+  arduino: {package: arduino:samd, version: 1.8.14, fqbn: arduino:samd:mkrwifi1010, artifact: bin, char_signed: false}
+  platformio: {platform: atmelsam, board: mkrwifi1010}
+  sdk: {name: asf, target: ATSAMD21G18A}
+flash:
+  methods:
+    - {method: bossac, protocol: sam-ba, entry: touch_1200, rescan: true}
+    - {method: bossac, protocol: sam-ba, entry: double_tap, rescan: true, note: recovery with a double tap of RESET}
+  bootloader: A 1200 baud touch starts the bootloader, which comes back as a new port. A double tap of RESET does it by hand.
+  usb:
+    - {id: "2341:8054", port: native, what: the SAMD21 running a sketch}
+    - {id: "2341:0054", port: native, mode: bootloader, what: the SAM-BA bootloader}
+debug:
+  swd: {connector: "the 5-pad SWD footprint on the bottom, SWDIO on PA31 and SWCLK on PA30", probe: CMSIS-DAP or J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD21 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD21 yet.}

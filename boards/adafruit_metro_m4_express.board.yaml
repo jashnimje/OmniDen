@@ -1,0 +1,188 @@
+format: 1
+id: adafruit_metro_m4_express
+name: Adafruit Metro M4 Express
+aliases: [adafruit-metro-m4-express]
+vendor: Adafruit
+source: https://learn.adafruit.com/adafruit-metro-m4-express-featuring-atsamd51/pinouts
+sources:
+  - https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+  - https://github.com/adafruit/ArduinoCore-samd/blob/master/boards.txt
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/variants/metro_m4/variant.cpp
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/adafruit/uf2-samdx1/master/boards/metro_m4/board_config.h
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [physical.size_mm, physical.row_spacing_in, physical.rows, adc.units, dac, flash.usb, toolchains.platformio]
+notes:
+  - SPI is only on the ICSP header. Uno shields that expect SPI on D11 to D13 do not work without rewiring.
+  - Every pin is 3.3 V. 5 V Uno shields that drive inputs at 5 V can damage the SAMD51.
+  - A0 and A1 are DAC outputs. analogWrite on them gives a real voltage, and A0 has no PWM.
+  - SCL is the only header pin with no PWM.
+  - There are no I2C pullups on the board.
+  - The DC jack has no fuse.
+  - The Adafruit SAMD core needs the Arduino SAMD core (arduino:samd) installed too.
+  - Arduino reads the ADC at 10 bits by default. Which of the two ADCs each pin reaches was not confirmed.
+  - AREF is PA03 and takes 3.3 V at most.
+  - The RX LED (PB06) and TX LED (PA27) are output only. The QSPI flash takes PB10 (SCK), PB11 (CS) and PA08 to PA11 (IO0 to IO3), USB takes PA24 and PA25, PB07 is the USB host enable, and PA30 and PA31 are SWD.
+  - The NeoPixel is Arduino pin 40 and shows the bootloader state, green for USB working and red for a USB failure.
+  - The DC jack is 5.5/2.1 mm centre positive, takes 6 V to 12 V and is switched by the on/off switch. USB gives 500 mA through a 1000 mA fuse. VIN carries the higher of the DC jack and USB.
+  - The 3.3 V regulator gives 500 mA peak, and the 5V pin gives 500 mA from USB or 800 mA from the DC jack.
+  - Pin drive is about 2 mA normal and 8 mA strong, which was not confirmed.
+  - The SAMD51J has no CAN. The SAMD51 has SmartEEPROM in silicon, which the core does not expose by default (not confirmed).
+  - The core menu offers speeds from 120 MHz to 200 MHz, which was not confirmed.
+  - The bootloader reports the board id SAMD51J19A-Metro-v0 and uses the 239a:0021 id. The 8020 and 0020 pair is taken to be early units, which was not confirmed.
+  - The headers follow the Uno R3 layout, with the 0.16 in offset between D7 and D8 and four mounting holes in the Uno pattern.
+  - The Metro M4 AirLift Lite, with an ESP32 co-processor, is a separate board.
+  - MicroPython's SAMD port supports SAMD51 boards, but a Metro M4 build was not confirmed.
+
+mcu: {part: ATSAMD51J19A, chip: samd51j19a, family: samd, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 120}
+memory: {flash_kb: 512, sram_kb: 192}
+power: {logic_volts: 3.3, input_volts: [6, 12], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, usb_native, i2s, deep_sleep]
+
+adc: {bits: 12, units: {0: ok, 1: ok}, full_scale: 3.3}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 22, scl: 23}]
+  spi: [{mosi: 26, miso: 24, sck: 25, ss: 16}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm], port: PA23}
+  1: {caps: [digital, pullup, pulldown, pwm], port: PA22}
+  2: {caps: [digital, pullup, pulldown, pwm], port: PB17}
+  3: {caps: [digital, pullup, pulldown, pwm], port: PB16}
+  4: {caps: [digital, pullup, pulldown, pwm], port: PB13}
+  5: {caps: [digital, pullup, pulldown, pwm], port: PB14}
+  6: {caps: [digital, pullup, pulldown, pwm], port: PB15}
+  7: {caps: [digital, pullup, pulldown, pwm], port: PB12}
+  8: {caps: [digital, pullup, pulldown, pwm], port: PA21}
+  9: {caps: [digital, pullup, pulldown, pwm], port: PA20}
+  10: {caps: [digital, pullup, pulldown, pwm], port: PA18}
+  11: {caps: [digital, pullup, pulldown, pwm], port: PA19}
+  12: {caps: [digital, pullup, pulldown, pwm], port: PA17}
+  13: {caps: [digital, pullup, pulldown, pwm, led], port: PA16, wired_to: the red L LED}
+  14: {caps: [digital, pullup, pulldown, analog, dac], adc: [0, 0], dac: 0, port: PA02}
+  15: {caps: [digital, pullup, pulldown, analog, dac, pwm], adc: [0, 5], dac: 1, port: PA05}
+  16: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 6], port: PA06}
+  17: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 4], port: PA04}
+  18: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 2], port: PB08}
+  19: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 3], port: PB09}
+  22: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 14], port: PB02}
+  23: {caps: [digital, pullup, pulldown, analog], adc: [0, 15], port: PB03}
+  24: {caps: [digital, pullup, pulldown, pwm], port: PA14}
+  25: {caps: [digital, pullup, pulldown, pwm], port: PA13}
+  26: {caps: [digital, pullup, pulldown, pwm], port: PA12}
+  40: {caps: [digital, led], port: PB22, wired_to: the NeoPixel data input}
+  PA03: {caps: [reserved], why: "the AREF pin (VREFA), the ADC's external reference"}
+  PB06: {caps: [reserved], why: drives the RX LED, wired_to: the RX LED}
+  PA27: {caps: [reserved], why: drives the TX LED, wired_to: the TX LED}
+  PB10: {caps: [flash], why: the QSPI flash clock}
+  PB11: {caps: [flash], why: the QSPI flash chip select}
+  PA08: {caps: [flash], why: the QSPI flash}
+  PA09: {caps: [flash], why: the QSPI flash}
+  PA10: {caps: [flash], why: the QSPI flash}
+  PA11: {caps: [flash], why: the QSPI flash}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+  PB07: {caps: [reserved], why: the USB host enable}
+  PA30: {caps: [reserved], why: SWCLK on the SWD pads}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 22, A7: 23}
+leds:
+  - {gpio: 13, kind: plain, active: high}
+  - {gpio: 40, kind: rgb, active: high, note: one NeoPixel that also shows the bootloader state}
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [68.6, 53.3]
+  pitch_mm: 2.54
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: "{gpio}"
+  rows:
+    - id: POWER
+      side: left
+      count: 8
+      pins:
+        - {label: NC}
+        - {label: IOREF}
+        - {label: RST}
+        - {label: 3.3V, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: ANALOG
+      side: left
+      count: 6
+      pins:
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+    - id: DIGITAL_LOW
+      side: right
+      count: 8
+      pins:
+        - {gpio: 0, label: 0/RX}
+        - {gpio: 1, label: 1/TX}
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+    - id: DIGITAL_HIGH
+      side: right
+      count: 10
+      pins:
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+        - 13
+        - {label: GND, power: gnd}
+        - {label: AREF}
+        - {gpio: 22, label: SDA}
+        - {gpio: 23, label: SCL}
+    - id: ICSP
+      side: right
+      location: icsp
+      count: 6
+      pins:
+        - {gpio: 24, label: MISO}
+        - {label: 5V, power: 5v}
+        - {gpio: 25, label: SCK}
+        - {gpio: 26, label: MOSI}
+        - {label: RST}
+        - {label: GND, power: gnd}
+
+toolchains:
+  arduino: {package: adafruit:samd, version: 1.7.17, index: https://adafruit.github.io/arduino-board-index/package_adafruit_index.json, fqbn: adafruit:samd:adafruit_metro_m4, artifact: bin}
+  platformio: {platform: atmelsam, board: adafruit_metro_m4}
+  circuitpython: {board: metro_m4_express}
+flash:
+  methods:
+    - {method: bossac, entry: touch_1200, rescan: true, tool: bossac, note: bossac 1.8 over SAM-BA on the USB CDC port}
+    - {method: uf2, entry: double_tap, rescan: true, volume: METROM4BOOT, family_id: "0x55114460"}
+    - {method: jlink, entry: none, note: SWD on the 2x5 0.05 in header}
+    - {method: cmsis_dap, entry: none, note: SWD on the 2x5 0.05 in header with OpenOCD}
+  bootloader: Open the port at 1200 baud, or double-tap RESET. The NeoPixel turns green when USB works and red when it fails, and the red D13 LED pulses.
+  usb:
+    - {id: "239a:8021", port: native, what: a sketch on shipping boards}
+    - {id: "239a:0021", port: native, mode: bootloader, what: the UF2 bootloader on shipping boards}
+    - {id: "239a:8020", port: native, what: a sketch on early units}
+    - {id: "239a:0020", port: native, mode: bootloader, what: the bootloader on early units}
+debug:
+  swd: {connector: "the 2x5 0.05 in Cortex SWD header (SWCLK PA30, SWDIO PA31)", probe: Segger J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD51 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD51 yet.}

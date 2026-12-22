@@ -1,0 +1,175 @@
+format: 1
+id: arduino_uno_r4_wifi
+name: UNO R4 WiFi
+aliases: [arduino-uno-r4-wifi]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/uno-r4-wifi/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00087-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/variants/UNOWIFIR4/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/variants/UNOWIFIR4/pins_arduino.h
+  - https://github.com/arduino/uno-r4-wifi-usb-bridge
+  - https://github.com/arduino/ArduinoCore-renesas/releases
+unverified: [physical.row_spacing_in, physical.breadboard, physical.rows.ESP, physical.rows.JOFF, debug.swd, radios.ble, pins.15.adc, pins.16.adc, pins.17.adc, pins.18.adc, pins.19.adc, toolchains.arduino.artifact]
+notes:
+  - Never connect the ESP header or Qwiic signals (3.3 V) to the 5 V header pins.
+  - The upload port is the ESP32-S3 USB bridge (2341:1002), not the RA4M1. If the bridge firmware is corrupted, the board cannot be programmed until the ESP32-S3 is reflashed.
+  - The ESP32-S3 bridge firmware is reflashed with esptool (chip esp32s3), with ESP_DOWNLOAD (ESP header pin 4) shorted to GND while the board powers up.
+  - HID sketches (Keyboard, Mouse) need the USB switched to the RA4M1, by driving P408 high or bridging SJ1. The board then shows as 2341:006d.
+  - The port map differs from the UNO R4 Minima (D13 is P102 here and P111 on the Minima), and CAN moves to D10 (TX) and D13 (RX).
+  - Each pin sources or sinks only 8 mA, like the Minima.
+  - The LED matrix and the ESP32-S3 link use internal pins, so NUM_DIGITAL_PINS is 20 but indices up to 38 exist. Do not drive D21 to D38 from a sketch.
+  - The datasheet calls the USB switch pin D40, while the variant exposes P408 as index 21. The variant is right.
+  - An ESP32-S3-MINI-1-N8 (8 MB flash, no PSRAM) is the Wi-Fi and Bluetooth coprocessor and the USB bridge. Sketches reach the radio with the WiFiS3 library over Serial2.
+  - The ESP32-S3 runs at 3.3 V and talks to the RA4M1 through a TXB0108 level translator.
+  - Wire1 is on the 3.3 V Qwiic connector, SDA on P401 (D27) and SCL on P400 (D26).
+  - Pulling the OFF pin on JOFF low switches the 5 V supply off, and VRTC takes an RTC backup battery.
+  - The 12x8 red LED matrix is charlieplexed on D28 to D38 and driven by the Arduino_LED_Matrix library.
+  - The RA4M1 op amp sits on A1 (+), A2 (-) and A3 (out).
+  - The 8 kB data flash stands in for EEPROM through the core's EEPROM library.
+  - analogRead returns 10 bits by default. The converter reads up to 14.
+  - A4 and A5 also read analog, but their RA4M1 ADC channels are not recorded here.
+  - The docs list D2 and D3 as the interrupt pins.
+
+mcu: {part: RA4M1, chip: ra4m1, family: renesas, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 5, input_volts: [6, 24], five_volt_tolerant: true}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, can, wifi, ble, usb_native, hid, rtc, display]
+radios:
+  wifi: Wi-Fi 4 (802.11 b/g/n), 2.4 GHz, on the ESP32-S3-MINI-1-N8 coprocessor
+  ble: Bluetooth 5 LE, on the same ESP32-S3
+
+adc: {bits: 14, units: {1: ok}, full_scale: 5}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 18, scl: 19}, {sda: 27, scl: 26}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 0, tx: 22, rx: 23, console: true}, {port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: P301}
+  1: {caps: [digital], port: P302}
+  2: {caps: [digital], port: P104}
+  3: {caps: [digital, pwm], port: P105}
+  4: {caps: [digital], port: P106}
+  5: {caps: [digital, pwm], port: P107}
+  6: {caps: [digital, pwm], port: P111}
+  7: {caps: [digital], port: P112}
+  8: {caps: [digital], port: P304}
+  9: {caps: [digital, pwm], port: P303}
+  10: {caps: [digital, pwm], port: P103}
+  11: {caps: [digital, pwm], port: P411}
+  12: {caps: [digital], port: P410}
+  13: {caps: [digital, led], port: P102}
+  14: {caps: [digital, analog, dac], adc: [1, 9], dac: 0, port: P014}
+  15: {caps: [digital, analog], adc: [1, 0], port: P000}
+  16: {caps: [digital, analog], adc: [1, 1], port: P001}
+  17: {caps: [digital, analog], adc: [1, 2], port: P002}
+  18: {caps: [digital], port: P101}
+  19: {caps: [digital], port: P100}
+  21: {caps: [reserved], port: P408, why: "drives the USB switch, high routes the USB-C port to the RA4M1", wired_to: the USB switch}
+  22: {caps: [digital, serial], port: P109, wired_to: the ESP32-S3 USB bridge's UART}
+  23: {caps: [digital, serial], port: P110, wired_to: the ESP32-S3 USB bridge's UART}
+  24: {caps: [radio], port: P501, why: "Serial2 TX, the AT link to the ESP32-S3 that WiFiS3 uses"}
+  25: {caps: [radio], port: P502, why: "Serial2 RX, the AT link to the ESP32-S3 that WiFiS3 uses"}
+  26: {caps: [digital], port: P400, wired_to: the 3.3 V Qwiic connector (SCL)}
+  27: {caps: [digital], port: P401, wired_to: the 3.3 V Qwiic connector (SDA)}
+  "28-38": {caps: [reserved], why: charlieplexes the 12x8 LED matrix, wired_to: the LED matrix}
+  P500: {caps: [reserved], why: measures the analog supply voltage}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [68.85, 53.34]
+  pitch_mm: 2.54
+  row_spacing_in: 1.9
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: JANALOG
+      side: left
+      count: 14
+      pins:
+        - {label: BOOT}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: 3V3, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gap: true}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+    - id: JDIGITAL
+      side: right
+      count: 18
+      pins:
+        - {gpio: 19, label: SCL}
+        - {gpio: 18, label: SDA}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - {gap: true}
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - 1
+        - 0
+    - id: ESP
+      side: top
+      location: connector
+      count: 6
+      pins:
+        - {label: ESP_IO42}
+        - {label: ESP_IO41}
+        - {label: ESP_TXD0}
+        - {label: ESP_DOWNLOAD}
+        - {label: ESP_RXD0}
+        - {label: GND, power: gnd}
+    - id: JOFF
+      side: bottom
+      location: connector
+      count: 3
+      pins:
+        - {label: OFF}
+        - {label: GND, power: gnd}
+        - {label: VRTC}
+
+toolchains:
+  arduino: {package: arduino:renesas_uno, version: 1.6.0, fqbn: arduino:renesas_uno:unor4wifi, artifact: bin, char_signed: false}
+  platformio: {platform: renesas-ra, board: uno_r4_wifi}
+  sdk: {name: renesas-fsp, target: R7FA4M1AB3CFM}
+flash:
+  methods:
+    - {method: bossac, protocol: sam-ba, entry: touch_1200, rescan: true, note: "through the ESP32-S3 bridge, which resets the RA4M1 into its bootloader after the touch"}
+    - {method: bossac, protocol: sam-ba, entry: double_tap, rescan: true, note: recovery with a double tap of RESET}
+  bootloader: A 1200 baud touch on the bridge port makes the ESP32-S3 reset the RA4M1 into its bootloader. A double tap of RESET does it by hand.
+  usb:
+    - {id: "2341:1002", port: bridge, what: the ESP32-S3 USB bridge and upload port}
+    - {id: "2341:006d", port: native, what: "the RA4M1's own USB, once P408 or SJ1 switches the port to it"}
+debug:
+  swd: {connector: the RA4M1 SWD pads, probe: CMSIS-DAP or J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no RA4M1 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the RA4M1 yet.}

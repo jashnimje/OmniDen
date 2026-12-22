@@ -1,0 +1,92 @@
+format: 1
+id: raspberry_pi_4_gpio_header
+name: Raspberry Pi 4 Model B, 40-pin header
+aliases: [raspberry-pi-4-gpio-header]
+vendor: Raspberry Pi
+source: https://www.raspberrypi.com/documentation/computers/raspberry-pi.html
+sources:
+  - https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/gpio-on-raspberry-pi.adoc
+  - https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc
+  - https://pip.raspberrypi.com/documents/RP-008168-DS
+  - https://github.com/raspberrypi/utils/tree/master/pinctrl
+  - https://gpiozero.readthedocs.io/en/latest/api_pins.html
+  - https://www.raspberrypi.com/documentation/computers/configuration.html
+unverified: [physical.size_mm, toolchains.platformio, interp]
+notes:
+  - This board covers the 40-pin header J8 as a target, not the computer. Programs run on the Pi under Linux.
+  - No pin is 5 V tolerant. Each GPIO takes up to 16 mA and all of them together 50 mA, which a few LEDs can exceed.
+  - Pins are keyed by BCM GPIO number, which is not the physical pin number. Physical pin 11 is GPIO 17.
+  - While Bluetooth is on, the header UART is the mini UART ttyS0, whose baud rate drifts with the core clock. The disable-bt or miniuart-bt overlay puts the PL011 ttyAMA0 on GPIO 14 and 15.
+  - GPIO 2 and 3 have 1.8 k pull-ups that cannot be turned off, so they read high and make poor button inputs.
+  - GPIO 0 and 1 belong to the HAT ID EEPROM, which the Pi's boot firmware probes.
+  - There is no analog input on the header. Use an external ADC such as an MCP3008 on SPI or an ADS1115 on I2C.
+  - RPi.GPIO and sysfs /sys/class/gpio are legacy. libgpiod v2, or gpiozero with lgpio, work on both the Pi 4 and the Pi 5.
+  - Pulling GPIO 3 low wakes a halted Pi.
+  - GPIO 28 and up belong to Ethernet, Bluetooth, the SD card and audio (PWM on GPIO 40 and 41), not to the header.
+  - The header 5V pins can power the board, but that bypasses its input protection.
+  - Hardware PWM has two channels, PWM0 on GPIO 12 or 18 and PWM1 on GPIO 13 or 19, through the pwm-2chan overlay.
+  - SPI1 needs the spi1-3cs overlay. The BCM2711 adds I2C3 to I2C6, SPI3 to SPI6 and UART2 to UART5 through overlays.
+  - PCM and I2S are on GPIO 18 to 21. There is no CAN, so use an MCP2515 board on SPI.
+  - Wi-Fi 802.11ac and Bluetooth 5.0 are on the board, not on the header.
+  - The CPU runs at 1.5 GHz, or 1.8 GHz on later board revisions.
+  - Under 64-bit Linux int is 32 bits and char is unsigned.
+  - gpiozero picks lgpio first and falls back to RPi.GPIO, pigpio or its native pins. pinctrl replaces raspi-gpio.
+  - The Pi 400 and the CM4 IO board have the same header map. The Pi 3 B and 3 B+ share it with fewer UART, SPI and I2C instances.
+
+mcu: {part: BCM2711, chip: bcm2711, family: linux, arch: arm, core: Arm Cortex-A72, cores: 4, clock_mhz: 1500}
+power: {logic_volts: 3.3, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, pwm, i2c, spi, uart, interrupts, i2s]
+
+buses:
+  i2c: [{sda: 2, scl: 3}]
+  spi: [{mosi: 10, miso: 9, sck: 11, ss: 8}, {mosi: 20, miso: 19, sck: 21, ss: 18}]
+  uart: [{port: 0, tx: 14, rx: 15, console: true}]
+
+pins:
+  0: {caps: [reserved], why: "ID_SD, the HAT ID EEPROM's I2C0 data line"}
+  1: {caps: [reserved], why: "ID_SC, the HAT ID EEPROM's I2C0 clock line"}
+  2: {caps: [digital], wired_to: a fixed 1.8 k pull-up to 3.3 V}
+  3: {caps: [digital], wired_to: a fixed 1.8 k pull-up to 3.3 V}
+  "4-11": [digital]
+  12: [digital, pwm]
+  13: [digital, pwm]
+  14: [digital, serial]
+  15: [digital, serial]
+  "16-17": [digital]
+  18: [digital, pwm]
+  19: [digital, pwm]
+  "20-27": [digital]
+
+physical:
+  size_mm: [85, 56]
+  pitch_mm: 2.54
+  row_spacing_in: 0.1
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: bottom
+  naming: numbered
+  label: GPIO{gpio}
+  rows:
+    - id: odd
+      side: left
+      count: 20
+      start: 1
+      step: 2
+      pins: [{label: 3V3, power: 3v3}, 2, 3, 4, {label: GND, power: gnd}, 17, 27, 22, {label: 3V3, power: 3v3}, 10, 9, 11, {label: GND, power: gnd}, 0, 5, 6, 13, 19, 26, {label: GND, power: gnd}]
+    - id: even
+      side: right
+      count: 20
+      start: 2
+      step: 2
+      pins: [{label: 5V, power: 5v}, {label: 5V, power: 5v}, {label: GND, power: gnd}, 14, 15, 18, {label: GND, power: gnd}, 23, 24, {label: GND, power: gnd}, 25, 8, 7, 1, {label: GND, power: gnd}, 12, {label: GND, power: gnd}, 16, 20, 21]
+
+toolchains:
+  sdk: {name: libgpiod, target: linux}
+flash:
+  methods:
+    - {method: ssh, entry: none, note: The program is copied to the Pi over SSH and runs there. It drives the header through libgpiod or lgpio.}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no BCM2711 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Raspberry Pi 4 header yet.}

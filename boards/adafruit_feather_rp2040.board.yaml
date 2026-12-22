@@ -1,0 +1,147 @@
+format: 1
+id: adafruit_feather_rp2040
+name: Adafruit Feather RP2040
+aliases: [adafruit-feather-rp2040]
+vendor: Adafruit
+source: https://learn.adafruit.com/adafruit-feather-rp2040-pico/pinouts
+sources:
+  - https://learn.adafruit.com/adafruit-feather/feather-specification
+  - https://github.com/adafruit/Adafruit-Feather-RP2040-PCB
+  - https://github.com/earlephilhower/arduino-pico/blob/master/variants/adafruit_feather/pins_arduino.h
+  - https://github.com/earlephilhower/arduino-pico/blob/master/tools/makeboards.py
+  - https://circuitpython.org/board/adafruit_feather_rp2040/
+unverified: [flash.usb, leds, toolchains.micropython]
+notes:
+  - The Feather D numbers are not GPIO numbers. D4 is GPIO 6, D5 is GPIO 7 and D6 is GPIO 8, so Pico pinout guides do not match.
+  - The second 3.3V pin sits where AREF is on other Feathers, so a shield that expects AREF there gets 3.3 V.
+  - Wire is the RP2040's I2C1 peripheral on GPIO 2 and 3. WIRE_HOWMANY is 1, so there is no Wire1.
+  - EN low switches off the 3.3 V regulator, which also cuts the MCU.
+  - The Adalogger, CAN, DVI, RFM, USB Host, Prop-Maker, ThinkInk and SCORPIO Feathers reuse the outline but not the pin map. Pick the matching FQBN.
+  - The arduino-pico variant sets SS to GPIO 17, which is not on the header, though that was not confirmed.
+  - On revision D and later the BOOT button reads as a GPIO, given as GPIO 4, though that was not confirmed.
+  - GPIO 17 and 21 to 23 are not on the header, though that was not confirmed.
+  - The red D13 LED pulses while the bootloader waits.
+  - Runs from USB-C or a LiPo on the 2-pin JST PH, with a LiPo charger and CHG LED on the board. The 3.3 V regulator gives 500 mA peak.
+  - The STEMMA QT connector carries the same I2C bus as SDA and SCL on the header.
+  - SWCLK and SWDIO are pads on the back, beside an unpopulated 2 x 5 1.27 mm Cortex debug footprint.
+  - The four corner mounting holes follow the Feather standard. Their exact size and position were not confirmed.
+  - None of the ADC pins reads the battery through a divider, though that was not confirmed.
+  - The generic RP2 MicroPython build runs on it. A dedicated ADAFRUIT_FEATHER_RP2040 build was not confirmed.
+  - PlatformIO builds it with arduino-pico through the maxgerhardt platform with board_build.core = earlephilhower.
+  - Each GPIO drives 2, 4 (the default), 8 or 12 mA, set per pin.
+  - The PIO has 2 blocks of 4 state machines. The chip's temperature sensor is ADC input 4.
+
+mcu: {part: RP2040, chip: rp2040, family: rp2, arch: arm, core: Arm Cortex-M0+, cores: 2, clock_mhz: 133}
+memory: {flash_kb: 8192, sram_kb: 264}
+power: {logic_volts: 3.3, vin_volts: 5, five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, deep_sleep, nvs, usb_native, pio]
+
+adc: {bits: 12, units: {1: ok}}
+pwm: {kind: slice}
+buses:
+  i2c: [{sda: 2, scl: 3}]
+  spi: [{mosi: 19, miso: 20, sck: 18}]
+  uart: [{port: 1, tx: 0, rx: 1}]
+
+pins:
+  "0-3": [digital, pullup, pulldown, pwm, servo]
+  "6-12": [digital, pullup, pulldown, pwm, servo]
+  13: [digital, pullup, pulldown, pwm, servo, led]
+  16: {caps: [digital, led], wired_to: the WS2812 NeoPixel}
+  "18-20": [digital, pullup, pulldown, pwm, servo]
+  "24-25": [digital, pullup, pulldown, pwm, servo]
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  28: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  29: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 3]}
+pin_aliases: {A0: 26, A1: 27, A2: 28, A3: 29, D4: 6, D5: 7, D6: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D24: 24, D25: 25, TX: 0, RX: 1, SDA: 2, SCL: 3, SCK: 18, MO: 19, MI: 20}
+leds:
+  - {gpio: 13, kind: plain, active: high, note: red}
+  - {gpio: 16, kind: rgb, active: high}
+buttons: [{name: BOOT}, {name: RESET}]
+
+physical:
+  size_mm: [50.8, 22.86]
+  pitch_mm: 2.54
+  row_spacing_in: 0.8
+  breadboard: {straddles: true, free_holes: [2, 1]}
+  usb: top
+  naming: printed
+  label: D{gpio}
+  rows:
+    - id: left16
+      side: left
+      count: 16
+      pins:
+        - {label: RST}
+        - {label: 3.3V, power: 3v3}
+        - {label: 3.3V, power: 3v3}
+        - {label: GND, power: gnd}
+        - {gpio: 26, label: A0}
+        - {gpio: 27, label: A1}
+        - {gpio: 28, label: A2}
+        - {gpio: 29, label: A3}
+        - 24
+        - 25
+        - {gpio: 18, label: SCK}
+        - {gpio: 19, label: MO}
+        - {gpio: 20, label: MI}
+        - {gpio: 1, label: RX}
+        - {gpio: 0, label: TX}
+        - {gpio: 6, label: D4}
+    - id: right12
+      side: right
+      count: 12
+      start: 5
+      pins:
+        - {gap: true}
+        - {gap: true}
+        - {gap: true}
+        - {gap: true}
+        - {label: BAT}
+        - {label: EN}
+        - {label: USB, power: 5v}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - {gpio: 8, label: D6}
+        - {gpio: 7, label: D5}
+        - {gpio: 3, label: SCL}
+        - {gpio: 2, label: SDA}
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:adafruit_feather
+    artifact: uf2
+    char_signed: false
+  platformio: {platform: "https://github.com/maxgerhardt/platform-raspberrypi.git", board: adafruit_feather}
+  circuitpython: {board: adafruit_feather_rp2040}
+  sdk: {name: pico-sdk, target: adafruit_feather_rp2040}
+flash:
+  methods:
+    - {method: uf2, chip: rp2040, entry: bootsel, volume: RPI-RP2, family_id: "0xe48bff56"}
+    - {method: uf2, chip: rp2040, entry: touch_1200, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56", note: "arduino-pico opens the USB port at 1200 baud, then copies the UF2"}
+    - {method: picotool, chip: rp2040, entry: bootsel}
+    - {method: openocd, chip: rp2040, entry: none, note: SWD on the back pads}
+  bootloader: Hold BOOT and press RESET, or hold BOOT while plugging it in, and it shows an RPI-RP2 drive.
+  usb:
+    - {id: "239a:80f1", port: native, what: an arduino-pico sketch}
+    - {id: "2e8a:0003", port: native, mode: bootloader, what: the RP2040 boot ROM drive}
+debug:
+  swd: {connector: "the SWCLK and SWDIO pads on the back, or the unpopulated 2 x 5 Cortex debug footprint", probe: debugprobe}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no Feather RP2040 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: "The Omni Den firmware has no pin profile for the Feather RP2040 yet, and builds only for the Pico W."}

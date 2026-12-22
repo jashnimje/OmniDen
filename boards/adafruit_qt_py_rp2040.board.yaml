@@ -1,0 +1,111 @@
+format: 1
+id: adafruit_qt_py_rp2040
+name: Adafruit QT Py RP2040
+aliases: [adafruit-qt-py-rp2040]
+vendor: Adafruit
+source: https://www.adafruit.com/product/4900
+sources:
+  - https://learn.adafruit.com/adafruit-qt-py-2040/pinouts
+  - https://github.com/adafruit/Adafruit-QT-Py-RP2040-PCB
+  - https://raw.githubusercontent.com/earlephilhower/arduino-pico/master/variants/adafruit_qtpy/pins_arduino.h
+  - https://raw.githubusercontent.com/earlephilhower/arduino-pico/master/boards.txt
+  - https://github.com/earlephilhower/arduino-pico/releases
+  - https://raw.githubusercontent.com/adafruit/circuitpython/main/ports/raspberrypi/boards/adafruit_qtpy_rp2040/pins.c
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [adc.full_scale, leds, toolchains.platformio, toolchains.micropython, toolchains.sdk]
+notes:
+  - The NeoPixel is dark until GPIO 11 is driven high. The Adafruit cores do it and a plain Pico SDK program does not.
+  - arduino-pico's Serial1 is on A0 and A1, not on the TX and RX pads, so code that prints to Serial1 and wires TX and RX gets nothing. Use Serial2.
+  - The STEMMA QT connector is I2C1 (Wire1), not Wire. A sensor plugged into it is not found by Wire.begin().
+  - Only four pins read analog. The rest are digital only.
+  - There is no plain LED, and arduino-pico points LED_BUILTIN at GPIO 31, which no pin carries. A Blink sketch on LED_BUILTIN shows nothing.
+  - CircuitPython's UART is TX GPIO 20 and RX GPIO 5, the board's TX and RX pads.
+  - CircuitPython reads the BOOT button as GPIO 21, though how it is wired was not confirmed. BOOT pulls the flash chip select low.
+  - SWD pads for a debugprobe were not confirmed, and there is no header for it on top.
+  - The 5V pad takes 5 V in through a protection diode, 500 mA continuous and 1 A peak. The 3.3 V regulator gives 600 mA peak, at least 500 mA on later revisions.
+  - Boards from 2023-06-13 on have different tactile switches and nothing else changed.
+  - The STEMMA QT connector and the RST button sit at the end away from USB.
+  - The Pico SDK runs the RP2040 at 125 MHz by default, though recent SDKs support 200 MHz.
+  - arduino-pico emulates an EEPROM in flash.
+  - Each GPIO drives 2, 4 (the default), 8 or 12 mA, set per pin.
+  - The PIO has 2 blocks of 4 state machines. The chip's temperature sensor is ADC input 4.
+
+mcu: {part: RP2040, chip: rp2040, family: rp2, arch: arm, core: Arm Cortex-M0+, cores: 2, clock_mhz: 133}
+memory: {flash_kb: 8192, sram_kb: 264}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, deep_sleep, usb_native, pio]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+pwm: {kind: slice, channels: 16}
+buses:
+  i2c: [{sda: 24, scl: 25}, {sda: 22, scl: 23}]
+  spi: [{mosi: 3, miso: 4, sck: 6}]
+  uart: [{port: 1, tx: 28, rx: 29}, {port: 2, tx: 20, rx: 5}]
+
+pins:
+  "3-6": [digital, pullup, pulldown, pwm]
+  11: {caps: [digital], wired_to: "the NeoPixel's power switch, high to power it"}
+  12: {caps: [digital, led], wired_to: the WS2812 NeoPixel}
+  20: [digital, pullup, pulldown, pwm]
+  21: {caps: [reserved], why: the BOOT button as CircuitPython reads it}
+  22: {caps: [digital, pullup, pulldown, pwm], wired_to: SDA on the STEMMA QT connector}
+  23: {caps: [digital, pullup, pulldown, pwm], wired_to: SCL on the STEMMA QT connector}
+  "24-25": [digital, pullup, pulldown, pwm]
+  26: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 0]}
+  27: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 1]}
+  28: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 2]}
+  29: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 3]}
+pin_aliases: {A0: 29, A1: 28, A2: 27, A3: 26, SDA: 24, SCL: 25, TX: 20, RX: 5, MO: 3, MI: 4, SCK: 6}
+leds: [{gpio: 12, kind: rgb, active: high, enable_gpio: 11}]
+buttons: [{name: BOOT}, {name: RESET}]
+
+physical:
+  size_mm: [21.8, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: L
+      side: left
+      count: 7
+      pins: [{gpio: 29, label: A0}, {gpio: 28, label: A1}, {gpio: 27, label: A2}, {gpio: 26, label: A3}, {gpio: 24, label: SDA}, {gpio: 25, label: SCL}, {gpio: 20, label: TX}]
+    - id: R
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V, power: 3v3}, {gpio: 3, label: MO}, {gpio: 4, label: MI}, {gpio: 6, label: SCK}, {gpio: 5, label: RX}]
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:adafruit_qtpy
+    artifact: uf2
+    char_signed: false
+  platformio: {platform: "https://github.com/maxgerhardt/platform-raspberrypi.git", board: adafruit_qtpy}
+  micropython: {firmware: ADAFRUIT_QTPY_RP2040}
+  circuitpython: {board: adafruit_qtpy_rp2040}
+  sdk: {name: pico-sdk, target: adafruit_qtpy_rp2040}
+flash:
+  methods:
+    - {method: uf2, chip: rp2040, entry: bootsel, volume: RPI-RP2, family_id: "0xe48bff56"}
+    - {method: uf2, chip: rp2040, entry: touch_1200, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56", note: "arduino-pico opens the USB port at 1200 baud, then copies the UF2"}
+    - {method: picotool, chip: rp2040, entry: bootsel}
+  bootloader: Hold BOOT and press RESET, or hold BOOT while plugging it in, and it shows an RPI-RP2 drive.
+  usb:
+    - {id: "239a:80f7", port: native, what: an arduino-pico sketch}
+    - {id: "2e8a:0003", port: native, mode: bootloader, what: the RP2040 boot ROM drive}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no QT Py RP2040 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: "The Omni Den firmware has no pin profile for the QT Py RP2040 yet, and builds only for the Pico W."}

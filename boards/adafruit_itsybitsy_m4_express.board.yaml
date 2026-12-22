@@ -1,0 +1,169 @@
+format: 1
+id: adafruit_itsybitsy_m4_express
+name: Adafruit ItsyBitsy M4 Express
+aliases: [adafruit-itsybitsy-m4-express]
+vendor: Adafruit
+source: https://learn.adafruit.com/introducing-adafruit-itsybitsy-m4/pinouts
+sources:
+  - https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+  - https://github.com/adafruit/ArduinoCore-samd/blob/master/boards.txt
+  - https://github.com/adafruit/Adafruit-ItsyBitsy-M4-PCB
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/variants/itsybitsy_m4/variant.cpp
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/adafruit/uf2-samdx1/master/boards/itsybitsy_m4/board_config.h
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [physical.rows, toolchains.platformio, toolchains.micropython]
+notes:
+  - D5 is output only, driven through a level shifter to Vhi (about 5 V on USB) for NeoPixels. Reading a button on D5 does not work.
+  - The DotStar uses Arduino D6 and D8, which are not header pins. pinMode(6, OUTPUT) drives the LED clock.
+  - A4, A5 and MOSI have no PWM in CircuitPython.
+  - Pins 3 and 4 are on the short end, not on the long rows, so a breadboard leaves them unreachable.
+  - There are no I2C pullups on the board.
+  - EN only cuts battery power. On USB the board stays on.
+  - The Adafruit SAMD core needs the Arduino SAMD core (arduino:samd) installed too.
+  - The chip runs crystalless at 120 MHz.
+  - Arduino reads the ADC at 10 bits by default. AREF is PA03 and takes 3.3 V at most.
+  - The QSPI flash takes PB10 (SCK), PB11 (CS) and PA08 to PA11 (IO0 to IO3), USB takes PA24 and PA25, and PA27 is the USB host enable. SWDIO (PA31) and SWCLK (PA30) are end pads.
+  - I2S runs on D13 (PA22, SDI), D11 (PA21, SDO), D10 (PA20, FS0) and D12 (PA23, FS1).
+  - Vhi gives the higher of BAT and USB, unregulated. BAT takes 3.5 V to 6 V with automatic switchover, and the 3V regulator gives 500 mA.
+  - Pin drive is about 2 mA normal and 8 mA strong, which was not confirmed.
+  - The DotStar turns green in the bootloader when USB works and red when it fails. The bootloader reports the board id SAMD51G19A-Itsy-v0.
+  - The end row order (En, SWDIO, SWCLK, 3, 4) was read from the pinout drawing and not checked on a board.
+  - The board has no mounting holes, which was not confirmed.
+  - The ItsyBitsy M0, 32u4, nRF52840 and RP2040 share this outline with other pin maps and need their own files.
+
+mcu: {part: ATSAMD51G19A, chip: samd51g19a, family: samd, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 120}
+memory: {flash_kb: 512, sram_kb: 192}
+power: {logic_volts: 3.3, input_volts: [3.5, 6], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, usb_native, i2s, deep_sleep]
+
+adc: {bits: 12, units: {0: ok, 1: ok}, full_scale: 3.3}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 21, scl: 22}]
+  spi: [{mosi: 25, miso: 23, sck: 24}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm], port: PA16}
+  1: {caps: [digital, pullup, pulldown, pwm], port: PA17}
+  2: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 7], port: PA07}
+  3: {caps: [digital, pullup, pulldown], port: PB22}
+  4: {caps: [digital, pullup, pulldown, pwm], port: PA14}
+  5: {caps: [digital, pwm], port: PA15, why: "output only, through a level shifter to Vhi", wired_to: the level shifter to Vhi}
+  6: {caps: [digital], port: PB02, wired_to: the DotStar clock input}
+  7: {caps: [digital, pullup, pulldown, pwm], port: PA18}
+  8: {caps: [digital, led], port: PB03, wired_to: the DotStar data input}
+  9: {caps: [digital, pullup, pulldown, pwm], port: PA19}
+  10: {caps: [digital, pullup, pulldown, pwm], port: PA20}
+  11: {caps: [digital, pullup, pulldown, pwm], port: PA21}
+  12: {caps: [digital, pullup, pulldown, pwm], port: PA23}
+  13: {caps: [digital, pullup, pulldown, pwm, led], port: PA22, wired_to: the red LED}
+  14: {caps: [digital, pullup, pulldown, analog, dac], adc: [0, 0], dac: 0, port: PA02}
+  15: {caps: [digital, pullup, pulldown, analog, dac], adc: [0, 5], dac: 1, port: PA05}
+  16: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 2], port: PB08}
+  17: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 3], port: PB09}
+  18: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 4], port: PA04}
+  19: {caps: [digital, pullup, pulldown, analog, pwm], adc: [0, 6], port: PA06}
+  21: {caps: [digital, pullup, pulldown, pwm], port: PA12}
+  22: {caps: [digital, pullup, pulldown, pwm], port: PA13}
+  23: {caps: [digital, pullup, pulldown], port: PB23}
+  24: {caps: [digital, pullup, pulldown, pwm], port: PA01}
+  25: {caps: [digital, pullup, pulldown, pwm], port: PA00}
+  PA03: {caps: [reserved], why: "the AREF pin (VREFA), the ADC's external reference"}
+  PB10: {caps: [flash], why: the QSPI flash clock}
+  PB11: {caps: [flash], why: the QSPI flash chip select}
+  PA08: {caps: [flash], why: the QSPI flash}
+  PA09: {caps: [flash], why: the QSPI flash}
+  PA10: {caps: [flash], why: the QSPI flash}
+  PA11: {caps: [flash], why: the QSPI flash}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+  PA27: {caps: [reserved], why: the USB host enable}
+  PA30: {caps: [reserved], why: SWCLK on the SWD pads}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D7: 7, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 2}
+leds:
+  - {gpio: 13, kind: plain, active: high}
+  - {gpio: 8, kind: rgb, active: high, note: "one DotStar (APA102), data on D8 and clock on D6"}
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [35.6, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: "{gpio}"
+  rows:
+    - id: L
+      side: left
+      count: 14
+      pins:
+        - {label: RST}
+        - {label: 3V, power: 3v3}
+        - {label: AREF}
+        - {label: Vhi}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+        - {gpio: 24, label: SCK}
+        - {gpio: 25, label: MO}
+        - {gpio: 23, label: MI}
+        - 2
+    - id: R
+      side: right
+      count: 14
+      pins:
+        - {label: BAT}
+        - {label: G, power: gnd}
+        - {label: USB, power: 5v}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 7
+        - 5
+        - {gpio: 22, label: SCL}
+        - {gpio: 21, label: SDA}
+        - {gpio: 1, label: TX}
+        - {gpio: 0, label: RX}
+    - id: E
+      side: bottom
+      count: 5
+      pins:
+        - {label: En}
+        - {label: SWDIO}
+        - {label: SWCLK}
+        - 3
+        - 4
+
+toolchains:
+  arduino: {package: adafruit:samd, version: 1.7.17, index: https://adafruit.github.io/arduino-board-index/package_adafruit_index.json, fqbn: adafruit:samd:adafruit_itsybitsy_m4, artifact: bin}
+  platformio: {platform: atmelsam, board: adafruit_itsybitsy_m4}
+  micropython: {firmware: ADAFRUIT_ITSYBITSY_M4_EXPRESS}
+  circuitpython: {board: itsybitsy_m4_express}
+flash:
+  methods:
+    - {method: bossac, entry: touch_1200, rescan: true, tool: bossac, note: bossac 1.8 over SAM-BA on the USB CDC port}
+    - {method: uf2, entry: double_tap, rescan: true, volume: ITSYM4BOOT, family_id: "0x55114460"}
+    - {method: jlink, entry: none, note: SWD on the end pads}
+    - {method: cmsis_dap, entry: none, note: SWD on the end pads with OpenOCD}
+  bootloader: Open the port at 1200 baud, or double-tap RESET.
+  usb:
+    - {id: "239a:802b", port: native, what: a sketch}
+    - {id: "239a:002b", port: native, mode: bootloader, what: the UF2 bootloader}
+debug:
+  swd: {connector: "the SWDIO (PA31) and SWCLK (PA30) end pads", probe: J-Link or CMSIS-DAP}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD51 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD51 yet.}

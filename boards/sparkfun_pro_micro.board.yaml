@@ -1,0 +1,146 @@
+format: 1
+id: sparkfun_pro_micro
+name: Pro Micro 5 V 16 MHz
+aliases: [sparkfun-pro-micro]
+vendor: SparkFun
+source: https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/ProMicro16MHzv1.pdf
+sources:
+  - https://raw.githubusercontent.com/sparkfun/Arduino_Boards/main/sparkfun/avr/boards.txt
+  - https://raw.githubusercontent.com/sparkfun/Arduino_Boards/main/sparkfun/avr/variants/promicro/pins_arduino.h
+  - https://raw.githubusercontent.com/sparkfun/Arduino_Boards/main/IDE_Board_Manager/package_sparkfun_index.json
+  - https://github.com/sparkfun/Pro_Micro
+  - https://github.com/platformio/platform-atmelavr/tree/develop/boards
+unverified: [physical.size_mm]
+notes:
+  - Building for the wrong voltage and clock (8 MHz on a 16 MHz board) uploads a sketch whose USB never comes up. Double tap RST to GND and upload with the right build within the 8 s window.
+  - There is no D13 pin and no LED on it, so Blink examples show nothing. Use the RXLED and TXLED macros.
+  - Many clones ship with the Leonardo bootloader and its USB ids (2341:8036 and 2341:0036). They build with arduino:avr:leonardo on 16 MHz units.
+  - A crashed sketch drops the USB port. Double tap RST to GND to recover.
+  - The 3.3 V board is not 5 V tolerant. The 5 V board's RAW pin needs at least 6 V.
+  - The Micro-B socket tears off easily, and clones often have a weak one.
+  - SS (D17) is the RX LED and is not on the headers. Use any pin as chip select, but keep D17 an output.
+  - The original boards have no reset button. Short RST to GND to reset.
+  - Caterina takes 4 KB of the 32 KB flash, which leaves 28672 bytes for a sketch.
+  - Every PWM pin gives 8-bit analogWrite.
+  - JTAG on A0 to A3 is off in the fuses.
+
+mcu: {part: ATmega32U4, chip: atmega32u4, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 16}
+module:
+  id: dev_12640
+  part: DEV-12640
+  variants:
+    - {id: dev_12587, part: DEV-12587, note: "3.3 V at 8 MHz, not 5 V tolerant, built with cpu=8MHzatmega32U4 and found as 1b4f:9204 or 1b4f:9203"}
+    - {id: dev_15795, part: DEV-15795, note: "the Qwiic Pro Micro, 5 V at 16 MHz with USB-C, a 5 V and 3.3 V jumper, a Qwiic connector and a reset button"}
+memory: {flash_kb: 32, sram_kb: 2.5, eeprom_bytes: 1024}
+power: {logic_volts: 5, input_volts: [6, 16], five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom, usb_native, hid, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 5, max_bits: 8}
+buses:
+  i2c: [{sda: 2, scl: 3}]
+  spi: [{mosi: 16, miso: 14, sck: 15}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: PD2}
+  1: {caps: [digital], port: PD3}
+  2: {caps: [digital, pullup], port: PD1}
+  3: {caps: [digital, pullup, pwm], port: PD0}
+  4: {caps: [digital, pullup, analog], adc: [1, 8], port: PD4}
+  5: {caps: [digital, pullup, pwm], port: PC6}
+  6: {caps: [digital, pullup, pwm, analog], adc: [1, 10], port: PD7}
+  7: {caps: [digital, pullup], port: PE6}
+  8: {caps: [digital, pullup, analog], adc: [1, 11], port: PB4}
+  9: {caps: [digital, pullup, pwm, analog, servo], adc: [1, 12], port: PB5}
+  10: {caps: [digital, pullup, pwm, analog, servo], adc: [1, 13], port: PB6}
+  11: {caps: [reserved], port: PB7, why: not broken out on this board}
+  12: {caps: [reserved], port: PD6, why: not broken out on this board}
+  13: {caps: [reserved], port: PC7, why: "not broken out. LED_BUILTIN is 13, but no LED is wired to it"}
+  14: {caps: [digital, pullup], port: PB3}
+  15: {caps: [digital, pullup], port: PB1}
+  16: {caps: [digital, pullup], port: PB2}
+  17: {caps: [reserved, led], port: PB0, why: "the RX LED and the SPI SS pin, not on the headers"}
+  18: {caps: [digital, pullup, analog], adc: [1, 7], port: PF7}
+  19: {caps: [digital, pullup, analog], adc: [1, 6], port: PF6}
+  20: {caps: [digital, pullup, analog], adc: [1, 5], port: PF5}
+  21: {caps: [digital, pullup, analog], adc: [1, 4], port: PF4}
+  30: {caps: [reserved, led], port: PD5, why: "the TX LED, not on the headers"}
+  PE2: {caps: [reserved], why: "the HWB pin, not on the headers"}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D14: 14, D15: 15, D16: 16, A0: 18, A1: 19, A2: 20, A3: 21, A6: 4, A7: 6, A8: 8, A9: 9, A10: 10}
+leds:
+  - {gpio: 17, kind: plain, active: low, note: the yellow RX LED}
+  - {gpio: 30, kind: plain, active: low, note: the green TX LED}
+
+physical:
+  size_mm: [33, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: "{gpio}"
+  rows:
+    - id: left
+      side: left
+      count: 12
+      pins:
+        - {gpio: 1, label: TXO}
+        - {gpio: 0, label: RXI}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+    - id: right
+      side: right
+      count: 12
+      pins:
+        - {label: RAW, power: vin}
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {label: VCC, power: 5v}
+        - {gpio: 21, label: A3}
+        - {gpio: 20, label: A2}
+        - {gpio: 19, label: A1}
+        - {gpio: 18, label: A0}
+        - 15
+        - 14
+        - 16
+        - 10
+
+toolchains:
+  arduino:
+    package: SparkFun:avr
+    version: 1.1.13
+    index: https://raw.githubusercontent.com/sparkfun/Arduino_Boards/main/IDE_Board_Manager/package_sparkfun_index.json
+    fqbn: SparkFun:avr:promicro:cpu=16MHzatmega32U4
+    artifact: hex
+    char_signed: true
+  platformio: {platform: atmelavr, board: sparkfun_promicro16}
+  sdk: {name: avr-libc, target: atmega32u4}
+flash:
+  methods:
+    - {method: avr109, protocol: avr109, baud: 57600, entry: touch_1200, rescan: true}
+    - {method: avr109, protocol: avr109, baud: 57600, entry: double_tap, rescan: true, note: short RST to GND twice and Caterina stays up for 8 s}
+  bootloader: Opening the sketch's port at 1200 baud resets the board into Caterina, or short RST to GND twice. Caterina comes back as a new port.
+  usb:
+    - {id: "1b4f:9206", port: native, mode: app, what: the 5 V 16 MHz board running a sketch}
+    - {id: "1b4f:9205", port: native, mode: bootloader, what: the Caterina bootloader on the 5 V 16 MHz board}
+    - {id: "1b4f:9204", port: native, mode: app, what: the 3.3 V 8 MHz board running a sketch}
+    - {id: "1b4f:9203", port: native, mode: bootloader, what: the Caterina bootloader on the 3.3 V 8 MHz board}
+    - {id: "2341:8036", port: native, mode: app, what: a clone with the Leonardo bootloader running a sketch}
+    - {id: "2341:0036", port: native, mode: bootloader, what: a clone's Leonardo bootloader}
+debug:
+  jtag: {tck: 21, tdo: 19, tdi: 18, tms: 20, probe: Atmel-ICE}
+
+simulate:
+  paths: [{path: chip, model: atmega32u4, fidelity: cycle, status: planned}]
+  why: The simulator's chip model covers the ATmega328P only.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ATmega32U4 yet.}

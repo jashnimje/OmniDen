@@ -1,0 +1,85 @@
+format: 1
+id: esp32_s3_devkitc_1_n8r2
+name: ESP32-S3 DevKitC-1 N8R2
+aliases: [esp32-s3-devkitc-1-n8r2]
+vendor: Espressif
+inherits: esp32s3
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html
+sources:
+  - https://dl.espressif.com/dl/schematics/esp_idf/DXF_ESP32-S3-DevKitC-1_V1.1_20220429.dxf
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/peripherals/gpio.html
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/peripherals/adc/adc_oneshot.html
+  - https://raw.githubusercontent.com/espressif/esp-idf/release/v5.5/components/soc/esp32s3/include/soc/soc_caps.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/variants/esp32s3/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/cores/esp32/HardwareSerial.h
+  - https://github.com/platformio/platform-espressif32/blob/develop/boards/esp32-s3-devkitc-1.json
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards/espressif_esp32s3_devkitc_1_n8r2
+  - https://micropython.org/download/ESP32_GENERIC_S3/
+unverified: [toolchains.platformio, physical.size_mm]
+notes:
+  - v1.1 boards have the RGB LED on GPIO 38 and v1.0 boards on GPIO 48. The Arduino variant assumes 48, so RGB_BUILTIN blinks nothing on v1.1.
+  - Serial output depends on which port you watch and on CDCOnBoot. By default it prints to the UART port only.
+  - GPIO 45 high at reset picks 1.8 V flash. GPIO 46 high with GPIO 0 low gives an invalid boot mode.
+  - ADC2 (GPIO 11 to 20) is also used by Wi-Fi, so reads can fail or time out while Wi-Fi is on.
+  - Using GPIO 19 and 20 as GPIOs drops the USB Serial/JTAG port and the native USB port.
+  - Serial2 defaults to GPIO 19 and 20, the USB pins, in arduino-esp32 4.0.0. Always pass the pins.
+  - The S3 has no DAC.
+  - PSRAM must be on in the build (PSRAM=enabled, the QSPI PSRAM menu entry), or it is not used.
+  - The quad PSRAM leaves GPIO 35 to 37 free. GPIO 33 and 34 are not bonded out on the WROOM-1 module.
+  - PlatformIO builds it as esp32-s3-devkitc-1 (whose JSON describes the N8) with board_build.arduino.memory_type = qio_qspi and -DBOARD_HAS_PSRAM.
+  - Espressif marks the N8R2 end of life, though it is still widely stocked.
+
+module:
+  id: n8r2
+  part: ESP32-S3-WROOM-1-N8R2
+  variants:
+    - {id: n8, part: ESP32-S3-WROOM-1-N8, note: "no PSRAM, the same pins as the N8R2"}
+    - {id: n16r8, part: ESP32-S3-WROOM-1-N16R8, board: esp32s3, note: "octal PSRAM, so GPIO 35 to 37 are taken"}
+memory: {flash_kb: 8192, sram_kb: 512, psram_kb: 2048}
+capabilities: [gpio, adc, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native, psram, can, i2s]
+
+pins:
+  33: {caps: [reserved], why: not bonded out on the WROOM-1 module}
+  34: {caps: [reserved], why: not bonded out on the WROOM-1 module}
+  "35-37": [digital, pullup, pulldown, pwm, servo]
+
+physical:
+  size_mm: [62.74, 27.94]
+  pitch_mm: 2.54
+  row_spacing_in: 1.0
+  breadboard: {straddles: true, free_holes: [0, 1]}
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: J1
+      side: left
+      count: 22
+      pins: [{label: 3V3, power: 3v3}, {label: 3V3, power: 3v3}, {label: RST}, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, {label: 5V, power: 5v}, {label: G, power: gnd}]
+    - id: J3
+      side: right
+      count: 22
+      pins: [{label: G, power: gnd}, {gpio: 43, label: TX}, {gpio: 44, label: RX}, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19, {label: G, power: gnd}, {label: G, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: "esp32:esp32:esp32s3:PSRAM=enabled,FlashSize=8M", artifact: bin}
+  platformio: {platform: espressif32, board: esp32-s3-devkitc-1}
+  micropython: {firmware: ESP32_GENERIC_S3}
+  circuitpython: {board: espressif_esp32s3_devkitc_1_n8r2}
+  sdk: {name: esp-idf, target: esp32s3}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s3, baud: 921600, entry: auto_reset, address: "0x0", note: the UART port}
+    - {method: esp_rom, chip: esp32s3, entry: auto_reset, address: "0x0", note: "the native USB port through USB Serial/JTAG, which ignores the baud"}
+    - {method: esp_rom, chip: esp32s3, entry: touch_1200, rescan: true, address: "0x0", note: "the native USB port, while the sketch runs TinyUSB (USBMode=default)"}
+  bootloader: Hold Boot and press Reset, or let the UART bridge or the USB Serial/JTAG port pulse reset and GPIO 0.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader, USB Serial/JTAG and a default TinyUSB sketch, so tell them apart by probing"}
+    - {id: "10c4:ea60", port: bridge, what: CP210x USB to UART bridge}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-S3 N8R2 board yet.
+
+firmware: {supported: false, why: "The firmware's S3 build is for the N16R8's octal PSRAM, not this module's quad PSRAM."}

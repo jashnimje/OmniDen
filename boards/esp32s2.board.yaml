@@ -1,0 +1,106 @@
+format: 1
+id: esp32s2
+name: ESP32-S2 DevKitM-1
+aliases: [esp32-s2]
+vendor: Espressif
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s2/esp32-s2-devkitm-1/user_guide.html
+sources:
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32s2/api-reference/peripherals/gpio.html
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/esp32s2/pins_arduino.h
+  - https://github.com/espressif/arduino-esp32/blob/master/boards.txt
+unverified: [toolchains.platformio, flash.usb, physical.size_mm, physical.row_spacing_in, physical.breadboard]
+notes:
+  - It has Wi-Fi and no Bluetooth.
+  - ADC2 (GPIO 11 to 20) is also used by Wi-Fi, so it reads only while Wi-Fi is off.
+  - GPIO 46 is an input only, and with GPIO 0 and 45 it sets how the chip boots.
+  - GPIO 26 is the PSRAM's chip select on the N4R2 module.
+
+mcu: {part: ESP32-S2, chip: esp32s2, family: esp32, arch: xtensa, core: Xtensa LX7, cores: 1, clock_mhz: 240}
+module:
+  id: n4r2
+  part: ESP32-S2-MINI-2-N4R2
+  variants:
+    - {id: n4, part: ESP32-S2-MINI-1-N4, note: "no PSRAM, so GPIO 26 is free"}
+memory: {flash_kb: 4096, sram_kb: 320, psram_kb: 2048}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+electrical: {family: esp32-3v3, output_ohms: 33, rated_ma: 20, max_ma: 40, pull_up_ohms: 45000, pull_down_ohms: 45000, max_input_volts: 3.6}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, deep_sleep, nvs, usb_native, psram]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+
+adc:
+  bits: 13
+  units: {1: ok, 2: blocked_by_wifi}
+dac: {bits: 8}
+touch: {rises_with_finger: true}
+buses:
+  i2c: [{sda: 8, scl: 9}]
+  spi: [{mosi: 35, miso: 37, sck: 36, ss: 34}]
+  uart: [{port: 0, tx: 43, rx: 44, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: low at reset starts the flash loader}
+  1: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 0], touch: 1}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 1], touch: 2}
+  3: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 2], touch: 3}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 3], touch: 4}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 5}
+  6: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 6}
+  7: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 6], touch: 7}
+  8: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 7], touch: 8}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 8], touch: 9}
+  10: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 9], touch: 10}
+  11: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 0], touch: 11}
+  12: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 1], touch: 12}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 2], touch: 13}
+  14: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 3], touch: 14}
+  15: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 4]}
+  16: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 5]}
+  17: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 6], dac: 1}
+  18: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac, led], adc: [2, 7], dac: 2}
+  19: {caps: [digital, pullup, pulldown, analog, usb], adc: [2, 8], why: the native USB port (D-)}
+  20: {caps: [digital, pullup, pulldown, analog, usb], adc: [2, 9], why: the native USB port (D+)}
+  21: [digital, pullup, pulldown, pwm, servo]
+  26: {caps: [flash], why: the PSRAM's chip select on the N4R2 module}
+  "27-32": {caps: [flash], why: "the module's SPI flash, not on the module's pins"}
+  "33-42": [digital, pullup, pulldown, pwm, servo]
+  43: [digital, pullup, pulldown, serial]
+  44: [digital, pullup, pulldown, serial]
+  45: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: "high at boot picks 1.8 V flash, which stops this 3.3 V module"}
+  46: {caps: [input_only, strapping], why: high with GPIO 0 low at boot stops the flash loader}
+leds: [{gpio: 18, kind: rgb, active: high}]
+buttons: [{name: RST}, {name: Boot, gpio: 0}]
+
+physical:
+  pitch_mm: 2.54
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: J1
+      side: left
+      count: 21
+      pins: [{label: 3V3, power: 3v3}, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, {label: 5V, power: 5v}, {label: G, power: gnd}]
+    - id: J3
+      side: right
+      count: 21
+      pins: [{label: G, power: gnd}, {label: RST}, 46, 45, {gpio: 44, label: RX}, {gpio: 43, label: TX}, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 26, 21, 20, 19, 18]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:esp32s2, artifact: bin}
+  platformio: {platform: espressif32, board: esp32-s2-saola-1}
+  micropython: {firmware: ESP32_GENERIC_S2}
+  sdk: {name: esp-idf, target: esp32s2}
+flash:
+  methods: [{method: esp_rom, chip: esp32s2, baud: 921600}]
+  bootloader: Hold Boot and press RST, or let the USB bridge pulse EN and GPIO 0.
+  usb:
+    - {id: "303a:0002", port: native, what: the chip's own USB running a sketch with USB CDC}
+debug:
+  jtag: {tck: 39, tdo: 40, tdi: 41, tms: 42, probe: ESP-Prog}
+
+simulate:
+  paths: []
+  why: The simulator and the interpreter have no ESP32-S2 board yet.
+
+firmware: {supported: false, why: "The firmware has pin profiles for the classic ESP32 and the S3 only, and its build stops on the S2 with an error."}

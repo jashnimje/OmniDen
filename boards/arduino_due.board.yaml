@@ -1,0 +1,263 @@
+format: 1
+id: arduino_due
+name: Due
+aliases: [arduino-due]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/due/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/A000062-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-sam/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-sam/master/variants/arduino_due_x/variant.cpp
+  - https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-11057-32-bit-Cortex-M3-Microcontroller-SAM3X-SAM3A_Datasheet.pdf
+  - https://github.com/platformio/platform-atmelsam/tree/develop/boards
+unverified: [physical.pitch_mm, flash.usb, toolchains.arduino.artifact]
+notes:
+  - 3.3 V only. A 5 V Mega shield or sensor output on any pin can destroy the SAM3X. The 5V header pin is there for shields, but no I/O accepts 5 V.
+  - SPI is only on the centre 2x3 SPI header, so UNO SPI shields that use D11 to D13 do not work without jumpers.
+  - Pins 4 and 10 are each wired to two SAM3X pins. Setting one as an output while the other is an SPI chip select drives both.
+  - There is no flash bootloader. Uploading erases the whole flash first, so a failed upload leaves no sketch at all.
+  - Pin current is very low. The docs give 9 mA on group 1 pins and 3 mA on group 2 pins with 130 mA total, and the datasheet summary says 8 mA. Which pins are in which group is not recorded here. Drive LEDs through a transistor.
+  - The DAC outputs do not swing rail to rail (about 1/6 to 5/6 of 3.3 V, not confirmed) and are easily damaged by shorts or loads below a few kilohms.
+  - Two USB ports with different serial objects. Serial is the Programming Port through the ATmega16U2, and SerialUSB is the Native Port.
+  - The datasheet's header table labels D20 and D21 as SDA1 and SCL1, and D8 and D9 as SCL2 and SDA2. The board silk and the variant use SDA and SCL on 20 and 21, and SDA1 and SCL1 on the pins next to AREF.
+  - The Native Port builds with arduino:sam:arduino_due_x (PlatformIO dueUSB). This file's FQBN is the Programming Port's.
+  - Every pin takes interrupts.
+  - CAN0 is on CANRX and CANTX and needs a transceiver, and the Arduino core has no CAN library. The pins of the second controller (CAN1) are not recorded.
+  - I2S works through the SSC peripheral with third-party libraries.
+  - The extended SPI chip selects are pins 4, 10 and 52.
+  - The 512 kB flash is two 256 kB banks, and the 96 kB SRAM is 64 kB plus 32 kB.
+  - A 2x3 ICSP header serves the ATmega16U2, and its pin order is not recorded here.
+  - The Native Port is a USB 2.0 high-speed OTG port, and the USBHost library uses it as a host.
+  - Clones such as the SainSmart Due and Digix use the same pin map.
+
+mcu: {part: AT91SAM3X8E, chip: sam3x8e, family: sam, arch: arm, core: Arm Cortex-M3, cores: 1, clock_mhz: 84}
+memory: {flash_kb: 512, sram_kb: 96}
+power: {logic_volts: 3.3, input_volts: [7, 12], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, can, timers, interrupts, usb_native, usb_host]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 20, scl: 21}, {sda: 70, scl: 71}]
+  spi: [{mosi: 75, miso: 74, sck: 76}]
+  uart: [{port: 0, tx: 1, rx: 0, console: true}, {port: 1, tx: 18, rx: 19}, {port: 2, tx: 16, rx: 17}, {port: 3, tx: 14, rx: 15}]
+
+pins:
+  0: {caps: [digital, serial], port: PA8, wired_to: the ATmega16U2 USB bridge}
+  1: {caps: [digital, serial], port: PA9, wired_to: the ATmega16U2 USB bridge}
+  2: {caps: [digital, pwm], port: PB25}
+  3: {caps: [digital, pwm], port: PC28}
+  4: {caps: [digital, pwm], port: PC26, wired_to: "PA29 (SPI0 NPCS1), tied to the same header pin"}
+  5: {caps: [digital, pwm], port: PC25}
+  6: {caps: [digital, pwm], port: PC24}
+  7: {caps: [digital, pwm], port: PC23}
+  8: {caps: [digital, pwm], port: PC22}
+  9: {caps: [digital, pwm], port: PC21}
+  10: {caps: [digital, pwm], port: PC29, wired_to: "PA28 (SPI0 NPCS0), tied to the same header pin"}
+  11: {caps: [digital, pwm], port: PD7}
+  12: {caps: [digital, pwm], port: PD8}
+  13: {caps: [digital, pwm, led], port: PB27}
+  14: {caps: [digital], port: PD4}
+  15: {caps: [digital], port: PD5}
+  16: {caps: [digital], port: PA13}
+  17: {caps: [digital], port: PA12}
+  18: {caps: [digital], port: PA11}
+  19: {caps: [digital], port: PA10}
+  20: {caps: [digital], port: PB12}
+  21: {caps: [digital], port: PB13}
+  22: {caps: [digital], port: PB26}
+  23: {caps: [digital], port: PA14}
+  24: {caps: [digital], port: PA15}
+  25: {caps: [digital], port: PD0}
+  26: {caps: [digital], port: PD1}
+  27: {caps: [digital], port: PD2}
+  28: {caps: [digital], port: PD3}
+  29: {caps: [digital], port: PD6}
+  30: {caps: [digital], port: PD9}
+  31: {caps: [digital], port: PA7}
+  32: {caps: [digital], port: PD10}
+  33: {caps: [digital], port: PC1}
+  34: {caps: [digital], port: PC2}
+  35: {caps: [digital], port: PC3}
+  36: {caps: [digital], port: PC4}
+  37: {caps: [digital], port: PC5}
+  38: {caps: [digital], port: PC6}
+  39: {caps: [digital], port: PC7}
+  40: {caps: [digital], port: PC8}
+  41: {caps: [digital], port: PC9}
+  42: {caps: [digital], port: PA19}
+  43: {caps: [digital], port: PA20}
+  44: {caps: [digital], port: PC19}
+  45: {caps: [digital], port: PC18}
+  46: {caps: [digital], port: PC17}
+  47: {caps: [digital], port: PC16}
+  48: {caps: [digital], port: PC15}
+  49: {caps: [digital], port: PC14}
+  50: {caps: [digital], port: PC13}
+  51: {caps: [digital], port: PC12}
+  52: {caps: [digital], port: PB21}
+  53: {caps: [digital], port: PB14}
+  54: {caps: [digital, analog], adc: [1, 7], port: PA16}
+  55: {caps: [digital, analog], adc: [1, 6], port: PA24}
+  56: {caps: [digital, analog], adc: [1, 5], port: PA23}
+  57: {caps: [digital, analog], adc: [1, 4], port: PA22}
+  58: {caps: [digital, analog], adc: [1, 3], port: PA6}
+  59: {caps: [digital, analog], adc: [1, 2], port: PA4}
+  60: {caps: [digital, analog], adc: [1, 1], port: PA3}
+  61: {caps: [digital, analog], adc: [1, 0], port: PA2}
+  62: {caps: [digital, analog], adc: [1, 10], port: PB17}
+  63: {caps: [digital, analog], adc: [1, 11], port: PB18}
+  64: {caps: [digital, analog], adc: [1, 12], port: PB19}
+  65: {caps: [digital, analog], adc: [1, 13], port: PB20}
+  66: {caps: [dac], dac: 0, port: PB15}
+  67: {caps: [dac], dac: 1, port: PB16}
+  68: {caps: [digital], port: PA1}
+  69: {caps: [digital], port: PA0}
+  70: {caps: [digital], port: PA17}
+  71: {caps: [digital], port: PA18}
+  72: {caps: [reserved], port: PC30, why: drives the RX LED, wired_to: the RX LED}
+  73: {caps: [reserved], port: PA21, why: drives the TX LED, wired_to: the TX LED}
+  74: {caps: [digital], port: PA25}
+  75: {caps: [digital], port: PA26}
+  76: {caps: [digital], port: PA27}
+  78: {caps: [reserved], port: PB23, why: SPI0 NPCS3 with nothing connected}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, D15: 15, D16: 16, D17: 17, D18: 18, D19: 19, D20: 20, D21: 21, A0: 54, A1: 55, A2: 56, A3: 57, A4: 58, A5: 59, A6: 60, A7: 61, A8: 62, A9: 63, A10: 64, A11: 65, DAC0: 66, DAC1: 67, CANRX: 68, CANTX: 69}
+leds: [{gpio: 13, kind: plain, active: high, note: the LED marked L}]
+buttons: [{name: RESET}, {name: ERASE}]
+
+physical:
+  size_mm: [101.6, 53.34]
+  row_spacing_in: 1.9
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: power and analog
+      side: left
+      count: 24
+      pins:
+        - {label: NC}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: 3.3V, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gap: true}
+        - {gpio: 54, label: A0}
+        - {gpio: 55, label: A1}
+        - {gpio: 56, label: A2}
+        - {gpio: 57, label: A3}
+        - {gpio: 58, label: A4}
+        - {gpio: 59, label: A5}
+        - {gpio: 60, label: A6}
+        - {gpio: 61, label: A7}
+        - {gap: true}
+        - {gpio: 62, label: A8}
+        - {gpio: 63, label: A9}
+        - {gpio: 64, label: A10}
+        - {gpio: 65, label: A11}
+        - {gpio: 66, label: DAC0}
+        - {gpio: 67, label: DAC1}
+        - {gpio: 68, label: CANRX}
+        - {gpio: 69, label: CANTX}
+    - id: digital
+      side: right
+      count: 26
+      pins:
+        - {gpio: 71, label: SCL1}
+        - {gpio: 70, label: SDA1}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - {gap: true}
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - {gpio: 1, label: TX0}
+        - {gpio: 0, label: RX0}
+        - {gap: true}
+        - {gpio: 14, label: TX3}
+        - {gpio: 15, label: RX3}
+        - {gpio: 16, label: TX2}
+        - {gpio: 17, label: RX2}
+        - {gpio: 18, label: TX1}
+        - {gpio: 19, label: RX1}
+        - {gpio: 20, label: SDA}
+        - {gpio: 21, label: SCL}
+    - id: double row, even column
+      side: bottom
+      count: 18
+      start: 1
+      step: 2
+      pins: [{label: 5V, power: 5v}, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, {label: GND, power: gnd}]
+    - id: double row, odd column
+      side: bottom
+      count: 18
+      start: 2
+      step: 2
+      pins: [{label: 5V, power: 5v}, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53, {label: GND, power: gnd}]
+    - id: SPI
+      side: bottom
+      location: icsp
+      count: 6
+      pins:
+        - {gpio: 74, label: MISO}
+        - {label: +5V, power: 5v}
+        - {gpio: 76, label: SCK}
+        - {gpio: 75, label: MOSI}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+    - id: JTAG
+      side: top
+      location: connector
+      count: 10
+      pins:
+        - {label: RESET}
+        - {label: GND, power: gnd}
+        - {label: TDI}
+        - {label: NC}
+        - {label: TDO}
+        - {label: GND, power: gnd}
+        - {label: TCK}
+        - {label: GND, power: gnd}
+        - {label: TMS}
+        - {label: +3V3, power: 3v3}
+
+toolchains:
+  arduino: {package: arduino:sam, version: 1.6.12, fqbn: arduino:sam:arduino_due_x_dbg, artifact: bin, char_signed: false}
+  platformio: {platform: atmelsam, board: due}
+  sdk: {name: asf, target: ATSAM3X8E}
+flash:
+  methods:
+    - {method: bossac, protocol: sam-ba, entry: touch_1200, rescan: true, note: "on the Programming Port, where the ATmega16U2 drives ERASE and RESET and the flash is erased"}
+    - {method: bossac, protocol: sam-ba, entry: touch_1200, rescan: true, note: "on the Native Port, where the sketch's USB stack takes the touch and the flash is erased"}
+    - {method: bossac, protocol: sam-ba, entry: manual, rescan: true, note: "hold ERASE for a second, then press RESET"}
+    - {method: openocd, entry: none, tool: openocd, note: through the 10-pin JTAG header with target/at91sam3XXX.cfg}
+  bootloader: A 1200 baud touch on either port erases the flash and resets the chip into the ROM SAM-BA monitor. Holding ERASE and then pressing RESET does it by hand.
+  usb:
+    - {id: "2341:003d", port: bridge, what: the Programming Port's ATmega16U2 USB to serial}
+    - {id: "2a03:003d", port: bridge, what: the Programming Port on arduino.org units}
+    - {id: "2341:003e", port: native, what: the Native Port running a sketch}
+    - {id: "2a03:003e", port: native, what: the Native Port on arduino.org units}
+    - {id: "03eb:6124", port: native, mode: bootloader, what: the SAM3X ROM SAM-BA monitor after an erase}
+debug:
+  jtag: {connector: the 10-pin 0.05 in JTAG header, probe: "Atmel-ICE, J-Link or a CMSIS-DAP probe"}
+  swd: {connector: "the 10-pin 0.05 in JTAG header, TMS as SWDIO and TCK as SWCLK", probe: "Atmel-ICE, J-Link or a CMSIS-DAP probe"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAM3X8E board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAM3X8E yet.}

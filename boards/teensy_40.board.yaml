@@ -1,0 +1,153 @@
+format: 1
+id: teensy_40
+name: Teensy 4.0
+aliases: [teensy-40]
+vendor: PJRC
+source: https://www.pjrc.com/store/teensy40.html
+sources:
+  - https://www.pjrc.com/store/teensy40_card10a_rev2.png
+  - https://www.pjrc.com/teensy/card10a_rev2_web.pdf
+  - https://www.pjrc.com/teensy/dimensions_teensy40.png
+  - https://raw.githubusercontent.com/PaulStoffregen/cores/master/teensy4/pins_arduino.h
+  - https://www.pjrc.com/teensy/package_teensy_index.json
+  - https://raw.githubusercontent.com/platformio/platform-teensy/develop/boards/teensy40.json
+  - https://github.com/micropython/micropython/tree/master/ports/mimxrt/boards/TEENSY40
+  - https://github.com/adafruit/circuitpython/tree/main/ports/mimxrt10xx/boards/teensy40
+  - https://github.com/zephyrproject-rtos/zephyr/tree/main/boards/pjrc/teensy4
+unverified: [flash.usb]
+notes:
+  - No pin is 5 V tolerant, analog pins included. 5 V sensors and Uno shields can destroy pins.
+  - PJRC recommends at most 4 mA per pin. Size LED resistors for 4 mA or drive the load through a transistor.
+  - VIN and USB power are joined by a pad on the bottom. Cut it before powering VIN with USB plugged in, or VIN back-feeds the computer.
+  - The Program button is not a reset. Holding it for 13 to 17 s erases the sketch and restores blink, and the board has no reset pin.
+  - There is no SWD or JTAG for users because the debug port belongs to the bootloader chip. Debug with Serial prints or a GDB stub library.
+  - Pin 13 carries the LED, so INPUT_PULLUP on 13 does not read high and SPI SCK sees the LED load.
+  - A0 is pin 14, not pin 0. A0 to A9 are pins 14 to 23, and A10 to A13 are the bottom pads 24 to 27.
+  - PJRC says clock settings above 600 MHz need a heatsink.
+  - The chip has two 12-bit ADCs with a fixed 0 to 3.3 V range. analogRead returns 10 bits by default, and about 10 bits are usable.
+  - The analog pins list their A number as the channel on unit 1, since no per-ADC channel map was confirmed.
+  - The core emulates 1080 bytes of EEPROM in the top 64 KB of flash, which also holds the restore program.
+  - RAM is 512 KB of tightly coupled RAM1 and 512 KB of RAM2 for DMA.
+  - The 3.3V pin supplies up to 250 mA to outside circuits and is not an input. The board draws about 100 mA at 600 MHz.
+  - USB host runs on two bottom pads with no host power switching.
+  - CAN1 is on pins 22 and 23 (alt 11 and 13), CAN2 on 1 and 0, and CAN3 (CAN FD) on 31 and 30. Each needs a transceiver.
+  - MQS audio out is on pins 10 and 12, in place of a DAC.
+  - The Teensy 4.0 Lockable (secure boot) has the same pinout.
+  - The NXP MCUXpresso SDK for the MIMXRT1062 also builds for it.
+
+mcu: {part: i.MX RT1062, chip: imxrt1062, family: nxp, arch: arm, core: Arm Cortex-M7, cores: 1, clock_mhz: 600}
+memory: {flash_kb: 2048, sram_kb: 1024}
+power: {logic_volts: 3.3, input_volts: [3.6, 5.5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, usb_native, can, i2s, rtc, deep_sleep]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+buses:
+  i2c: [{sda: 18, scl: 19}, {sda: 17, scl: 16}, {sda: 25, scl: 24}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}, {mosi: 26, miso: 1, sck: 27, ss: 0}]
+  uart:
+    - {port: 1, tx: 1, rx: 0}
+    - {port: 2, tx: 8, rx: 7}
+    - {port: 3, tx: 14, rx: 15}
+    - {port: 4, tx: 17, rx: 16}
+    - {port: 5, tx: 20, rx: 21}
+    - {port: 6, tx: 24, rx: 25}
+    - {port: 7, tx: 29, rx: 28}
+
+pins:
+  "0-12": [digital, pullup, pwm]
+  13: [digital, pwm, led]
+  14: {caps: [digital, pullup, analog, pwm], adc: [1, 0]}
+  15: {caps: [digital, pullup, analog, pwm], adc: [1, 1]}
+  16: {caps: [digital, pullup, analog], adc: [1, 2]}
+  17: {caps: [digital, pullup, analog], adc: [1, 3]}
+  18: {caps: [digital, pullup, analog, pwm], adc: [1, 4]}
+  19: {caps: [digital, pullup, analog, pwm], adc: [1, 5]}
+  20: {caps: [digital, pullup, analog], adc: [1, 6]}
+  21: {caps: [digital, pullup, analog], adc: [1, 7]}
+  22: {caps: [digital, pullup, analog, pwm], adc: [1, 8]}
+  23: {caps: [digital, pullup, analog, pwm], adc: [1, 9]}
+  24: {caps: [digital, pullup, analog, pwm], adc: [1, 10]}
+  25: {caps: [digital, pullup, analog, pwm], adc: [1, 11]}
+  26: {caps: [digital, pullup, analog], adc: [1, 12]}
+  27: {caps: [digital, pullup, analog], adc: [1, 13]}
+  28: [digital, pullup, pwm]
+  29: [digital, pullup, pwm]
+  "30-32": [digital, pullup]
+  33: [digital, pullup, pwm]
+  34: {caps: [digital, pullup, pwm], why: a bottom pad for the SD card signals}
+  35: {caps: [digital, pullup, pwm], why: a bottom pad for the SD card signals}
+  36: {caps: [digital, pullup, pwm], why: a bottom pad for the SD card signals}
+  37: {caps: [digital, pullup, pwm], why: a bottom pad for the SD card signals}
+  38: {caps: [digital, pullup, pwm], why: a bottom pad for the SD card signals}
+  39: {caps: [digital, pullup, pwm], why: a bottom pad for the SD card signals}
+pin_aliases: {A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21, A8: 22, A9: 23, A10: 24, A11: 25, A12: 26, A13: 27}
+leds: [{gpio: 13, kind: plain, active: high, note: orange}]
+buttons: [{name: Program}]
+
+physical:
+  size_mm: [35.56, 17.78]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [2, 3]}
+  usb: top
+  naming: numbered
+  label: "{gpio}"
+  rows:
+    - id: left
+      side: left
+      count: 14
+      pins: [{label: GND, power: gnd}, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    - id: right
+      side: right
+      count: 14
+      pins: [{label: Vin, power: vin}, {label: GND, power: gnd}, {label: 3.3V, power: 3v3}, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13]
+    - id: end
+      side: bottom
+      count: 5
+      pins: [{label: On/Off}, {label: Program}, {label: GND, power: gnd}, {label: 3.3V, power: 3v3}, {label: VBat}]
+    - id: bottom pads 24 to 33
+      side: bottom
+      location: back
+      count: 10
+      pins: [24, 25, 26, 27, 28, 29, 30, 31, 32, 33]
+    - id: SD pads 34 to 39
+      side: bottom
+      location: back
+      count: 6
+      pins: [34, 35, 36, 37, 38, 39]
+    - id: USB host pads
+      side: bottom
+      location: back
+      count: 2
+      pins: [{label: USB host D+}, {label: USB host D-}]
+
+toolchains:
+  arduino:
+    package: teensy:avr
+    version: 1.62.0
+    index: https://www.pjrc.com/teensy/package_teensy_index.json
+    fqbn: teensy:avr:teensy40
+    artifact: hex
+    char_signed: false
+  platformio: {platform: teensy, board: teensy40}
+  micropython: {firmware: TEENSY40}
+  circuitpython: {board: teensy40}
+  sdk: {name: zephyr, target: teensy40}
+flash:
+  methods:
+    - {method: halfkay, entry: boot_button, rescan: true, tool: teensy_loader_cli, note: The Arduino upload asks the running sketch over USB to reboot into HalfKay. The Program button does it by hand.}
+  bootloader: HalfKay runs from a separate bootloader chip. The Program button starts it, and it takes a HEX file.
+  usb:
+    - {id: "16c0:0483", port: native, what: USB Serial from a running sketch, note: other USB types such as MIDI and RawHID use other 16c0 ids}
+    - {id: "16c0:0478", port: native, mode: bootloader, what: the HalfKay bootloader}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no i.MX RT1062 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Teensy 4.0 yet.}

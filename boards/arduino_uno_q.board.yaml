@@ -1,0 +1,166 @@
+format: 1
+id: arduino_uno_q
+name: UNO Q
+aliases: [arduino-uno-q]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/uno-q/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00162-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-zephyr/main/boards.txt
+  - https://api.github.com/repos/arduino/ArduinoCore-zephyr/releases/latest
+  - https://downloads.arduino.cc/packages/package_index.json
+unverified: [physical.pitch_mm, physical.row_spacing_in, physical.usb, power.five_volt_tolerant, buses.i2c, buses.uart, flash.usb, pins.14.adc, pins.15.adc, pins.16.adc, pins.17.adc, pins.18.adc, pins.19.adc, toolchains.platformio, toolchains.arduino.artifact]
+notes:
+  - This is a brief record. It describes the STM32U585 and the UNO-style 3.3 V headers. JMISC, JMEDIA and JCTL are summarised, not listed pin by pin.
+  - The board takes 20 to 30 s to boot Linux before the MCU sketch may start (the wait_linux_boot menu). Touching the LED matrix during boot interferes with the MCU.
+  - D3 (PB0) is not 5 V tolerant at all (3.6 V at most), and A0 to A5 are not 5 V tolerant in analog mode, although most other UNO pins are.
+  - Uploading needs the Linux side running OpenOCD. There is no USB serial bootloader, so tools that expect avrdude or bossac cannot flash it.
+  - While an app runs on the Linux side it can hold the board's USB interfaces. Stop it before using command-line tools.
+  - USB-C PD asks only for 5 V at 3 A. A weak supply browns out during Wi-Fi bursts or display start.
+  - JMISC mixes 1.8 V MPU lines with 3.3 V MCU lines on one header.
+  - The STM32U585 pairs with a Qualcomm Dragonwing QRB2210 (4x Arm Cortex-A53 at 2.0 GHz, Adreno 702 GPU) that runs Debian Linux. Sketches run on the STM32U585 under Zephyr.
+  - The Linux side has 2 GB LPDDR4X and 16 GB eMMC (ABX00162) or 4 GB and 32 GB (ABX00173). Both share the pins in this file.
+  - Wi-Fi 5 (802.11a/b/g/n/ac, dual band) and Bluetooth 5.1 come from a WCBN3536A module (Qualcomm WCN3980) on the Linux side, not the MCU.
+  - The USB-C port belongs to the Linux side. It is USB 3.1 with role switching and DisplayPort alt mode through an ANX7625.
+  - JMEDIA (60-pin, 1.8 V) carries dual MIPI CSI and MIPI DSI. JMISC carries audio (mic in, headphone, line out), two SAI and the MCU TRACE pins. JCTL carries the 1.8 V Linux console UART.
+  - Two RGB LEDs are driven by the Linux side and one or more by the MCU. Blink drives the red channel of an MCU-driven RGB LED, whose pin is not confirmed. There is no single LED_BUILTIN.
+  - The 8x13 blue LED matrix (104 LEDs) is on the MCU and shows the boot logo for 20 to 30 s. Its pins are not recorded here.
+  - A long press (5 s) of the power button JBTN1 reboots Linux. RESET is on the header only.
+  - A PM4125 PMIC has an RTC coin cell input.
+  - The Linux image is updated by flashing the eMMC through Qualcomm EDL mode (the USB_BOOT strap on JCTL). The procedure is not confirmed.
+  - The MCU links to Linux (Bridge RPC) over an internal UART whose pins are not confirmed.
+  - The BOOT pin on JANALOG is MCU_BOOT0, which starts the STM32 system bootloader.
+  - JSPI carries SPI2 on MISO PC2, MOSI PC3 and SCK PD1 with 5 V tolerant inputs. The 3.3 V Qwiic connector carries I2C4 on PD13 (SDA) and PD12 (SCL). None of them have an Arduino pin number recorded here.
+  - A0 to A5 read analog on the STM32U585's 14-bit ADC (VREF+ about 3.3 V), but their ADC channels are not recorded here.
+  - A2 and A3 are the OPAMP2 inputs (+ and -) and D3 its output.
+  - Which I2C bus is Wire in the Zephyr core is not confirmed. The headers carry I2C2 on D20 and D21, and I2C3 on A4 and A5 with 3.3 V pull-ups only.
+  - FDCAN1 is on D4 (TX) and D5 (RX) and needs a transceiver.
+  - The FQBN menus pick link_mode (dynamic or static) and wait_linux_boot (yes, no or app).
+  - VIN takes 7 to 24 V on JANALOG or JMEDIA, or 5 V into 5V_SYS. USB and the VIN buck are diode-ORed onto 5V_SYS.
+  - The pin current limits are not stated. The STM32U585's own limits apply.
+
+mcu: {part: STM32U585, chip: stm32u585, family: stm32, arch: arm, core: Arm Cortex-M33, cores: 1, clock_mhz: 160}
+memory: {flash_kb: 2048, sram_kb: 786}
+power: {logic_volts: 3.3, input_volts: [7, 24], five_volt_tolerant: true}
+capabilities: [gpio, dac, pwm, i2c, spi, uart, can, timers, interrupts, display]
+
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 20, scl: 21}, {sda: 18, scl: 19}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: PB7}
+  1: {caps: [digital], port: PB6}
+  2: {caps: [digital], port: PB3}
+  3: {caps: [digital, pwm], port: PB0, five_volt_tolerant: false}
+  4: {caps: [digital], port: PA12}
+  5: {caps: [digital, pwm], port: PA11}
+  6: {caps: [digital, pwm], port: PB1}
+  7: {caps: [digital], port: PB2}
+  8: {caps: [digital], port: PB4}
+  9: {caps: [digital, pwm], port: PB8}
+  10: {caps: [digital, pwm], port: PB9}
+  11: {caps: [digital, pwm], port: PB15}
+  12: {caps: [digital], port: PB14}
+  13: {caps: [digital], port: PB13}
+  14: {caps: [digital, dac, pwm], dac: 0, port: PA4, five_volt_tolerant: false}
+  15: {caps: [digital, dac, pwm], dac: 1, port: PA5, five_volt_tolerant: false}
+  16: {caps: [digital, pwm], port: PA6, five_volt_tolerant: false}
+  17: {caps: [digital], port: PA7, five_volt_tolerant: false}
+  18: {caps: [digital], port: PC1, five_volt_tolerant: false}
+  19: {caps: [digital], port: PC0, five_volt_tolerant: false}
+  20: {caps: [digital], port: PB11}
+  21: {caps: [digital], port: PB10}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, D15: 15, D16: 16, D17: 17, D18: 18, D19: 19, D20: 20, D21: 21, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, DAC0: 14, DAC1: 15}
+
+physical:
+  size_mm: [68.58, 53.34]
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: JANALOG
+      side: left
+      count: 14
+      pins:
+        - {label: BOOT}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: +3V3, power: 3v3}
+        - {label: +5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+    - id: JDIGITAL
+      side: right
+      count: 18
+      start: 18
+      step: -1
+      pins:
+        - {gpio: 21, label: D21/SCL}
+        - {gpio: 20, label: D20/SDA}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - 1
+        - 0
+    - id: JSPI
+      side: bottom
+      location: icsp
+      count: 6
+      pins:
+        - {label: MISO}
+        - {label: +5V, power: 5v}
+        - {label: SCK}
+        - {label: MOSI}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+    - id: QWIIC
+      side: top
+      location: connector
+      count: 4
+      pins:
+        - {label: GND, power: gnd}
+        - {label: 3V3, power: 3v3}
+        - {label: SDA}
+        - {label: SCL}
+
+toolchains:
+  arduino: {package: arduino:zephyr, version: 1.1.0, fqbn: arduino:zephyr:unoq, artifact: bin, char_signed: false}
+  sdk: {name: zephyr, target: arduino_uno_q}
+flash:
+  methods:
+    - {method: openocd, entry: none, tool: remoteocd, note: "OpenOCD on the board's Linux side programs the STM32U585 over an internal SWD link, reached over USB"}
+    - {method: ssh, entry: none, tool: remoteocd_network, note: "the same OpenOCD route over the network, through SSH to the board's Linux side"}
+  bootloader: The MCU has no bootloader entry of its own. The Linux side resets and programs it.
+  usb:
+    - {id: "2341:0078", port: native, what: "the board in PC-hosted mode, the upload port"}
+debug:
+  swd: {connector: "the internal SWD link, driven from the board's Linux side", probe: "OpenOCD on the board's Linux side"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no STM32U585 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the STM32U585 yet.}

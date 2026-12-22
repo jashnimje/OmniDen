@@ -1,0 +1,169 @@
+format: 1
+id: arduino_zero
+name: Zero
+aliases: [arduino-zero]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/zero/
+sources:
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/variants/arduino_zero/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-samd/master/variants/arduino_zero/variant.h
+  - https://github.com/platformio/platform-atmelsam/tree/develop/boards
+  - https://github.com/adafruit/circuitpython/tree/main/ports/atmel-samd/boards/arduino_zero
+unverified: [physical.pitch_mm, physical.row_spacing_in, physical.breadboard, power.input_volts, flash.usb, toolchains.arduino.artifact]
+notes:
+  - 3.3 V only and not 5 V tolerant, despite the UNO footprint.
+  - SPI is on the ICSP header only, and A4 and A5 are not I2C. UNO shields that rely on either do not work as is.
+  - Two USB ports and two upload tools. OpenOCD through the EDBG works on the Programming Port, and bossac on the Native Port.
+  - Serial is the EDBG's virtual COM port (SERCOM5 on PB22 and PB23), and SerialUSB is the Native Port. Neither PB22 nor PB23 has an Arduino pin number recorded here.
+  - Pin 4 has only NMI, so attachInterrupt(4, ...) does not work.
+  - D2 and D4 are swapped against the arduino.org M0 and M0 Pro boards, so pin maps copied from those are wrong. This comes from community knowledge and is not confirmed.
+  - Timers are shared. Pins 3, 4, 6 and 12 all use TCC0 and share a frequency.
+  - Pin 7 has a TCC0 channel, but the docs' PWM list leaves it out.
+  - Each pin sources or sinks at most 7 mA.
+  - The Native Port builds with arduino:samd:arduino_zero_native (PlatformIO zeroUSB). This file's FQBN is the Programming Port's.
+  - The native-port build keeps an 8 kB bootloader in flash.
+  - The EDBG gives full SWD debugging over the Programming Port. A 10-pin 0.05 in Cortex debug header (SWDIO PA31, SWCLK PA30) is also fitted, and its pin order is not recorded here.
+  - A 32.768 kHz crystal runs the RTC.
+
+mcu: {part: ATSAMD21G18A, chip: samd21g18a, family: samd, arch: arm, core: Arm Cortex-M0+, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 3.3, input_volts: [5, 18], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, i2s, rtc, usb_native, usb_host]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 10}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 20, scl: 21}]
+  spi: [{mosi: 23, miso: 22, sck: 24}]
+  uart: [{port: 0, tx: 30, rx: 31, console: true}, {port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: PA11}
+  1: {caps: [digital], port: PA10}
+  2: {caps: [digital], port: PA14}
+  3: {caps: [digital, pwm], port: PA09}
+  4: {caps: [digital, pwm], port: PA08}
+  5: {caps: [digital, pwm], port: PA15}
+  6: {caps: [digital, pwm], port: PA20}
+  7: {caps: [digital], port: PA21}
+  8: {caps: [digital, pwm], port: PA06}
+  9: {caps: [digital, pwm], port: PA07}
+  10: {caps: [digital, pwm], port: PA18}
+  11: {caps: [digital, pwm], port: PA16}
+  12: {caps: [digital, pwm], port: PA19}
+  13: {caps: [digital, pwm, led], port: PA17}
+  14: {caps: [digital, analog, dac], adc: [1, 0], dac: 0, port: PA02}
+  15: {caps: [digital, analog, pwm], adc: [1, 2], port: PB08}
+  16: {caps: [digital, analog, pwm], adc: [1, 3], port: PB09}
+  17: {caps: [digital, analog], adc: [1, 4], port: PA04}
+  18: {caps: [digital, analog], adc: [1, 5], port: PA05}
+  19: {caps: [digital, analog], adc: [1, 10], port: PB02}
+  20: {caps: [digital], port: PA22}
+  21: {caps: [digital], port: PA23}
+  22: {caps: [digital], port: PA12}
+  23: {caps: [digital], port: PB10}
+  24: {caps: [digital], port: PB11}
+  25: {caps: [reserved], port: PB03, why: drives the RX LED, wired_to: the RX LED}
+  26: {caps: [reserved], port: PA27, why: drives the TX LED, wired_to: the TX LED}
+  42: {caps: [reserved], port: PA03, why: "the AREF pin (VREFA), the ADC's external reference"}
+  30: {caps: [digital, serial], port: PB22, wired_to: "the EDBG's virtual COM port (TX)"}
+  31: {caps: [digital, serial], port: PB23, wired_to: "the EDBG's virtual COM port (RX)"}
+  PA13: {caps: [reserved], why: "the EDBG's GPIO0 (ATN)", wired_to: the EDBG}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+  PA28: {caps: [reserved], why: enables USB host power}
+  PA30: {caps: [reserved], why: SWCLK on the SWD pads}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19}
+leds: [{gpio: 13, kind: plain, active: high}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [68, 53]
+  row_spacing_in: 1.9
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: power and analog
+      side: left
+      count: 14
+      pins:
+        - {label: NC}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: 3.3V, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gap: true}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+    - id: digital
+      side: right
+      count: 18
+      pins:
+        - {gpio: 21, label: SCL}
+        - {gpio: 20, label: SDA}
+        - {gpio: 42, label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - {gap: true}
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - {gpio: 1, label: TX}
+        - {gpio: 0, label: RX}
+    - id: ICSP
+      side: bottom
+      location: icsp
+      count: 6
+      pins:
+        - {gpio: 22, label: MISO}
+        - {label: +5V, power: 5v}
+        - {gpio: 24, label: SCK}
+        - {gpio: 23, label: MOSI}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+
+toolchains:
+  arduino: {package: arduino:samd, version: 1.8.14, fqbn: arduino:samd:arduino_zero_edbg, artifact: bin, char_signed: false}
+  platformio: {platform: atmelsam, board: zero}
+  circuitpython: {board: arduino_zero}
+  sdk: {name: asf, target: ATSAMD21G18A}
+flash:
+  methods:
+    - {method: openocd, entry: none, tool: openocd, note: "on the Programming Port, through the onboard EDBG (CMSIS-DAP), which writes flash directly and can restore the bootloader"}
+    - {method: bossac, protocol: sam-ba, entry: touch_1200, rescan: true, note: on the Native Port}
+    - {method: bossac, protocol: sam-ba, entry: double_tap, rescan: true, note: "on the Native Port, recovery with a double tap of RESET"}
+  bootloader: On the Native Port a 1200 baud touch starts the bootloader, which comes back as a new port. A double tap of RESET does it by hand.
+  usb:
+    - {id: "03eb:2157", port: debugger, what: the EDBG debugger on the Programming Port}
+    - {id: "2341:804d", port: native, what: the Native Port running a sketch}
+    - {id: "2341:004d", port: native, mode: bootloader, what: the Native Port's SAM-BA bootloader}
+    - {id: "2341:824d", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "2341:024d", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+debug:
+  swd: {connector: the onboard EDBG on the Programming Port, probe: EDBG (CMSIS-DAP)}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD21 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD21 yet.}

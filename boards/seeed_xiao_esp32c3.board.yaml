@@ -1,0 +1,110 @@
+format: 1
+id: seeed_xiao_esp32c3
+name: Seeed Studio XIAO ESP32C3
+aliases: [seeed-xiao-esp32c3]
+vendor: Seeed Studio
+source: https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/
+sources:
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/XIAO_ESP32C3/pins_arduino.h
+  - https://github.com/espressif/arduino-esp32/releases
+  - https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-guides/jtag-debugging/configure-builtin-jtag.html
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-guides/usb-serial-jtag-console.html
+unverified: [physical.row_spacing_in, physical.breadboard]
+notes:
+  - There is no LED_BUILTIN, so Blink needs an external LED.
+  - D3 (GPIO 5) is on ADC2, which does not read reliably on the ESP32-C3. Use A0 to A2.
+  - D8 and D9 are strapping pins. A pull-down or a low SPI device on D9 at reset forces download mode, and anything pulling D8 low blocks USB download.
+  - The antenna on the U.FL connector must be attached, or Wi-Fi links are very weak.
+  - In deep sleep the USB CDC port disappears, and the computer sees a disconnect.
+  - Reading the battery voltage needs a divider added to A0.
+  - The ADC reference varies by about 10 percent between chips. At 11 dB about 2.5 V reads full scale with analogReadMilliVolts, though that was not confirmed.
+  - D0 to D3 can wake the chip from deep sleep.
+  - A 3.7 V LiPo on the BAT pads charges at 380 mA fast and 40 mA trickle. The 3V3 pin gives 500 mA per the spec table, though the pin notes say 700 mA.
+  - The 5V pin takes 5 V in through a diode when USB is also connected.
+  - Every digital pin can take I2C, SPI, UART, TWAI, I2S or LEDC PWM through the GPIO matrix. TWAI needs an external CAN transceiver.
+  - The native USB port is USB Serial/JTAG only, with no USB OTG and no HID.
+  - External JTAG on GPIO 4 to 7 needs an eFuse burned first. The built-in USB JTAG needs no probe.
+  - GPIO 0 and 1 are the C3's 32 kHz crystal pins and are not on the header, though that was not confirmed.
+  - The charge LED is driven by the charger, not by a GPIO.
+  - It straddles the centre channel of a breadboard.
+
+mcu: {part: ESP32-C3, chip: esp32c3, family: esp32, arch: riscv, core: RISC-V RV32IMC, cores: 1, clock_mhz: 160}
+memory: {flash_kb: 4096, sram_kb: 400}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on an external U.FL antenna
+  ble: Bluetooth 5 LE and Mesh
+
+adc: {bits: 12, units: {1: ok, 2: unusable}}
+pwm: {kind: ledc, channels: 6}
+buses:
+  i2c: [{sda: 6, scl: 7}]
+  spi: [{mosi: 10, miso: 9, sck: 8, ss: 20}]
+  uart: [{port: 0, tx: 21, rx: 20}]
+
+pins:
+  2: {caps: [digital, pullup, pulldown, analog, pwm, servo, strapping], adc: [1, 2], why: must float or be high at boot}
+  3: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 3]}
+  4: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 4]}
+  5: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [2, 0]}
+  "6-7": [digital, pullup, pulldown, pwm, servo]
+  8: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: must be high at reset for download mode}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: "the BOOT button, low at reset enters download mode"}
+  10: [digital, pullup, pulldown, pwm, servo]
+  "12-17": {caps: [flash], why: the SPI flash}
+  18: {caps: [usb], why: the native USB port (D-)}
+  19: {caps: [usb], why: the native USB port (D+)}
+  20: [digital, pullup, pulldown, pwm, servo]
+  21: [digital, pullup, pulldown, pwm, servo]
+pin_aliases: {D0: 2, D1: 3, D2: 4, D3: 5, D4: 6, D5: 7, D6: 21, D7: 20, D8: 8, D9: 9, D10: 10, A0: 2, A1: 3, A2: 4}
+buttons: [{name: BOOT, gpio: 9}, {name: RESET}]
+
+physical:
+  size_mm: [21, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 7
+      pins: [{gpio: 2, label: D0}, {gpio: 3, label: D1}, {gpio: 4, label: D2}, {gpio: 5, label: D3}, {gpio: 6, label: D4}, {gpio: 7, label: D5}, {gpio: 21, label: D6}]
+    - id: right
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, {gpio: 10, label: D10}, {gpio: 9, label: D9}, {gpio: 8, label: D8}, {gpio: 20, label: D7}]
+    - id: back
+      side: bottom
+      count: 2
+      location: back
+      pins: [{label: BAT+}, {label: BAT-, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:XIAO_ESP32C3, artifact: bin, char_signed: false}
+  platformio: {platform: espressif32, board: seeed_xiao_esp32c3}
+  micropython: {firmware: ESP32_GENERIC_C3}
+  circuitpython: {board: seeed_xiao_esp32c3}
+  sdk: {name: esp-idf, target: esp32c3}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32c3, baud: 921600, entry: auto_reset, address: "0x0", note: "esptool resets it into the ROM loader over USB Serial/JTAG while the sketch keeps USB alive"}
+  bootloader: Hold BOOT (GPIO 9) while plugging it in, or hold BOOT and press RESET.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so tell them apart by probing"}
+debug:
+  jtag: {tck: 6, tdo: 7, tdi: 5, tms: 4, probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no XIAO ESP32C3 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-C3 yet.}

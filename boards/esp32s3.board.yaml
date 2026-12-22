@@ -1,0 +1,137 @@
+format: 1
+id: esp32s3
+name: ESP32-S3 DevKitC-1
+aliases: [esp32-s3, esp32-s3-devkitc-1-n16r8]
+vendor: Espressif
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html
+sources:
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/gpio.html
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/peripherals/adc/adc_oneshot.html
+  - https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s3/schematic-checklist.html
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/esp32s3/pins_arduino.h
+unverified: [physical.size_mm]
+notes:
+  - ADC2 (GPIO 11 to 20) is also used by Wi-Fi, so it reads only while Wi-Fi is off.
+  - GPIO 45 high at boot picks 1.8 V for the flash, which stops this 3.3 V module. Once the chip has started it is a GPIO, so it is offered with a strapping warning, as the classic ESP32 offers GPIO 12, and the firmware pin table gives it the strap bit.
+  - GPIO 35 to 37 are the module's octal PSRAM on the N16R8, though they are on the header.
+  - GPIO 19 and 20 are the native USB port. Using them as GPIOs drops the USB Serial/JTAG port.
+
+mcu: {part: ESP32-S3, chip: esp32s3, family: esp32, arch: xtensa, core: Xtensa LX7, cores: 2, clock_mhz: 240}
+module:
+  id: n16r8
+  part: ESP32-S3-WROOM-1-N16R8
+  variants:
+    - {id: n32r16v, part: ESP32-S3-WROOM-2-N32R16V, note: "octal flash and PSRAM at 1.8 V, GPIO 33 to 37 taken as here"}
+    - {id: n8, part: ESP32-S3-WROOM-1-N8, note: "no PSRAM, so GPIO 35 to 37 are free"}
+    - {id: n8r2, part: ESP32-S3-WROOM-1-N8R2, note: "quad PSRAM, so GPIO 35 to 37 are free"}
+memory: {flash_kb: 16384, sram_kb: 512, psram_kb: 8192}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+electrical: {family: esp32-3v3, output_ohms: 33, rated_ma: 20, max_ma: 40, pull_up_ohms: 45000, pull_down_ohms: 45000, max_input_volts: 3.6}
+capabilities: [gpio, adc, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native, psram]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+  ble: Bluetooth 5 LE
+
+adc:
+  bits: 12
+  units: {1: ok, 2: blocked_by_wifi}
+  attenuation: [[0, 0, 0.95], [2.5, 0, 1.25], [6, 0, 1.75], [12, 0, 3.1]]
+  default_attenuation: 3
+touch: {rises_with_finger: true}
+pwm: {kind: ledc, channels: 8, max_bits: 14}
+buses:
+  i2c: [{sda: 8, scl: 9}]
+  spi: [{mosi: 11, miso: 13, sck: 12, ss: 10}]
+  uart: [{port: 0, tx: 43, rx: 44, console: true}, {port: 1, tx: 16, rx: 15}, {port: 2, tx: 20, rx: 19}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: low at reset starts the flash loader}
+  1: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 0], touch: 1}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 1], touch: 2}
+  3: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [1, 2], touch: 3, why: picks the JTAG source at boot when the eFuses allow it}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 3], touch: 4}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 5}
+  6: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 6}
+  7: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 6], touch: 7}
+  8: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 7], touch: 8}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 8], touch: 9}
+  10: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 9], touch: 10}
+  11: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 0], touch: 11}
+  12: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 1], touch: 12}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 2], touch: 13}
+  14: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 3], touch: 14}
+  15: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 4]}
+  16: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 5]}
+  17: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 6]}
+  18: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 7]}
+  19: {caps: [digital, pullup, pulldown, analog, usb], adc: [2, 8], why: the native USB port (D-)}
+  20: {caps: [digital, pullup, pulldown, analog, usb], adc: [2, 9], why: the native USB port (D+)}
+  21: [digital, pullup, pulldown, pwm, servo]
+  "26-32": {caps: [flash], why: "the module's SPI flash and PSRAM, not on the module's pins"}
+  "33-37": {caps: [flash], why: the module's octal PSRAM}
+  38: {caps: [digital, pullup, pulldown, pwm, servo, led]}
+  "39-42": [digital, pullup, pulldown, pwm, servo]
+  43: [digital, pullup, pulldown, serial]
+  44: [digital, pullup, pulldown, serial]
+  45: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: "high at boot picks 1.8 V flash, which stops this 3.3 V module"}
+  46: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: high with GPIO 0 low at boot stops the flash loader}
+  "47-48": [digital, pullup, pulldown, pwm, servo]
+leds: [{gpio: 38, kind: rgb, active: high, note: GPIO 48 on v1.0 boards}]
+buttons: [{name: RST}, {name: BOOT, gpio: 0}]
+
+physical:
+  size_mm: [62.74, 27.94]
+  pitch_mm: 2.54
+  row_spacing_in: 1.0
+  breadboard: {straddles: true, free_holes: [0, 1]}
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: J1
+      side: left
+      count: 22
+      pins: [{label: 3V3, power: 3v3}, {label: 3V3, power: 3v3}, {label: RST}, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, {label: 5V, power: 5v}, {label: G, power: gnd}]
+    - id: J3
+      side: right
+      count: 22
+      pins: [{label: G, power: gnd}, {gpio: 43, label: TX}, {gpio: 44, label: RX}, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 48, 47, 21, 20, 19, {label: G, power: gnd}, {label: G, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:esp32s3, artifact: bin}
+  platformio: {platform: espressif32, board: esp32-s3-devkitc-1}
+  micropython: {firmware: ESP32_GENERIC_S3}
+  sdk: {name: esp-idf, target: esp32s3}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s3, baud: 921600, entry: auto_reset, address: "0x0", note: through the UART port}
+    - {method: esp_rom, chip: esp32s3, entry: auto_reset, address: "0x0", note: through the native USB Serial/JTAG port}
+    - {method: esp_rom, chip: esp32s3, entry: touch_1200, rescan: true, address: "0x0", note: a sketch built with TinyUSB}
+  bootloader: Hold BOOT and press RST, or let the USB bridge pulse EN and GPIO 0.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so a flasher tells them apart by probing"}
+    - {id: "10c4:ea60", port: bridge, what: CP2102N USB to UART bridge}
+debug:
+  jtag: {tck: 39, tdo: 40, tdi: 41, tms: 42, probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source}]
+interp:
+  name: ESP32-S3
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+  chip_model: ESP32-S3
+  defines: {ARDUINO: '10819', ESP32: '1', ARDUINO_ARCH_ESP32: '1', ARDUINO_ESP32S3_DEV: '1', CONFIG_IDF_TARGET_ESP32S3: '1', ESP_PLATFORM: '1', F_CPU: 240000000L}
+  pin_names: {LED_BUILTIN: 38, RGB_BUILTIN: 38, TX: 43, RX: 44, SDA: 8, SCL: 9, SS: 10, MOSI: 11, MISO: 13, SCK: 12, A0: 1, A1: 2, A2: 3, A3: 4, A4: 5, A5: 6, A6: 7, A7: 8, A8: 9, A9: 10, A10: 11, A11: 12, A12: 13, A13: 14, A14: 15, A15: 16, A16: 17, A17: 18, A18: 19, A19: 20, T1: 1, T2: 2, T3: 3, T4: 4, T5: 5, T6: 6, T7: 7, T8: 8, T9: 9, T10: 10, T11: 11, T12: 12, T13: 13, T14: 14}
+  pin_modes: {INPUT: 1, OUTPUT: 3, INPUT_PULLUP: 5, INPUT_PULLDOWN: 9}
+  interrupt_modes: {RISING: 1, FALLING: 2, CHANGE: 3, ONLOW: 4, ONHIGH: 5}
+  eeprom_bytes: 4096
+  adc_bits: 12
+  max_ops_per_ms: 16000
+
+firmware: {supported: true, profile: esp32s3, fqbn: "esp32:esp32:esp32s3:CDCOnBoot=cdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=app3M_fat9M_16MB"}
+suggest:
+  digital: [4, 5, 6, 7, 15, 16, 17, 18, 8, 9, 10, 11, 12, 13, 14, 1, 2, 21, 39]
+  analog: [4, 5, 6, 7, 1, 2, 8, 9, 10]

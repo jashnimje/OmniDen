@@ -1,0 +1,114 @@
+format: 1
+id: seeed_xiao_rp2040
+name: Seeed Studio XIAO RP2040
+aliases: [seeed-xiao-rp2040]
+vendor: Seeed Studio
+source: https://wiki.seeedstudio.com/XIAO-RP2040/
+sources:
+  - https://github.com/earlephilhower/arduino-pico/blob/master/variants/seeed_xiao_rp2040/pins_arduino.h
+  - https://github.com/earlephilhower/arduino-pico/blob/master/tools/makeboards.py
+  - https://circuitpython.org/board/seeeduino_xiao_rp2040/
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [physical.row_spacing_in, physical.breadboard, leds, toolchains.platformio, toolchains.sdk]
+notes:
+  - The user LEDs are active low, so LED_BUILTIN HIGH turns the LED off.
+  - The NeoPixel stays dark until GPIO 11 is driven high.
+  - Wire is the RP2040's I2C1 peripheral on GPIO 6 and 7, though Seeed's pin map calls it I2C0. Pico SDK code that hard-codes i2c0 on those pins does not work.
+  - It has the same USB id as a Pico under arduino-pico, so the USB id alone cannot tell the two apart.
+  - The GPIOs are not 5 V tolerant, and the board has no battery input.
+  - No SPI chip select is broken out. GPIO 1 on D7 is the hardware CSn.
+  - The other GPIOs (5, 8 to 10, 13 to 15 and 18 to 24) are not connected on this board, though that was not confirmed.
+  - The SWDIO and SWCLK pads exist, but where they sit was not confirmed.
+  - Seeed's older guides used the Arduino Mbed core, and which core Seeed recommends today was not confirmed.
+  - The XIAO RP2040 Plus adds back-pad GPIOs, a battery charger and BAT_EN on GPIO 24, and moves the NeoPixel power pin. It needs a file of its own.
+  - Each GPIO drives 2, 4 (the default), 8 or 12 mA, set per pin.
+  - The generic RPI_PICO MicroPython build runs on it. A Seeed build of its own was not confirmed.
+  - PlatformIO builds it with arduino-pico through the maxgerhardt platform with board_build.core = earlephilhower.
+  - The PIO has 2 blocks of 4 state machines. The chip's temperature sensor is ADC input 4.
+
+mcu: {part: RP2040, chip: rp2040, family: rp2, arch: arm, core: Arm Cortex-M0+, cores: 2, clock_mhz: 133}
+memory: {flash_kb: 2048, sram_kb: 264}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, deep_sleep, nvs, usb_native, pio]
+
+adc: {bits: 12, units: {1: ok}}
+pwm: {kind: slice}
+buses:
+  i2c: [{sda: 6, scl: 7}]
+  spi: [{mosi: 3, miso: 4, sck: 2}]
+  uart: [{port: 1, tx: 0, rx: 1}]
+
+pins:
+  "0-4": [digital, pullup, pulldown, pwm, servo]
+  "6-7": [digital, pullup, pulldown, pwm, servo]
+  11: {caps: [digital], wired_to: "the NeoPixel's power switch, high to power it"}
+  12: {caps: [digital, led], wired_to: the WS2812 NeoPixel}
+  16: [digital, led]
+  17: [digital, led]
+  25: [digital, led]
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  28: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  29: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 3]}
+pin_aliases: {D0: 26, D1: 27, D2: 28, D3: 29, D4: 6, D5: 7, D6: 0, D7: 1, D8: 2, D9: 4, D10: 3, A0: 26, A1: 27, A2: 28, A3: 29}
+leds:
+  - {gpio: 17, kind: plain, active: low, note: "the red part of the RGB user LED, LED_BUILTIN"}
+  - {gpio: 16, kind: plain, active: low, note: the green part of the RGB user LED}
+  - {gpio: 25, kind: plain, active: low, note: the blue part of the RGB user LED}
+  - {gpio: 12, kind: rgb, active: high, enable_gpio: 11}
+buttons: [{name: BOOT}, {name: RESET}]
+
+physical:
+  size_mm: [21, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [2, 3]}
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 7
+      pins: [{gpio: 26, label: D0}, {gpio: 27, label: D1}, {gpio: 28, label: D2}, {gpio: 29, label: D3}, {gpio: 6, label: D4}, {gpio: 7, label: D5}, {gpio: 0, label: D6}]
+    - id: right
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, {gpio: 3, label: D10}, {gpio: 4, label: D9}, {gpio: 2, label: D8}, {gpio: 1, label: D7}]
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:seeed_xiao_rp2040
+    artifact: uf2
+    char_signed: false
+  platformio: {platform: "https://github.com/maxgerhardt/platform-raspberrypi.git", board: seeed_xiao_rp2040}
+  micropython: {firmware: RPI_PICO}
+  circuitpython: {board: seeeduino_xiao_rp2040}
+  sdk: {name: pico-sdk, target: seeed_xiao_rp2040}
+flash:
+  methods:
+    - {method: uf2, chip: rp2040, entry: bootsel, volume: RPI-RP2, family_id: "0xe48bff56"}
+    - {method: uf2, chip: rp2040, entry: touch_1200, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56", note: "arduino-pico opens the USB port at 1200 baud, then copies the UF2"}
+    - {method: picotool, chip: rp2040, entry: bootsel}
+    - {method: openocd, chip: rp2040, entry: none, note: SWD through a debugprobe with target/rp2040.cfg}
+  bootloader: Hold B (BOOT) while plugging it in, or hold B and press R (RESET), and it shows an RPI-RP2 drive.
+  usb:
+    - {id: "2e8a:000a", port: native, what: "an arduino-pico sketch, the same id as a Pico"}
+    - {id: "2e8a:0005", port: native, what: MicroPython}
+    - {id: "2e8a:0003", port: native, mode: bootloader, what: the RP2040 boot ROM drive}
+debug:
+  swd: {connector: the SWDIO and SWCLK pads, probe: debugprobe}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no XIAO RP2040 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: "The Omni Den firmware has no pin profile for the XIAO RP2040 yet, and builds only for the Pico W."}

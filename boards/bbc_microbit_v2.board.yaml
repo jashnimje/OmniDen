@@ -1,0 +1,137 @@
+format: 1
+id: bbc_microbit_v2
+name: BBC micro:bit V2
+aliases: [bbc-microbit-v2]
+vendor: Micro:bit Educational Foundation
+source: https://tech.microbit.org/hardware/edgeconnector/
+sources:
+  - https://tech.microbit.org/hardware/schematic/
+  - https://tech.microbit.org/hardware/powersupply/
+  - https://github.com/platformio/platform-nordicnrf52/tree/develop/boards
+  - https://python.microbit.org
+unverified: [physical.row_spacing_in, physical.usb, flash.usb, toolchains.arduino]
+notes:
+  - P3, P4, P6, P7 and P10 drive the LED matrix. Turn the display off before using them as GPIO, or the matrix flickers and readings jump.
+  - P5 and P11 are buttons A and B with external pullups, so they read pressed or not, never floating.
+  - The 3V ring gives little current, 190 mA by the USB section of the power page against about 270 mA by its regulator section. Budget to 190 mA, and give servos and LED strips their own supply.
+  - The universal hex runs on V1 and V2. A V2-only hex does nothing on a V1, and the V1 has no speaker, mic or touch logo.
+  - The edge contacts at 1.27 mm cannot take jumper wires. A breakout board is needed for anything but the five rings.
+  - The block editor keeps P12 for its accessibility features.
+  - The interface MCU runs DAPLink, an NXP KL27Z on V2.00 and a Nordic nRF52820 on V2.2x. Both revisions share the edge connector and the target pin map. The V1 (nRF51822) is a different chip and needs its own file.
+  - The block editor and MicroPython return 0 to 1023 from an analog read, scaled down from the 12-bit ADC.
+  - The rings P0, P1 and P2 work as touch pads through MicroPython's pulled resistive touch, and the logo on P1.04 is a capacitive touch pad.
+  - The USB serial runs to the interface MCU on P0.06 and P1.08. The edge has no fixed UART pins, since the UART maps to any pin.
+  - P17 and P18 are no separate signals on the V2 and sit on the 3V ring.
+  - No 32 kHz crystal is fitted, so P14 (P0.01, the XL2 pin) is free.
+  - Code also loads over WebUSB from the browser editors. MicroPython for the V2 comes from the micro:bit Foundation, not from micropython.org.
+  - The arduino-nRF5 core (sandeepmistry:nRF5) may build for it as BBCmicrobitV2, but its version and V2 support were not confirmed.
+  - The radio also sends the micro:bit's own 2.4 GHz packets, and the silicon supports 802.15.4.
+  - A combined accelerometer and magnetometer sits on the internal I2C bus, an LSM303AGR on most V2 boards. The board also has a MEMS mic, a piezo speaker, a temperature reading from the chip and light sensing through the LEDs.
+  - Per-pin drive follows the nRF52833, about 2 mA standard and 10 mA high drive, which was not confirmed.
+  - The board runs from USB or a battery (2x AAA) on the JST-PH 2-pin connector, both through the onboard regulator.
+  - The five rings take crocodile clips and M3 bolts and double as the mounting holes.
+  - Zephyr builds it as bbc_microbit_v2.
+
+mcu: {part: nRF52833, chip: nrf52833, family: nrf52, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 64}
+memory: {flash_kb: 512, sram_kb: 128}
+power: {logic_volts: 3.3, five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, ble, deep_sleep, nvs, i2s, display]
+radios:
+  ble: Bluetooth 5 LE
+
+adc: {bits: 12, units: {1: ok}}
+pwm: {kind: timer}
+buses:
+  uart: [{port: 0, tx: P0.06, rx: P1.08, console: true}]
+  i2c: [{sda: P1.00, scl: P0.26}, {sda: P0.16, scl: P0.08}]
+  spi: [{mosi: P0.13, miso: P0.01, sck: P0.17}]
+
+pins:
+  P0.00: {caps: [digital, pullup, pulldown, pwm], wired_to: the piezo speaker}
+  P0.01: [digital, pullup, pulldown, pwm]
+  P0.02: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 0]}
+  P0.03: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 1]}
+  P0.04: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 2]}
+  P0.05: {caps: [analog], adc: [1, 3], wired_to: the MEMS microphone}
+  P0.06: {caps: [digital, pullup, pulldown, pwm, serial], wired_to: the interface MCU's USB serial}
+  P0.08: {caps: [digital, pullup, pulldown, pwm], wired_to: SCL of the internal sensor I2C bus}
+  P0.09: [digital, pullup, pulldown, pwm]
+  P0.10: [digital, pullup, pulldown, pwm]
+  P0.11: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix column 2}
+  P0.12: {caps: [digital, pullup, pulldown, pwm], why: the block editor keeps it for its accessibility features}
+  P0.13: [digital, pullup, pulldown, pwm]
+  P0.14: {caps: [digital, pullup, pulldown, pwm], wired_to: "button A, with an external pullup (active low)"}
+  P0.15: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix row 3}
+  P0.16: {caps: [digital, pullup, pulldown, pwm], wired_to: SDA of the internal sensor I2C bus}
+  P0.17: [digital, pullup, pulldown, pwm]
+  P0.19: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix row 5}
+  P0.20: {caps: [digital, pullup, pulldown, pwm], wired_to: "the mic activity LED and the mic's power (RUN_MIC)"}
+  P0.21: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix row 1}
+  P0.22: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix row 2}
+  P0.23: {caps: [digital, pullup, pulldown, pwm], wired_to: "button B (active low)"}
+  P0.24: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix row 4}
+  P0.25: {caps: [digital, pullup, pulldown, pwm], wired_to: the motion sensor's interrupt line}
+  P0.26: [digital, pullup, pulldown, pwm]
+  P0.28: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 4], wired_to: LED matrix column 1}
+  P0.30: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 6], wired_to: LED matrix column 5}
+  P0.31: {caps: [digital, pullup, pulldown, pwm, analog], adc: [1, 7], wired_to: LED matrix column 3}
+  P1.00: [digital, pullup, pulldown, pwm]
+  P1.02: [digital, pullup, pulldown, pwm]
+  P1.04: {caps: [digital, pullup, pulldown, pwm], wired_to: the capacitive touch logo}
+  P1.05: {caps: [digital, pullup, pulldown, pwm], wired_to: LED matrix column 4}
+  P1.08: {caps: [digital, pullup, pulldown, pwm, serial], wired_to: the interface MCU's USB serial}
+pin_aliases: {P0: P0.02, P1: P0.03, P2: P0.04, P3: P0.31, P4: P0.28, P5: P0.14, P6: P1.05, P7: P0.11, P8: P0.10, P9: P0.09, P10: P0.30, P11: P0.23, P12: P0.12, P13: P0.17, P14: P0.01, P15: P0.13, P16: P1.02, P19: P0.26, P20: P1.00}
+buttons: [{name: A, gpio: P0.14}, {name: B, gpio: P0.23}, {name: LOGO, gpio: P1.04}, {name: RESET}]
+
+physical:
+  size_mm: [51.6, 42]
+  pitch_mm: 1.27
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: "{port}"
+  rows:
+    - id: EDGE
+      side: bottom
+      count: 21
+      pins:
+        - {gpio: P0.31, label: P3}
+        - {gpio: P0.02, label: P0}
+        - {gpio: P0.28, label: P4}
+        - {gpio: P0.14, label: P5}
+        - {gpio: P1.05, label: P6}
+        - {gpio: P0.11, label: P7}
+        - {gpio: P0.03, label: P1}
+        - {gpio: P0.10, label: P8}
+        - {gpio: P0.09, label: P9}
+        - {gpio: P0.30, label: P10}
+        - {gpio: P0.23, label: P11}
+        - {gpio: P0.12, label: P12}
+        - {gpio: P0.04, label: P2}
+        - {gpio: P0.17, label: P13}
+        - {gpio: P0.01, label: P14}
+        - {gpio: P0.13, label: P15}
+        - {gpio: P1.02, label: P16}
+        - {label: 3V, power: 3v3}
+        - {gpio: P0.26, label: P19}
+        - {gpio: P1.00, label: P20}
+        - {label: GND, power: gnd}
+
+toolchains:
+  platformio: {platform: nordicnrf52, board: bbcmicrobit_v2}
+  sdk: {name: CODAL, target: codal-microbit-v2}
+flash:
+  methods:
+    - {method: mass_storage, entry: none, volume: MICROBIT, note: "copy a .hex, the universal hex for V1 and V2, to the DAPLink drive"}
+    - {method: cmsis_dap, entry: none, note: the onboard DAPLink through pyOCD or OpenOCD}
+  bootloader: None is needed for the target. Holding RESET while plugging in USB shows the MAINTENANCE drive for an interface firmware update.
+  usb:
+    - {id: "0d28:0204", port: debugger, mode: both, what: "DAPLink (mass storage, CDC and CMSIS-DAP HID)", note: "the same id whether or not a program runs, so the flasher tells the board by its MICROBIT drive"}
+debug:
+  swd: {connector: "the interface MCU's internal SWD, with no header fitted", probe: onboard DAPLink (CMSIS-DAP)}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no nRF52833 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the nRF52833 yet.}

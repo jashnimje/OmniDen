@@ -1,0 +1,154 @@
+format: 1
+id: arduino_micro
+name: Micro
+aliases: [arduino-micro]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/micro/
+sources:
+  - https://docs.arduino.cc/resources/pinouts/A000053-full-pinout.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/variants/micro/pins_arduino.h
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/variants/leonardo/pins_arduino.h
+notes:
+  - Serial is the native USB port, a crashed sketch drops the port, and the USB id changes in the bootloader, all as on the Leonardo.
+  - The TX and RX LEDs light on the opposite level to the Leonardo's, so code that drives TXLED directly behaves differently.
+  - D17 (SS) is also the RX LED, so using it as a chip select flickers the LED.
+  - VIN is rated 6 to 9 V, lower than the Uno's 7 to 12 V.
+  - Caterina takes 4 KB of the 32 KB flash, which leaves 28672 bytes for a sketch.
+  - A6 to A11 read D4, D6, D8, D9, D10 and D12.
+  - attachInterrupt 0 to 4 are D3, D2, D0, D1 and D7. Pin change interrupts exist only on port B (D8 to D11 and D14 to D17).
+  - JTAG on A0 to A3 is off in the Arduino fuses.
+
+mcu: {part: ATmega32U4, chip: atmega32u4, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 16}
+memory: {flash_kb: 32, sram_kb: 2.5, eeprom_bytes: 1024}
+power: {logic_volts: 5, input_volts: [6, 9], five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom, usb_native, hid, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 7}
+buses:
+  i2c: [{sda: 2, scl: 3}]
+  spi: [{mosi: 16, miso: 14, sck: 15, ss: 17, ss_output: true}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: PD2}
+  1: {caps: [digital], port: PD3}
+  2: {caps: [digital, pullup], port: PD1}
+  3: {caps: [digital, pullup, pwm], port: PD0}
+  4: {caps: [digital, pullup, analog], adc: [1, 8], port: PD4}
+  5: {caps: [digital, pullup, pwm], port: PC6}
+  6: {caps: [digital, pullup, pwm, analog], adc: [1, 10], port: PD7}
+  7: {caps: [digital, pullup], port: PE6}
+  8: {caps: [digital, pullup, analog], adc: [1, 11], port: PB4}
+  9: {caps: [digital, pullup, pwm, analog, servo], adc: [1, 12], port: PB5}
+  10: {caps: [digital, pullup, pwm, analog], adc: [1, 13], port: PB6}
+  11: {caps: [digital, pullup, pwm], port: PB7}
+  12: {caps: [digital, pullup, analog], adc: [1, 9], port: PD6}
+  13: {caps: [digital, pullup, pwm, led], port: PC7}
+  14: {caps: [digital, pullup], port: PB3}
+  15: {caps: [digital, pullup], port: PB1}
+  16: {caps: [digital, pullup], port: PB2}
+  17: {caps: [digital, pullup, led], port: PB0}
+  18: {caps: [digital, pullup, analog], adc: [1, 7], port: PF7}
+  19: {caps: [digital, pullup, analog], adc: [1, 6], port: PF6}
+  20: {caps: [digital, pullup, analog], adc: [1, 5], port: PF5}
+  21: {caps: [digital, pullup, analog], adc: [1, 4], port: PF4}
+  22: {caps: [digital, pullup, analog], adc: [1, 1], port: PF1}
+  23: {caps: [digital, pullup, analog], adc: [1, 0], port: PF0}
+  30: {caps: [reserved, led], port: PD5, why: "the TX LED, not on the headers"}
+  PE2: {caps: [reserved], why: "the HWB pin, not on the headers"}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, D15: 15, D16: 16, D17: 17, A0: 18, A1: 19, A2: 20, A3: 21, A4: 22, A5: 23, A6: 4, A7: 6, A8: 8, A9: 9, A10: 10, A11: 12}
+leds:
+  - {gpio: 13, kind: plain, active: high, note: the L LED}
+  - {gpio: 17, kind: plain, active: high, note: the RX LED}
+  - {gpio: 30, kind: plain, active: high, note: the TX LED}
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [48, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: D{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 17
+      pins:
+        - 13
+        - {label: +3V3, power: 3v3}
+        - {label: AREF}
+        - {gpio: 18, label: A0}
+        - {gpio: 19, label: A1}
+        - {gpio: 20, label: A2}
+        - {gpio: 21, label: A3}
+        - {gpio: 22, label: A4}
+        - {gpio: 23, label: A5}
+        - {label: NC}
+        - {label: NC}
+        - {label: +5V, power: 5v}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gpio: 14, label: CIPO/D14}
+        - {gpio: 15, label: SCK/D15}
+    - id: right
+      side: right
+      count: 17
+      pins:
+        - 12
+        - {gpio: 11, label: ~D11}
+        - {gpio: 10, label: ~D10}
+        - {gpio: 9, label: ~D9}
+        - 8
+        - 7
+        - {gpio: 6, label: ~D6}
+        - {gpio: 5, label: ~D5}
+        - 4
+        - {gpio: 3, label: ~D3/SCL}
+        - {gpio: 2, label: D2/SDA}
+        - {label: GND, power: gnd}
+        - {label: RESET}
+        - {gpio: 0, label: D0/RX}
+        - {gpio: 1, label: D1/TX}
+        - {gpio: 17, label: D17/SS}
+        - {gpio: 16, label: D16/COPI}
+    - id: icsp
+      side: bottom
+      location: back
+      count: 6
+      pins:
+        - {gpio: 14, label: CIPO}
+        - {label: +5V, power: 5v}
+        - {gpio: 15, label: SCK}
+        - {gpio: 16, label: COPI}
+        - {label: RESET}
+        - {label: GND, power: gnd}
+
+toolchains:
+  arduino: {package: arduino:avr, version: 1.8.8, fqbn: arduino:avr:micro, artifact: hex, char_signed: true}
+  platformio: {platform: atmelavr, board: micro}
+  sdk: {name: avr-libc, target: atmega32u4}
+flash:
+  methods:
+    - {method: avr109, protocol: avr109, baud: 57600, entry: touch_1200, rescan: true}
+    - {method: isp, entry: none, note: through the ICSP pads on the underside with an external programmer}
+  bootloader: Opening the sketch's port at 1200 baud resets the board into Caterina, which comes back as a new port. Pressing RESET also starts Caterina.
+  usb:
+    - {id: "2341:8037", port: native, mode: app, what: the Micro running a sketch}
+    - {id: "2a03:8037", port: native, mode: app, what: the Micro running a sketch}
+    - {id: "2341:8237", port: native, mode: app, what: the Micro running a sketch}
+    - {id: "2341:0037", port: native, mode: bootloader, what: the Caterina bootloader}
+    - {id: "2a03:0037", port: native, mode: bootloader, what: the Caterina bootloader}
+    - {id: "2341:0237", port: native, mode: bootloader, what: the Caterina bootloader}
+debug:
+  jtag: {tck: 21, tdo: 19, tdi: 18, tms: 20, probe: Atmel-ICE}
+
+simulate:
+  paths: [{path: chip, model: atmega32u4, fidelity: cycle, status: planned}]
+  why: The simulator's chip model covers the ATmega328P only.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ATmega32U4 yet.}

@@ -1,0 +1,102 @@
+format: 1
+id: attiny85
+name: ATtiny85 DIP-8
+vendor: Microchip
+source: https://ww1.microchip.com/downloads/en/devicedoc/atmel-2586-avr-8-bit-microcontroller-attiny25-attiny45-attiny85_datasheet.pdf
+sources:
+  - https://raw.githubusercontent.com/SpenceKonde/ATTinyCore/OldMaster---DO-NOT-SUBMIT-PRs-here-Use-2.0.0-dev/avr/boards.txt
+  - https://raw.githubusercontent.com/SpenceKonde/ATTinyCore/OldMaster---DO-NOT-SUBMIT-PRs-here-Use-2.0.0-dev/avr/variants/tinyX5/pins_arduino.h
+  - https://raw.githubusercontent.com/SpenceKonde/ATTinyCore/OldMaster---DO-NOT-SUBMIT-PRs-here-Use-2.0.0-dev/avr/extras/ATtiny_x5.md
+  - https://api.github.com/repos/SpenceKonde/ATTinyCore/releases
+  - https://github.com/platformio/platform-atmelavr/blob/develop/boards/attiny85.json
+unverified: [physical.size_mm, power.logic_volts, toolchains.arduino.index]
+notes:
+  - Factory chips run at 1 MHz (CKDIV8). Pick a clock and write the fuses with Burn Bootloader first, or timing runs 8 times slow.
+  - Turning off RESET (RSTDISBL) to gain PB5 as a GPIO locks out ISP. Only high-voltage serial programming recovers the chip.
+  - PB2 is the only external interrupt pin. Use pin change interrupts on the others.
+  - tone(), Servo and PWM on PB4 share Timer1 and cannot run together.
+  - As SPI master the USI's DO (PB1) is MOSI and DI (PB0) is MISO, the reverse of the ISP pin labels.
+  - With 512 bytes of SRAM, Serial, String and big libraries do not fit.
+  - Arduino as ISP on an Uno needs a 10 uF capacitor across the Uno's RESET and GND.
+  - Picking the 16 MHz PLL clock without burning its fuses gives garbled timing.
+  - The chip runs at its supply, 2.7 to 5.5 V (1.8 V on the ATtiny85V), and its inputs take up to VCC plus 0.5 V. There is no regulator.
+  - I2C and SPI run on the USI, and Serial is a half-duplex software UART on PB0 (TX) and PB1 (RX).
+  - LED_BUILTIN is PB1, though the bare chip has no LED.
+  - Debugging is debugWIRE on PB5 (RESET). Once DWEN is set, ISP is off until the debugger turns debugWIRE off.
+  - PB3 and PB4 are lost to an external crystal.
+  - The chip has no hardware multiply.
+
+mcu: {part: ATtiny85, chip: attiny85, family: avr, arch: avr, core: AVR, cores: 1, clock_mhz: 8}
+memory: {flash_kb: 8, sram_kb: 0.5, eeprom_bytes: 512}
+power: {logic_volts: 5, input_volts: [2.7, 5.5]}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, eeprom, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer, channels: 3}
+buses:
+  i2c: [{sda: PB0, scl: PB2}]
+  spi: [{mosi: PB1, miso: PB0, sck: PB2, ss: PB3}]
+  uart: [{port: 0, tx: PB0, rx: PB1}]
+
+pins:
+  PB0: [digital, pullup, pwm]
+  PB1: [digital, pullup, pwm]
+  PB2: {caps: [digital, pullup, analog], adc: [1, 1]}
+  PB3: {caps: [digital, pullup, analog], adc: [1, 3]}
+  PB4: {caps: [digital, pullup, pwm, analog, servo], adc: [1, 2]}
+  PB5: {caps: [reserved, analog], adc: [1, 0], why: "the RESET pin. It is a GPIO only with RSTDISBL set, which locks out ISP"}
+pin_aliases: {D0: PB0, D1: PB1, D2: PB2, D3: PB3, D4: PB4, D5: PB5, A0: PB5, A1: PB2, A2: PB4, A3: PB3}
+
+physical:
+  size_mm: [9.3, 6.4]
+  pitch_mm: 2.54
+  row_spacing_in: 0.3
+  breadboard: {straddles: true, free_holes: [4, 4]}
+  usb: top
+  naming: numbered
+  label: "{port}"
+  rows:
+    - id: left
+      side: left
+      count: 4
+      pins:
+        - {gpio: PB5, label: PB5/RESET}
+        - PB3
+        - PB4
+        - {label: GND, power: gnd}
+    - id: right
+      side: right
+      count: 4
+      start: 8
+      step: -1
+      pins:
+        - {label: VCC, power: 5v}
+        - PB2
+        - PB1
+        - PB0
+
+toolchains:
+  arduino:
+    package: ATTinyCore:avr
+    version: 1.5.2
+    index: https://drazzy.com/package_drazzy.com_index.json
+    fqbn: ATTinyCore:avr:attinyx5:chip=85,clock=8internal
+    artifact: hex
+    char_signed: true
+  platformio: {platform: atmelavr, board: attiny85}
+  sdk: {name: avr-libc, target: attiny85}
+flash:
+  methods:
+    - {method: isp, protocol: stk500v1, baud: 19200, entry: none, note: Arduino as ISP}
+    - {method: isp, protocol: usbasp, entry: none, note: a USBasp}
+    - {method: isp, protocol: usbtiny, entry: none, note: a USBtinyISP}
+  bootloader: There is no bootloader. An ISP programmer writes the chip through PB0 (MOSI), PB1 (MISO), PB2 (SCK) and PB5 (RESET).
+  usb:
+    - {id: "16c0:05dc", port: debugger, what: a USBasp programmer}
+    - {id: "1781:0c9f", port: debugger, what: a USBtinyISP programmer}
+
+simulate:
+  paths: [{path: chip, model: attiny85, fidelity: cycle, status: planned}]
+  why: The simulator's chip model covers the ATmega328P only.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ATtiny85 yet.}

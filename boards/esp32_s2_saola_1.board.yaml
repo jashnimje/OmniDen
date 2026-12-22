@@ -1,0 +1,72 @@
+format: 1
+id: esp32_s2_saola_1
+name: ESP32-S2-Saola-1
+aliases: [esp32-s2-saola-1]
+vendor: Espressif
+inherits: esp32s2
+source: https://docs.espressif.com/projects/esp-idf/en/v4.4/esp32s2/hw-reference/esp32s2/user-guide-saola-1-v1.2.html
+sources:
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/esp32s2/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://raw.githubusercontent.com/espressif/esp-idf/release/v5.5/components/soc/esp32s2/include/soc/soc_caps.h
+  - https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/cores/esp32/HardwareSerial.h
+  - https://github.com/platformio/platform-espressif32/blob/develop/boards/esp32-s2-saola-1.json
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards
+  - https://micropython.org/download/ESP32_GENERIC_S2/
+unverified: [physical.size_mm, physical.row_spacing_in, physical.breadboard]
+notes:
+  - It has Wi-Fi and no Bluetooth, so sketches using BLE do not build for it.
+  - GPIO 45 high at reset picks 1.8 V flash and the module does not boot.
+  - GPIO 46 is an input only.
+  - The ADC is 13 bits, so analogRead reads up to 8191 unless analogReadResolution(12) is set.
+  - ADC2 (GPIO 11 to 20) is also used by Wi-Fi, so it reads only while Wi-Fi is off.
+  - It has one core, so code that pins a task to core 1 fails.
+  - GPIO 26 is the PSRAM's chip select on the WROVER module.
+  - It has two hardware UARTs only, so Serial2 does not exist.
+  - The Micro-USB port goes to the UART bridge. Native USB (and the CircuitPython drive) needs GPIO 19 and 20 wired to a USB connector of your own.
+  - Espressif has replaced it with the ESP32-S2-DevKitC-1, which has another header order.
+
+module:
+  id: wrover
+  part: ESP32-S2-WROVER
+  variants:
+    - {id: wrover_i, part: ESP32-S2-WROVER-I, note: "an IPEX antenna connector, the same pins"}
+    - {id: wroom, part: ESP32-S2-WROOM, note: "no PSRAM, so GPIO 26 is free"}
+    - {id: wroom_i, part: ESP32-S2-WROOM-I, note: "no PSRAM and an IPEX antenna connector"}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, deep_sleep, nvs, usb_native, psram, can, i2s]
+
+adc:
+  bits: 13
+  units: {1: ok, 2: blocked_by_wifi}
+  attenuation: [[0, 0, 0.75], [2.5, 0, 1.05], [6, 0, 1.3], [11, 0, 2.5]]
+  default_attenuation: 3
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 8, scl: 9}]
+  spi: [{mosi: 35, miso: 37, sck: 36, ss: 34}]
+  uart: [{port: 0, tx: 43, rx: 44, console: true}, {port: 1, tx: 5, rx: 4}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: "esp32:esp32:esp32s2:PSRAM=enabled", artifact: bin}
+  platformio: {platform: espressif32, board: esp32-s2-saola-1}
+  micropython: {firmware: ESP32_GENERIC_S2}
+  circuitpython: {board: espressif_saola_1_wrover}
+  sdk: {name: esp-idf, target: esp32s2}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s2, baud: 921600, entry: auto_reset, address: "0x1000"}
+  bootloader: The USB bridge pulses EN and GPIO 0 on DTR and RTS, or hold Boot and press Reset.
+  usb:
+    - {id: "10c4:ea60", port: bridge, what: CP210x USB to UART bridge}
+    - {id: "303a:0002", port: native, mode: both, what: "the chip's own USB, only when GPIO 19 and 20 are wired to a connector", note: "the same id in the ROM loader and a TinyUSB CDC sketch, so tell them apart by probing"}
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-S2 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-S2 yet.}

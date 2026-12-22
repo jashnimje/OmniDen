@@ -1,0 +1,124 @@
+format: 1
+id: seeed_xiao_rp2350
+name: Seeed Studio XIAO RP2350
+aliases: [seeed-xiao-rp2350]
+vendor: Seeed Studio
+source: https://wiki.seeedstudio.com/getting-started-xiao-rp2350/
+sources:
+  - https://github.com/earlephilhower/arduino-pico/blob/master/variants/seeed_xiao_rp2350/pins_arduino.h
+  - https://github.com/earlephilhower/arduino-pico/blob/master/tools/makeboards.py
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [mcu.stepping, physical.row_spacing_in, physical.breadboard, physical.rows, leds, toolchains.platformio, toolchains.micropython, toolchains.circuitpython, toolchains.sdk, debug.swd]
+notes:
+  - arduino-pico's Wire is on the back pads GPIO 16 and 17, not on D4 and D5. Use Wire1 for the header pins, or call Wire.setSDA(6) and Wire.setSCL(7).
+  - D3 is GPIO 5, not GPIO 29 as on the XIAO RP2040, so there is no A3 on the header.
+  - The user LED is active low.
+  - The RGB LED stays dark until GPIO 23 is driven high.
+  - "If the chip is A2 silicon, a GPIO set as an input with its internal pull-down can latch high (erratum E9). Use an external pull-down, or pull-ups and active-low wiring."
+  - Treat the GPIOs as not 5 V tolerant unless the chip is the A4 stepping.
+  - The board's silicon stepping was not confirmed.
+  - The back pad positions were not confirmed. The underside row lists them in arduino-pico's D11 to D18 order.
+  - Battery pads on the back take a single-cell LiPo with charging on the board. The input range was not confirmed.
+  - The chip runs either its Arm Cortex-M33 cores or its Hazard3 RISC-V cores. arduino-pico builds for RISC-V with arch=riscv.
+  - Seeed documents MicroPython, but whether the build is SEEED_XIAO_RP2350 or the generic RPI_PICO2 was not confirmed.
+  - PlatformIO builds it with arduino-pico through the maxgerhardt platform with board_build.core = earlephilhower.
+  - It straddles the centre channel of a breadboard.
+  - Each GPIO drives 2, 4 (the default), 8 or 12 mA, set per pin.
+  - The PIO has 3 blocks of 4 state machines. The chip adds 8 KB of OTP, a TRNG and a temperature sensor on ADC input 4.
+
+mcu:
+  part: RP2350
+  chip: rp2350
+  family: rp2
+  arch: arm
+  core: Arm Cortex-M33
+  cores: 2
+  clock_mhz: 150
+  stepping: A2
+  errata:
+    - {id: E9, stepping: A2, note: an input with its internal pull-down latches high once driven high}
+memory: {flash_kb: 2048, sram_kb: 520}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, deep_sleep, nvs, usb_native, pio]
+
+adc: {bits: 12, units: {1: ok}}
+pwm: {kind: slice}
+buses:
+  i2c: [{sda: 16, scl: 17}, {sda: 6, scl: 7}]
+  spi: [{mosi: 3, miso: 4, sck: 2, ss: 5}, {mosi: 11, miso: 12, sck: 10, ss: 9}]
+  uart: [{port: 1, tx: 0, rx: 1}, {port: 2, tx: 20, rx: 21}]
+
+pins:
+  "0-7": [digital, pullup, pulldown, pwm, servo]
+  "9-12": [digital, pullup, pulldown, pwm, servo]
+  "16-17": [digital, pullup, pulldown, pwm, servo]
+  19: {caps: [reserved], why: switches on the battery voltage reading on GPIO 29}
+  "20-21": [digital, pullup, pulldown, pwm, servo]
+  22: {caps: [digital, led], wired_to: the WS2812 RGB LED}
+  23: {caps: [digital], wired_to: "the WS2812's power switch, high to power it"}
+  25: [digital, led]
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  28: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  29: {caps: [analog, reserved], adc: [1, 3], why: reads the battery voltage once GPIO 19 is driven high}
+pin_aliases: {D0: 26, D1: 27, D2: 28, D3: 5, D4: 6, D5: 7, D6: 0, D7: 1, D8: 2, D9: 4, D10: 3, D11: 21, D12: 20, D13: 17, D14: 16, D15: 11, D16: 12, D17: 10, D18: 9, A0: 26, A1: 27, A2: 28}
+leds:
+  - {gpio: 25, kind: plain, active: low, note: the yellow user LED}
+  - {gpio: 22, kind: rgb, active: high, enable_gpio: 23}
+buttons: [{name: BOOT}, {name: RESET}]
+
+physical:
+  size_mm: [21, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 7
+      pins: [{gpio: 26, label: D0}, {gpio: 27, label: D1}, {gpio: 28, label: D2}, {gpio: 5, label: D3}, {gpio: 6, label: D4}, {gpio: 7, label: D5}, {gpio: 0, label: D6}]
+    - id: right
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, {gpio: 3, label: D10}, {gpio: 4, label: D9}, {gpio: 2, label: D8}, {gpio: 1, label: D7}]
+    - id: back
+      side: bottom
+      count: 8
+      location: back
+      pins: [{gpio: 21, label: D11}, {gpio: 20, label: D12}, {gpio: 17, label: D13}, {gpio: 16, label: D14}, {gpio: 11, label: D15}, {gpio: 12, label: D16}, {gpio: 10, label: D17}, {gpio: 9, label: D18}]
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:seeed_xiao_rp2350
+    artifact: uf2
+    char_signed: false
+  platformio: {platform: "https://github.com/maxgerhardt/platform-raspberrypi.git", board: seeed_xiao_rp2350}
+  sdk: {name: pico-sdk, target: seeed_xiao_rp2350}
+flash:
+  methods:
+    - {method: uf2, chip: rp2350, entry: bootsel, volume: RP2350, family_id: "0xe48bff59", note: an Arm secure image}
+    - {method: uf2, chip: rp2350, entry: bootsel, volume: RP2350, family_id: "0xe48bff5a", note: a RISC-V image}
+    - {method: uf2, chip: rp2350, entry: touch_1200, rescan: true, volume: RP2350, family_id: "0xe48bff59", note: "arduino-pico opens the USB port at 1200 baud, then copies the UF2"}
+    - {method: picotool, chip: rp2350, entry: bootsel, note: picotool 2.x}
+  bootloader: Hold BOOT while plugging it in, or with USB connected hold BOOT, press and release RESET, then release BOOT, and it shows an RP2350 drive.
+  usb:
+    - {id: "2886:0058", port: native, what: an arduino-pico sketch}
+    - {id: "2e8a:000f", port: native, mode: bootloader, what: the RP2350 boot ROM drive}
+debug:
+  swd: {connector: the SWD pads on the back, probe: debugprobe}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no XIAO RP2350 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: "The Omni Den firmware has no pin profile for the XIAO RP2350 yet, and builds only for the Pico W."}

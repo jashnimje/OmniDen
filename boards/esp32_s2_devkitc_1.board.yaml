@@ -1,0 +1,90 @@
+format: 1
+id: esp32_s2_devkitc_1
+name: ESP32-S2-DevKitC-1 N8R2
+aliases: [esp32-s2-devkitc-1]
+vendor: Espressif
+inherits: esp32s2
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s2/esp32-s2-devkitc-1/user_guide.html
+sources:
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/esp32s2/pins_arduino.h
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards
+  - https://raw.githubusercontent.com/espressif/esp-idf/release/v5.5/components/soc/esp32s2/include/soc/soc_caps.h
+  - https://docs.espressif.com/projects/esp-idf/en/v4.4/esp32s2/hw-reference/esp32s2/user-guide-saola-1-v1.2.html
+unverified: [toolchains.platformio, flash.methods, physical.size_mm, physical.row_spacing_in, physical.breadboard]
+notes:
+  - It has two Micro-USB ports. Serial follows CDCOnBoot, and by default it prints to the UART port, so a monitor on the native port shows nothing.
+  - When a sketch running native USB CDC crashes, the port disappears. Hold Boot and press Reset to reach the flash loader.
+  - It has Wi-Fi and no Bluetooth.
+  - The ADC is 13 bits, so analogRead reads up to 8191 unless analogReadResolution(12) is set.
+  - ADC2 (GPIO 11 to 20) is also used by Wi-Fi, so it reads only while Wi-Fi is off.
+  - GPIO 45 and 46 are strapping pins, and GPIO 46 is an input only.
+  - The RGB LED's data line on GPIO 18 has no pull-up on SOLO-2 boards.
+  - PlatformIO has no board of its own for it. Build as esp32-s2-saola-1 with board_upload.flash_size = 8MB and -DBOARD_HAS_PSRAM.
+  - CircuitPython can install a TinyUF2 bootloader, which then takes a .uf2 file on a USB drive.
+
+module:
+  id: n8r2
+  part: ESP32-S2-SOLO-2
+  variants:
+    - {id: n8r2_u, part: ESP32-S2-SOLO-2U, note: "an external antenna connector, sold as the DevKitC-1U"}
+    - {id: solo, part: ESP32-S2-SOLO, note: "4 MB flash and 2 MB PSRAM, the end of life DevKitC-1R"}
+    - {id: solo_u, part: ESP32-S2-SOLO-U, note: "4 MB flash, 2 MB PSRAM and an external antenna, the end of life DevKitC-1RU"}
+memory: {flash_kb: 8192, sram_kb: 320, psram_kb: 2048}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, deep_sleep, nvs, usb_native, psram, can, i2s]
+
+adc:
+  bits: 13
+  units: {1: ok, 2: blocked_by_wifi}
+  attenuation: [[0, 0, 0.75], [2.5, 0, 1.05], [6, 0, 1.3], [11, 0, 2.5]]
+  default_attenuation: 3
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 8, scl: 9}]
+  spi: [{mosi: 35, miso: 37, sck: 36, ss: 34}]
+  uart: [{port: 0, tx: 43, rx: 44, console: true}, {port: 1, tx: 5, rx: 4}]
+
+physical:
+  pitch_mm: 2.54
+  row_spacing_in: 1.0
+  breadboard: {straddles: true, free_holes: [0, 1]}
+  usb: bottom
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: J1
+      side: left
+      count: 22
+      pins: [{label: 3V3, power: 3v3}, {label: 3V3, power: 3v3}, {label: RST}, 4, 5, 6, 7, 15, 16, 17, 18, 8, 3, 46, 9, 10, 11, 12, 13, 14, {label: 5V, power: 5v}, {label: G, power: gnd}]
+    - id: J3
+      side: right
+      count: 22
+      pins: [{label: G, power: gnd}, {gpio: 43, label: TX}, {gpio: 44, label: RX}, 1, 2, 42, 41, 40, 39, 38, 37, 36, 35, 0, 45, 34, 33, 21, 20, 19, {label: G, power: gnd}, {label: G, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: "esp32:esp32:esp32s2:PSRAM=enabled,FlashSize=8M", artifact: bin}
+  platformio: {platform: espressif32, board: esp32-s2-saola-1}
+  micropython: {firmware: ESP32_GENERIC_S2}
+  circuitpython: {board: espressif_esp32s2_devkitc_1_n8r2}
+  sdk: {name: esp-idf, target: esp32s2}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s2, entry: auto_reset, address: "0x1000", note: the USB to UART port}
+    - {method: esp_rom, chip: esp32s2, entry: touch_1200, rescan: true, address: "0x1000", note: "the native USB port, while the sketch runs TinyUSB CDC"}
+    - {method: esp_rom, chip: esp32s2, entry: boot_button, rescan: true, address: "0x1000", note: "the native USB port, after holding Boot and pressing Reset"}
+    - {method: uf2, chip: esp32s2, note: "only after CircuitPython has installed its TinyUF2 bootloader"}
+  bootloader: The UART port pulses EN and GPIO 0 on DTR and RTS. On the native port hold Boot and press Reset.
+  usb:
+    - {id: "10c4:ea60", port: bridge, what: CP210x USB to UART bridge}
+    - {id: "303a:0002", port: native, mode: both, what: "the chip's own USB port", note: "the same id in the ROM loader and a TinyUSB sketch, so tell them apart by probing"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-S2 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-S2 yet.}

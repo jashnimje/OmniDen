@@ -1,0 +1,125 @@
+format: 1
+id: seeed_xiao_esp32s3
+name: Seeed Studio XIAO ESP32S3
+aliases: [seeed-xiao-esp32s3]
+vendor: Seeed Studio
+source: https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/
+sources:
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/XIAO_ESP32S3/pins_arduino.h
+  - https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/jtag-debugging/configure-builtin-jtag.html
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [adc.attenuation, physical.row_spacing_in, physical.breadboard]
+notes:
+  - The camera needs PSRAM=opi. Without it the frame buffers fail to allocate.
+  - On the Sense, the SD card shares SPI with D8 to D10 and its chip select with the user LED on GPIO 21. Using the SD card gives up the LED and the SPI pins.
+  - On the Sense, the microphone uses the MTDI and MTMS JTAG pads, so external JTAG and the microphone cannot be used together.
+  - The user LED is active low.
+  - The board runs hot under camera and Wi-Fi load, and Seeed sells a heat sink for it.
+  - Pull the Sense board off sideways, not straight up, or the board to board connector breaks.
+  - The USB id changes between 303a:1001 and 2886:0056 with the USB mode menu, so detection must accept both.
+  - The XIAO ESP32S3 Sense is this board plus a daughterboard with an OV2640 or OV5640 camera (OV3660 also supported), a PDM microphone and a microSD slot (FAT, up to 32 GB). It is 15 mm tall with the daughterboard on.
+  - "Sense camera pins: XCLK GPIO 10, data Y2 to Y9 on GPIO 15, 17, 18, 16, 14, 12, 11 and 48, PCLK GPIO 13, VSYNC GPIO 38, HREF GPIO 47, SCCB SCL GPIO 39 and SDA GPIO 40."
+  - The Sense PDM microphone takes CLK on GPIO 42 and DATA on GPIO 41.
+  - The XIAO ESP32S3 Plus has 16 MB flash and D11 to D19 on a board to board connector, builds as XIAO_ESP32S3_PLUS, and needs a file of its own.
+  - Seeed documents a UF2 route with family 0xc47e5767, which they say works only on Windows.
+  - In TinyUSB mode (USBMode=default) the core opens the port at 1200 baud to reset into the ROM loader.
+  - The MicroPython build is ESP32_GENERIC_S3 with the SPIRAM_OCT variant.
+  - The 3V3 pin gives up to 700 mA. The 5V pin carries no voltage on battery power.
+  - A 3.7 V LiPo on the BAT pads charges on the board.
+  - D0 (GPIO 1) is an RTC GPIO and can wake the chip from deep sleep.
+  - The chip carries 8 MB of octal PSRAM in its own package. The FPU is single precision, so double maths runs in software.
+  - TWAI and two I2S units route through the GPIO matrix.
+  - The antenna is external, on a U.FL connector.
+  - It straddles the centre channel of a breadboard.
+
+mcu: {part: ESP32-S3, chip: esp32s3, family: esp32, arch: xtensa, core: Xtensa LX7, cores: 2, clock_mhz: 240}
+memory: {flash_kb: 8192, sram_kb: 512, psram_kb: 8192}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native, psram]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on an external U.FL antenna
+  ble: Bluetooth 5 LE and Mesh
+
+adc:
+  bits: 12
+  units: {1: ok, 2: blocked_by_wifi}
+  attenuation: [[0, 0, 0.95], [2.5, 0, 1.25], [6, 0, 1.75], [11, 0, 3.1]]
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 5, scl: 6}]
+  spi: [{mosi: 9, miso: 8, sck: 7, ss: 44}]
+  uart: [{port: 0, tx: 43, rx: 44}]
+
+pins:
+  0: {caps: [digital, strapping], why: "the BOOT button on a back pad, low at reset starts the flash loader"}
+  1: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 0], touch: 1}
+  2: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 1], touch: 2}
+  3: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo, strapping], adc: [1, 2], touch: 3, why: "picks the JTAG signal source at boot, read only when the eFuses enable it"}
+  4: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 3], touch: 4}
+  5: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 4], touch: 5}
+  6: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 5], touch: 6}
+  7: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 6], touch: 7}
+  8: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 7], touch: 8}
+  9: {caps: [digital, pullup, pulldown, analog, touch, pwm, servo], adc: [1, 8], touch: 9}
+  19: {caps: [usb], why: the native USB port (D-)}
+  20: {caps: [usb], why: the native USB port (D+)}
+  21: [digital, led]
+  "26-32": {caps: [flash], why: the SPI flash}
+  "33-37": {caps: [flash], why: the octal PSRAM in the chip package}
+  "39-42": [digital]
+  43: [digital, pullup, pulldown, pwm, servo]
+  44: [digital, pullup, pulldown, pwm, servo]
+pin_aliases: {D0: 1, D1: 2, D2: 3, D3: 4, D4: 5, D5: 6, D6: 43, D7: 44, D8: 7, D9: 8, D10: 9, A0: 1, A1: 2, A2: 3, A3: 4, A4: 5, A5: 6, A8: 7, A9: 8, A10: 9}
+leds: [{gpio: 21, kind: plain, active: low, note: the orange user LED}]
+buttons: [{name: BOOT, gpio: 0}, {name: RESET}]
+
+physical:
+  size_mm: [21, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 7
+      pins: [{gpio: 1, label: D0}, {gpio: 2, label: D1}, {gpio: 3, label: D2}, {gpio: 4, label: D3}, {gpio: 5, label: D4}, {gpio: 6, label: D5}, {gpio: 43, label: D6}]
+    - id: right
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, {gpio: 9, label: D10}, {gpio: 8, label: D9}, {gpio: 7, label: D8}, {gpio: 44, label: D7}]
+    - id: back
+      side: bottom
+      count: 8
+      location: back
+      pins: [{gpio: 39, label: MTCK}, {gpio: 40, label: MTDO}, {gpio: 41, label: MTDI}, {gpio: 42, label: MTMS}, {label: RESET}, {gpio: 0, label: BOOT}, {label: BAT+}, {label: BAT-, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: "esp32:esp32:XIAO_ESP32S3:PSRAM=opi", artifact: bin, char_signed: false}
+  platformio: {platform: espressif32, board: seeed_xiao_esp32s3}
+  micropython: {firmware: ESP32_GENERIC_S3}
+  circuitpython: {board: seeed_xiao_esp32s3}
+  sdk: {name: esp-idf, target: esp32s3}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32s3, baud: 921600, entry: auto_reset, note: "esptool resets it into the ROM loader over USB Serial/JTAG (USBMode=hwcdc)"}
+    - {method: esp_rom, chip: esp32s3, baud: 921600, entry: touch_1200, rescan: true, note: "a sketch on the TinyUSB stack (USBMode=default) resets into the ROM loader on a 1200 baud touch"}
+  bootloader: Hold BOOT (GPIO 0) while plugging it in, or hold BOOT and press RESET.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a sketch built with USBMode=hwcdc, so tell them apart by probing"}
+    - {id: "2886:0056", port: native, what: a sketch on the TinyUSB stack (USBMode=default)}
+debug:
+  jtag: {tck: 39, tdo: 40, tdi: 41, tms: 42, probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no XIAO ESP32S3 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: "The Omni Den firmware's ESP32-S3 profile is the DevKitC-1 N16R8, and it has no pin profile for the XIAO ESP32S3 yet."}

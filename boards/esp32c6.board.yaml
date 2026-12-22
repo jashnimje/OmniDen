@@ -1,0 +1,99 @@
+format: 1
+id: esp32c6
+name: ESP32-C6 DevKitC-1
+aliases: [esp32-c6, esp32-c6-devkitc-1]
+vendor: Espressif
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html
+sources:
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/peripherals/gpio.html
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/esp32c6/pins_arduino.h
+unverified: [toolchains.platformio]
+notes:
+  - GPIO 4, 5, 8, 9 and 15 are strapping pins, and GPIO 8 also drives the RGB LED.
+  - GPIO 12 and 13 are the native USB port on the second USB-C socket.
+  - GPIO 24 to 30 are the module's flash, and are not on the headers.
+
+mcu: {part: ESP32-C6, chip: esp32c6, family: esp32, arch: riscv, core: RISC-V RV32IMAC, cores: 1, clock_mhz: 160}
+module:
+  id: wroom1_n8
+  part: ESP32-C6-WROOM-1-N8
+memory: {flash_kb: 8192, sram_kb: 512}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+electrical: {family: esp32-3v3, output_ohms: 33, rated_ma: 20, max_ma: 40, pull_up_ohms: 45000, pull_down_ohms: 45000, max_input_volts: 3.6}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, ble, thread, zigbee, deep_sleep, nvs, usb_native]
+radios:
+  wifi: 802.11ax (Wi-Fi 6), 2.4 GHz
+  ble: Bluetooth 5 LE
+  thread: IEEE 802.15.4, shared with Zigbee
+  zigbee: IEEE 802.15.4, shared with Thread
+
+adc:
+  bits: 12
+  units: {1: ok}
+buses:
+  i2c: [{sda: 23, scl: 22}, {sda: 6, scl: 7}]
+  spi: [{mosi: 19, miso: 20, sck: 21, ss: 18}]
+  uart: [{port: 0, tx: 16, rx: 17, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  1: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  3: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 3]}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, strapping], adc: [1, 4], why: "MTMS, picks the JTAG source at boot"}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, analog, strapping], adc: [1, 5], why: "MTDI, picks the JTAG source at boot"}
+  6: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 6]}
+  7: [digital, pullup, pulldown, pwm, servo]
+  8: {caps: [digital, pullup, pulldown, pwm, servo, strapping, led], why: high at boot for the flash loader to take downloads}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: low at reset starts the flash loader}
+  "10-11": [digital, pullup, pulldown, pwm, servo]
+  12: {caps: [digital, pullup, pulldown, usb], why: the native USB port (D-)}
+  13: {caps: [digital, pullup, pulldown, usb], why: the native USB port (D+)}
+  14: [digital, pullup, pulldown, pwm, servo]
+  15: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: sets the ROM log at boot}
+  16: [digital, pullup, pulldown, serial]
+  17: [digital, pullup, pulldown, serial]
+  "18-23": [digital, pullup, pulldown, pwm, servo]
+  "24-30": {caps: [flash], why: the module's SPI flash}
+leds: [{gpio: 8, kind: rgb, active: high}]
+buttons: [{name: RST}, {name: BOOT, gpio: 9}]
+
+physical:
+  size_mm: [51.8, 25.4]
+  pitch_mm: 2.54
+  row_spacing_in: 0.9
+  breadboard: {straddles: true, free_holes: [1, 1]}
+  usb: bottom
+  naming: sides
+  label: GPIO{gpio}
+  rows:
+    - id: J1
+      side: left
+      count: 16
+      pins: [{label: 3V3, power: 3v3}, {label: RST}, 4, 5, 6, 7, 0, 1, 8, 10, 11, 2, 3, {label: 5V, power: 5v}, {label: G, power: gnd}, {label: NC}]
+    - id: J3
+      side: right
+      count: 16
+      pins: [{label: G, power: gnd}, {gpio: 16, label: TX}, {gpio: 17, label: RX}, 15, 23, 22, 21, 20, 19, 18, 9, {label: G, power: gnd}, 13, 12, {label: G, power: gnd}, {label: NC}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: "esp32:esp32:esp32c6:FlashSize=8M", artifact: bin}
+  platformio: {platform: espressif32, board: esp32-c6-devkitc-1}
+  micropython: {firmware: ESP32_GENERIC_C6}
+  sdk: {name: esp-idf, target: esp32c6}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32c6, baud: 921600, entry: auto_reset, address: "0x0", note: through the UART port}
+    - {method: esp_rom, chip: esp32c6, entry: auto_reset, address: "0x0", note: through the native USB port}
+  bootloader: Hold BOOT and press RST, or let the USB bridge pulse EN and GPIO 9.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so a flasher tells them apart by probing"}
+    - {id: "10c4:ea60", port: bridge, what: CP2102N USB to UART bridge}
+debug:
+  jtag: {tck: 6, tdo: 7, tdi: 5, tms: 4, probe: built-in USB Serial/JTAG on GPIO 12 and 13}
+
+simulate:
+  paths: []
+  why: The simulator and the interpreter have no ESP32-C6 board yet.
+
+firmware: {supported: false, why: "The firmware has pin profiles for the classic ESP32 and the S3 only, and its build stops on the C6 with an error."}

@@ -1,0 +1,113 @@
+format: 1
+id: seeed_xiao_esp32c6
+name: Seeed Studio XIAO ESP32C6
+aliases: [seeed-xiao-esp32c6]
+vendor: Seeed Studio
+source: https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/
+sources:
+  - https://github.com/espressif/arduino-esp32/blob/master/variants/XIAO_ESP32C6/pins_arduino.h
+  - https://www.espressif.com/sites/default/files/documentation/esp32-c6_datasheet_en.pdf
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32c6/api-guides/jtag-debugging/configure-builtin-jtag.html
+unverified: [leds, physical.row_spacing_in, physical.breadboard, toolchains.platformio, toolchains.circuitpython]
+notes:
+  - The external U.FL antenna does nothing until GPIO 3 is driven low and GPIO 14 high. The ceramic antenna is the default.
+  - The GPIO numbers bear no resemblance to the other XIAO boards. D3 to D10 are GPIO 16 to 23.
+  - The user LED's pin, GPIO 15, is a strapping pin, so keep external circuits off it at reset.
+  - Only D0 to D2 read analog on the header. GPIO 4 to 6 on the back pads read analog too.
+  - Zigbee needs a Zigbee partition scheme and mode in the Arduino menu (ZigbeeMode=ed or zczr with PartitionScheme=zigbee), or the stack fails at runtime.
+  - Arduino ESP32 2.x and the default PlatformIO espressif32 platform do not support the C6. The community pioarduino platform carries Arduino 3.x, though that was not confirmed.
+  - The user LED is active low on the other XIAO ESP32 boards, but its level here was not confirmed.
+  - The 5V pin carries no voltage on battery power. A 3.7 V LiPo on the BAT pads charges on the board.
+  - The chip has a 20 MHz RISC-V low-power core beside the 160 MHz main core. D0 to D2 are LP GPIOs and can wake the chip from deep sleep.
+  - GPIO 8 is a strapping pin and is not on the header.
+  - The variant names a USB id 2886:0048, which the chip's USB Serial/JTAG does not use, though that was not confirmed.
+  - Seeed's wiki gives Bluetooth 5.3 in one place and 5.0 in its spec table.
+  - Two TWAI units, one I2S, an SDIO slave, and LP I2C and LP UART on the LP GPIOs route through the GPIO matrix.
+  - It ships without headers. BAT+ sits near D5 and BAT- near D8 on the back.
+  - It straddles the centre channel of a breadboard.
+
+mcu: {part: ESP32-C6, chip: esp32c6, family: esp32, arch: riscv, core: RISC-V, cores: 1, clock_mhz: 160}
+memory: {flash_kb: 4096, sram_kb: 512}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, ble, thread, zigbee, deep_sleep, nvs, usb_native]
+radios:
+  wifi: 802.11ax (Wi-Fi 6) and b/g/n, 2.4 GHz, on a ceramic antenna or a U.FL connector picked by an RF switch
+  ble: Bluetooth 5 LE
+  thread: IEEE 802.15.4, shared with Zigbee
+  zigbee: IEEE 802.15.4, shared with Thread
+
+adc: {bits: 12, units: {1: ok}}
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 22, scl: 23}]
+  spi: [{mosi: 18, miso: 20, sck: 19, ss: 21}]
+  uart: [{port: 0, tx: 16, rx: 17}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 0]}
+  1: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 1]}
+  2: {caps: [digital, pullup, pulldown, analog, pwm, servo], adc: [1, 2]}
+  3: {caps: [reserved], why: "powers the RF switch, driven low to let GPIO 14 pick the antenna"}
+  4: {caps: [digital, analog, strapping], adc: [1, 4], why: "MTMS, picks the JTAG signal source at boot"}
+  5: {caps: [digital, analog, strapping], adc: [1, 5], why: "MTDI, picks the JTAG signal source at boot"}
+  6: {caps: [digital, analog], adc: [1, 6]}
+  7: [digital]
+  8: {caps: [strapping, reserved], why: a strapping pin the board keeps off the header}
+  9: {caps: [digital, strapping], why: "the BOOT button, low at reset starts the flash loader"}
+  "12-13": {caps: [usb], why: the native USB port}
+  14: {caps: [reserved], why: "picks the antenna, low for the ceramic one and high for the U.FL"}
+  15: {caps: [digital, led, strapping], why: picks the JTAG signal source at boot}
+  16: [digital, pullup, pulldown, pwm, servo]
+  17: [digital, pullup, pulldown, pwm, servo]
+  "18-23": [digital, pullup, pulldown, pwm, servo]
+  "24-30": {caps: [flash], why: the SPI flash}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 21, D4: 22, D5: 23, D6: 16, D7: 17, D8: 19, D9: 20, D10: 18, A0: 0, A1: 1, A2: 2}
+leds: [{gpio: 15, kind: plain, active: low}]
+buttons: [{name: BOOT, gpio: 9}, {name: RESET}]
+
+physical:
+  size_mm: [21, 17.8]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 7
+      pins: [{gpio: 0, label: D0}, {gpio: 1, label: D1}, {gpio: 2, label: D2}, {gpio: 21, label: D3}, {gpio: 22, label: D4}, {gpio: 23, label: D5}, {gpio: 16, label: D6}]
+    - id: right
+      side: right
+      count: 7
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, {gpio: 18, label: D10}, {gpio: 20, label: D9}, {gpio: 19, label: D8}, {gpio: 17, label: D7}]
+    - id: back
+      side: bottom
+      count: 8
+      location: back
+      pins: [{gpio: 4, label: MTMS}, {gpio: 5, label: MTDI}, {gpio: 6, label: MTCK}, {gpio: 7, label: MTDO}, {label: EN}, {gpio: 9, label: BOOT}, {label: BAT+}, {label: BAT-, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:XIAO_ESP32C6, artifact: bin, char_signed: false}
+  platformio: {platform: pioarduino, board: seeed_xiao_esp32c6}
+  micropython: {firmware: ESP32_GENERIC_C6}
+  sdk: {name: esp-idf, target: esp32c6}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32c6, baud: 921600, entry: boot_button}
+  bootloader: Hold BOOT (GPIO 9) while plugging it in, or hold BOOT and press RESET.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so tell them apart by probing"}
+debug:
+  jtag: {tck: 6, tdo: 7, tdi: 5, tms: 4, probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no XIAO ESP32C6 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-C6 yet.}

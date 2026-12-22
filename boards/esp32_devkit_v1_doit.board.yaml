@@ -1,0 +1,121 @@
+format: 1
+id: esp32_devkit_v1_doit
+name: DOIT ESP32 DevKit V1 (30-pin)
+aliases: [esp32-devkit-v1-doit]
+vendor: DOIT (and clone makers)
+source: https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/doitESP32devkitV1/pins_arduino.h
+sources:
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/cores/esp32/HardwareSerial.h
+  - https://github.com/platformio/platform-espressif32/blob/develop/boards/esp32doit-devkit-v1.json
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards/doit_esp32_devkit_v1
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/gpio.html
+unverified: [physical.rows, physical.size_mm, physical.row_spacing_in, physical.breadboard, power.input_volts, flash.usb]
+notes:
+  - The on-board LED is on GPIO 2, a strapping pin. A part that holds GPIO 2 high breaks uploads.
+  - GPIO 0 is not on the header, so an external boot button needs a wire soldered to the BOOT button.
+  - An upload stuck at "Connecting..." needs BOOT held. A 10 uF capacitor from EN to GND fixes it on clones with a slow auto-reset.
+  - CH340 and CH9102 clones need a driver on older macOS and Windows. The USB id tells you which bridge is fitted.
+  - The TX2 and RX2 labels on GPIO 17 and 16 are not the Arduino Serial2 pins (TX 25, RX 4), so pass the pins to begin.
+  - Only ADC1 (GPIO 32 to 39) reads while Wi-Fi is on.
+  - GPIO 34 to 39 are inputs only, with no pull-ups.
+  - GPIO 5 and 14 put out a PWM signal while the chip boots.
+  - VIN takes 5 V. Feeding 3.3 V into VIN leaves the chip under-volted after the regulator's drop.
+  - Some clones are 0.9 in between rows, which leaves one free hole on each side of a breadboard.
+  - A 36-pin and a 38-pin DevKit V1 also exist. The 38-pin one follows the ESP32 DevKitC.
+
+mcu: {part: ESP32-D0WD, chip: esp32, family: esp32, arch: xtensa, core: Xtensa LX6, cores: 2, clock_mhz: 240}
+module:
+  id: wroom32
+  part: ESP-WROOM-32
+  variants:
+    - {id: wroom32e, part: ESP32-WROOM-32E, note: the same pins}
+memory: {flash_kb: 4096, sram_kb: 520}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [4.5, 12], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, ble, bt_classic, deep_sleep, nvs, can, i2s]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+  ble: Bluetooth 4.2 LE
+  bt_classic: Bluetooth 4.2 BR/EDR
+
+adc:
+  bits: 12
+  units: {1: ok, 2: blocked_by_wifi}
+dac: {bits: 8}
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 21, scl: 22}]
+  spi: [{mosi: 23, miso: 19, sck: 18, ss: 5}]
+  uart: [{port: 0, tx: 1, rx: 3, console: true}, {port: 1, tx: 27, rx: 26}, {port: 2, tx: 25, rx: 4}]
+
+pins:
+  0: {caps: [reserved, strapping], why: "low at reset starts the flash loader. It is on the BOOT button and the auto-reset circuit only, not on the header"}
+  1: [digital, pullup, pulldown, serial]
+  2: {caps: [digital, pullup, pulldown, pwm, analog, touch, strapping, led], adc: [2, 2], touch: 2, why: must be low at reset to enter the flash loader}
+  3: [digital, pullup, pulldown, serial]
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 0], touch: 0}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: sets the SDIO slave timing at boot}
+  "6-11": {caps: [flash], why: "the module's SPI flash, not on the header"}
+  12: {caps: [digital, pullup, pulldown, pwm, analog, touch, strapping], adc: [2, 5], touch: 5, why: high at boot picks 1.8 V flash and the board does not start}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 4], touch: 4}
+  14: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 6], touch: 6}
+  15: {caps: [digital, pullup, pulldown, pwm, analog, touch, strapping], adc: [2, 3], touch: 3, why: low at boot silences the boot log}
+  "16-19": [digital, pullup, pulldown, pwm, servo]
+  "21-23": [digital, pullup, pulldown, pwm, servo]
+  25: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 8], dac: 1}
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog, dac], adc: [2, 9], dac: 2}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 7], touch: 7}
+  32: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 4], touch: 9}
+  33: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [1, 5], touch: 8}
+  34: {caps: [input_only, analog], adc: [1, 6]}
+  35: {caps: [input_only, analog], adc: [1, 7]}
+  36: {caps: [input_only, analog], adc: [1, 0]}
+  39: {caps: [input_only, analog], adc: [1, 3]}
+leds: [{gpio: 2, kind: plain, active: high, note: blue}]
+buttons: [{name: EN}, {name: BOOT, gpio: 0}]
+
+physical:
+  size_mm: [51.5, 28.3]
+  pitch_mm: 2.54
+  row_spacing_in: 1.0
+  breadboard: {straddles: true, free_holes: [0, 1]}
+  usb: bottom
+  naming: sides
+  label: D{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 15
+      pins: [{label: EN}, {gpio: 36, label: VP}, {gpio: 39, label: VN}, 34, 35, 32, 33, 25, 26, 27, 14, 12, 13, {label: GND, power: gnd}, {label: VIN, power: vin}]
+    - id: right
+      side: right
+      count: 15
+      pins: [23, 22, {gpio: 1, label: TX0}, {gpio: 3, label: RX0}, 21, 19, 18, 5, {gpio: 17, label: TX2}, {gpio: 16, label: RX2}, 4, 2, 15, {label: GND, power: gnd}, {label: 3V3, power: 3v3}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:esp32doit-devkit-v1, artifact: bin}
+  platformio: {platform: espressif32, board: esp32doit-devkit-v1}
+  micropython: {firmware: ESP32_GENERIC}
+  circuitpython: {board: doit_esp32_devkit_v1}
+  sdk: {name: esp-idf, target: esp32}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32, baud: 921600, entry: auto_reset, address: "0x1000", note: 115200 on poor cables or CH340G boards}
+  bootloader: The USB bridge pulls EN and GPIO 0 on DTR and RTS, or hold BOOT and press EN.
+  usb:
+    - {id: "10c4:ea60", port: bridge, what: CP2102 USB to UART bridge on the original DOIT board}
+    - {id: "1a86:7523", port: bridge, what: CH340C USB to serial on many clones}
+    - {id: "1a86:55d4", port: bridge, what: CH9102F USB to serial on many clones}
+debug:
+  jtag: {tck: 13, tdo: 15, tdi: 12, tms: 14, probe: ESP-Prog}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no DOIT ESP32 DevKit V1 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the DOIT ESP32 DevKit V1 yet.}

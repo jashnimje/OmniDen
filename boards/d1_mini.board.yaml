@@ -1,0 +1,60 @@
+format: 1
+id: d1_mini
+name: D1 mini
+aliases: [wemos-d1-mini-esp8266]
+vendor: LOLIN (WEMOS)
+inherits: esp8266
+source: https://www.wemos.cc/en/latest/d1/d1_mini.html
+sources:
+  - https://www.wemos.cc/en/latest/d1/d1_mini_3.1.0.html
+notes:
+  - D3 (GPIO 0), D4 (GPIO 2, also the LED) and D8 (GPIO 15) set how it boots.
+  - A0 reads up to 3.2 V through the board's divider.
+  - The Omni Den firmware builds it as the NodeMCU, whose pins it brings out.
+
+module:
+  id: esp12f
+  part: ESP-12F
+pins:
+  16: [digital, pulldown]
+leds:
+  - {gpio: 2, kind: plain, active: low}
+buttons: [{name: RST}]
+
+physical:
+  size_mm: [34.2, 25.6]
+  pitch_mm: 2.54
+  row_spacing_in: 0.9
+  breadboard: {straddles: true, free_holes: [1, 1]}
+  usb: bottom
+  naming: sides
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 8
+      pins: [{label: RST}, {gpio: 17, label: A0}, {gpio: 16, label: D0}, {gpio: 14, label: D5}, {gpio: 12, label: D6}, {gpio: 13, label: D7}, {gpio: 15, label: D8}, {label: 3V3, power: 3v3}]
+    - id: right
+      side: right
+      count: 8
+      pins: [{gpio: 1, label: TX}, {gpio: 3, label: RX}, {gpio: 5, label: D1}, {gpio: 4, label: D2}, {gpio: 0, label: D3}, {gpio: 2, label: D4}, {label: GND, power: gnd}, {label: 5V, power: 5v}]
+
+toolchains:
+  arduino: {package: esp8266:esp8266, version: 3.1.2, index: https://arduino.esp8266.com/stable/package_esp8266com_index.json, fqbn: esp8266:esp8266:d1_mini, artifact: bin}
+  platformio: {platform: espressif8266, board: d1_mini}
+  micropython: {firmware: ESP8266_GENERIC}
+  sdk: {name: esp8266-rtos-sdk, target: esp8266}
+flash:
+  methods: [{method: esp_rom, chip: esp8266, baud: 115200, entry: auto_reset, address: "0x0"}]
+  bootloader: The USB bridge pulls RST and GPIO 0 on DTR and RTS.
+  usb:
+    - {id: "1a86:7523", port: bridge, mode: both, what: CH340C USB to serial, note: the bridge shows the same id whatever the chip runs}
+
+simulate:
+  paths: [{path: interp, fidelity: source}]
+interp:
+  name: D1 mini
+  defines: {ARDUINO: '10819', ESP8266: '1', ARDUINO_ARCH_ESP8266: '1', ARDUINO_ESP8266_WEMOS_D1MINI: '1'}
+
+firmware: {supported: true, profile: esp8266, fqbn: esp8266:esp8266:nodemcuv2}
+release: {samples: false}

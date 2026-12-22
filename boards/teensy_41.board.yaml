@@ -1,0 +1,111 @@
+format: 1
+id: teensy_41
+name: Teensy 4.1
+aliases: [teensy-41]
+vendor: PJRC
+inherits: teensy_40
+source: https://www.pjrc.com/store/teensy41.html
+sources:
+  - https://www.pjrc.com/store/teensy41_card11a_rev3.png
+  - https://www.pjrc.com/teensy/card11a_rev4_web.pdf
+  - https://www.pjrc.com/teensy/dimensions_teensy41.png
+  - https://raw.githubusercontent.com/PaulStoffregen/cores/master/teensy4/pins_arduino.h
+  - https://www.pjrc.com/teensy/package_teensy_index.json
+  - https://raw.githubusercontent.com/platformio/platform-teensy/develop/boards/teensy41.json
+  - https://github.com/micropython/micropython/tree/master/ports/mimxrt/boards/TEENSY41
+  - https://github.com/adafruit/circuitpython/tree/main/ports/mimxrt10xx/boards/teensy41
+  - https://github.com/zephyrproject-rtos/zephyr/tree/main/boards/pjrc/teensy4
+  - https://www.pjrc.com/store/psram.html
+notes:
+  - Pins 0 to 33 match the Teensy 4.0, with 24 to 33 moved from bottom pads onto the long rows.
+  - No pin is 5 V tolerant, and PJRC recommends at most 4 mA per pin.
+  - PSRAM is not fitted by default. Code using EXTMEM fails or reports 0 MB until one or two 8 MB PSRAM chips are soldered to the bottom pads.
+  - Pins 48 to 54 are the bottom QSPI memory pads, so they are gone once PSRAM or flash is fitted there.
+  - Ethernet needs the board with the PHY chip plus the MagJack kit soldered to the 2 x 3 header. The board sold without Ethernet has no PHY chip.
+  - The Ethernet PHY is a DP83825I for 10/100, and its RMII signals are kept by the board.
+  - The USB host header needs its own 5 V budget. Hot-plugging a host device on a weak supply resets the board.
+  - VIN and USB power are joined by a pad on the bottom. Cut it before powering both.
+  - There is no reset button and no SWD. The Program button starts the bootloader, and holding it 13 to 17 s erases the sketch.
+  - Pins 34 to 41 exist only on the 4.1. A 4.0 sketch that uses the SD pads 34 to 39 reaches other signals here.
+  - The micro SD socket uses pins 42 to 47 over 4-bit SDIO, named BUILTIN_SDCARD in the core.
+  - Flash is 8 MB with 7936 KB usable for code. The core emulates 4 KB of EEPROM in flash.
+  - The analog pins list their A number as the channel on unit 1, since no per-ADC channel map was confirmed.
+  - The PJRC store says SparkFun now manufactures Teensy boards.
+
+memory: {flash_kb: 8192, sram_kb: 1024}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, usb_native, usb_host, can, i2s, rtc, deep_sleep, ethernet, sdio, sd_card]
+
+buses:
+  i2c: [{sda: 18, scl: 19}, {sda: 17, scl: 16}, {sda: 25, scl: 24}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}, {mosi: 26, miso: 1, sck: 27, ss: 0}]
+  uart:
+    - {port: 1, tx: 1, rx: 0}
+    - {port: 2, tx: 8, rx: 7}
+    - {port: 3, tx: 14, rx: 15}
+    - {port: 4, tx: 17, rx: 16}
+    - {port: 5, tx: 20, rx: 21}
+    - {port: 6, tx: 24, rx: 25}
+    - {port: 7, tx: 29, rx: 28}
+    - {port: 8, tx: 35, rx: 34}
+
+pins:
+  34: [digital, pullup]
+  35: [digital, pullup]
+  36: [digital, pullup, pwm]
+  37: [digital, pullup, pwm]
+  38: {caps: [digital, pullup, analog], adc: [1, 14]}
+  39: {caps: [digital, pullup, analog], adc: [1, 15]}
+  40: {caps: [digital, pullup, analog], adc: [1, 16]}
+  41: {caps: [digital, pullup, analog], adc: [1, 17]}
+  "42-47": {caps: [digital, pwm, reserved], why: "the micro SD socket's SDIO lines, not on the headers", wired_to: the micro SD socket}
+  "48-50": {caps: [digital], why: "a bottom QSPI memory pad, taken when PSRAM or flash is fitted"}
+  51: {caps: [digital, pwm], why: "a bottom QSPI memory pad, taken when PSRAM or flash is fitted"}
+  "52-53": {caps: [digital], why: "a bottom QSPI memory pad, taken when PSRAM or flash is fitted"}
+  54: {caps: [digital, pwm], why: "a bottom QSPI memory pad, taken when PSRAM or flash is fitted"}
+pin_aliases: {A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21, A8: 22, A9: 23, A10: 24, A11: 25, A12: 26, A13: 27, A14: 38, A15: 39, A16: 40, A17: 41}
+
+physical:
+  size_mm: [60.96, 17.78]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [2, 3]}
+  usb: top
+  naming: numbered
+  label: "{gpio}"
+  rows:
+    - id: left
+      side: left
+      count: 24
+      pins: [{label: GND, power: gnd}, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, {label: 3.3V, power: 3v3}, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+    - id: right
+      side: right
+      count: 24
+      pins: [{label: Vin, power: vin}, {label: GND, power: gnd}, {label: 3.3V, power: 3v3}, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, {label: GND, power: gnd}, 41, 40, 39, 38, 37, 36, 35, 34, 33]
+    - id: interior pads
+      side: bottom
+      count: 5
+      pins: [{label: On/Off}, {label: Program}, {label: GND, power: gnd}, {label: 3.3V, power: 3v3}, {label: VBat}]
+    - id: USB host
+      side: top
+      location: connector
+      count: 5
+      pins: [{label: 5V switched, power: 5v}, {label: D-}, {label: D+}, {label: GND, power: gnd}, {label: GND, power: gnd}]
+
+toolchains:
+  arduino:
+    package: teensy:avr
+    version: 1.62.0
+    index: https://www.pjrc.com/teensy/package_teensy_index.json
+    fqbn: teensy:avr:teensy41
+    artifact: hex
+    char_signed: false
+  platformio: {platform: teensy, board: teensy41}
+  micropython: {firmware: TEENSY41}
+  circuitpython: {board: teensy41}
+  sdk: {name: zephyr, target: teensy41}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no i.MX RT1062 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Teensy 4.1 yet.}

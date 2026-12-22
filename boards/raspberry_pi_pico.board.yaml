@@ -1,0 +1,142 @@
+format: 1
+id: raspberry_pi_pico
+name: Raspberry Pi Pico
+aliases: [raspberry-pi-pico]
+vendor: Raspberry Pi
+source: https://datasheets.raspberrypi.com/pico/Pico-R3-A4-Pinout.pdf
+sources:
+  - https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html
+  - https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico.h
+  - https://datasheets.raspberrypi.com/pico/pico-2-product-brief.pdf
+  - https://github.com/earlephilhower/arduino-pico/blob/master/variants/rpipico/pins_arduino.h
+  - https://github.com/earlephilhower/arduino-pico/blob/master/tools/makeboards.py
+  - https://github.com/earlephilhower/arduino-pico/releases
+  - https://github.com/raspberrypi/picotool/blob/master/picoboot_connection/picoboot_connection.h
+  - https://github.com/micropython/micropython/blob/master/ports/rp2/mpconfigport.h
+  - https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf
+  - https://github.com/maxgerhardt/platform-raspberrypi
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [flash.usb]
+notes:
+  - There is no reset button. To get back into BOOTSEL, unplug USB or wire a button from RUN to GND.
+  - GP23, GP24, GP25 and GP29 are not on the headers. Code that uses GP25 as the LED breaks on the Pico W, where GP25 is the radio's chip select.
+  - The GPIOs are not 5 V tolerant, and a 5 V sensor output can damage a pin.
+  - ADC readings need AGND and a quiet ADC_VREF. The regulator adds ripple in its power-save mode, and driving GP23 high gives cleaner readings at some cost in efficiency.
+  - GPn and GPn+16 share one PWM slice and channel, so two pins on one slice share a frequency.
+  - A BOOTSEL drive that never appears usually means a charge-only USB cable.
+  - The arduino-pico and Arduino Mbed OS RP2040 cores both have a Pico board. The FQBN decides which core builds a sketch, and their pin names differ slightly (the Mbed core also takes p25 style names).
+  - The Arduino Mbed OS RP2040 core 4.6.0 builds it too, as arduino:mbed_rp2040:pico from the default Arduino index.
+  - PlatformIO builds it with arduino-pico through the maxgerhardt platform with board_build.core = earlephilhower. The official raspberrypi platform's pico board uses the Mbed core.
+  - Each GPIO drives 2, 4 (the default), 8 or 12 mA, set per pin.
+  - The QSPI flash pins are dedicated and are not GPIOs.
+  - The PIO has 2 blocks of 4 state machines, which also give I2S, WS2812 and extra UARTs.
+  - arduino-pico emulates an EEPROM in flash.
+  - The chip's internal temperature sensor is ADC input 4.
+  - The Pico H is the same board with headers fitted and a 3-pin JST-SH debug connector.
+  - CircuitPython enumerates with its own USB id, which was not confirmed.
+
+mcu: {part: RP2040, chip: rp2040, family: rp2, arch: arm, core: Arm Cortex-M0+, cores: 2, clock_mhz: 133}
+memory: {flash_kb: 2048, sram_kb: 264}
+power: {logic_volts: 3.3, input_volts: [1.8, 5.5], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, deep_sleep, nvs, usb_native, pio]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+pwm: {kind: slice, channels: 16}
+buses:
+  i2c: [{sda: 4, scl: 5}, {sda: 26, scl: 27}]
+  spi: [{mosi: 19, miso: 16, sck: 18, ss: 17}, {mosi: 15, miso: 12, sck: 14, ss: 13}]
+  uart: [{port: 1, tx: 0, rx: 1}, {port: 2, tx: 8, rx: 9}]
+
+pins:
+  "0-22": [digital, pullup, pulldown, pwm, servo]
+  23: {caps: [reserved], why: "drives the regulator's power-save pin, low for PFM and high for PWM"}
+  24: {caps: [reserved], why: senses VBUS}
+  25: {caps: [digital, pullup, pulldown, led]}
+  26: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  27: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  28: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 2]}
+  29: {caps: [analog, reserved], adc: [1, 3], why: reads VSYS through a 1/3 divider on the board}
+leds: [{gpio: 25, kind: plain, active: high}]
+buttons: [{name: BOOTSEL}]
+
+physical:
+  size_mm: [51, 21]
+  pitch_mm: 2.54
+  row_spacing_in: 0.7
+  breadboard: {straddles: true, free_holes: [2, 2]}
+  usb: top
+  naming: numbered
+  label: GP{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 20
+      pins: [0, 1, {label: GND, power: gnd}, 2, 3, 4, 5, {label: GND, power: gnd}, 6, 7, 8, 9, {label: GND, power: gnd}, 10, 11, 12, 13, {label: GND, power: gnd}, 14, 15]
+    - id: right
+      side: right
+      count: 20
+      start: 40
+      step: -1
+      pins:
+        - {label: VBUS, power: 5v}
+        - {label: VSYS, power: vin}
+        - {label: GND, power: gnd}
+        - {label: 3V3_EN}
+        - {label: 3V3(OUT), power: 3v3}
+        - {label: ADC_VREF}
+        - 28
+        - {label: AGND, power: gnd}
+        - 27
+        - 26
+        - {label: RUN}
+        - 22
+        - {label: GND, power: gnd}
+        - 21
+        - 20
+        - 19
+        - 18
+        - {label: GND, power: gnd}
+        - 17
+        - 16
+    - id: debug
+      side: bottom
+      count: 3
+      location: connector
+      pins: [{label: SWCLK}, {label: GND, power: gnd}, {label: SWDIO}]
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:rpipico
+    artifact: uf2
+    char_signed: false
+  platformio: {platform: "https://github.com/maxgerhardt/platform-raspberrypi.git", board: rpipico}
+  micropython: {firmware: RPI_PICO}
+  circuitpython: {board: raspberry_pi_pico}
+  sdk: {name: pico-sdk, target: pico}
+flash:
+  methods:
+    - {method: uf2, chip: rp2040, entry: bootsel, volume: RPI-RP2, family_id: "0xe48bff56"}
+    - {method: uf2, chip: rp2040, entry: touch_1200, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56", note: "arduino-pico opens the USB port at 1200 baud, then copies the UF2"}
+    - {method: picotool, chip: rp2040, entry: bootsel, note: "picotool load -x over PICOBOOT, and picotool reboot -f -u enters BOOTSEL from a running program"}
+    - {method: openocd, chip: rp2040, entry: none, note: SWD through a debugprobe with target/rp2040.cfg}
+  bootloader: Hold BOOTSEL while plugging it in, or while pulling RUN low and releasing it, and it shows an RPI-RP2 drive to copy a .uf2 file to.
+  usb:
+    - {id: "2e8a:000a", port: native, what: an arduino-pico sketch or a Pico SDK program with stdio_usb}
+    - {id: "2e8a:0005", port: native, what: MicroPython}
+    - {id: "2e8a:0003", port: native, mode: bootloader, what: the RP2040 boot ROM drive}
+debug:
+  swd: {connector: "the 3 SWD pads on the short edge, SWCLK, GND and SWDIO (a JST-SH on the Pico H)", probe: debugprobe}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no Raspberry Pi Pico board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: "The Omni Den firmware has no pin profile for the Pico yet, and builds only for the Pico W."}

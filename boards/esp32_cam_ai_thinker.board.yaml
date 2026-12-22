@@ -1,0 +1,124 @@
+format: 1
+id: esp32_cam_ai_thinker
+name: AI-Thinker ESP32-CAM
+aliases: [esp32-cam-ai-thinker]
+vendor: Ai-Thinker (and clone makers)
+source: https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/libraries/ESP32/examples/Camera/CameraWebServer/camera_pins.h
+sources:
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://github.com/platformio/platform-espressif32/blob/develop/boards/esp32cam.json
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards/ai-thinker-esp32-cam
+  - https://docs.espressif.com/projects/arduino-esp32/en/latest/api/sdmmc.html
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/gpio.html
+  - https://docs.espressif.com/projects/esptool/en/latest/esp32/espefuse/set-flash-voltage-cmd.html
+unverified: [memory.psram_kb, pins.16, physical.rows, physical.size_mm, physical.row_spacing_in, physical.breadboard, physical.usb, flash.usb]
+notes:
+  - Every header GPIO except 0, 1, 3 and 16 is shared with the SD card. With the card in 4-bit mode no GPIO is free.
+  - The flash LED on GPIO 4 lights whenever the SD card runs in 4-bit mode. Use 1-bit mode, which frees GPIO 4, 12 and 13.
+  - Brownout resets on camera start come from a weak supply. Power it from a solid 5 V supply that holds 500 mA peaks, not from a USB serial adapter's 3.3 V pin.
+  - All analog pins on the header are ADC2, so analogRead fails while Wi-Fi is on.
+  - GPIO 0 must be grounded to flash and freed to run. The ESP32-CAM-MB carrier does this by itself.
+  - Pick CAMERA_MODEL_AI_THINKER in the camera example. The wrong model gives "Camera probe failed".
+  - Some SD cards pull GPIO 12 high at reset, which picks 1.8 V flash and stops the boot. Burning the VDD_SDIO eFuse with espefuse.py set_flash_voltage 3.3V fixes it for good.
+  - The board has no USB socket. Uploads go through the ESP32-CAM-MB carrier or a 3.3 V USB serial adapter.
+  - There is no free I2C or SPI bus. The camera's SCCB takes GPIO 26 and 27, and Wire can go on GPIO 14 and 15 when the SD card is not used.
+  - The camera is an OV2640 on a 24-pin FPC, and OV3660 and OV5640 swaps exist.
+  - The VCC pin puts out 3.3 V or 5 V, picked by a 0 ohm jumper.
+  - The stock MicroPython firmware has no camera driver, so the camera needs a community build.
+
+mcu: {part: ESP32-D0WDQ6, chip: esp32, family: esp32, arch: xtensa, core: Xtensa LX6, cores: 2, clock_mhz: 240}
+module:
+  id: esp32_s
+  part: ESP32-S
+memory: {flash_kb: 4096, sram_kb: 520, psram_kb: 4096}
+power: {logic_volts: 3.3, five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, touch, uart, timers, interrupts, wifi, ble, bt_classic, deep_sleep, nvs, psram, camera, sd_card]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+  ble: Bluetooth 4.2 LE
+  bt_classic: Bluetooth 4.2 BR/EDR
+
+adc:
+  bits: 12
+  units: {1: ok, 2: blocked_by_wifi}
+pwm: {kind: ledc}
+buses:
+  uart: [{port: 0, tx: 1, rx: 3, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, strapping], why: low at reset starts the flash loader, wired_to: "the camera's XCLK"}
+  1: [digital, pullup, pulldown, serial]
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 2], touch: 2, why: must be low or floating to enter the flash loader, wired_to: "the SD card's D0"}
+  3: [digital, pullup, pulldown, serial]
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, led], adc: [2, 0], touch: 0, wired_to: "the white flash LED, and the SD card's D1"}
+  5: {caps: [reserved], why: "the camera's D0 (Y2)", wired_to: the camera}
+  "6-11": {caps: [flash], why: "the module's SPI flash"}
+  12: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 5], touch: 5, why: high at reset picks 1.8 V flash and the board does not start, wired_to: "the SD card's D2"}
+  13: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 4], touch: 4, wired_to: "the SD card's D3"}
+  14: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch], adc: [2, 6], touch: 6, wired_to: "the SD card's CLK"}
+  15: {caps: [digital, pullup, pulldown, pwm, servo, analog, touch, strapping], adc: [2, 3], touch: 3, why: low at boot silences the boot log, wired_to: "the SD card's CMD"}
+  16: {caps: [flash], why: "the PSRAM's chip select while the PSRAM is on"}
+  17: {caps: [flash], why: "the PSRAM, not on the header"}
+  18: {caps: [reserved], why: "the camera's D1 (Y3)", wired_to: the camera}
+  19: {caps: [reserved], why: "the camera's D2 (Y4)", wired_to: the camera}
+  21: {caps: [reserved], why: "the camera's D3 (Y5)", wired_to: the camera}
+  22: {caps: [reserved], why: "the camera's PCLK", wired_to: the camera}
+  23: {caps: [reserved], why: "the camera's HREF", wired_to: the camera}
+  25: {caps: [reserved], why: "the camera's VSYNC", wired_to: the camera}
+  26: {caps: [reserved], why: "the camera's SCCB data (SIOD)", wired_to: the camera}
+  27: {caps: [reserved], why: "the camera's SCCB clock (SIOC)", wired_to: the camera}
+  32: {caps: [reserved], why: "the camera's power down (PWDN)", wired_to: the camera}
+  33: {caps: [digital, led], wired_to: the red LED on the back}
+  34: {caps: [reserved], why: "the camera's D6 (Y8)", wired_to: the camera}
+  35: {caps: [reserved], why: "the camera's D7 (Y9)", wired_to: the camera}
+  36: {caps: [reserved], why: "the camera's D4 (Y6)", wired_to: the camera}
+  39: {caps: [reserved], why: "the camera's D5 (Y7)", wired_to: the camera}
+leds:
+  - {gpio: 4, kind: plain, active: high, note: "the white flash LED, through a transistor, bright and hot"}
+  - {gpio: 33, kind: plain, active: low, note: the red LED on the back}
+buttons: [{name: RST}]
+
+physical:
+  size_mm: [40.5, 27]
+  pitch_mm: 2.54
+  row_spacing_in: 0.9
+  breadboard: {straddles: true, free_holes: [1, 1]}
+  usb: bottom
+  naming: sides
+  label: IO{gpio}
+  rows:
+    - id: L
+      side: left
+      count: 8
+      pins: [{label: 5V, power: 5v}, {label: GND, power: gnd}, 12, 13, 15, 14, 2, 4]
+    - id: R
+      side: right
+      count: 8
+      pins: [{label: 3V3, power: 3v3}, 16, 0, {label: GND, power: gnd}, {label: VCC}, {gpio: 3, label: U0R}, {gpio: 1, label: U0T}, {label: GND, power: gnd}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:esp32cam, artifact: bin}
+  platformio: {platform: espressif32, board: esp32cam}
+  circuitpython: {board: ai-thinker-esp32-cam}
+  sdk: {name: esp-idf, target: esp32}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32, baud: 115200, entry: manual, address: "0x1000", note: "the bare board, through a USB serial adapter, with IO0 held to GND at reset"}
+    - {method: esp_rom, chip: esp32, baud: 115200, entry: auto_reset, address: "0x1000", note: the ESP32-CAM-MB carrier pulls IO0 and reset on DTR and RTS}
+  bootloader: Pull IO0 to GND and reset. The ESP32-CAM-MB carrier does it on DTR and RTS, and has its own IO0 and RST buttons.
+  usb:
+    - {id: "1a86:7523", port: bridge, what: CH340C on the ESP32-CAM-MB carrier}
+    - {id: "0403:6001", port: bridge, what: an FT232RL USB serial adapter}
+debug:
+  jtag: {tck: 13, tdo: 15, tdi: 12, tms: 14, probe: "ESP-Prog, when the SD card is not used"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-CAM board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-CAM yet.}

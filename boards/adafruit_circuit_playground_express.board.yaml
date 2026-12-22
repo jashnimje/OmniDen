@@ -1,0 +1,136 @@
+format: 1
+id: adafruit_circuit_playground_express
+name: Adafruit Circuit Playground Express
+aliases: [adafruit-circuit-playground-express]
+vendor: Adafruit
+source: https://learn.adafruit.com/adafruit-circuit-playground-express/pinouts
+sources:
+  - https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
+  - https://github.com/adafruit/ArduinoCore-samd/blob/master/boards.txt
+  - https://github.com/adafruit/Adafruit-Circuit-Playground-Express-PCB
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/variants/circuitplay/variant.cpp
+  - https://raw.githubusercontent.com/adafruit/ArduinoCore-samd/master/boards.txt
+  - https://raw.githubusercontent.com/adafruit/uf2-samdx1/master/boards/circuitplay_m0/board_config.h
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+unverified: [physical.size_mm, physical.pitch_mm, physical.row_spacing_in, flash.methods, flash.usb, toolchains.platformio]
+notes:
+  - A0 drives the speaker amplifier. Using A0 as an input or touch pad fights the amp, so disable the speaker (D11) first.
+  - Per-pin current is low, 7 mA recommended and 10 mA at most. The guide's figure of about 20 mA is too high for the SAMD21. A port power group takes 65 mA and the package 130 mA.
+  - The NeoPixels and onboard sensors use most internal pins, so only the 8 pads are free GPIO.
+  - Block-editor and CircuitPython programs reflash the board through UF2. Going back to Arduino needs the bootloader, which UF2 keeps.
+  - The board has two GND pads on the left and one on the right. Wiring VOUT in place of 3.3V puts USB or battery voltage on a sensor.
+  - The Adafruit SAMD core needs the Arduino SAMD core (arduino:samd) installed too.
+  - The pads A1 to A7 also work as touch pads, whose touch channels were not recorded. The pinout drawing marks touch on A0 as well, while the guide says A0 has none.
+  - The light sensor is A8 (PA11), the thermistor A9 (PA09) and the IR proximity sensor A10 (PA04). The PDM mic takes PA08 (data) and PA10 (clock) over I2S. The 2 MB flash sits on SERCOM3 (MISO PA16, SCK PA21, MOSI PA20, CS PB22), and USB takes PA24 and PA25. There is no external SPI.
+  - D11 (PA30) shuts down the speaker amplifier and is also the SWCLK pad.
+  - Serial1 on SERCOM4 and Wire on SERCOM5 come from the pinout drawing's pad labels, not from the core's variant.h.
+  - VOUT carries the higher of USB and the battery, 500 mA at most through a resettable fuse (about 500 mA continuous and 1 A peak). The 3V3 regulator gives 500 mA at most, about 300 mA for the pads with the NeoPixels on.
+  - Arduino reads the ADC at 10 bits by default.
+  - All 10 NeoPixels turn green while the bootloader runs and red on a USB failure. The bootloader reports the board id SAMD21G18A-CPlay-v0.
+  - Onboard parts are a LIS3DH accelerometer on the internal I2C bus, a thermistor, a phototransistor, a MEMS PDM mic, an IR LED and receiver, a mini speaker with a class D amp on A0, two buttons, a slide switch and 10 NeoPixels.
+  - The 14 pads take alligator clips, and 3 mm screws (not confirmed), and double as the mounting holes.
+  - A Rev 1 pinout dated 2025-09-24 keeps the same pin map. The Circuit Playground Bluefruit (nRF52840) shares the outline and needs its own file.
+
+mcu: {part: ATSAMD21G18A, chip: samd21g18a, family: samd, arch: arm, core: Arm Cortex-M0+, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 3.3, input_volts: [3, 6], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, uart, timers, interrupts, usb_native, i2s, deep_sleep]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+dac: {bits: 10}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 2, scl: 3}, {sda: 28, scl: 29}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, analog, pwm], adc: [1, 3], port: PB09}
+  1: {caps: [digital, pullup, pulldown, analog, pwm], adc: [1, 2], port: PB08}
+  2: {caps: [digital, pullup, pulldown, analog], adc: [1, 10], port: PB02}
+  3: {caps: [digital, pullup, pulldown, analog], adc: [1, 11], port: PB03}
+  4: {caps: [digital, pullup, pulldown], port: PA28, wired_to: button A}
+  5: {caps: [digital, pullup, pulldown], port: PA14, wired_to: button B}
+  6: {caps: [digital, pullup, pulldown, analog, pwm], adc: [1, 5], port: PA05}
+  7: {caps: [digital, pullup, pulldown], port: PA15, wired_to: the slide switch}
+  8: {caps: [digital, led], port: PB23, wired_to: the chain of 10 NeoPixels}
+  9: {caps: [digital, pullup, pulldown, analog, pwm], adc: [1, 6], port: PA06}
+  10: {caps: [digital, pullup, pulldown, analog, pwm], adc: [1, 7], port: PA07}
+  11: {caps: [digital, pullup, pulldown], port: PA30, wired_to: "the speaker amplifier's shutdown, and the SWCLK pad"}
+  12: {caps: [digital, pullup, pulldown, analog, dac], adc: [1, 0], dac: 0, port: PA02, wired_to: the speaker amplifier's input}
+  13: {caps: [digital, pullup, pulldown, led], port: PA17, wired_to: the red LED}
+  25: {caps: [digital, pullup, pulldown], port: PA23, wired_to: the IR transmitter LED}
+  26: {caps: [digital, pullup, pulldown], port: PA12, wired_to: the IR receiver}
+  27: {caps: [digital, pullup, pulldown], port: PA13, wired_to: the LIS3DH interrupt}
+  28: {caps: [digital, pullup, pulldown], port: PA00, wired_to: SDA of the internal I2C bus (Wire1)}
+  29: {caps: [digital, pullup, pulldown], port: PA01, wired_to: SCL of the internal I2C bus (Wire1)}
+  PA11: {caps: [reserved], why: "A8, the light sensor", wired_to: the light sensor}
+  PA09: {caps: [reserved], why: "A9, the thermistor", wired_to: the thermistor}
+  PA04: {caps: [reserved], why: "A10, the IR proximity sensor", wired_to: the IR receiver}
+  PA08: {caps: [reserved], why: the PDM microphone data, wired_to: the microphone}
+  PA10: {caps: [reserved], why: the PDM microphone clock, wired_to: the microphone}
+  PA16: {caps: [flash], why: the 2 MB SPI flash (MISO)}
+  PA21: {caps: [flash], why: the 2 MB SPI flash (SCK)}
+  PA20: {caps: [flash], why: the 2 MB SPI flash (MOSI)}
+  PB22: {caps: [flash], why: the 2 MB SPI flash (CS)}
+  PA24: {caps: [usb], why: the native USB port (D-)}
+  PA25: {caps: [usb], why: the native USB port (D+)}
+  PA31: {caps: [reserved], why: SWDIO on the SWD pads}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 12, A1: 6, A2: 9, A3: 10, A4: 3, A5: 2, A6: 0, A7: 1}
+leds:
+  - {gpio: 13, kind: plain, active: high}
+  - {gpio: 8, kind: rgb, active: high, note: a chain of 10 NeoPixels}
+buttons: [{name: A, gpio: 4}, {name: B, gpio: 5}, {name: SWITCH, gpio: 7}, {name: RESET}]
+
+physical:
+  size_mm: [50, 50]
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: "{gpio}"
+  rows:
+    - id: L
+      side: left
+      count: 7
+      pins:
+        - {label: GND, power: gnd}
+        - {gpio: 3, label: A4/SCL}
+        - {gpio: 2, label: A5/SDA}
+        - {label: 3.3V, power: 3v3}
+        - {gpio: 0, label: A6/RX}
+        - {gpio: 1, label: A7/TX}
+        - {label: GND, power: gnd}
+    - id: R
+      side: right
+      count: 7
+      pins:
+        - {label: 3.3V, power: 3v3}
+        - {gpio: 10, label: A3}
+        - {gpio: 9, label: A2}
+        - {label: GND, power: gnd}
+        - {gpio: 6, label: A1}
+        - {gpio: 12, label: A0}
+        - {label: VOUT}
+
+toolchains:
+  arduino: {package: adafruit:samd, version: 1.7.17, index: https://adafruit.github.io/arduino-board-index/package_adafruit_index.json, fqbn: adafruit:samd:adafruit_circuitplayground_m0, artifact: bin}
+  platformio: {platform: atmelsam, board: adafruit_circuitplayground_m0}
+  circuitpython: {board: circuitplayground_express}
+flash:
+  methods:
+    - {method: bossac, entry: touch_1200, rescan: true, tool: bossac, note: bossac 1.8 over SAM-BA on the USB CDC port}
+    - {method: uf2, entry: double_tap, rescan: true, volume: CPLAYBOOT, family_id: "0x68ed2b88", note: "a single RESET press also enters the CPX bootloader, which was not confirmed per bootloader version"}
+    - {method: jlink, entry: none, note: SWD on the back pads}
+    - {method: cmsis_dap, entry: none, note: SWD on the back pads with OpenOCD}
+  bootloader: Open the port at 1200 baud, or press RESET (once on the CPX bootloader, twice on others). All 10 NeoPixels turn green.
+  usb:
+    - {id: "239a:8018", port: native, what: a sketch}
+    - {id: "239a:0018", port: native, mode: bootloader, what: the UF2 bootloader}
+    - {id: "239a:0019", port: native, mode: bootloader, what: a second id boards.txt lists, note: which firmware uses it was not confirmed}
+debug:
+  swd: {connector: "the back pads SWCLK (PA30), SWDIO (PA31) and RESET, with 3V and GND", probe: J-Link or CMSIS-DAP}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no SAMD21 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the SAMD21 yet.}

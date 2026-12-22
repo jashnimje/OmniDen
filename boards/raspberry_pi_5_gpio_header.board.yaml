@@ -1,0 +1,89 @@
+format: 1
+id: raspberry_pi_5_gpio_header
+name: Raspberry Pi 5, 40-pin header
+aliases: [raspberry-pi-5-gpio-header]
+vendor: Raspberry Pi
+source: https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/gpio-on-raspberry-pi.adoc
+sources:
+  - https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc
+  - https://pip.raspberrypi.com/documents/RP-008180-DS
+  - https://gpiozero.readthedocs.io/en/latest/api_pins.html
+  - https://github.com/raspberrypi/utils
+  - https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf
+unverified: [physical.size_mm, interp]
+notes:
+  - This board covers the 40-pin header J8 as a target, not the computer. Programs run on the Pi under Linux.
+  - The header GPIOs come from the RP1 I/O controller over PCIe, not from the BCM2712 itself.
+  - The header's gpiochip number changed between kernels. Find the chip by its label pinctrl-rp1 or by a line name such as GPIO17, never by number.
+  - sysfs GPIO numbers carry a large base offset, so GPIO 17 is not /sys/class/gpio/gpio17. sysfs is deprecated anyway.
+  - RPi.GPIO, pigpio and the gpiozero native pins do not work on the Pi 5. Only lgpio and libgpiod do, and pinctrl replaces raspi-gpio.
+  - RP1 drive strength is set to 2, 4, 8 or 12 mA, and the real current can be several times the setting. The 12 mA setting can sink up to 40.5 mA.
+  - The guidance stays 16 mA per GPIO and 50 mA for all of them together.
+  - No pin is 5 V tolerant, and there is no analog input on the header. An input reads high from 2.0 V, and an output gives at least 2.9 V.
+  - The serial console is on the separate 3-pin debug UART connector, so nothing appears on GPIO 14 and 15 until uart0 is turned on.
+  - Pins are keyed by BCM GPIO number, which is not the physical pin number. Physical pin 11 is GPIO 17.
+  - GPIO 2 and 3 have 1.8 k pull-ups that cannot be turned off.
+  - GPIO 0 and 1 belong to the HAT ID EEPROM.
+  - RP1 PWM0 has four channels, on GPIO 12, 13, 18 and 19. PCM and I2S are on GPIO 18 to 21.
+  - SPI1 and the extra RP1 I2C and UART instances need overlays.
+  - The RP1 PIO (4 state machines) is reachable from Linux through piolib.
+  - RP1 banks 1 and 2 serve Ethernet, the camera, the display and the fan, not the header.
+  - The board takes 5 V at 5 A on USB-C. With a weaker supply its USB ports get 600 mA in place of 1.6 A.
+  - Wi-Fi 5 and Bluetooth 5.0 are on the board, not on the header.
+  - The Pi 500 and the CM5 IO board have the same header map.
+
+mcu: {part: BCM2712, chip: bcm2712, family: linux, arch: arm, core: Arm Cortex-A76, cores: 4, clock_mhz: 2400}
+power: {logic_volts: 3.3, input_volts: [5, 5], five_volt_tolerant: false}
+capabilities: [gpio, pwm, i2c, spi, uart, interrupts, i2s, pio]
+
+buses:
+  i2c: [{sda: 2, scl: 3}]
+  spi: [{mosi: 10, miso: 9, sck: 11, ss: 8}, {mosi: 20, miso: 19, sck: 21, ss: 18}]
+  uart: [{port: 0, tx: 14, rx: 15}]
+
+pins:
+  0: {caps: [reserved], why: "ID_SD, the HAT ID EEPROM's data line"}
+  1: {caps: [reserved], why: "ID_SC, the HAT ID EEPROM's clock line"}
+  2: {caps: [digital], wired_to: a fixed 1.8 k pull-up to 3.3 V}
+  3: {caps: [digital], wired_to: a fixed 1.8 k pull-up to 3.3 V}
+  "4-11": [digital]
+  12: [digital, pwm]
+  13: [digital, pwm]
+  "14-17": [digital]
+  18: [digital, pwm]
+  19: [digital, pwm]
+  "20-27": [digital]
+
+physical:
+  size_mm: [85, 56]
+  pitch_mm: 2.54
+  row_spacing_in: 0.1
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: bottom
+  naming: numbered
+  label: GPIO{gpio}
+  rows:
+    - id: odd
+      side: left
+      count: 20
+      start: 1
+      step: 2
+      pins: [{label: 3V3, power: 3v3}, 2, 3, 4, {label: GND, power: gnd}, 17, 27, 22, {label: 3V3, power: 3v3}, 10, 9, 11, {label: GND, power: gnd}, 0, 5, 6, 13, 19, 26, {label: GND, power: gnd}]
+    - id: even
+      side: right
+      count: 20
+      start: 2
+      step: 2
+      pins: [{label: 5V, power: 5v}, {label: 5V, power: 5v}, {label: GND, power: gnd}, 14, 15, 18, {label: GND, power: gnd}, 23, 24, {label: GND, power: gnd}, 25, 8, 7, 1, {label: GND, power: gnd}, 12, {label: GND, power: gnd}, 16, 20, 21]
+
+toolchains:
+  sdk: {name: libgpiod, target: linux}
+flash:
+  methods:
+    - {method: ssh, entry: none, note: The program is copied to the Pi over SSH and runs there. It opens the RP1 gpiochip through libgpiod or lgpio.}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no BCM2712 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Raspberry Pi 5 header yet.}

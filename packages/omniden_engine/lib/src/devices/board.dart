@@ -996,6 +996,7 @@ List<String> boardKeyWarnings(Map<String, Object?> describe) => [
 /// The GPIOs that set how each board boots. A button or load on one can
 /// keep the board from starting or send it into its flash loader.
 const strappingPins = {
+  'esp01': {0, 2},
   'esp8266': {0, 2, 15},
   'esp32': {0, 2, 5, 12, 15},
   'esp32s3': {0, 3, 45, 46},

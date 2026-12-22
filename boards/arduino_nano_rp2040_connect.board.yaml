@@ -1,0 +1,168 @@
+format: 1
+id: arduino_nano_rp2040_connect
+name: Nano RP2040 Connect
+aliases: [arduino-nano-rp2040-connect]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/nano-rp2040-connect/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00053-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/variants/NANO_RP2040_CONNECT/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/variants/NANO_RP2040_CONNECT/pins_arduino.h
+  - https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf
+  - https://micropython.org/download/ARDUINO_NANO_RP2040_CONNECT/
+  - https://github.com/adafruit/circuitpython/tree/main/ports/raspberrypi/boards/arduino_nano_rp2040_connect
+unverified: [flash.usb, pins.18.adc, pins.19.adc, toolchains.arduino.artifact]
+notes:
+  - A4 to A7 analog reads go through the NINA-W102 module, not the RP2040. A6 and A7 have no digital function on the RP2040 at all. Analog on A4 and A5 is useless while I2C is in use.
+  - The RGB LED (common anode, active low) is on NINA GPIOs, not RP2040 pins. pinMode(LEDR, OUTPUT) fails in the mbed core unless WiFiNINA is included.
+  - The REC pin is BOOTSEL. Wiring it low by accident drops the board into the USB bootloader on every reset.
+  - 3.3 V only. Pin drive is quoted as 8 mA in the datasheet and 12 mA on the docs page, and the RP2040 IOVDD total is 50 mA.
+  - The mbed core and the arduino-pico core number internal pins differently. Keep to the D0 to D21 labels.
+  - The arduino-pico core (rp2040:rp2040) also builds for the board. Its FQBN rp2040:rp2040:arduino_nano_connect is not confirmed.
+  - The u-blox NINA-W102 (an ESP32 with 2 MB flash) carries Wi-Fi and Bluetooth, A4 to A7 analog and the RGB LED. Its firmware is arduino/nina-fw.
+  - The RP2040 reaches the NINA through GP2 (NINA GPIO0), GP3 (NINA reset) and SPI1 plus UART1 on GP8 to GP11 and GP14. The PDM microphone uses GP22 (data) and GP23 (clock), and the IMU interrupt is GP24. None of them have an Arduino pin number recorded here.
+  - An LSM6DSOX 6-axis IMU and an ATECC608A crypto chip share the I2C bus on A4 and A5, and an MP34DT06JTR PDM microphone is on board.
+  - The REF pin is not connected. The analog reference is fixed at 3.3 V.
+  - Every RP2040 pin takes interrupts and PWM, and PIO can drive any RP2040 GPIO.
+  - The 5V pin (VUSB) is open unless SJ1 is closed.
+  - The 3V3 output gives up to 800 mA, onboard chips included.
+
+mcu: {part: RP2040, chip: rp2040, family: rp2, arch: arm, core: Arm Cortex-M0+, cores: 2, clock_mhz: 133}
+memory: {flash_kb: 16384, sram_kb: 264}
+power: {logic_volts: 3.3, input_volts: [4, 20], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, ble, bt_classic, usb_native, pio]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on the u-blox NINA-W102
+  ble: Bluetooth 4.2 LE, on the NINA-W102
+  bt_classic: Bluetooth 4.2 BR/EDR, on the NINA-W102
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+pwm: {kind: slice}
+buses:
+  i2c: [{sda: 18, scl: 19}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital, pwm], port: GP1}
+  1: {caps: [digital, pwm], port: GP0}
+  2: {caps: [digital, pwm], port: GP25}
+  3: {caps: [digital, pwm], port: GP15}
+  4: {caps: [digital, pwm], port: GP16}
+  5: {caps: [digital, pwm], port: GP17}
+  6: {caps: [digital, pwm], port: GP18}
+  7: {caps: [digital, pwm], port: GP19}
+  8: {caps: [digital, pwm], port: GP20}
+  9: {caps: [digital, pwm], port: GP21}
+  10: {caps: [digital, pwm], port: GP5}
+  11: {caps: [digital, pwm], port: GP7}
+  12: {caps: [digital, pwm], port: GP4}
+  13: {caps: [digital, pwm, led], port: GP6}
+  14: {caps: [digital, analog, pwm], adc: [1, 0], port: GP26}
+  15: {caps: [digital, analog, pwm], adc: [1, 1], port: GP27}
+  16: {caps: [digital, analog, pwm], adc: [1, 2], port: GP28}
+  17: {caps: [digital, analog, pwm], adc: [1, 3], port: GP29}
+  18: {caps: [digital, pullup], port: GP12, wired_to: "the NINA-W102's ADC, a 4.7 k pull-up, the IMU and the crypto chip"}
+  19: {caps: [digital, pullup], port: GP13, wired_to: "the NINA-W102's ADC, a 4.7 k pull-up, the IMU and the crypto chip"}
+  20: {caps: [radio], why: "A6, read only as analog through the NINA-W102's ADC and the WiFiNINA library"}
+  21: {caps: [radio], why: "A7, read only as analog through the NINA-W102's ADC and the WiFiNINA library"}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21}
+leds: [{gpio: 13, kind: plain, active: high, note: the orange LED_BUILTIN}]
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [45, 18]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: JP2
+      side: left
+      count: 15
+      pins:
+        - {gpio: 13, label: D13}
+        - {label: 3.3V, power: 3v3}
+        - {label: REF}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+        - {gpio: 20, label: A6}
+        - {gpio: 21, label: A7}
+        - {label: VUSB, power: 5v}
+        - {label: REC}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: JP1
+      side: right
+      count: 15
+      start: 15
+      step: -1
+      pins:
+        - {gpio: 12, label: D12}
+        - {gpio: 11, label: D11}
+        - {gpio: 10, label: D10}
+        - {gpio: 9, label: D9}
+        - {gpio: 8, label: D8}
+        - {gpio: 7, label: D7}
+        - {gpio: 6, label: D6}
+        - {gpio: 5, label: D5}
+        - {gpio: 4, label: D4}
+        - {gpio: 3, label: D3}
+        - {gpio: 2, label: D2}
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {gpio: 0, label: RX0}
+        - {gpio: 1, label: TX1}
+    - id: SWD
+      side: bottom
+      location: back
+      count: 5
+      pins:
+        - {label: SWDIO}
+        - {label: GND, power: gnd}
+        - {label: SWCLK}
+        - {label: +3V3, power: 3v3}
+        - {label: TP_RESETN}
+    - id: NINA
+      side: bottom
+      location: back
+      count: 4
+      pins:
+        - {label: TP_RST}
+        - {label: TP_RX}
+        - {label: TP_TX}
+        - {label: TP_GPIO0}
+
+toolchains:
+  arduino: {package: arduino:mbed_nano, version: 4.6.0, fqbn: arduino:mbed_nano:nanorp2040connect, artifact: elf, char_signed: false}
+  platformio: {platform: raspberrypi, board: nanorp2040connect}
+  micropython: {firmware: ARDUINO_NANO_RP2040_CONNECT}
+  circuitpython: {board: arduino_nano_rp2040_connect}
+  sdk: {name: pico-sdk, target: arduino_nano_rp2040_connect}
+flash:
+  methods:
+    - {method: picotool, chip: rp2040, entry: touch_1200, rescan: true}
+    - {method: uf2, chip: rp2040, entry: bootsel, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56", note: short REC to GND and tap RESET}
+    - {method: uf2, chip: rp2040, entry: double_tap, rescan: true, volume: RPI-RP2, family_id: "0xe48bff56"}
+  bootloader: A 1200 baud touch starts the RP2040 ROM bootloader. By hand, short REC to GND and tap RESET, or double tap RESET, and an RPI-RP2 drive appears.
+  usb:
+    - {id: "2341:005e", port: native, what: the RP2040 running a sketch (BOARD_PRODUCTID)}
+    - {id: "2341:805e", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "2341:015e", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "2341:025e", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "2e8a:0003", port: native, mode: bootloader, what: the RP2040 boot ROM drive and PICOBOOT}
+debug:
+  swd: {connector: the SWD pads on the bottom, probe: debugprobe}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no Nano RP2040 Connect board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the Nano RP2040 Connect yet.}

@@ -1,0 +1,60 @@
+format: 1
+id: esp32_devkitc_wrover
+name: ESP32 DevKitC WROVER
+aliases: [esp32-devkitc-wrover]
+vendor: Espressif
+inherits: esp32
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html
+sources:
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/gpio.html
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/4.0.0/boards.txt
+  - https://github.com/platformio/platform-espressif32/tree/develop/boards
+  - https://micropython.org/download/ESP32_GENERIC/
+  - https://github.com/adafruit/circuitpython/tree/main/ports/espressif/boards/espressif_esp32_devkitc_v4_wrover
+  - https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/external-ram.html
+unverified: [toolchains.platformio]
+notes:
+  - GPIO 16 and 17 are wired to the PSRAM. Using them corrupts the PSRAM or crashes the board.
+  - Pinout cards that print UART2 on GPIO 16 and 17 are wrong for this module.
+  - PSRAM must be on in the build (the esp32wrover board or PSRAM=enabled), or psramFound() returns false and ps_malloc fails.
+  - Early ESP32 rev 0 and rev 1 silicon needs the PSRAM cache workaround flags. The Arduino WROVER board already sets them.
+  - Only 4 MB of the PSRAM is mapped into the address space. The rest needs the himem API.
+  - The module ships with 4, 8 or 16 MB of flash. This file gives the 4 MB part.
+  - MicroPython runs the SPIRAM variant of the ESP32_GENERIC firmware.
+  - PlatformIO builds it as esp32dev with -DBOARD_HAS_PSRAM and -mfix-esp32-psram-cache-issue. The esp-wrover-kit board is the larger WROVER-KIT, not this one.
+  - The WROVER module is longer than the WROOM-32, so the antenna overhangs the board edge further.
+  - Only ADC1 (GPIO 32 to 39) reads while Wi-Fi is on.
+  - GPIO 34 to 39 are inputs only, with no pull-ups.
+  - GPIO 12 high at boot picks 1.8 V flash, and the board does not start.
+  - GPIO 6 to 11 are the module's flash. Using them stops the board.
+
+module:
+  id: wrover_e
+  part: ESP32-WROVER-E
+  variants:
+    - {id: wrover_ie, part: ESP32-WROVER-IE, note: "an IPEX antenna connector, the same pins"}
+    - {id: wrover_b, part: ESP32-WROVER-B, note: the older module on the ESP32-D0WD}
+    - {id: wroom32e, part: ESP32-WROOM-32E, board: esp32, note: "no PSRAM, so GPIO 16 and 17 are free"}
+memory: {flash_kb: 4096, sram_kb: 520, psram_kb: 8192}
+capabilities: [gpio, adc, dac, pwm, touch, i2c, spi, uart, timers, interrupts, wifi, ble, bt_classic, deep_sleep, nvs, psram]
+
+pins:
+  16: {caps: [flash], why: "the PSRAM's chip select, held by the WROVER module"}
+  17: {caps: [flash], why: "the PSRAM's clock, held by the WROVER module"}
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:esp32wrover, artifact: bin}
+  platformio: {platform: espressif32, board: esp32dev}
+  micropython: {firmware: ESP32_GENERIC}
+  circuitpython: {board: espressif_esp32_devkitc_v4_wrover}
+  sdk: {name: esp-idf, target: esp32}
+
+suggest:
+  digital: [27, 26, 25, 33, 32, 14, 13, 4, 34, 35, 36, 39, 23, 22, 21, 19, 18]
+  analog: [34, 35, 32, 33, 36, 39]
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32 WROVER board yet.
+
+firmware: {supported: false, why: "The firmware's ESP32 profile offers GPIO 16 and 17, which the WROVER's PSRAM holds."}

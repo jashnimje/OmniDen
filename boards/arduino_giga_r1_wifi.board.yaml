@@ -1,0 +1,207 @@
+format: 1
+id: arduino_giga_r1_wifi
+name: GIGA R1 WiFi
+aliases: [arduino-giga-r1-wifi]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/giga-r1-wifi/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00063-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/variants/GIGA/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-mbed/main/variants/GIGA/pins_arduino.h
+  - https://raw.githubusercontent.com/platformio/platform-ststm32/develop/boards/giga_r1_m7.json
+  - https://micropython.org/download/ARDUINO_GIGA/
+unverified: [physical.pitch_mm, physical.row_spacing_in, physical.usb, physical.rows, pins.22-53, flash.usb, toolchains.arduino.artifact]
+notes:
+  - This is a brief record. The 2x18 double row (D22 to D53), the camera connector (D54 to D67) and the display connector (D68 to D75) are summarised, not listed pin by pin.
+  - 3.3 V I/O on a Mega footprint. 5 V Mega shields can damage it.
+  - A8 to A11 are analog-only pads (PC2_C, PC3_C, PA1_C, PA0_C) with no Arduino pin number recorded here.
+  - UART object names do not match the silk. Serial2 is the pins printed TX1 and RX1, Serial3 is TX2 and RX2, and Serial4 is TX3 and RX3.
+  - SPI on D11 to D13 is SPI1. Plain SPI is the 2x3 SPI header, whose pin order is not recorded here.
+  - Two cores. Choose the target core (M7 or M4) when uploading. The flash is split between them by a menu option, and the menu option names are not confirmed.
+  - LED_BUILTIN is part of the RGB LED and is active low. Which channel it is is not confirmed.
+  - Wire is on D20 and D21, Wire1 on SDA1 and SCL1 (the crypto bus, ports not recorded), and Wire2 on D9 and D8.
+  - CAN0 is on CANRX (PB5) and CANTX (PB13), and CAN1 on D16 (TX) and D8 (RX). Both need a transceiver. CANRX and CANTX have no Arduino pin number recorded here.
+  - The USB-A host port is enabled by PA15, which has no Arduino pin number recorded here.
+  - A 3.5 mm audio jack carries DAC0, DAC1 and the A7 mic input.
+  - The 20-pin camera connector carries I2C plus D54 to D67, and the display connector carries MIPI DSI lanes plus D68 to D75.
+  - The 2 MB internal flash and 1 MB RAM sit beside 16 MB of external QSPI NOR flash (AT25SF128A) and 8 MB of SDRAM (AS4C4M16SA).
+  - The VRTC pin takes an RTC coin cell, and the OFF pin cuts power.
+  - An ATECC608A secure element is on board, with a U.FL antenna connector.
+  - Each pin sources or sinks up to 8 mA per the docs. STM32 5 V tolerant pins exist, but Arduino does not specify them.
+  - The ADC is 16-bit capable and analogRead returns 10 bits by default.
+  - The JTAG header pinout and the OpenOCD config name (target/stm32h7x_dual_bank.cfg) are not confirmed.
+  - The Zephyr beta core arduino:zephyr_main 1.1.0 also supports the board.
+
+mcu: {part: STM32H747XI, chip: stm32h747xi, family: stm32, arch: arm, core: Arm Cortex-M7 plus Cortex-M4F, cores: 2, clock_mhz: 480}
+memory: {flash_kb: 2048, sram_kb: 1024}
+power: {logic_volts: 3.3, input_volts: [6, 24], five_volt_tolerant: false}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, can, timers, interrupts, wifi, ble, usb_native, usb_host, hid, rtc, camera, display]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz, on a Murata LBEE5KL1DX (CYW4343W)
+  ble: Bluetooth LE, on the same module
+
+adc: {bits: 16, units: {1: ok}}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 20, scl: 21}, {sda: 9, scl: 8}]
+  spi: [{mosi: 90, miso: 89, sck: 91}, {mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 1, tx: 1, rx: 0}, {port: 2, tx: 18, rx: 19}, {port: 3, tx: 16, rx: 17}, {port: 4, tx: 14, rx: 15}]
+
+pins:
+  0: {caps: [digital], port: PB7}
+  1: {caps: [digital], port: PA9}
+  2: {caps: [digital, pwm], port: PA3}
+  3: {caps: [digital, pwm], port: PA2}
+  4: {caps: [digital, pwm], port: PJ8}
+  5: {caps: [digital, pwm], port: PA7}
+  6: {caps: [digital, pwm], port: PD13}
+  7: {caps: [digital, pwm], port: PB4}
+  8: {caps: [digital, pwm], port: PB8}
+  9: {caps: [digital, pwm], port: PB9}
+  10: {caps: [digital, pwm], port: PK1}
+  11: {caps: [digital, pwm], port: PJ10}
+  12: {caps: [digital, pwm], port: PJ11}
+  13: {caps: [digital, pwm], port: PH6}
+  14: {caps: [digital], port: PG14}
+  15: {caps: [digital], port: PC7}
+  16: {caps: [digital], port: PH13}
+  17: {caps: [digital], port: PI9}
+  18: {caps: [digital], port: PD5}
+  19: {caps: [digital], port: PD6}
+  20: {caps: [digital], port: PB11}
+  21: {caps: [digital], port: PH4}
+  "22-53": [digital]
+  "54-67": {caps: [digital], wired_to: the 20-pin camera connector}
+  "68-75": {caps: [digital], wired_to: the display connector}
+  76: {caps: [digital, analog], adc: [1, 4], port: PC4}
+  77: {caps: [digital, analog], adc: [1, 8], port: PC5}
+  78: {caps: [digital, analog], adc: [1, 9], port: PB0}
+  79: {caps: [digital, analog], adc: [1, 5], port: PB1}
+  80: {caps: [digital, analog], adc: [1, 13], port: PC3}
+  81: {caps: [digital, analog], adc: [1, 12], port: PC2}
+  82: {caps: [digital, analog], adc: [1, 10], port: PC0}
+  83: {caps: [digital, analog], adc: [1, 16], port: PA0, wired_to: "the audio jack's mic input"}
+  84: {caps: [dac], dac: 0, port: PA4, wired_to: the audio jack}
+  85: {caps: [dac], dac: 1, port: PA5, wired_to: the audio jack}
+  86: {caps: [digital, led], port: PI12}
+  87: {caps: [digital, led], port: PJ13}
+  88: {caps: [digital, led], port: PE3}
+  89: {caps: [digital], port: PG9}
+  90: {caps: [digital], port: PD7}
+  91: [digital]
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, D14: 14, D15: 15, D16: 16, D17: 17, D18: 18, D19: 19, D20: 20, D21: 21, A0: 76, A1: 77, A2: 78, A3: 79, A4: 80, A5: 81, A6: 82, A7: 83, A12: 84, A13: 85, DAC0: 84, DAC1: 85, LEDR: 86, LEDG: 87, LEDB: 88}
+leds:
+  - {gpio: 86, kind: plain, active: low, note: the red channel of the RGB LED}
+  - {gpio: 87, kind: plain, active: low, note: the green channel of the RGB LED}
+  - {gpio: 88, kind: plain, active: low, note: the blue channel of the RGB LED}
+buttons: [{name: RESET}, {name: BOOT0}]
+
+physical:
+  size_mm: [101.5, 53.3]
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: power and analog
+      side: left
+      count: 24
+      pins:
+        - {label: NC}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: 3V3, power: 3v3}
+        - {label: 5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+        - {gap: true}
+        - {gpio: 76, label: A0}
+        - {gpio: 77, label: A1}
+        - {gpio: 78, label: A2}
+        - {gpio: 79, label: A3}
+        - {gpio: 80, label: A4}
+        - {gpio: 81, label: A5}
+        - {gpio: 82, label: A6}
+        - {gpio: 83, label: A7}
+        - {gap: true}
+        - {label: A8}
+        - {label: A9}
+        - {label: A10}
+        - {label: A11}
+        - {gpio: 84, label: DAC0}
+        - {gpio: 85, label: DAC1}
+        - {label: CANRX}
+        - {label: CANTX}
+    - id: digital
+      side: right
+      count: 26
+      pins:
+        - {label: SCL1}
+        - {label: SDA1}
+        - {label: AREF}
+        - {label: GND, power: gnd}
+        - 13
+        - 12
+        - 11
+        - 10
+        - 9
+        - 8
+        - {gap: true}
+        - 7
+        - 6
+        - 5
+        - 4
+        - 3
+        - 2
+        - {gpio: 1, label: TX0}
+        - {gpio: 0, label: RX0}
+        - {gap: true}
+        - {gpio: 14, label: TX3}
+        - {gpio: 15, label: RX3}
+        - {gpio: 16, label: TX2}
+        - {gpio: 17, label: RX2}
+        - {gpio: 18, label: TX1}
+        - {gpio: 19, label: RX1}
+        - {gpio: 20, label: SDA}
+        - {gpio: 21, label: SCL}
+    - id: double row, even column
+      side: bottom
+      count: 18
+      start: 1
+      step: 2
+      pins: [{label: 5V, power: 5v}, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, {label: GND, power: gnd}]
+    - id: double row, odd column
+      side: bottom
+      count: 18
+      start: 2
+      step: 2
+      pins: [{label: 5V, power: 5v}, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53, {label: GND, power: gnd}]
+
+toolchains:
+  arduino: {package: arduino:mbed_giga, version: 4.6.0, fqbn: arduino:mbed_giga:giga, artifact: bin, char_signed: false}
+  platformio: {platform: ststm32, board: giga_r1_m7}
+  micropython: {firmware: ARDUINO_GIGA}
+  sdk: {name: stm32cube, target: STM32H747XI}
+flash:
+  methods:
+    - {method: dfu, entry: touch_1200, rescan: true, tool: dfu-util, note: "to the Arduino bootloader, interface 0"}
+    - {method: dfu, entry: double_tap, rescan: true, tool: dfu-util, note: "recovery, double tap RESET and the green LED fades"}
+    - {method: dfu, entry: boot_button, rescan: true, tool: dfu-util, note: "the STM32 ROM DFU, hold BOOT0 and press RESET"}
+    - {method: stlink, entry: none, note: SWD with an ST-Link or a J-Link on the 10-pin header}
+  bootloader: A 1200 baud touch starts the Arduino bootloader, and a double tap of RESET does it by hand. Holding BOOT0 and pressing RESET starts the STM32 ROM DFU.
+  usb:
+    - {id: "2341:0266", port: native, what: the M7 running a sketch}
+    - {id: "2341:0366", port: native, mode: bootloader, what: the Arduino DFU bootloader}
+    - {id: "2341:0466", port: native, what: an id boards.txt also lists, note: which mode it marks is not recorded}
+    - {id: "0483:df11", port: native, mode: bootloader, what: the STM32 ROM DFU}
+debug:
+  swd: {connector: the 10-pin 0.05 in SWD/JTAG header, probe: "ST-Link, J-Link or a CMSIS-DAP probe"}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no STM32H747 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the STM32H747 yet.}

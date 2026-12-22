@@ -1,0 +1,267 @@
+format: 1
+id: stm32_nucleo_f401re
+name: Nucleo-64 F401RE
+aliases: [stm32-nucleo-f401re]
+vendor: STMicroelectronics
+source: https://www.st.com/resource/en/user_manual/um1724-stm32-nucleo64-boards-mb1136-stmicroelectronics.pdf
+sources:
+  - https://www.st.com/resource/en/datasheet/stm32f401re.pdf
+  - https://www.st.com/resource/en/datasheet/stm32f401cc.pdf
+  - https://raw.githubusercontent.com/stm32duino/Arduino_Core_STM32/main/boards.txt
+  - https://raw.githubusercontent.com/stm32duino/Arduino_Core_STM32/main/variants/STM32F4xx/F401R(B-C-D-E)T/variant_NUCLEO_F401RE.h
+  - https://raw.githubusercontent.com/stm32duino/Arduino_Core_STM32/main/variants/STM32F4xx/F401R(B-C-D-E)T/PeripheralPins.c
+  - https://raw.githubusercontent.com/platformio/platform-ststm32/develop/boards/nucleo_f401re.json
+  - https://github.com/micropython/micropython/tree/master/ports/stm32/boards/NUCLEO_F401RE
+  - https://github.com/zephyrproject-rtos/zephyr/tree/main/boards/st/nucleo_f401re
+unverified: [physical.size_mm, physical.row_spacing_in, power.five_volt_tolerant]
+notes:
+  - D0 and D1 are wired to the ST-LINK virtual COM port by default. A shield on D0 and D1 fights it unless SB13 and SB14 are opened and SB62 and SB63 closed.
+  - A4 and A5 are PC1 and PC0, not I2C. Uno shields that expect I2C there need SB46 and SB52 on and SB51 and SB56 off.
+  - D13 drives LD2, so the LED loads the SPI clock and LED_BUILTIN is the SPI SCK pin.
+  - There is no user USB port. A usb=CDCgen build compiles, but nothing appears on the host until PA11 and PA12 are wired to a USB connector.
+  - A mass storage upload is a file copy. It reports success before the ST-LINK has finished programming, and the drive then remounts. A FAIL.TXT on the drive means the write failed.
+  - The HSE clock is the ST-LINK's 8 MHz MCO. Snapping off the ST-LINK part removes it unless X3 is fitted or the sketch runs from HSI.
+  - Powering from VIN or E5V needs JP5 on E5V and the power applied before the USB cable, or the ST-LINK enumeration can fail.
+  - VIN takes 7 V to 12 V and gives 800 mA at 7 V, falling to 300 mA at 9 V to 12 V. E5V on CN7 pin 6 takes 4.75 V to 5.25 V at 500 mA.
+  - The chip's ROM USB DFU on PA11 and PA12 reaches only the morpho header, since the board has no target USB connector.
+  - CN4 is a 6-pin SWD connector that debugs an external target once both CN2 jumpers are removed. The onboard ST-LINK/V2-1 can be reflashed to J-Link OB.
+  - SWD uploads also work through pyOCD.
+  - The 5 V tolerance of each pin was read from the F401CC datasheet, not from the F401RE pin table. No pin is 5 V tolerant in analog mode.
+  - The board has mounting holes, whose positions were not measured. The ST-LINK section can be snapped off.
+  - Zephyr builds it as nucleo_f401re, and OpenOCD drives it with board/st_nucleo_f4.cfg.
+
+mcu: {part: STM32F401RET6, chip: stm32f401re, family: stm32, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 84}
+memory: {flash_kb: 512, sram_kb: 96}
+power: {logic_volts: 3.3, input_volts: [7, 12], five_volt_tolerant: true}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, usb_native, i2s, rtc, deep_sleep, sdio]
+
+adc: {bits: 12, units: {1: ok}, full_scale: 3.3}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: PB9, scl: PB8}]
+  spi: [{mosi: PA7, miso: PA6, sck: PA5, ss: PB6}]
+  uart: [{port: 0, tx: PA2, rx: PA3, console: true}, {port: 1, tx: PA9, rx: PA10}, {port: 6, tx: PC6, rx: PC7}]
+
+pins:
+  PA0: {caps: [digital, analog, pwm], adc: [1, 0]}
+  PA1: {caps: [digital, analog, pwm], adc: [1, 1]}
+  PA2: {caps: [digital, analog, pwm, serial], adc: [1, 2], wired_to: "the ST-LINK virtual COM port RX through SB13 and SB14, closed by default"}
+  PA3: {caps: [digital, analog, pwm, serial], adc: [1, 3], wired_to: "the ST-LINK virtual COM port TX through SB13 and SB14, closed by default"}
+  PA4: {caps: [digital, analog], adc: [1, 4]}
+  PA5: {caps: [digital, analog, pwm, led], adc: [1, 5], wired_to: the green LD2 LED through SB21}
+  PA6: {caps: [digital, analog, pwm], adc: [1, 6]}
+  PA7: {caps: [digital, analog, pwm], adc: [1, 7]}
+  PA8: [digital, pwm]
+  PA9: [digital, pwm]
+  PA10: [digital, pwm]
+  PA11: {caps: [digital, usb], why: "the chip's USB OTG FS (D-), which reaches only CN10"}
+  PA12: {caps: [digital, usb], why: "the chip's USB OTG FS (D+), which reaches only CN10"}
+  PA13: {caps: [reserved], why: SWDIO for the onboard ST-LINK, wired_to: the ST-LINK/V2-1 SWDIO}
+  PA14: {caps: [reserved], why: SWCLK for the onboard ST-LINK, wired_to: the ST-LINK/V2-1 SWCLK}
+  PA15: [digital]
+  PB0: {caps: [digital, analog, pwm], adc: [1, 8]}
+  PB1: [digital]
+  PB2: [digital]
+  PB3: {caps: [digital, pwm], wired_to: the ST-LINK SWO through SB15}
+  PB4: [digital, pwm]
+  PB5: [digital, pwm]
+  PB6: [digital, pwm, servo]
+  PB7: [digital]
+  PB8: [digital, pwm, servo]
+  PB9: [digital, pwm, servo]
+  PB10: [digital, pwm]
+  PB12: [digital]
+  PB13: [digital]
+  PB14: [digital]
+  PB15: [digital]
+  PC0: {caps: [digital, analog], adc: [1, 10], wired_to: "A5 through SB51. With SB52 on and SB51 off, A5 is PB8 instead"}
+  PC1: {caps: [digital, analog], adc: [1, 11], wired_to: "A4 through SB56. With SB46 on and SB56 off, A4 is PB9 instead"}
+  PC2: [digital]
+  PC3: [digital]
+  PC4: [digital]
+  PC5: [digital]
+  PC6: [digital]
+  PC7: [digital, pwm]
+  PC8: [digital]
+  PC9: [digital]
+  PC10: [digital]
+  PC11: [digital]
+  PC12: [digital]
+  PC13: {caps: [digital], wired_to: the B1 USER button through SB17 (active low)}
+  PC14: {caps: [reserved], why: "the 32.768 kHz LSE crystal X2, cut off from CN7 (SB48 off)", wired_to: the LSE crystal X2}
+  PC15: {caps: [reserved], why: "the 32.768 kHz LSE crystal X2, cut off from CN7 (SB49 off)", wired_to: the LSE crystal X2}
+  PD2: [digital]
+  PH0: {caps: [reserved], why: the HSE clock input, wired_to: the ST-LINK's 8 MHz MCO through SB16 and SB50}
+  PH1: {caps: [reserved], why: one of the two HSE clock pins (PH0 and PH1)}
+pin_aliases: {D0: PA3, D1: PA2, D2: PA10, D3: PB3, D4: PB5, D5: PB4, D6: PB10, D7: PA8, D8: PA9, D9: PC7, D10: PB6, D11: PA7, D12: PA6, D13: PA5, D14: PB9, D15: PB8, A0: PA0, A1: PA1, A2: PA4, A3: PB0, A4: PC1, A5: PC0}
+leds: [{gpio: PA5, kind: plain, active: high}]
+buttons: [{name: USER, gpio: PC13}, {name: RESET}]
+
+physical:
+  size_mm: [82.5, 70]
+  pitch_mm: 2.54
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: "{port}"
+  rows:
+    - id: CN6
+      side: left
+      count: 8
+      pins:
+        - {label: NC}
+        - {label: IOREF}
+        - {label: RESET}
+        - {label: +3V3, power: 3v3}
+        - {label: +5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: CN8
+      side: left
+      count: 6
+      pins:
+        - {gpio: PA0, label: A0}
+        - {gpio: PA1, label: A1}
+        - {gpio: PA4, label: A2}
+        - {gpio: PB0, label: A3}
+        - {gpio: PC1, label: A4}
+        - {gpio: PC0, label: A5}
+    - id: CN9
+      side: right
+      count: 8
+      pins:
+        - {gpio: PA3, label: D0}
+        - {gpio: PA2, label: D1}
+        - {gpio: PA10, label: D2}
+        - {gpio: PB3, label: D3}
+        - {gpio: PB5, label: D4}
+        - {gpio: PB4, label: D5}
+        - {gpio: PB10, label: D6}
+        - {gpio: PA8, label: D7}
+    - id: CN5
+      side: right
+      count: 10
+      pins:
+        - {gpio: PA9, label: D8}
+        - {gpio: PC7, label: D9}
+        - {gpio: PB6, label: D10}
+        - {gpio: PA7, label: D11}
+        - {gpio: PA6, label: D12}
+        - {gpio: PA5, label: D13}
+        - {label: GND, power: gnd}
+        - {label: AVDD}
+        - {gpio: PB9, label: D14}
+        - {gpio: PB8, label: D15}
+    - id: CN7
+      side: left
+      count: 38
+      pins:
+        - PC10
+        - PC11
+        - PC12
+        - PD2
+        - {label: VDD, power: 3v3}
+        - {label: E5V}
+        - {label: BOOT0}
+        - {label: GND, power: gnd}
+        - {label: NC}
+        - {label: NC}
+        - {label: NC}
+        - {label: IOREF}
+        - PA13
+        - {label: RESET}
+        - PA14
+        - {label: +3V3, power: 3v3}
+        - PA15
+        - {label: +5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: GND, power: gnd}
+        - PB7
+        - {label: GND, power: gnd}
+        - PC13
+        - {label: VIN, power: vin}
+        - PC14
+        - {label: NC}
+        - PC15
+        - PA0
+        - PH0
+        - PA1
+        - PH1
+        - PA4
+        - {label: VBAT}
+        - PB0
+        - PC2
+        - PC1
+        - PC3
+        - PC0
+    - id: CN10
+      side: right
+      count: 38
+      pins:
+        - PC9
+        - PC8
+        - PB8
+        - PC6
+        - PB9
+        - PC5
+        - {label: AVDD}
+        - {label: U5V, power: 5v}
+        - {label: GND, power: gnd}
+        - {label: NC}
+        - PA5
+        - PA12
+        - PA6
+        - PA11
+        - PA7
+        - PB12
+        - PB6
+        - {label: NC}
+        - PC7
+        - {label: GND, power: gnd}
+        - PA9
+        - PB2
+        - PA8
+        - PB1
+        - PB10
+        - PB15
+        - PB4
+        - PB14
+        - PB5
+        - PB13
+        - PB3
+        - {label: AGND, power: gnd}
+        - PA10
+        - PC4
+        - PA2
+        - {label: NC}
+        - PA3
+        - {label: NC}
+
+toolchains:
+  arduino:
+    package: STMicroelectronics:stm32
+    version: 3.1.0
+    index: https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
+    fqbn: STMicroelectronics:stm32:Nucleo_64:pnum=NUCLEO_F401RE,upload_method=MassStorage
+    artifact: bin
+    char_signed: false
+  platformio: {platform: ststm32, board: nucleo_f401re}
+  micropython: {firmware: NUCLEO_F401RE}
+  sdk: {name: STM32CubeF4, target: STM32F401xE}
+flash:
+  methods:
+    - {method: mass_storage, entry: none, volume: NODE_F401RE, note: stm32duino MassStorage copies the .bin to the ST-LINK drive}
+    - {method: stlink, entry: none, tool: STM32CubeProgrammer, note: SWD through the onboard ST-LINK/V2-1}
+    - {method: openocd, entry: none, note: board/st_nucleo_f4.cfg through the onboard ST-LINK/V2-1}
+  bootloader: None is needed with the ST-LINK. The chip's ROM bootloader starts with BOOT0 (CN7 pin 7) tied to VDD (CN7 pin 5).
+  usb:
+    - {id: "0483:374b", port: debugger, mode: both, what: "the ST-LINK/V2-1 (mass storage, virtual COM port and debug)", note: "the same id whether or not a sketch runs, so the flasher tells the board by its NODE_F401RE drive"}
+debug:
+  swd: {swdio: PA13, swclk: PA14, probe: onboard ST-LINK/V2-1}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no STM32F401 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the STM32F401 yet.}

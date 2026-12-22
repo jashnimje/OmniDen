@@ -1,0 +1,101 @@
+format: 1
+id: esp8266
+name: ESP8266 NodeMCU
+aliases: [nodemcu, nodemcu-v2-esp8266]
+vendor: NodeMCU
+source: https://github.com/nodemcu/nodemcu-devkit-v1.0
+sources:
+  - https://arduino-esp8266.readthedocs.io/en/latest/boards.html
+  - https://www.espressif.com/sites/default/files/documentation/0a-esp8266ex_datasheet_en.pdf
+unverified: [physical.size_mm, physical.row_spacing_in, physical.breadboard]
+notes:
+  - D3 (GPIO 0) and D4 (GPIO 2) must be high at boot, and D8 (GPIO 15) low, or the board does not start its program.
+  - D0 (GPIO 16) has a pull-down and no PWM or interrupt.
+  - A0 reads up to 3.2 V through the board's divider. The chip's own pin takes 1 V.
+
+mcu: {part: ESP8266EX, chip: esp8266, family: esp8266, arch: xtensa, core: Xtensa L106, cores: 1, clock_mhz: 80}
+module:
+  id: esp12e
+  part: ESP-12E
+memory: {flash_kb: 4096, sram_kb: 80}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [5, 5], five_volt_tolerant: false}
+electrical: {family: esp8266-3v3, output_ohms: 40, rated_ma: 12, max_ma: 20, pull_up_ohms: 50000, pull_down_ohms: 50000, max_input_volts: 3.6}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, wifi, deep_sleep, nvs]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+
+adc: {bits: 10, units: {1: ok}, full_scale: 3.2}
+pwm: {kind: software, channels: 8, max_bits: 10}
+buses:
+  i2c: [{sda: 4, scl: 5}]
+  spi: [{mosi: 13, miso: 12, sck: 14, ss: 15}]
+  uart: [{port: 0, tx: 1, rx: 3, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, pwm, servo, strapping], why: low at boot starts the flash loader}
+  1: [digital, pullup, serial]
+  2: {caps: [digital, pullup, pwm, servo, strapping, led], why: must be high at boot}
+  3: [digital, pullup, serial]
+  4: [digital, pullup, pwm, servo]
+  5: [digital, pullup, pwm, servo]
+  "6-11": {caps: [flash], why: the module's SPI flash}
+  "12-14": [digital, pullup, pwm, servo]
+  15: {caps: [digital, pullup, pwm, servo, strapping], why: "must be low at boot, and the board holds it low"}
+  16: [digital, pulldown, led]
+  17: {caps: [analog], adc: [1, 0], port: TOUT}
+leds:
+  - {gpio: 2, kind: plain, active: low, note: on the ESP-12E module}
+  - {gpio: 16, kind: plain, active: low, note: on the board}
+buttons: [{name: RST}, {name: FLASH, gpio: 0}]
+
+physical:
+  size_mm: [49, 26]
+  pitch_mm: 2.54
+  row_spacing_in: 0.9
+  breadboard: {straddles: true, free_holes: [1, 1]}
+  usb: bottom
+  naming: sides
+  label: GPIO{gpio}
+  rows:
+    - id: left
+      side: left
+      count: 15
+      pins: [{gpio: 17, label: A0}, {label: RSV}, {label: RSV}, {gpio: 10, label: SD3}, {gpio: 9, label: SD2}, {gpio: 8, label: SD1}, {gpio: 11, label: CMD}, {gpio: 7, label: SD0}, {gpio: 6, label: CLK}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}, {label: EN}, {label: RST}, {label: GND, power: gnd}, {label: Vin 5V, power: 5v}]
+    - id: right
+      side: right
+      count: 15
+      pins: [{gpio: 16, label: D0}, {gpio: 5, label: D1}, {gpio: 4, label: D2}, {gpio: 0, label: D3}, {gpio: 2, label: D4}, {label: 3V3, power: 3v3}, {label: GND, power: gnd}, {gpio: 14, label: D5}, {gpio: 12, label: D6}, {gpio: 13, label: D7}, {gpio: 15, label: D8}, {gpio: 3, label: RX}, {gpio: 1, label: TX}, {label: GND, power: gnd}, {label: 3V3, power: 3v3}]
+
+toolchains:
+  arduino: {package: esp8266:esp8266, version: 3.1.2, index: https://arduino.esp8266.com/stable/package_esp8266com_index.json, fqbn: esp8266:esp8266:nodemcuv2, artifact: bin}
+  platformio: {platform: espressif8266, board: nodemcuv2}
+  micropython: {firmware: ESP8266_GENERIC}
+  sdk: {name: esp8266-rtos-sdk, target: esp8266}
+flash:
+  methods: [{method: esp_rom, chip: esp8266, baud: 115200, entry: auto_reset, address: "0x0"}]
+  bootloader: The USB bridge pulls RST and GPIO 0 on DTR and RTS, or hold FLASH while pressing RST.
+  usb:
+    - {id: "10c4:ea60", port: bridge, what: CP2102 USB to UART bridge}
+
+simulate:
+  paths: [{path: interp, fidelity: source}]
+interp:
+  name: ESP8266
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+  chip_model: ESP8266
+  defines: {ARDUINO: '10819', ESP8266: '1', ARDUINO_ARCH_ESP8266: '1', ARDUINO_ESP8266_NODEMCU_ESP12E: '1'}
+  pin_names: {LED_BUILTIN: 2, D0: 16, D1: 5, D2: 4, D3: 0, D4: 2, D5: 14, D6: 12, D7: 13, D8: 15, A0: 17, SDA: 4, SCL: 5}
+  pin_modes: {INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2}
+  interrupt_modes: {RISING: 1, FALLING: 2, CHANGE: 3, ONLOW: 4, ONHIGH: 5}
+  eeprom_bytes: 4096
+  adc_bits: 10
+  max_ops_per_ms: 12000
+
+firmware: {supported: true, profile: esp8266, image: esp8266.bin, image_name: "ESP8266 (NodeMCU, Wemos D1)"}
+release: {samples: true, samples_name: ESP8266 (NodeMCU)}
+suggest:
+  digital: [14, 12, 13, 5, 4, 16]
+  analog: [17]

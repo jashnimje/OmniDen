@@ -1,0 +1,76 @@
+format: 1
+id: raspberry_pi_pico_2
+name: Raspberry Pi Pico 2
+aliases: [raspberry-pi-pico-2]
+vendor: Raspberry Pi
+inherits: raspberry_pi_pico
+source: https://datasheets.raspberrypi.com/pico/pico-2-product-brief.pdf
+sources:
+  - https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html
+  - https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h
+  - https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2_common/pico_stdio_usb/stdio_usb_descriptors.c
+  - https://github.com/raspberrypi/picotool/blob/master/picoboot_connection/picoboot_connection.h
+  - https://github.com/earlephilhower/arduino-pico/blob/master/tools/makeboards.py
+  - https://github.com/earlephilhower/arduino-pico/blob/master/boards.txt
+  - https://www.raspberrypi.com/news/rp2350-a4-rp2354-and-a-new-hacking-challenge/
+  - https://hackaday.com/2024/09/20/raspberry-pi-rp2350-e9-erratum-redefined-as-input-mode-leakage-current/
+  - https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
+  - https://github.com/microsoft/uf2/blob/master/utils/uf2families.json
+notes:
+  - "On A2 silicon (most early boards), a GPIO set as an input with its internal pull-down can stay near 2.2 V after a high source is removed. Buttons need an external pull-down of 8.2 kohm or less, or pull-ups and active-low wiring."
+  - Early boards carry the A2 stepping and later ones A3 or A4, which fix E9. rp2350_chip_version() reads the stepping.
+  - The boot ROM and an arduino-pico sketch both enumerate as 2e8a:000f, so the USB id alone cannot tell BOOTSEL mode from a running sketch.
+  - An RP2040 UF2 dropped on the RP2350 drive is ignored. Build for the RP2350, Arm or RISC-V.
+  - picotool 1.x does not know the RP2350. Use picotool 2.x.
+  - The A4 stepping is 5 V tolerant on its GPIOs while IOVDD is powered. Earlier steppings are not, so treat a board as 3.3 V only unless it is A4.
+  - The chip runs either its two Arm Cortex-M33 cores or its two Hazard3 RISC-V cores, picked per image at boot. arduino-pico builds for RISC-V with arch=riscv, and some libraries with Arm assembly or CMSIS calls then fail to build.
+  - The RP2350 also takes UF2 family 0xe48bff5b for Arm non-secure images and 0xe48bff57 for images at a fixed flash address.
+  - PlatformIO builds it with arduino-pico through the maxgerhardt platform with board_build.core = earlephilhower.
+  - The Arduino Mbed core does not support the RP2350.
+  - The same SWD port debugs both the Arm and the RISC-V cores.
+  - The PIO has 3 blocks of 4 state machines. GPIO 12 to 19 also carry the HSTX output, and the UART CTS and RTS positions take an extra TX and RX.
+  - The RP2350 has 8 KB of OTP, and adds a TRNG, a SHA-256 accelerator, glitch detectors and Arm TrustZone.
+
+mcu:
+  part: RP2350
+  chip: rp2350
+  family: rp2
+  arch: arm
+  core: Arm Cortex-M33
+  cores: 2
+  clock_mhz: 150
+  stepping: A2
+  errata:
+    - {id: E9, stepping: A2, note: "an input with its internal pull-down latches near 2.2 V once driven high, so use an external pull-down of 8.2 kohm or less"}
+memory: {flash_kb: 4096, sram_kb: 520}
+
+toolchains:
+  arduino:
+    package: rp2040:rp2040
+    version: 6.5.0
+    index: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    fqbn: rp2040:rp2040:rpipico2
+    artifact: uf2
+    char_signed: false
+  platformio: {platform: "https://github.com/maxgerhardt/platform-raspberrypi.git", board: rpipico2}
+  micropython: {firmware: RPI_PICO2}
+  circuitpython: {board: raspberry_pi_pico2}
+  sdk: {name: pico-sdk, target: pico2}
+flash:
+  methods:
+    - {method: uf2, chip: rp2350, entry: bootsel, volume: RP2350, family_id: "0xe48bff59", note: an Arm secure image}
+    - {method: uf2, chip: rp2350, entry: bootsel, volume: RP2350, family_id: "0xe48bff5a", note: a RISC-V image}
+    - {method: uf2, chip: rp2350, entry: touch_1200, rescan: true, volume: RP2350, family_id: "0xe48bff59", note: "arduino-pico opens the USB port at 1200 baud, then copies the UF2"}
+    - {method: picotool, chip: rp2350, entry: bootsel, note: "picotool 2.x, and picotool reboot -f -u enters BOOTSEL from a running program"}
+    - {method: openocd, chip: rp2350, entry: none, note: SWD through a debugprobe with target/rp2350.cfg}
+  bootloader: Hold BOOTSEL while plugging it in, and it shows an RP2350 drive to copy a .uf2 file to.
+  usb:
+    - {id: "2e8a:000f", port: native, mode: both, what: the RP2350 boot ROM drive and an arduino-pico sketch, note: "the same id in BOOTSEL mode and a running sketch, so tell them apart by the interface class, mass storage and PICOBOOT in the ROM and CDC in a sketch"}
+    - {id: "2e8a:0009", port: native, what: a Pico SDK program with stdio_usb}
+    - {id: "2e8a:0005", port: native, what: MicroPython}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no Raspberry Pi Pico 2 board yet.
+
+firmware: {supported: false, why: "The Omni Den firmware has no pin profile for the Pico 2 yet, and builds only for the Pico W."}

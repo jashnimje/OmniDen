@@ -1,0 +1,150 @@
+format: 1
+id: arduino_nano_r4
+name: Nano R4
+aliases: [arduino-nano-r4]
+vendor: Arduino
+source: https://docs.arduino.cc/hardware/nano-r4/
+sources:
+  - https://docs.arduino.cc/resources/datasheets/ABX00142-datasheet.pdf
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/boards.txt
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/variants/NANOR4/variant.cpp
+  - https://raw.githubusercontent.com/arduino/ArduinoCore-renesas/main/variants/NANOR4/pins_arduino.h
+  - https://github.com/platformio/platform-renesas-ra/tree/develop/boards
+unverified: [leds, debug.swd, pins.15.adc, pins.16.adc, pins.17.adc, pins.18.adc, pins.19.adc, pins.20.adc, pins.21.adc, toolchains.arduino.artifact]
+notes:
+  - LED_BUILTIN is not on D13 here, unlike every other Nano. It is a separate LED on P204 (index 22), whose active level is not recorded.
+  - JP1 pin 13 is BOOT, not RST as on the classic Nano. Do not wire a reset button there.
+  - Each pin sources or sinks only 8 mA.
+  - Qwiic is 3.3 V and a separate bus (Wire1, SDA on P401 index 27, SCL on P400 index 26). Modules on A4 and A5 see 5 V.
+  - A4 and A5 should not be read as analog while I2C is in use.
+  - The build also defines ARDUINO_UNOR4_MINIMA, so code that tests that macro to detect a Minima also matches the Nano R4.
+  - The RGB LED's active level is not confirmed. Arduino Nano RGB LEDs are usually active low.
+  - The 3V3 pin comes from an AP2112K LDO, and the board gets hot above 150 mA on it.
+  - VBATT takes 1.6 to 3.6 V to keep the RTC running.
+  - The RA4M1 op amp sits on A1 (+), A2 (-) and A3 (out).
+  - The 8 kB data flash stands in for EEPROM through the core's EEPROM library.
+  - analogRead returns 10 bits by default. The converter reads up to 14.
+  - A4 to A7 also read analog, but their RA4M1 ADC channels are not recorded here.
+  - CAN0 is on D4 (TX) and D5 (RX) and needs an external transceiver.
+  - The board comes castellated with no headers (ABX00142) or with headers fitted (ABX00143), on the same pin map.
+
+mcu: {part: RA4M1, chip: ra4m1, family: renesas, arch: arm, core: Arm Cortex-M4F, cores: 1, clock_mhz: 48}
+memory: {flash_kb: 256, sram_kb: 32}
+power: {logic_volts: 5, input_volts: [6, 21], five_volt_tolerant: true}
+capabilities: [gpio, adc, dac, pwm, i2c, spi, uart, timers, interrupts, can, usb_native, hid, rtc]
+
+adc: {bits: 14, units: {1: ok}, full_scale: 5}
+dac: {bits: 12}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: 18, scl: 19}, {sda: 27, scl: 26}]
+  spi: [{mosi: 11, miso: 12, sck: 13, ss: 10}]
+  uart: [{port: 1, tx: 1, rx: 0}]
+
+pins:
+  0: {caps: [digital], port: P301}
+  1: {caps: [digital], port: P302}
+  2: {caps: [digital], port: P105}
+  3: {caps: [digital, pwm], port: P104}
+  4: {caps: [digital], port: P103}
+  5: {caps: [digital, pwm], port: P102}
+  6: {caps: [digital, pwm], port: P106}
+  7: {caps: [digital], port: P107}
+  8: {caps: [digital], port: P304}
+  9: {caps: [digital, pwm], port: P303}
+  10: {caps: [digital, pwm], port: P112}
+  11: {caps: [digital, pwm], port: P109}
+  12: {caps: [digital], port: P110}
+  13: {caps: [digital], port: P111}
+  14: {caps: [digital, analog, dac], adc: [1, 9], dac: 0, port: P014}
+  15: {caps: [digital, analog], adc: [1, 0], port: P000}
+  16: {caps: [digital, analog], adc: [1, 1], port: P001}
+  17: {caps: [digital, analog], adc: [1, 2], port: P002}
+  18: {caps: [digital], port: P101}
+  19: {caps: [digital], port: P100}
+  20: {caps: [digital], port: P004}
+  21: {caps: [digital], port: P003}
+  22: {caps: [digital], port: P204, wired_to: the LED_BUILTIN LED}
+  23: {caps: [digital, led], port: P409}
+  24: {caps: [digital, led], port: P410}
+  25: {caps: [digital, led], port: P411}
+  26: {caps: [digital], port: P400, wired_to: the 3.3 V Qwiic connector J2 (SCL)}
+  27: {caps: [digital], port: P401, wired_to: the 3.3 V Qwiic connector J2 (SDA)}
+  28: {caps: [reserved], port: P500, why: enables the 3.3 V supply}
+pin_aliases: {D0: 0, D1: 1, D2: 2, D3: 3, D4: 4, D5: 5, D6: 6, D7: 7, D8: 8, D9: 9, D10: 10, D11: 11, D12: 12, D13: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, A6: 20, A7: 21, LEDR: 23, LEDG: 24, LEDB: 25}
+leds:
+  - {gpio: 23, kind: plain, active: low, note: the red channel of the RGB LED DL1}
+  - {gpio: 24, kind: plain, active: low, note: the green channel of the RGB LED DL1}
+  - {gpio: 25, kind: plain, active: low, note: the blue channel of the RGB LED DL1}
+buttons: [{name: RESET}]
+
+physical:
+  size_mm: [43.18, 17.78]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [3, 2]}
+  usb: top
+  naming: printed
+  label: pin {gpio}
+  rows:
+    - id: JP1
+      side: left
+      count: 15
+      pins:
+        - {gpio: 13, label: D13}
+        - {label: 3V3, power: 3v3}
+        - {label: AREF}
+        - {gpio: 14, label: A0}
+        - {gpio: 15, label: A1}
+        - {gpio: 16, label: A2}
+        - {gpio: 17, label: A3}
+        - {gpio: 18, label: A4}
+        - {gpio: 19, label: A5}
+        - {gpio: 20, label: A6}
+        - {gpio: 21, label: A7}
+        - {label: 5V, power: 5v}
+        - {label: BOOT}
+        - {label: GND, power: gnd}
+        - {label: VIN, power: vin}
+    - id: JP2
+      side: right
+      count: 15
+      start: 15
+      step: -1
+      pins:
+        - {gpio: 12, label: D12}
+        - {gpio: 11, label: D11}
+        - {gpio: 10, label: D10}
+        - {gpio: 9, label: D9}
+        - {gpio: 8, label: D8}
+        - {gpio: 7, label: D7}
+        - {gpio: 6, label: D6}
+        - {gpio: 5, label: D5}
+        - {gpio: 4, label: D4}
+        - {gpio: 3, label: D3}
+        - {gpio: 2, label: D2}
+        - {label: GND, power: gnd}
+        - {label: RST}
+        - {gpio: 0, label: D0/RX}
+        - {gpio: 1, label: D1/TX}
+
+toolchains:
+  arduino: {package: arduino:renesas_uno, version: 1.6.0, fqbn: arduino:renesas_uno:nanor4, artifact: bin, char_signed: false}
+  platformio: {platform: renesas-ra, board: nano_r4}
+  sdk: {name: renesas-fsp, target: R7FA4M1AB3CFM}
+flash:
+  methods:
+    - {method: dfu, entry: none, rescan: true, address: "0x00010000", tool: dfu-util, note: "dfu-util detaches the sketch's DFU runtime interface into the bootloader, alt interface 0, no 1200 baud touch"}
+    - {method: dfu, entry: double_tap, rescan: true, address: "0x00010000", tool: dfu-util, note: recovery with a double tap of RESET right after power up}
+  bootloader: The sketch's DFU runtime interface lets dfu-util detach it into the bootloader, and a double tap of RESET enters it by hand.
+  usb:
+    - {id: "2341:0074", port: native, what: the RA4M1 running a sketch}
+    - {id: "2341:0374", port: native, mode: bootloader, what: the DFU bootloader}
+debug:
+  swd: {connector: the SWD test pads, probe: CMSIS-DAP or J-Link}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no RA4M1 board yet.
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the RA4M1 yet.}

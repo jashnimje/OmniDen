@@ -1,0 +1,121 @@
+format: 1
+id: esp32_p4_function_ev_board
+name: ESP32-P4 Function EV Board
+aliases: [esp32-p4-function-ev-board]
+vendor: Espressif
+source: https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4-function-ev-board/user_guide.html
+sources:
+  - https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4x-function-ev-board/user_guide.html
+  - https://documentation.espressif.com/esp32-p4_datasheet_en.pdf
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/esp32p4/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/boards.txt
+  - https://raw.githubusercontent.com/espressif/esptool/master/esptool/targets/esp32p4.py
+  - https://github.com/pioarduino/platform-espressif32/tree/main/boards
+  - https://micropython.org/download/ESP32_GENERIC_P4/
+  - https://circuitpython.org/board/espressif_esp32p4_function_ev/
+  - https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/riscv/riscv.h
+unverified: [pins.54, buttons, physical.size_mm, physical.usb]
+notes:
+  - The build must match the chip revision. The P4X board (v3.x silicon) builds with ChipVariant=postv3 and the older board (v1.x silicon) with ChipVariant=prev3, and a build for the wrong one does not boot.
+  - The v1.x silicon runs at up to 360 MHz, and newer ESP-IDF needs its pre-v3 support turned on.
+  - The bootloader goes at 0x2000, not 0x0 or 0x1000. An esptool command line written for another chip leaves it unable to boot.
+  - The P4 itself has no radio. WiFi.h works only through ESP-Hosted to the on-board ESP32-C6-MINI-1, which needs its own firmware.
+  - GPIO 35 to 38 are boot straps, and GPIO 37 and 38 are also UART0.
+  - GPIO 39 to 48 are powered from an on-chip LDO channel, which the Arduino variant turns on at 3.3 V when those pins are used.
+  - Chip revision v3.1 does not support Secure Download Mode, so do not turn it on.
+  - The ADC is 12 bits. GPIO 20 to 23, 53 and 54 on the header are the Arduino core's A4 to A7, A12 and A13, and their ADC units and channels are not recorded here yet.
+  - It has a 10/100 Ethernet port (RJ45, RMII PHY), a MIPI CSI connector for a camera, a MIPI DSI connector for a display, a microSD slot and a USB-A host port limited to 500 mA.
+  - The high-speed USB OTG runs on a USB-C (device) and the USB-A (host), and the two cannot be used together.
+  - The HP system is a dual-core RISC-V with an FPU and AI and vector extensions, beside a single-core RISC-V LP system at up to 40 MHz.
+  - PlatformIO builds it only on the pioarduino platform, as esp32-p4_r3-evboard (esp32-p4-evboard for v1.x silicon).
+  - The J1 header is 0.1 in between rows in Raspberry Pi numbering, so it needs a ribbon cable or a Pi-style breakout, not a breadboard.
+
+mcu: {part: ESP32-P4, chip: esp32p4, family: esp32, arch: riscv, core: RISC-V, cores: 2, clock_mhz: 400, stepping: v3.1}
+memory: {flash_kb: 16384, sram_kb: 768, psram_kb: 32768}
+power: {logic_volts: 3.3, vin_volts: 5, five_volt_tolerant: false}
+capabilities: [gpio, pwm, touch, i2c, spi, uart, i2s, can, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native, psram, ethernet, sd_card, usb_host]
+radios:
+  wifi: "Wi-Fi 6 through the on-board ESP32-C6-MINI-1, over ESP-Hosted on SDIO"
+  ble: Bluetooth 5 LE through the on-board ESP32-C6-MINI-1
+
+pwm: {kind: ledc}
+buses:
+  i2c: [{sda: 7, scl: 8}]
+  spi: [{mosi: 32, miso: 33, sck: 36, ss: 26}]
+  uart: [{port: 0, tx: 37, rx: 38, console: true}]
+
+pins:
+  0: {caps: [reserved], why: "the 32 kHz crystal. Moving R61 and R59 frees it for the header and turns the crystal off"}
+  1: {caps: [reserved], why: "the 32 kHz crystal. Moving R61 and R59 frees it for the header and turns the crystal off"}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 0}
+  3: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 1}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 2}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 3}
+  6: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 4}
+  7: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 5}
+  8: {caps: [digital, pullup, pulldown, pwm, servo, touch], touch: 6}
+  "14-19": {caps: [radio], why: "the ESP32-C6's SDIO link", wired_to: the ESP32-C6-MINI-1}
+  "20-23": [digital, pullup, pulldown, pwm, servo]
+  "26-27": [digital, pullup, pulldown, pwm, servo]
+  "28-31": {caps: [reserved], why: the Ethernet RMII bus, wired_to: the Ethernet PHY}
+  "32-33": [digital, pullup, pulldown, pwm, servo]
+  34: {caps: [reserved, strapping], why: "picks the JTAG source at boot, and is on the Ethernet RMII bus", wired_to: the Ethernet PHY}
+  35: {caps: [reserved, strapping], why: "low at reset with GPIO 36 high starts the flash loader. It is on the BOOT button and the Ethernet RMII bus", wired_to: the Ethernet PHY}
+  36: {caps: [digital, pullup, pulldown, strapping], why: "must be high at reset for the flash loader, and sets the ROM log"}
+  37: {caps: [digital, pullup, pulldown, serial, strapping], why: "one of the boot mode straps (GPIO 34 to 38) read at reset"}
+  38: {caps: [digital, pullup, pulldown, serial, strapping], why: "one of the boot mode straps (GPIO 34 to 38) read at reset"}
+  45: {caps: [reserved], why: "the SD card's power enable (active low). Moving R231 to R100 frees it for the header"}
+  "46-48": [digital, pullup, pulldown, pwm, servo]
+  "49-52": {caps: [reserved], why: the Ethernet RMII bus, wired_to: the Ethernet PHY}
+  53: [digital, pullup, pulldown, pwm, servo]
+  54: {caps: [digital, pullup, pulldown, pwm, servo], wired_to: "the ESP32-C6's reset, as the Arduino variant names it"}
+pin_aliases: {A4: 20, A5: 21, A6: 22, A7: 23, A12: 53, A13: 54}
+buttons: [{name: BOOT, gpio: 35}, {name: RESET}]
+
+physical:
+  pitch_mm: 2.54
+  row_spacing_in: 0.1
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: numbered
+  label: GPIO{gpio}
+  rows:
+    - id: J1_odd
+      side: left
+      count: 20
+      start: 1
+      step: 2
+      pins: [{label: 3V3, power: 3v3}, 7, 8, 23, {label: GND, power: gnd}, 21, 20, 6, {label: 3V3, power: 3v3}, 3, 2, {gpio: 0, label: "NC(0)"}, {label: GND, power: gnd}, {label: NC}, 33, 26, 48, 53, 47, {label: GND, power: gnd}]
+    - id: J1_even
+      side: right
+      count: 20
+      start: 2
+      step: 2
+      pins: [{label: 5V, power: 5v}, {label: 5V, power: 5v}, {label: GND, power: gnd}, 37, 38, 22, {label: GND, power: gnd}, 5, 4, {label: GND, power: gnd}, {gpio: 1, label: "NC(1)"}, 36, 32, {label: NC}, {label: GND, power: gnd}, 54, {label: GND, power: gnd}, 46, 27, {gpio: 45, label: "NC(45)"}]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: "esp32:esp32:esp32p4:ChipVariant=postv3,PSRAM=enabled,FlashSize=16M", artifact: bin}
+  micropython: {firmware: ESP32_GENERIC_P4}
+  circuitpython: {board: espressif_esp32p4_function_ev}
+  sdk: {name: esp-idf, target: esp32p4}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32p4, entry: boot_button, rescan: true, address: "0x2000", note: "the USB Serial/JTAG USB-C port, the recommended path"}
+    - {method: esp_rom, chip: esp32p4, entry: boot_button, address: "0x2000", note: UART0 on GPIO 37 and 38}
+    - {method: esp_rom, chip: esp32p4, entry: boot_button, rescan: true, address: "0x2000", note: the high-speed USB OTG port}
+  bootloader: Hold BOOT and press RESET. Download mode needs GPIO 35 low and GPIO 36 high.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so tell them apart by probing"}
+debug:
+  jtag: {connector: the USB Serial/JTAG USB-C port, probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-P4 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-P4 yet.}

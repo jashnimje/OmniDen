@@ -1,0 +1,119 @@
+format: 1
+id: esp32_c3_supermini
+name: ESP32-C3 SuperMini
+aliases: [esp32-c3-supermini]
+vendor: nologo (and clone makers)
+source: https://www.nologo.tech/en/product/esp32/esp32c3SuperMini/esp32C3SuperMini.html
+sources:
+  - https://www.espboards.dev/esp32/esp32-c3-super-mini/
+  - https://www.sudo.is/docs/esphome/boards/esp32c3supermini/
+  - https://github.com/mrtnvgr/KiCad_ESP32-C3-SuperMini
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/nologo_esp32c3_super_mini/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/variants/makergo_c3_supermini/pins_arduino.h
+  - https://raw.githubusercontent.com/espressif/arduino-esp32/master/boards.txt
+  - https://github.com/pioarduino/platform-espressif32/tree/main/boards
+  - https://documentation.espressif.com/esp32-c3_datasheet_en.pdf
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/adc/adc_oneshot.html
+  - https://raw.githubusercontent.com/espressif/esp-pylib/master/esp_pylib/constants.py
+  - https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-guides/usb-serial-jtag-console.html
+  - https://circuitpython.org/board/makergo_esp32c3_supermini/
+  - https://micropython.org/download/ESP32_GENERIC_C3/
+  - https://raw.githubusercontent.com/gcc-mirror/gcc/master/gcc/config/riscv/riscv.h
+unverified: [physical.rows]
+notes:
+  - The blue LED on GPIO 8 is active low, so digitalWrite(LED_BUILTIN, LOW) lights it. GPIO 8 is also a strapping pin and the default SDA.
+  - It has no USB to UART bridge. With CDC On Boot off, Serial.print goes to GPIO 21 and nothing shows in the USB monitor.
+  - A sketch that crashes, deep sleeps or reuses GPIO 18 and 19 makes the USB port vanish. Hold BOOT while plugging it in to get the ROM loader back.
+  - Press RESET after an upload to run the sketch.
+  - Wi-Fi is weak or fails on many lots because the ceramic antenna sits too close to the ground plane. Lowering the TX power (WiFi.setTxPower(WIFI_POWER_8_5dBm)) or soldering on a 31 mm quarter-wave wire helps.
+  - The regulator, LED colour and antenna differ between sellers, and some boards run hot or brown out under Wi-Fi TX peaks.
+  - GPIO 5 cannot read analog, since ADC2 is unsupported on the C3. Only GPIO 0 to 4 are analog.
+  - Pulling GPIO 9 low at power-up (a button or a sensor on SCL) boots into download mode.
+  - Powering from USB and the 5V pin at once can back-feed the USB host. Use one or the other.
+  - Only GPIO 0 to 5 wake the chip from deep sleep.
+  - PlatformIO's espressif32 platform builds it as esp32-c3-devkitm-1 with -DARDUINO_USB_MODE=1 -DARDUINO_USB_CDC_ON_BOOT=1. The pioarduino platform has its own nologo_esp32c3_super_mini board.
+  - The Arduino entry's USBMode menu is copied from the S2 and S3 boards. The C3 has no USB OTG, so leave it at its default.
+  - A SuperMini Plus with a moved antenna and an external antenna version also exist.
+
+mcu: {part: ESP32-C3FN4, chip: esp32c3, family: esp32, arch: riscv, core: RISC-V RV32IMC, cores: 1, clock_mhz: 160}
+memory: {flash_kb: 4096, sram_kb: 400}
+power: {logic_volts: 3.3, vin_volts: 5, input_volts: [3.3, 6], five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, i2s, can, timers, interrupts, wifi, ble, deep_sleep, nvs, usb_native]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+  ble: Bluetooth 5 LE
+
+adc:
+  bits: 12
+  units: {1: ok, 2: unusable}
+  attenuation: [[0, 0, 0.75], [2.5, 0, 1.05], [6, 0, 1.3], [12, 0, 2.5]]
+  default_attenuation: 3
+pwm: {kind: ledc, channels: 6}
+buses:
+  i2c: [{sda: 8, scl: 9}]
+  spi: [{mosi: 6, miso: 5, sck: 4, ss: 7}]
+  uart: [{port: 0, tx: 21, rx: 20}]
+
+pins:
+  0: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 0]}
+  1: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 1]}
+  2: {caps: [digital, pullup, pulldown, pwm, servo, analog, strapping], adc: [1, 2], why: "floating at reset, and Espressif recommends a pull-up"}
+  3: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 3]}
+  4: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [1, 4]}
+  5: {caps: [digital, pullup, pulldown, pwm, servo, analog], adc: [2, 0]}
+  "6-7": [digital, pullup, pulldown, pwm, servo]
+  8: {caps: [digital, pullup, pulldown, pwm, servo, strapping, led], why: must be high at reset for the flash loader to take downloads}
+  9: {caps: [digital, pullup, pulldown, pwm, servo, strapping], why: "low at reset starts the flash loader. It is the BOOT button"}
+  10: [digital, pullup, pulldown, pwm, servo]
+  11: {caps: [flash], why: "VDD_SPI, the supply of the in-package flash"}
+  "12-17": {caps: [flash], why: the in-package flash}
+  18: {caps: [usb], why: "the USB-C port (D-), not on the headers"}
+  19: {caps: [usb], why: "the USB-C port (D+), not on the headers"}
+  20: [digital, pullup, pulldown, pwm, servo]
+  21: [digital, pullup, pulldown, pwm, servo]
+leds: [{gpio: 8, kind: plain, active: low, note: blue}]
+buttons: [{name: BOOT, gpio: 9}, {name: RESET}]
+
+physical:
+  size_mm: [22.52, 18.0]
+  pitch_mm: 2.54
+  row_spacing_in: 0.6
+  breadboard: {straddles: true, free_holes: [2, 3]}
+  usb: top
+  naming: sides
+  label: "{gpio}"
+  rows:
+    - id: G
+      side: left
+      count: 8
+      pins: [5, 6, 7, 8, 9, 10, {gpio: 20, label: RX}, {gpio: 21, label: TX}]
+    - id: P
+      side: right
+      count: 8
+      pins: [{label: 5V, power: 5v}, {label: G, power: gnd}, {label: "3.3", power: 3v3}, 4, 3, 2, 1, 0]
+
+toolchains:
+  arduino: {package: esp32:esp32, version: 3.3.13, index: https://espressif.github.io/arduino-esp32/package_esp32_index.json, fqbn: esp32:esp32:nologo_esp32c3_super_mini, artifact: bin}
+  platformio: {platform: espressif32, board: esp32-c3-devkitm-1}
+  micropython: {firmware: ESP32_GENERIC_C3}
+  circuitpython: {board: makergo_esp32c3_supermini}
+  sdk: {name: esp-idf, target: esp32c3}
+flash:
+  methods:
+    - {method: esp_rom, chip: esp32c3, baud: 921600, entry: auto_reset, address: "0x0", note: the USB Serial/JTAG peripheral resets the chip into the ROM loader itself}
+  bootloader: The USB Serial/JTAG port resets into the ROM loader by itself. When the sketch has broken USB, hold BOOT and plug in or press RESET, then release BOOT.
+  usb:
+    - {id: "303a:1001", port: native, mode: both, what: USB Serial/JTAG, note: "the same id in the ROM loader and a running sketch, so tell them apart by probing"}
+debug:
+  jtag: {tck: 6, tdo: 7, tdi: 5, tms: 4, probe: built-in USB Serial/JTAG}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no ESP32-C3 SuperMini board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the ESP32-C3 yet.}

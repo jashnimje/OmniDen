@@ -1,0 +1,124 @@
+format: 1
+id: wch_ch32v003
+name: CH32V003F4P6 dev board
+aliases: [wch-ch32v003]
+vendor: WCH
+source: https://github.com/openwch/ch32v003
+sources:
+  - https://github.com/openwch/arduino_core_ch32
+  - https://raw.githubusercontent.com/openwch/arduino_core_ch32/main/boards.txt
+  - https://raw.githubusercontent.com/openwch/arduino_core_ch32/main/variants/CH32V00x/CH32V003F4/variant_CH32V003F4.h
+  - https://raw.githubusercontent.com/openwch/arduino_core_ch32/main/variants/CH32V00x/CH32V003F4/PeripheralPins.c
+  - https://github.com/openwch/arduino_core_ch32/releases
+  - https://github.com/zephyrproject-rtos/zephyr/tree/main/boards/wch/ch32v003evt
+  - https://github.com/cnlohr/ch32fun
+unverified:
+  - power.logic_volts
+  - power.five_volt_tolerant
+  - physical.pitch_mm
+  - physical.size_mm
+  - physical.row_spacing_in
+  - physical.breadboard
+  - physical.usb
+  - physical.rows
+  - toolchains.arduino.artifact
+  - toolchains.platformio
+  - flash.usb
+  - interp.pointer_bytes
+notes:
+  - Programming needs a WCH-LinkE or a ch32fun-compatible programmer on PD1. A plain USB serial adapter or the board's USB port cannot program it.
+  - Using PD1 as a GPIO in a sketch can stop the debugger from attaching. A power-cycle unlock with minichlink or WCH-LinkUtility recovers it.
+  - PD7 is NRST until the user option byte changes it, so it is not a GPIO out of the box.
+  - Only 16 KB of flash and 2 KB of RAM. The core's Serial and String classes take a large share, and its printf is a reduced one.
+  - The RV32EC core has no hardware multiply or divide, so arithmetic-heavy code is slow. It needs an RV32EC toolchain (-march=rv32ecxw -mabi=ilp32e).
+  - Logic level follows VDD. A board powered at 5 V drives 5 V into 3.3 V parts.
+  - A WCH-LinkE shipped in ARM (DAP) mode must be switched to RV mode with WCH-LinkUtility before it can talk to a CH32V.
+  - The board's USB socket carries power only, with no data.
+  - In the Arduino core PA1 and PA2 are pins 0 and 1, PC0 to PC7 are pins 2 to 9, and PD0 to PD7 are pins 10 to 17.
+  - The rows follow the TSSOP20 chip order, which breakouts usually copy. PD4 is chip pin 1, at the pin-1 dot.
+  - The core's ispMethod upload uses wchisp. A USART IAP bootloader exists only as a WCH demo, not from the factory.
+  - The chip also has an op-amp and comparator, DMA and two watchdogs.
+  - LED_BUILTIN is not defined. Many breakouts put an LED on a GPIO such as PD0 or PC0, and it varies by board.
+  - The WCH EVT SDK and the bare-metal ch32fun also build for it.
+
+mcu: {part: CH32V003F4P6, chip: ch32v003, family: ch32v, arch: riscv, core: QingKe V2A (RV32EC), cores: 1, clock_mhz: 48}
+memory: {flash_kb: 16, sram_kb: 2}
+power: {logic_volts: 3.3, five_volt_tolerant: false}
+capabilities: [gpio, adc, pwm, i2c, spi, uart, timers, interrupts, deep_sleep]
+
+adc: {bits: 10, units: {1: ok}}
+pwm: {kind: timer}
+buses:
+  i2c: [{sda: PC1, scl: PC2}]
+  spi: [{mosi: PC6, miso: PC7, sck: PC5, ss: PC4}]
+  uart: [{port: 0, tx: PD5, rx: PD6}]
+
+pins:
+  PA1: {caps: [digital, analog, pwm], adc: [1, 1], why: OSCI for an external crystal when one is used}
+  PA2: {caps: [digital, analog, pwm], adc: [1, 0], why: OSCO for an external crystal when one is used}
+  PC0: [digital, pwm]
+  PC1: [digital]
+  PC2: [digital]
+  PC3: [digital, pwm]
+  PC4: {caps: [digital, analog, pwm], adc: [1, 2]}
+  PC5: [digital]
+  PC6: [digital]
+  PC7: [digital]
+  PD0: [digital, pwm]
+  PD1: {caps: [digital, pwm, reserved], why: "SWIO, the one-wire SDI debug pin the WCH-LinkE programs through"}
+  PD2: {caps: [digital, analog, pwm], adc: [1, 3]}
+  PD3: {caps: [digital, analog, pwm], adc: [1, 4]}
+  PD4: {caps: [digital, analog, pwm], adc: [1, 7]}
+  PD5: {caps: [digital, analog], adc: [1, 5]}
+  PD6: {caps: [digital, analog], adc: [1, 6]}
+  PD7: {caps: [digital, reserved], why: NRST by default until the user option byte turns reset off}
+pin_aliases: {A0: PA2, A1: PA1, A2: PC4, A3: PD2, A4: PD3, A5: PD5, A6: PD6, A7: PD4}
+buttons: [{name: RST, gpio: PD7}]
+
+physical:
+  pitch_mm: 2.54
+  usb: top
+  naming: printed
+  label: "{port}"
+  rows:
+    - id: chip pins 1 to 10
+      side: left
+      count: 10
+      pins: [PD4, PD5, PD6, PD7, PA1, PA2, {label: VSS, power: gnd}, PD0, {label: VDD, power: 3v3}, PC0]
+    - id: chip pins 11 to 20
+      side: right
+      count: 10
+      start: 20
+      step: -1
+      pins: [PD3, PD2, PD1, PC7, PC6, PC5, PC4, PC3, PC2, PC1]
+
+toolchains:
+  arduino:
+    package: WCH:ch32v
+    version: 1.0.7
+    index: https://github.com/openwch/board_manager_files/raw/main/package_ch32v_index.json
+    fqbn: "WCH:ch32v:CH32V00x_EVT:pnum=CH32V003F4,upload_method=swdMethod"
+    artifact: elf
+    char_signed: false
+  platformio: {platform: ch32v, board: ch32v003f4p6_evt_r0}
+  sdk: {name: zephyr, target: ch32v003evt}
+flash:
+  methods:
+    - {method: sdi, entry: none, tool: WCH OpenOCD, note: "A WCH-LinkE in RV mode on PD1 with GND and 3.3 V. minichlink, wlink and WCH-LinkUtility do the same."}
+  bootloader: None is needed. The WCH-LinkE writes the flash over the one-wire SDI pin PD1.
+  usb:
+    - {id: "1a86:8010", port: debugger, what: a WCH-LinkE in RV mode}
+    - {id: "1a86:8012", port: debugger, what: a WCH-LinkE in DAP mode, note: switch it to RV mode before flashing a CH32V}
+debug:
+  swd: {connector: the one-wire SDI pin PD1 (SWIO), probe: WCH-LinkE in RV mode}
+
+simulate:
+  paths: [{path: interp, fidelity: source, status: planned}]
+  why: The simulator has no CH32V003 board yet.
+interp:
+  int_bits: 32
+  double_bits: 64
+  pointer_bytes: 4
+  char_signed: false
+
+firmware: {supported: false, why: The Omni Den firmware has no pin profile for the CH32V003 yet.}

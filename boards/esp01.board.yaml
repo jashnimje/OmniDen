@@ -1,0 +1,69 @@
+format: 1
+id: esp01
+name: ESP-01
+aliases: [esp-01, esp01s, esp-01s]
+vendor: AI-Thinker
+source: https://docs.ai-thinker.com/_media/esp8266/docs/esp-01s_product_specification_en.pdf
+sources:
+  - https://arduino-esp8266.readthedocs.io/en/latest/boards.html
+  - https://www.espressif.com/sites/default/files/documentation/0a-esp8266ex_datasheet_en.pdf
+unverified: [physical.rows, physical.size_mm, memory.flash_kb, leds]
+notes:
+  - Both GPIO 0 and GPIO 2 must be high at boot, or it starts in its flash loader (GPIO 0) or not at all (GPIO 2).
+  - It has no USB port. Flash it through a 3.3 V USB serial adapter, with GPIO 0 held low while it powers up.
+  - GPIO 1 and GPIO 3 are its serial port, and TX prints the boot log at power on.
+  - Its 8 pins sit in two rows 0.1 in apart, so it does not fit across a breadboard.
+
+mcu: {part: ESP8266EX, chip: esp8266, family: esp8266, arch: xtensa, core: Xtensa L106, cores: 1, clock_mhz: 80}
+memory: {flash_kb: 1024, sram_kb: 80}
+power: {logic_volts: 3.3, input_volts: [3.0, 3.6], five_volt_tolerant: false}
+electrical: {family: esp8266-3v3, output_ohms: 40, rated_ma: 12, max_ma: 20, pull_up_ohms: 50000, pull_down_ohms: 50000, max_input_volts: 3.6}
+capabilities: [gpio, pwm, i2c, uart, timers, interrupts, wifi, deep_sleep, nvs]
+radios:
+  wifi: 802.11 b/g/n, 2.4 GHz
+
+pwm: {kind: software, channels: 8, max_bits: 10}
+buses:
+  i2c: [{sda: 0, scl: 2}]
+  uart: [{port: 0, tx: 1, rx: 3, console: true}]
+
+pins:
+  0: {caps: [digital, pullup, pwm, servo, strapping], why: low at boot starts the flash loader}
+  1: [digital, pullup, serial, led]
+  2: {caps: [digital, pullup, pwm, servo, strapping], why: must be high at boot}
+  3: [digital, pullup, serial]
+leds:
+  - {gpio: 1, kind: plain, active: low, note: on TX on the ESP-01. The ESP-01S has it on GPIO 2}
+
+physical:
+  size_mm: [24.8, 14.3]
+  pitch_mm: 2.54
+  row_spacing_in: 0.1
+  breadboard: {straddles: false, free_holes: [0, 0]}
+  usb: top
+  naming: printed
+  label: GPIO{gpio}
+  rows:
+    - id: inner
+      side: left
+      count: 4
+      pins: [{label: GND, power: gnd}, 2, 0, {gpio: 3, label: RX}]
+    - id: outer
+      side: right
+      count: 4
+      pins: [{gpio: 1, label: TX}, {label: CH_PD}, {label: RST}, {label: VCC, power: 3v3}]
+
+toolchains:
+  arduino: {package: esp8266:esp8266, version: 3.1.2, index: https://arduino.esp8266.com/stable/package_esp8266com_index.json, fqbn: esp8266:esp8266:generic, artifact: bin}
+  platformio: {platform: espressif8266, board: esp01_1m}
+  micropython: {firmware: ESP8266_GENERIC}
+  sdk: {name: esp8266-rtos-sdk, target: esp8266}
+flash:
+  methods: [{method: esp_rom, chip: esp8266, baud: 115200, entry: manual, address: "0x0", note: through a 3.3 V USB serial adapter}]
+  bootloader: Hold GPIO 0 low while it powers up, through a USB serial adapter at 3.3 V.
+
+simulate:
+  paths: []
+  why: The simulator has no ESP-01 board yet. Its sketches run as the NodeMCU's.
+
+firmware: {supported: true, profile: esp01, fqbn: "esp8266:esp8266:generic:eesz=1M"}

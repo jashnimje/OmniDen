@@ -1,0 +1,22 @@
+name: omniden_catalog
+description: Omni Den's board catalogue. Loads and checks the board files in boards/, answers what a board and each of its pins can do, and generates the firmware's pin table. Pure Dart.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+resolution: workspace
+
+dependencies:
+  yaml: ^3.1.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  # The agreement tests compare the catalogue with the tables these
+  # packages still carry.
+  omniden_interp:
+    path: ../omniden_interp
+  omniden_sim:
+    path: ../omniden_sim
+  test: ^1.25.6
