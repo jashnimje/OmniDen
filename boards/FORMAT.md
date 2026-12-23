@@ -130,6 +130,21 @@ The simulator's pin model, from the chip datasheet's output curves: `family` (an
 
 `gpio`, `adc`, `dac`, `pwm`, `touch`, `i2c`, `spi`, `uart`, `timers`, `interrupts`, `wifi`, `ble`, `bt_classic`, `thread`, `zigbee`, `lora`, `ethernet`, `can`, `i2s`, `deep_sleep`, `nvs`, `eeprom`, `usb_native`, `psram`, `pio`, `rtc`, `sdio`, `sd_card`, `hid`, `camera`, `display`, `nfc`, `usb_host`. `omni_firmware` is never written here: the catalogue answers it from the `firmware` block.
 
+### Maker capabilities
+
+A board file never lists these. They are the controls the maker steps touch, and `catalog.support` answers each at three layers: the board (this file), the target the program runs on, and the device running the engine (`platform_parity.dart`). The answer is `{ok, why, layer}`, with `layer` the first of `board`, `target` and `device` that says no. `MakerCap` in `omniden_catalog/lib/src/vocab.dart` is the list.
+
+| Step | Capabilities | What the board layer reads |
+| --- | --- | --- |
+| Run | `run`, `pause`, `step_instruction`, `step_ms`, `reset`, `speed` | On `sim.chip` or `sim.interp`, a ready `simulate` path to it. With no target, any ready path. `run` on a real board needs a flasher, and on a probe a `debug` port |
+| Inputs | `input_press` (a button), `input_toggle` (a switch), `input_range` (a knob, a light level), `input_text` (text a part sends) | The same as the run step |
+| Serial | `serial` (the program's own port), `serial_monitor` (watching it from the app) | `uart` or `usb_native` |
+| Network | `wifi`, `ble`, `mqtt`, `http` | `wifi` and `ble` as board capabilities. `mqtt` and `http` need `wifi` or `ethernet` |
+| Peripherals | `gpio`, `adc`, `dac`, `pwm`, `touch`, `i2c`, `spi`, `uart`, `i2s`, `can` | The board capability of the same name |
+| Toolchain | `build`, `flash`, `debug` | `build`: a `toolchains.arduino` block. `flash`: a `flash` method Omni Den writes itself, `esp_rom` or `stk500` with a `chip`, or `uf2` on the `RPI-RP2` drive. `debug`: a `debug` block with `swd` or `jtag` |
+
+The targets are `sim.chip`, `sim.interp`, `board:PORT` and `probe:ID`. A real board and a probe answer what they are declared to do before their sessions are built: a real board runs, resets, prints serial and flashes, but has no pause, stepping or speed, and the app works no part on it. A probe adds pause and stepping by instruction, and debugging.
+
 ### `radios`
 
 A map from radio (`wifi`, `ble`, `bt_classic`, `thread`, `zigbee`, `lora`) to one line on what it is: `wifi: 802.11 b/g/n, 2.4 GHz`.

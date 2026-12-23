@@ -6,6 +6,7 @@ import 'card.dart' show omniMarginOf;
 import 'icons.dart';
 import 'list_row.dart';
 import 'tokens.dart';
+import 'why_not.dart';
 
 /// A fully rounded chip, 40 dp high with a 14 label. Selected is the soft
 /// accent with a check, the one selected style of the app: the full accent
@@ -22,10 +23,15 @@ class OmniFilterChip extends StatelessWidget {
     this.dot,
     this.icon,
     this.status = false,
+    this.why,
   });
 
   final String label;
   final VoidCallback? onTap;
+
+  /// Why the chip does nothing here, when [onTap] is null: its tooltip,
+  /// its spoken hint and what a tap on it says. It shows greyed.
+  final String? why;
   final bool selected;
   final int? count;
   final StatusKind? dot;
@@ -44,9 +50,27 @@ class OmniFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = OmniPalette.of(context);
-    final fg = selected ? palette.onAccentSoft : palette.text;
+    final greyed = onTap == null ? why : null;
+    final fg = selected
+        ? palette.onAccentSoft
+        : greyed != null
+        ? palette.muted
+        : palette.text;
     final text = count == null ? label : '$label $count';
     final radius = BorderRadius.circular(OmniRadii.chip);
+    return OmniWhyNot(
+      why: greyed,
+      child: _chip(context, palette, fg, text, radius),
+    );
+  }
+
+  Widget _chip(
+    BuildContext context,
+    OmniPalette palette,
+    Color fg,
+    String text,
+    BorderRadius radius,
+  ) {
     return Semantics(
       button: true,
       selected: selected,
@@ -150,7 +174,7 @@ class OmniStatusChip extends StatelessWidget {
 
 /// One choice of an [OmniSegmented].
 class OmniSegment<T> {
-  const OmniSegment(this.value, this.label, {this.count, this.key});
+  const OmniSegment(this.value, this.label, {this.count, this.key, this.why});
 
   final T value;
   final String label;
@@ -160,6 +184,10 @@ class OmniSegment<T> {
 
   /// Shown after the label ("Problems 1").
   final int? count;
+
+  /// Why this segment cannot be picked here: it shows greyed, with the
+  /// reason as its tooltip and spoken hint, and a tap says it.
+  final String? why;
 }
 
 /// The segmented control of Devices, the TV page and Developer: equal
@@ -199,19 +227,23 @@ class OmniSegmented<T> extends StatelessWidget {
     final text = s.count == null ? s.label : '${s.label} ${s.count}';
     final radius = BorderRadius.circular(OmniRadii.segment);
     final palette = OmniPalette.of(context);
-    return Semantics(
+    final why = s.why;
+    void tap() =>
+        why == null ? onChanged(s.value) : explainWhyNot(context, why);
+    final segment = Semantics(
       key: s.key,
       button: true,
       selected: on,
       inMutuallyExclusiveGroup: true,
       label: text,
+      hint: why,
       excludeSemantics: true,
-      onTap: () => onChanged(s.value),
+      onTap: tap,
       // The whole 48 dp height takes the tap. The selected pill is drawn
       // 4 dp in from the track's edge, inside it.
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(s.value),
+        onTap: tap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: OmniTarget.min),
           child: Padding(
@@ -229,7 +261,7 @@ class OmniSegmented<T> extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: InkWell(
                   borderRadius: radius,
-                  onTap: () => onChanged(s.value),
+                  onTap: tap,
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -244,7 +276,11 @@ class OmniSegmented<T> extends StatelessWidget {
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                         style: OmniText.label.tabular.copyWith(
-                          color: on ? palette.onAccentSoft : palette.text,
+                          color: on
+                              ? palette.onAccentSoft
+                              : why != null
+                              ? palette.muted
+                              : palette.text,
                         ),
                       ),
                     ),
@@ -256,6 +292,7 @@ class OmniSegmented<T> extends StatelessWidget {
         ),
       ),
     );
+    return why == null ? segment : Tooltip(message: why, child: segment);
   }
 }
 

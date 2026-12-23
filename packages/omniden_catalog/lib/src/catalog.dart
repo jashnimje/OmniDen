@@ -136,9 +136,7 @@ class Catalog {
             ? const Support.yes()
             : Support.no(b.simulate.why!);
       case 'flash':
-        return b.flash.methods.isNotEmpty
-            ? const Support.yes()
-            : Support.no('Omni Den has no way to flash the ${b.name} yet.');
+        return _flashSupport(b);
     }
     final cap = BoardCap.parse(capability);
     if (cap == null) {
@@ -150,6 +148,94 @@ class Catalog {
         ? const Support.yes()
         : Support.no('The ${b.name} has no ${cap.words}.');
   }
+
+  /// Whether the board [boardId] can do [cap] on [target]: what the board
+  /// file says, the first of the three layers `catalog.support`
+  /// intersects. A simulator target needs the board's path to it ready.
+  /// With no [target], a control that needs the simulator asks for any
+  /// ready path, and running asks for a path or a flasher.
+  Support boardLayer(String boardId, MakerCap cap, {TargetKind? target}) {
+    final b = boardById(boardId);
+    if (b == null) return Support.no('There is no board called $boardId.');
+    final path = target?.path;
+    final simulated = b.simulate.ready.isNotEmpty;
+    if (path != null && cap.step != MakerStep.toolchain) {
+      if (!b.simulate.has(path)) {
+        return Support.no(
+          path == SimPath.chip
+              ? 'The ${b.name} has no chip model yet, so sim.chip cannot run it.'
+              : 'The interpreter has no facts for the ${b.name} yet, so '
+                    'sim.interp cannot run it.',
+        );
+      }
+    }
+    String notSimulated() =>
+        b.simulate.why ?? 'The ${b.name} does not run in the simulator yet.';
+    switch (cap) {
+      case MakerCap.run:
+        if (target == TargetKind.board) return _flashSupport(b);
+        if (target == TargetKind.probe) return _debugSupport(b);
+        if (target == null && !simulated && b.omniFlash.isEmpty) {
+          return Support.no(notSimulated());
+        }
+        return const Support.yes();
+      case MakerCap.pause ||
+          MakerCap.stepInstruction ||
+          MakerCap.stepMs ||
+          MakerCap.reset ||
+          MakerCap.speed ||
+          MakerCap.inputPress ||
+          MakerCap.inputToggle ||
+          MakerCap.inputRange ||
+          MakerCap.inputText:
+        return target == null && !simulated
+            ? Support.no(notSimulated())
+            : const Support.yes();
+      case MakerCap.serial || MakerCap.serialMonitor:
+        return b.has(BoardCap.uart) || b.has(BoardCap.usbNative)
+            ? const Support.yes()
+            : Support.no('The ${b.name} has no serial port.');
+      case MakerCap.mqtt || MakerCap.http:
+        return b.has(BoardCap.wifi) || b.has(BoardCap.ethernet)
+            ? const Support.yes()
+            : Support.no(
+                '${cap.words} needs Wi-Fi or Ethernet, and the ${b.name} has '
+                'neither.',
+              );
+      case MakerCap.build:
+        return b.toolchains.arduino != null
+            ? const Support.yes()
+            : Support.no(
+                'Omni Den builds with an Arduino core, and the ${b.name} has '
+                'none.',
+              );
+      case MakerCap.flash:
+        return _flashSupport(b);
+      case MakerCap.debug:
+        return _debugSupport(b);
+      default:
+        final need = cap.board!;
+        return b.has(need)
+            ? const Support.yes()
+            : Support.no('The ${b.name} has no ${need.words}.');
+    }
+  }
+
+  Support _flashSupport(Board b) {
+    if (b.omniFlash.isNotEmpty) return const Support.yes();
+    final methods = {for (final m in b.flash.methods) m.method};
+    if (methods.isEmpty) {
+      return Support.no('Omni Den has no way to flash the ${b.name} yet.');
+    }
+    return Support.no(
+      'The ${b.name} is flashed with ${methods.join(' or ')}, which Omni Den '
+      'has no flasher for yet.',
+    );
+  }
+
+  Support _debugSupport(Board b) => b.debug.swd != null || b.debug.jtag != null
+      ? const Support.yes()
+      : Support.no('The ${b.name} has no SWD or JTAG debug port.');
 
   Support _pinSupport(Board b, String capability, int gpio, bool wifiOn) {
     final pin = b.pin(gpio);

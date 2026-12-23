@@ -17,6 +17,7 @@ export 'src/api/ssh_hub_client.dart';
 export 'src/api/nfc_tags.dart' show normalizeUid, nfcTagDriverId;
 export 'src/api/adb_phone_connection.dart';
 export 'src/api/agent_policy.dart';
+export 'src/api/catalog_commands.dart' show CatalogCommands;
 export 'src/api/rule_words_commands.dart'
     show keepStepsLast, ruleMissing, stepsFilled, typedValue;
 export 'src/api/omni_engine.dart';
@@ -52,6 +53,7 @@ export 'src/maker/session/session_runner.dart'
         IsolateSessionRunner;
 export 'src/maker/session/session_spec.dart';
 export 'src/maker/wiring_check.dart';
+export 'src/maker/support.dart';
 export 'src/projects/photos.dart' show isHeifPhoto;
 export 'src/learn/wire_steps.dart' show boardPinWords;
 export 'src/dag/aligned_times.dart' show alignedWords, nextAlignedTime;

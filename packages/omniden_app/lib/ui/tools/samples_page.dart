@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' show MakerCap;
 
 import '../../tools/samples/sample_index.dart';
+import '../../state/maker_support.dart';
 import '../../state/providers.dart' show devicesProvider;
 import '../boards/board_maps.dart';
 import '../design/design.dart';
@@ -164,7 +166,11 @@ class _SamplePageState extends ConsumerState<SamplePage> {
     final wires = _s.wiring[_board] ?? const [];
     final map = boardMapFor(_board);
     final libraries = _s.librariesFor(_board);
-    final canFlash = ref.watch(flashRouteProvider) != FlashRoute.none;
+    // The sample goes on with Omni Den's flasher, or, on a computer, built
+    // and uploaded with arduino-cli: the engine answers both.
+    final support = supportOf(ref, (board: _board, target: null));
+    final flashWhy = support.whyNot(MakerCap.flash);
+    final canFlash = flashWhy == null || support.can(MakerCap.build);
     return DetailPage(
       title: _s.title,
       // The title is the page's own, so the hero says which board the
@@ -190,13 +196,12 @@ class _SamplePageState extends ConsumerState<SamplePage> {
           key: const ValueKey('sample-flash'),
           label: 'Install on board',
           icon: OmniIcons.upload,
+          why: canFlash ? null : flashWhy,
           onPressed: canFlash
               ? () => showSampleFlashSheet(context, sample: _s, board: _board)
               : null,
         ),
-        missing: canFlash
-            ? null
-            : 'iOS cannot write to a board. Copy the code to a computer.',
+        missing: canFlash ? null : flashWhy,
       ),
       children: (context) => [
         OmniSection(

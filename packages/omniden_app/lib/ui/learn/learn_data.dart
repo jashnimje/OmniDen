@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/catalog_calls.dart' show SupportAnswer;
 import '../../api/learn_calls.dart';
 import '../../state/providers.dart';
 import '../simulator/sim_host.dart';
@@ -204,6 +205,15 @@ class LessonView {
   String get circuit => '${lesson['circuit']}';
   String get sketch => '${lesson['sketch']}';
   String? get next => lesson['next'] as String?;
+
+  /// Whether the Build step can put this lesson on the real board from the
+  /// device running the engine, as `learn.show` answers: the board, this
+  /// device and the lesson's own built program. Allowed when an older
+  /// engine does not say.
+  SupportAnswer get install => switch (lesson['install']) {
+    final Map m => SupportAnswer.fromJson(m),
+    _ => const SupportAnswer.yes(),
+  };
   bool get simulates => lesson['simulates'] != false;
   List<String> get needs => [
     for (final n in lesson['needs'] as List? ?? const []) '$n',

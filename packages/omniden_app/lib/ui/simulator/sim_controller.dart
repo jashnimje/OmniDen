@@ -8,9 +8,11 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' show MakerCap;
 import 'package:omniden_engine/omniden_engine.dart' show SessionKind;
 import 'package:omniden_sim/omniden_sim.dart';
 
+import '../../api/catalog_calls.dart';
 import '../../api/session_calls.dart';
 import '../../tools/terminal/terminal_text.dart';
 import 'sim_host.dart';
@@ -137,6 +139,17 @@ class SimController extends ChangeNotifier {
   /// Why nothing can run, in plain words.
   String? error;
 
+  /// What the session's controls can do on its board and target from this
+  /// device, as the engine answered `session.open`. Nothing is greyed
+  /// until it has opened.
+  SupportView support = SupportView.unknown;
+
+  /// Where the program runs: `sim.chip` or `sim.interp`, once open.
+  String? target;
+
+  /// Why [cap] is greyed on this session, or null when it works.
+  String? whyNot(MakerCap cap) => support.whyNot(cap);
+
   int _epoch = 0;
   int timeNs = 0;
   bool running = false;
@@ -164,9 +177,17 @@ class SimController extends ChangeNotifier {
   /// view of its Bluetooth LE ([NetworkView.view]). Null until it reports.
   Map<String, Object?>? network;
 
-  /// Whether the board has a radio, so the Network tool has something to
-  /// show.
-  bool get hasNetwork => load.ok && load.circuit != null && board.hasWifi;
+  /// Why the Network tool has nothing to show, from the engine's answer:
+  /// the board has no radio, or its target simulates none. Null when it
+  /// shows the network.
+  String? get networkWhyNot {
+    final wifi = whyNot(MakerCap.wifi);
+    if (wifi == null || whyNot(MakerCap.ble) == null) return null;
+    return wifi;
+  }
+
+  /// Whether the Network tool has something to show.
+  bool get hasNetwork => error == null && networkWhyNot == null;
   final Map<int, PinTrace> traces = {};
   final terminal = TerminalBuffer();
   final plot = PlotData();
@@ -251,6 +272,13 @@ class SimController extends ChangeNotifier {
   void _onEvent(Map<String, Object?> e) {
     final data = (e['data'] as Map?)?.cast<String, Object?>() ?? const {};
     switch (e['kind']) {
+      case simHostOpened:
+        target = data['target'] as String?;
+        support = SupportView({
+          for (final c in data['capabilities'] as List? ?? const [])
+            if (c is Map) '${c['name']}': SupportAnswer.fromJson(c),
+        });
+        notifyListeners();
       case SessionKind.error when e['fatal'] == true:
         error = 'The simulator did not start. ${data['message']}';
         notifyListeners();
@@ -443,6 +471,12 @@ class SimController extends ChangeNotifier {
   void step() {
     _wantRun = false;
     unawaited(_send(SessionCalls.step, SessionCalls.stepArgs()));
+  }
+
+  /// Runs one instruction of the compiled program, on the chip model.
+  void stepInstruction() {
+    _wantRun = false;
+    unawaited(_send(SessionCalls.step, SessionCalls.stepInstructionArgs()));
   }
 
   void reset() => unawaited(_send(SessionCalls.reset));

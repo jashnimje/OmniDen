@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:omniden_catalog/omniden_catalog.dart'
+    show MakerCap, TargetKind, builtInCatalog;
 import 'package:omniden_sim/omniden_sim.dart'
     show boardById, loadCircuit, Severity, partKindById;
 
@@ -18,6 +20,7 @@ import '../maker/session/session_commands.dart' show runCheckOnSession;
 import '../maker/session/session_runner.dart' show runOnSessionIsolate;
 import '../maker/session/session_spec.dart';
 import '../maker/wiring_check.dart';
+import '../maker/support.dart';
 
 /// Writes a compiled Uno or Nano program to the board on a port, through
 /// the engine's flasher.
@@ -49,11 +52,17 @@ class LearnCommands {
     required this.call,
     required this.flashHex,
     LessonSet? lessons,
-  }) : lessons = lessons ?? builtInLessons;
+    MakerSupport Function()? support,
+  }) : lessons = lessons ?? builtInLessons,
+       _support = support ?? MakerSupport.new;
 
   final EngineCore _core;
   final CallCommand call;
   final FlashHex flashHex;
+
+  /// What the lesson's board, a real board as the target and this device
+  /// can do, for the Build step.
+  final MakerSupport Function() _support;
   final LessonSet lessons;
 
   late final _store = LessonProgressStore(_core.db);
@@ -155,6 +164,7 @@ class LearnCommands {
     final have = (await _store.kit()).toSet();
     final lesson = l.toJson(answers: args['answers'] == true);
     if (args['program'] == true) lesson['hex'] = l.hex;
+    lesson['install'] = install(l).toJson();
     lesson['parts'] = [
       for (final p in l.parts)
         {...p.toJson(), if (p.kind != null) 'have': have.contains(p.kind)},
@@ -165,6 +175,31 @@ class LearnCommands {
       'progress': (await _store.get(l.id)).toJson(),
       'after': _after(l, await _store.all())?.id,
     };
+  }
+
+  /// Whether `learn.flash` can put [l] (or its exercise [e]) on the real
+  /// board from this device: the board must have a flasher, this device
+  /// must reach it, and the lesson must carry a program built for STK500,
+  /// as the engine builds no sketch yet. A no from the lesson itself says
+  /// `layer: lesson`.
+  LayeredSupport install(Lesson l, [Exercise? e]) {
+    final flash = _support().answer(
+      l.board,
+      MakerCap.flash,
+      target: TargetKind.board,
+    );
+    if (!flash.ok) return flash;
+    final board = builtInCatalog.board(l.board);
+    final hex = e == null ? l.hex : e.answerHex;
+    if (hex == null || board.flashBy('stk500') == null) {
+      return LayeredSupport.no(
+        'This lesson has no program built for the ${board.name} yet, so the '
+        'app cannot put it on the board. Upload the sketch from a computer, '
+        'as the steps above say.',
+        SupportLayer.lesson,
+      );
+    }
+    return const LayeredSupport.yes();
   }
 
   /// The lesson to go on to from [l]: its `next` when it names one, else
@@ -354,19 +389,9 @@ class LearnCommands {
     final l = _lesson(args);
     final e = _exercise(l, args);
     final port = stringArg(args, 'port');
-    if (l.board != 'uno' && l.board != 'nano') {
-      throw ApiError(
-        'invalid',
-        '${l.id} is for ${l.board}, which has no flasher yet',
-      );
-    }
-    final hex = e == null ? l.hex : e.answerHex;
-    if (hex == null) {
-      throw ApiError(
-        'not_found',
-        '${l.id} has no compiled program in this engine',
-      );
-    }
+    final can = install(l, e);
+    if (!can.ok) throw ApiError('unsupported', can.why!);
+    final hex = (e == null ? l.hex : e.answerHex)!;
     final r = await flashHex(port, hex);
     return {
       'lesson': l.id,

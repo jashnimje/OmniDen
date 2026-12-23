@@ -113,10 +113,13 @@ Command<int> catalogCommand() => _Group(
     ),
     _Verb(
       'support',
-      'Whether a board can do something, and why not when it cannot: omni '
-          'catalog support esp32s3 (every capability), omni catalog support '
-          'esp32c3 --capability omni_firmware, omni catalog support esp32 '
-          '--capability analog --pin 4.',
+      'Whether a board can do something, and why not when it cannot, with '
+          'the layer that says no (board, target or this device): omni '
+          'catalog support esp32 --target sim.interp pause step_instruction, '
+          'omni catalog support uno flash, omni catalog support esp32s3 '
+          '(every capability), omni catalog support esp32c3 --capability '
+          'omni_firmware, omni catalog support esp32 --capability analog '
+          '--pin 4.',
       'catalog.support',
       (a) {
         final pin = a.option('pin');
@@ -124,20 +127,42 @@ Command<int> catalogCommand() => _Group(
         if (pin != null && n == null) {
           throw UsageException('--pin takes a GPIO number', '');
         }
+        if (a.rest.isEmpty) {
+          throw UsageException('needs a board id, such as esp32s3', '');
+        }
+        final caps = a.rest.skip(1).toList();
+        if (caps.isNotEmpty && a.option('capability') != null) {
+          throw UsageException(
+            'name capabilities after the board or with --capability, not both',
+            '',
+          );
+        }
         return {
-          'board': _one(a, 'a board id, such as esp32s3'),
-          'capability': ?a.option('capability'),
+          'board': a.rest.first,
+          'target': ?a.option('target'),
+          'capability': ?(caps.length == 1
+              ? caps.single
+              : a.option('capability')),
+          if (caps.length > 1) 'capabilities': caps,
           'pin': ?n,
           if (a.flag('wifi-off')) 'wifi': false,
         };
       },
-      usageLine: 'BOARD',
+      usageLine: 'BOARD [CAPABILITY...]',
       options: (p) => p
+        ..addOption(
+          'target',
+          help:
+              'Where the program runs: sim.chip, sim.interp, board:PORT or '
+              'probe:ID. Left out, the board and this device answer.',
+        )
         ..addOption(
           'capability',
           help:
-              'A board capability (wifi, dac), omni_firmware, simulate, '
-              'flash, or with --pin a pin capability (analog, pwm).',
+              'A maker capability (run, pause, step_instruction, flash, '
+              'wifi, i2s), a board capability (timers, eeprom), '
+              'omni_firmware, simulate, or with --pin a pin capability '
+              '(analog, pwm).',
         )
         ..addOption('pin', help: 'A GPIO, to ask about one pin.')
         ..addFlag(

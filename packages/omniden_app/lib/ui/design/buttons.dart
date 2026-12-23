@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
+import 'why_not.dart';
 
 enum OmniButtonKind { primary, ghost, danger, destructive }
 
@@ -16,6 +17,7 @@ class OmniButton extends StatelessWidget {
     this.icon,
     this.kind = OmniButtonKind.primary,
     this.expand = true,
+    this.why,
   });
 
   const OmniButton.ghost({
@@ -24,6 +26,7 @@ class OmniButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.expand = true,
+    this.why,
   }) : kind = OmniButtonKind.ghost;
 
   const OmniButton.danger({
@@ -32,6 +35,7 @@ class OmniButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.expand = true,
+    this.why,
   }) : kind = OmniButtonKind.danger;
 
   const OmniButton.destructive({
@@ -40,12 +44,17 @@ class OmniButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.expand = true,
+    this.why,
   }) : kind = OmniButtonKind.destructive;
 
   final String label;
 
   /// Null shows the button disabled.
   final VoidCallback? onPressed;
+
+  /// Why it is disabled, when [onPressed] is null: its tooltip, its
+  /// spoken hint and what a tap on it says.
+  final String? why;
   final IconData? icon;
   final OmniButtonKind kind;
 
@@ -104,7 +113,11 @@ class OmniButton extends StatelessWidget {
         ),
       ),
     };
-    return expand ? SizedBox(width: double.infinity, child: button) : button;
+    final shown = OmniWhyNot(
+      why: onPressed == null ? why : null,
+      child: button,
+    );
+    return expand ? SizedBox(width: double.infinity, child: shown) : shown;
   }
 }
 
@@ -119,11 +132,16 @@ class OmniIconAction extends StatelessWidget {
     this.color,
     this.selected = false,
     this.badge,
+    this.why,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+
+  /// Why it is disabled, when [onPressed] is null: its tooltip in place
+  /// of [label], its spoken hint and what a tap on it says.
+  final String? why;
 
   /// A count drawn on the icon (the bell's "4"), inside the button's own
   /// 48 dp box so it never covers the button beside it. Its text grows
@@ -159,15 +177,19 @@ class OmniIconAction extends StatelessWidget {
         child: glyph,
       );
     }
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: label,
-      isSelected: selected,
-      constraints: const BoxConstraints(
-        minWidth: OmniTarget.min,
-        minHeight: OmniTarget.min,
+    final greyed = onPressed == null ? why : null;
+    return OmniWhyNot(
+      why: greyed,
+      child: IconButton(
+        onPressed: onPressed,
+        tooltip: greyed == null ? label : null,
+        isSelected: selected,
+        constraints: const BoxConstraints(
+          minWidth: OmniTarget.min,
+          minHeight: OmniTarget.min,
+        ),
+        icon: glyph,
       ),
-      icon: glyph,
     );
   }
 }

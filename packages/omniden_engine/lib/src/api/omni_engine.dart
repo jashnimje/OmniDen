@@ -34,6 +34,7 @@ import 'learn_commands.dart';
 import 'sim_commands.dart';
 import '../maker/session/session_commands.dart';
 import '../maker/session/session_runner.dart' show SessionRunnerFactory;
+import '../maker/support.dart';
 import 'parts_commands.dart';
 import 'project_commands.dart';
 import 'home_stats_commands.dart';
@@ -82,6 +83,7 @@ import '../devices/wiz_learner.dart';
 import '../manifest/driver_manifest.dart';
 import '../net/net_commands.dart';
 import '../net/net_platform.dart';
+import '../platform/platform_parity.dart' show AppPlatform;
 import '../net/speed_test.dart';
 import '../manifest/driver_registry.dart';
 import '../manifest/validation.dart' show ValidationIssue;
@@ -176,6 +178,10 @@ class OmniEngine {
     /// Where sessions run: an isolate each unless a test runs them on its
     /// own isolate, where fake time drives them.
     SessionRunnerFactory? sessionRunner,
+
+    /// The device `catalog.support` answers for: the platform this engine
+    /// runs on unless a test names another.
+    AppPlatform? device,
 
     /// The time the flows read. Tests set it so a "for at least" or a
     /// timer does not hang on how fast the machine runs.
@@ -317,6 +323,9 @@ class OmniEngine {
       engine._homeLocation = HomeLocationStore(home);
       engine._engineHome = home;
       engine._sessionRunner = sessionRunner;
+      if (device != null) {
+        engine._support = MakerSupport(device: DeviceInHand(device));
+      }
       engine.flows.homeLocation = await engine._homeLocation.read();
       // Brokers and webhooks first: the automations that name them are
       // checked against them.
@@ -499,17 +508,23 @@ class OmniEngine {
   );
   late final _boardCommands = BoardCommands(_core, _boards);
   late final _flashCommands = FlashCommands(_core);
-  final _catalog = CatalogCommands();
+
+  /// What each board, target and this device can do, for
+  /// `catalog.support`, `session.open` and `learn.flash`.
+  var _support = MakerSupport();
+  late final _catalog = CatalogCommands(support: _support);
   late final _learn = LearnCommands(
     _core,
     call: handle,
     flashHex: _flashCommands.flashUnoHex,
+    support: () => _support,
   );
   SessionRunnerFactory? _sessionRunner;
   late final _sessions = SessionCommands(
     emit: _core.emit,
     runner: _sessionRunner,
     circuits: _sim.circuitSource,
+    support: _support,
   );
   late final _sim = SimCommands(_core)
     ..projectCircuits = () => _projects.circuitIds();

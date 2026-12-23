@@ -834,6 +834,15 @@ class Board {
   bool fiveVoltTolerant(int gpio) =>
       pins[gpio]?.fiveVoltTolerant ?? power.fiveVoltTolerant;
 
+  /// The flash entries Omni Den writes this board with itself: the ESP ROM
+  /// loader and STK500 for a chip `board.flash` takes, and a UF2 file on
+  /// the RPI-RP2 drive.
+  List<FlashMethod> get omniFlash => [
+    for (final m in flash.methods)
+      if (omniFlashMethods.contains(m.method))
+        if (m.method == 'uf2' ? m.volume == omniUf2Volume : m.chip != null) m,
+  ];
+
   /// The first flash entry by [method], or null.
   FlashMethod? flashBy(String method) =>
       flash.methods.where((m) => m.method == method).firstOrNull;

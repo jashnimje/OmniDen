@@ -339,4 +339,56 @@ void main() {
       );
     });
   });
+
+  group('the maker capabilities', () {
+    test('each has one name, and the peripheral and radio ones name the '
+        'board capability behind them', () {
+      final names = [for (final c in MakerCap.values) c.wire];
+      expect(names.toSet(), hasLength(names.length));
+      for (final c in MakerCap.values) {
+        expect(MakerCap.parse(c.wire), c);
+        if (c.step == MakerStep.peripheral) expect(c.board, isNotNull);
+        if (c.board case final b?) expect(b.wire, c.wire);
+      }
+    });
+
+    test('the board layer reads the board file, and a simulator target '
+        'needs its path ready', () {
+      expect(
+        catalog.boardLayer('uno', MakerCap.wifi).why,
+        'The Uno has no Wi-Fi.',
+      );
+      expect(catalog.boardLayer('esp32', MakerCap.dac).ok, isTrue);
+      expect(
+        catalog
+            .boardLayer('esp32', MakerCap.run, target: TargetKind.simChip)
+            .why,
+        contains('no chip model yet'),
+      );
+      expect(
+        catalog
+            .boardLayer('esp32', MakerCap.run, target: TargetKind.simInterp)
+            .ok,
+        isTrue,
+      );
+      expect(
+        catalog.boardLayer('uno', MakerCap.http).why,
+        contains('Wi-Fi or Ethernet'),
+      );
+      expect(catalog.boardLayer('esp32', MakerCap.debug).ok, isTrue);
+      expect(catalog.boardLayer('zx81', MakerCap.run).ok, isFalse);
+    });
+
+    test('Omni Den flashes the boards its flashers know', () {
+      for (final b in catalog.boards) {
+        final can = catalog.boardLayer(b.id, MakerCap.flash).ok;
+        expect(can, b.omniFlash.isNotEmpty, reason: b.id);
+        for (final m in b.omniFlash) {
+          expect(omniFlashMethods, contains(m.method), reason: b.id);
+        }
+      }
+      expect(catalog.boardLayer('pico_w', MakerCap.flash).ok, isTrue);
+      expect(catalog.boardLayer('uno', MakerCap.flash).ok, isTrue);
+    });
+  });
 }

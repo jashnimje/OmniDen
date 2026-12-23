@@ -95,7 +95,11 @@ void main() {
           for (final c in s['capabilities'] as List) (c as Map)['name']: c,
         };
         expect((caps['step_instruction'] as Map)['ok'], isTrue);
-        expect((caps['step_line'] as Map)['ok'], isFalse);
+        expect((caps['pause'] as Map)['ok'], isTrue);
+        expect(
+          caps.keys,
+          containsAll(['run', 'input_press', 'serial_monitor']),
+        );
         final first = await b.until('${s['id']}', SessionKind.state);
         expect(_state(first), SessionState.paused);
       });

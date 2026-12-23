@@ -392,14 +392,42 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('an ESP32 lesson names its own board and offers no install '
-        'the flasher cannot do', (tester) async {
+    testWidgets('an ESP32 lesson names its own board, and its install is '
+        'greyed with the engine\'s reason', (tester) async {
       final engine = _engine();
       await _pumpLesson(tester, engine, 'esp32-02');
       expect(find.text('ESP32 DevKitC board'), findsOneWidget);
-      await _reach(tester, _key('lesson-install-elsewhere'));
-      expect(_key('lesson-install-elsewhere'), findsOneWidget);
-      expect(_key('lesson-install'), findsNothing);
+      await _reach(tester, _key('lesson-install'));
+      final why =
+          (showReplies['esp32-02']!['lesson']! as Map)['install'] as Map;
+      expect(why['layer'], 'lesson');
+      expect(
+        tester.widget<OmniButton>(_key('lesson-install')).onPressed,
+        isNull,
+      );
+      expect(tester.widget<Text>(_key('lesson-install-why')).data, why['why']);
+      expect(find.byTooltip('${why['why']}'), findsOneWidget);
+      await tester.ensureVisible(_key('lesson-install'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('lesson-install'));
+      await tester.pump();
+      expect(
+        tester.widget<Text>(_key('omni-why-not')).data,
+        contains('no program built for the ESP32 DevKitC'),
+      );
+      expect(engine.callsOf('learn.flash'), isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets('an Uno lesson installs from here', (tester) async {
+      final engine = _engine();
+      await _pumpLesson(tester, engine, 'uno-06');
+      await _reach(tester, _key('lesson-install'));
+      expect(
+        tester.widget<OmniButton>(_key('lesson-install')).onPressed,
+        isNotNull,
+      );
+      expect(_key('lesson-install-why'), findsNothing);
       await _done(tester);
     });
 

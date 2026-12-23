@@ -10,9 +10,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' show MakerCap;
 
 import '../../api/project_calls.dart';
 import '../../api/screen_calls.dart';
+import '../../state/maker_support.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
 import 'plan_page.dart' show requirementDot;
@@ -199,6 +201,19 @@ class _BoardCheckSheetState extends ConsumerState<_BoardCheckSheet> {
   Widget build(BuildContext context) {
     final r = widget.requirement;
     final prompt = r.check?['prompt'] as String?;
+    // Reading the real board's port needs this device to reach its USB
+    // serial, as the engine answers for the project's board.
+    final board = ref
+        .watch(projectProvider(widget.projectId))
+        .value
+        ?.boards
+        .firstOrNull;
+    final monitorWhy = board == null
+        ? null
+        : supportOf(ref, (
+            board: board,
+            target: 'board',
+          )).whyNot(MakerCap.serialMonitor);
     return SheetTemplate(
       title: r.text,
       subtitle: r.words,
@@ -216,7 +231,19 @@ class _BoardCheckSheetState extends ConsumerState<_BoardCheckSheet> {
         const OmniSectionHeader('On the real board'),
         if (prompt != null) Text(prompt, style: OmniText.body),
         if (_readsPort) ...[
-          if (_ports == null)
+          if (monitorWhy != null)
+            OmniWhyNot(
+              why: monitorWhy,
+              child: OmniListRow(
+                key: const ValueKey('check-port-unavailable'),
+                icon: OmniIcons.board,
+                title: 'Read what the board prints',
+                subtitle: monitorWhy,
+                subtitleLines: 3,
+                enabled: false,
+              ),
+            )
+          else if (_ports == null)
             const OmniProgressBar(semanticLabel: 'Looking for ports')
           else if (_ports!.isEmpty)
             const OmniBanner.info(

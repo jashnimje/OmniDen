@@ -1,6 +1,6 @@
 # One Maker Engine: Implementation
 
-> Status: active, 2026-12-22. Phase 2 of [maker-engine-design.md](maker-engine-design.md) is built: every board table reads the catalogue, and the hand tables are deleted. Phase 3 is built too: every live and batch run is an engine session.
+> Status: active, 2026-12-23. Phase 2 of [maker-engine-design.md](maker-engine-design.md) is built: every board table reads the catalogue, and the hand tables are deleted. Phase 3 is built too: every live and batch run is an engine session. Phase 4 is built: `catalog.support` answers at the board, the target and the device, and the app greys its maker controls from it.
 
 ## Phase 2: every board table is a view of the catalogue
 
@@ -42,7 +42,7 @@ The interpreter and the simulator now depend on `omniden_catalog`, and the catal
 
 ## Catalogue commands
 
-`catalog.list {family?, simulate?, firmware?}`, `catalog.board {id}` and `catalog.support {board, capability?, pin?, wifi?}` live in `omniden_engine/lib/src/api/catalog_commands.dart`, each a read entry in `agent_policy.dart`, with `omni catalog list|board|support` in `lib/src/cli/catalog_cli.dart` and `CatalogCalls` in the app. An agent reaches them through `omniden_call`. One capability's answer is `support: {ok, why}`, so the reply's own `ok` stays the command's. `catalog.support` answers the board layer. The target and device layers are phase 4. `test/catalog/catalog_commands_test.dart` drives all three from the engine, the CLI and MCP.
+`catalog.list {family?, simulate?, firmware?}`, `catalog.board {id}` and `catalog.support {board, capability?, pin?, wifi?}` live in `omniden_engine/lib/src/api/catalog_commands.dart`, each a read entry in `agent_policy.dart`, with `omni catalog list|board|support` in `lib/src/cli/catalog_cli.dart` and `CatalogCalls` in the app. An agent reaches them through `omniden_call`. One capability's answer is `support: {ok, why}`, so the reply's own `ok` stays the command's. `catalog.support` answered the board layer then, and phase 4 adds the target and device layers. `test/catalog/catalog_commands_test.dart` drives all three from the engine, the CLI and MCP.
 
 ## SPI idle clock
 
@@ -135,9 +135,54 @@ The service delivers the 30 frames a second asked for, and the screen's isolate 
 - The app's `test/simulator/session_controls_test.dart` (every control of the block and the controller is a session command) and `test/workbench/workbench_session_test.dart` (the workbench on a real engine: run, press, pause and step go through `session.*`, the engine lists the session, and a command from outside drives what the screen shows).
 - `integration_test/session_service_test.dart` on the emulator: the workbench's run, pause, step and press through the service, and the frame cost.
 
+## Phase 4: capabilities in three layers
+
+Every control the maker steps touch has one name in the catalogue's vocabulary, `MakerCap` in `omniden_catalog/lib/src/vocab.dart`, documented in `boards/FORMAT.md` (Maker capabilities). The engine answers each at three layers and intersects them:
+
+| Layer | Where | Reads |
+| --- | --- | --- |
+| Board | `Catalog.boardLayer` in `omniden_catalog/lib/src/catalog.dart` | The board file: its board capabilities, its ready `simulate` paths, `toolchains.arduino`, the flash methods Omni Den writes itself (`Board.omniFlash`: `esp_rom` or `stk500` with a chip, `uf2` on `RPI-RP2`) and its `debug` ports |
+| Target | `targetRefusal` in `omniden_engine/lib/src/maker/support.dart` | `TargetKind` (`sim.chip`, `sim.interp`, `board:PORT`, `probe:ID`). The real board and the probe answer what they are declared to do before their sessions are built |
+| Device | `DeviceInHand` in the same file | The parity row behind each need on the engine's own platform: `serial_monitor` and `board_flash` for USB serial, `pico_drive` for the BOOTSEL drive, `edit_compile` for a compiler, and the new `debug_probe` row, open everywhere |
+
+`MakerSupport.answer` asks the board, then the target, then the device, and the first no names its layer: `{ok: false, why, layer: board | target | device}`. `OmniEngine.open {device}` names the platform a test answers for, and the engine's own platform is the default.
+
+| Form | Answers |
+| --- | --- |
+| `catalog.support {board, target?, capability}` | `support: {ok, why?, layer?}`, with `target: {kind, fidelity}` and `device` |
+| `catalog.support {board, target?, capabilities: [...]}` | `support: {cap: {ok, why?, layer?}}`, one call per screen |
+| `catalog.support {board, target}` | every maker capability |
+| `catalog.support {board, pins: all, capabilities: [touch, dac]}` | `pins: {gpio: {cap: {ok, why?}}}`, for a pin picker |
+| the phase 2 forms, with `pin`, `omni_firmware`, `simulate` or no capability | unchanged |
+
+`omni catalog support BOARD [--target T] CAP...` prints the reply, and an agent reaches it through `omniden_call` at read access, as before. `session.open` answers `capabilities` from the same intersection for the session's board and target (`MakerSupport.session`), in place of the hand list it had. `learn.show` adds `install: {ok, why?, layer?}` to a lesson: the board's `flash` on a real board from this device, then the lesson's own fact, `layer: lesson`, that it carries a program built for STK500, as the engine builds no sketch yet. `learn.flash` refuses with that answer in place of its Uno and Nano check.
+
+### What the app greys from it
+
+The app asks once per board and target through `makerSupportProvider` and once per board for pins through `pinSupportProvider` (`lib/state/maker_support.dart`), with the arguments from `CatalogCalls.screenArgs` and `pinsArgs`, and the answers read as `SupportView` and `PinSupportView` (`lib/api/catalog_calls.dart`). A greyed control takes its reason through `OmniWhyNot` (`ui/design/why_not.dart`): the reason is its tooltip and its spoken hint, and a tap says it. `OmniButton`, `OmniIconAction`, `OmniFilterChip` and `OmniSegment` take a `why`.
+
+| Screen | Control | Reads | Was |
+| --- | --- | --- | --- |
+| Simulator and workbench session bar (`ui/simulator/sim_panels.dart`) | Run, Pause, Step 1 ms, the new Step one instruction, Start again, Speed | `session.open`'s `capabilities`, kept in `SimController.support` | no step by instruction, nothing greyed |
+| Workbench and full-screen simulator tools | Network | `wifi` and `ble` on the session's target (`SimController.networkWhyNot`) | hidden by the sim's `board.hasWifi` |
+| Workbench wiring list (`ui/workbench/accessible_wiring.dart`), which a lesson reaches through Open on the workbench | Analog, PWM, Touch and DAC filters, each board pin's row and what it can do | the board's `adc`, `pwm`, `touch`, `dac` and each pin's answers | no pin features |
+| Lesson Build (`ui/learn/lesson_build.dart`) | Install on board, now shown on every device | the lesson's `install` | `lessonFlashes` (Uno and Nano), and the step hidden on iOS |
+| Sample page (`ui/tools/samples_page.dart`) | Install on board | `flash`, or `build` where arduino-cli builds and uploads it | `FlashRoute.none` on iOS |
+| Firmware sheet (`ui/boards/firmware_sheet.dart`) | Write the program, Find the RPI-RP2 drive | `flash` for the board picked | nothing greyed |
+| Project Tests (`ui/projects/tests_page.dart`) | Read what the board prints | `serial_monitor` on a real board | the port list, empty on iOS |
+
+The board picked and the chip ids the flash screens pass to `board.flash` are still worked out in the widgets until phase 6.
+
+### Tests
+
+- `omniden_catalog/test/catalog_test.dart` (the maker capabilities group): one name each, the board layer's answers, and every board with a flasher Omni Den has.
+- `omniden_engine/test/maker/support_test.dart`: each layer with its reason, the intersection's order, every capability on every board, target and device with a one-line reason, the batch and pin forms, refusals of an unknown target or capability, `session.open`, the lesson Build answer and `learn.flash`, the CLI verb, and an agent over MCP.
+- `omniden_app/test/maker_support_test.dart`: every `MakerCap` the app names is in the vocabulary; the session bar on an ESP32 lesson (source only) greys Step one instruction with the interpreter's reason, and on the Uno's chip model it sends `session.step {by: instruction}`; the Network tool on an Uno; the pin picker greys Touch and DAC on an Uno with the board's reason and picks touch pins on an ESP32; the sample Install button greyed on an iPhone with the device's reason and allowed on a Mac; the firmware sheet greys a Pico W on a Mac.
+- `omniden_app/test/goldens/greyed_golden_test.dart`: the greyed lesson Install button with its reason, light and dark (`goldens/greyed/`).
+
 ## Left
 
 - `board.flash` opens an STK500 port at 115200 baud, so it has never answered a Nano's old bootloader at 57600, which the Nano's board file lists as its second flash method. Passing the method's baud through is a follow-up. arduino-cli uploads both builds at their own speeds.
-- `catalog.support` with a target and the device layer, and the app greying controls from it, are phase 4. A session answers its target's own capabilities on `session.open` until then.
+- Some board files list fewer board capabilities than their chips have, such as `i2s` on the ESP32 and the Pico W, so the board layer refuses I2S there. Adding them needs the board's source, as every value in a board file does.
 - `session.measure`, `session.check` as its own command, `session.break` and `session.inspect`, and `sim:` ports in `serial.ports`, are later phases. A lesson check on a session runs through `session.runFor {check: true}`.
 - The screens still build the circuit's wiring on their side with `omniden_sim`, for net numbers and pin names in the drawing.

@@ -608,6 +608,31 @@ final List<ParityFeature> platformParity = List.unmodifiable(<ParityFeature>[
     },
   ),
   ParityFeature(
+    'debug_probe',
+    'Boards and serial',
+    'Debugging a board through a probe',
+    {
+      for (final p in [AppPlatform.android, AppPlatform.ios])
+        p: const PlatformPath.open(
+          'Debugging a board comes with probe targets',
+          plan:
+              'Probe targets on a computer or the hub, with this device as '
+              'the hub\'s screen, phase 9 of the maker engine design.',
+        ),
+      for (final p in [
+        AppPlatform.macos,
+        AppPlatform.windows,
+        AppPlatform.linux,
+      ])
+        p: const PlatformPath.open(
+          'Debugging a board comes with probe targets',
+          plan:
+              'Probe targets through OpenOCD and SWD or JTAG, phase 9 of the '
+              'maker engine design.',
+        ),
+    },
+  ),
+  ParityFeature(
     'board_network',
     'Boards and serial',
     'Boards on Wi-Fi: hellos, peripherals, updates',

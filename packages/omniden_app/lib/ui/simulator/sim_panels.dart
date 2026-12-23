@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:omniden_catalog/omniden_catalog.dart' show MakerCap;
 import 'package:omniden_sim/omniden_sim.dart' hide Switch;
 
 import '../design/design.dart';
@@ -380,7 +381,9 @@ class SimRunBar extends StatelessWidget {
                 : 'Run',
             color: palette.accent,
             selected: going,
-            onPressed: !on
+            why: c.whyNot(going ? MakerCap.pause : MakerCap.run),
+            onPressed:
+                !on || c.whyNot(going ? MakerCap.pause : MakerCap.run) != null
                 ? null
                 : going
                 ? c.pause
@@ -394,18 +397,29 @@ class SimRunBar extends StatelessWidget {
             key: const ValueKey('sim-step'),
             icon: Symbols.skip_next_rounded,
             label: 'Step ${stepDuration.inMilliseconds} ms',
-            onPressed: on ? c.step : null,
+            why: c.whyNot(MakerCap.stepMs),
+            onPressed: on && c.whyNot(MakerCap.stepMs) == null ? c.step : null,
+          ),
+          OmniIconAction(
+            key: const ValueKey('sim-step-instruction'),
+            icon: Symbols.step_into_rounded,
+            label: 'Step one instruction',
+            why: c.whyNot(MakerCap.stepInstruction),
+            onPressed: on && c.whyNot(MakerCap.stepInstruction) == null
+                ? c.stepInstruction
+                : null,
           ),
           OmniIconAction(
             key: const ValueKey('sim-reset'),
             icon: Symbols.restart_alt_rounded,
             label: 'Start again',
-            onPressed: on ? c.reset : null,
+            why: c.whyNot(MakerCap.reset),
+            onPressed: on && c.whyNot(MakerCap.reset) == null ? c.reset : null,
           ),
           PopupMenuButton<double>(
             key: const ValueKey('sim-speed'),
-            tooltip: 'Speed',
-            enabled: on,
+            tooltip: c.whyNot(MakerCap.speed) ?? 'Speed',
+            enabled: on && c.whyNot(MakerCap.speed) == null,
             onSelected: c.setSpeed,
             itemBuilder: (_) => [
               for (final s in speeds)
@@ -681,7 +695,8 @@ class SimToolPicker<T> extends StatelessWidget {
               key: s.key,
               label: s.label,
               selected: s.value == selected,
-              onTap: () => onChanged(s.value),
+              why: s.why,
+              onTap: s.why == null ? () => onChanged(s.value) : null,
             ),
         ],
       );

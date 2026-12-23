@@ -1044,12 +1044,12 @@ class _WorkbenchPageState extends ConsumerState<WorkbenchPage> {
                 'Meter',
                 key: ValueKey('workbench-tool-meter'),
               ),
-              if (sim.hasNetwork)
-                const OmniSegment(
-                  _Tool.network,
-                  'Network',
-                  key: ValueKey('workbench-tool-network'),
-                ),
+              OmniSegment(
+                _Tool.network,
+                'Network',
+                key: const ValueKey('workbench-tool-network'),
+                why: sim.networkWhyNot,
+              ),
             ],
             // A tool the board has not got (Network on an Uno) shows
             // the serial monitor instead.

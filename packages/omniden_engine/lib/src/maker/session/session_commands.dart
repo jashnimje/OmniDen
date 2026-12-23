@@ -6,6 +6,9 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:omniden_catalog/omniden_catalog.dart' show TargetKind;
+import 'package:omniden_sim/omniden_sim.dart' show loadCircuit;
+
 import '../../api/api_error.dart';
 import '../../api/command_args.dart';
 import '../../learn/lesson.dart';
@@ -15,6 +18,7 @@ import 'session_core.dart';
 import 'session_event.dart';
 import 'session_runner.dart';
 import 'session_spec.dart';
+import '../support.dart';
 
 /// The longest a batch run runs, in simulated milliseconds.
 const simRunMaxMs = 60000;
@@ -108,8 +112,10 @@ class SessionCommands {
     this.circuits,
     LessonSet? lessons,
     this.agentIdle = agentSessionIdle,
+    MakerSupport? support,
   }) : _runner = runner ?? IsolateSessionRunner.new,
-       lessons = lessons ?? builtInLessons;
+       lessons = lessons ?? builtInLessons,
+       support = support ?? MakerSupport();
 
   /// Puts an event on the engine's stream.
   final void Function(Map<String, Object?> event) emit;
@@ -119,6 +125,10 @@ class SessionCommands {
   final Future<CircuitSource> Function(String id)? circuits;
   final LessonSet lessons;
   final Duration agentIdle;
+
+  /// What the session's board, target and this device can do, which
+  /// `session.open` answers with.
+  final MakerSupport support;
 
   final _sessions = <String, _Session>{};
   var _next = 1;
@@ -275,7 +285,10 @@ class SessionCommands {
         'id': id,
         ...shown,
         'owner': by,
-        'capabilities': sessionCapabilities(spec.target),
+        'capabilities': support.session(
+          loadCircuit(spec.circuit).circuit!.board,
+          TargetKind.parse(spec.target)!,
+        ),
       },
     };
   }
@@ -505,36 +518,6 @@ class SessionCommands {
       await _close(s, 'the engine closed');
     }
   }
-}
-
-/// What each simulator target can do, each `{name, ok, why?}`, until the
-/// catalogue's support answer covers the board and the device as well.
-List<Map<String, Object?>> sessionCapabilities(String target) {
-  final chip = target == SessionTarget.chip;
-  Map<String, Object?> yes(String name) => {'name': name, 'ok': true};
-  Map<String, Object?> no(String name, String why) => {
-    'name': name,
-    'ok': false,
-    'why': why,
-  };
-  return [
-    yes('run'),
-    yes('pause'),
-    yes('step_ms'),
-    if (chip)
-      yes('step_instruction')
-    else
-      no(
-        'step_instruction',
-        'The interpreter runs your source, not instructions. Step by ms.',
-      ),
-    no('step_line', 'Stepping by line comes with the debugger.'),
-    yes('reset'),
-    yes('speed'),
-    yes('controls'),
-    yes('serial_monitor'),
-    yes('network_world'),
-  ];
 }
 
 /// Runs [spec] headless for [ms] of simulated time on a session isolate of

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../api/screen_calls.dart';
 import '../../service/pico_drive.dart';
+import '../../state/maker_support.dart';
 import '../../state/providers.dart';
 import '../design/design.dart';
 import 'usb_board.dart';
@@ -287,6 +288,12 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
     final ports = _ports;
     final progress = _progress;
     final hasPorts = ports != null && ports.isNotEmpty;
+    // Whether this device can flash each board, as the engine answers.
+    String? flashWhy(String chip) => supportOf(ref, (
+      board: chip,
+      target: null,
+    )).whyNot(catalog.MakerCap.flash);
+    final chipWhy = flashWhy(_chip);
     final chips = [
       const OmniSectionHeader('Which board is it?'),
       Wrap(
@@ -302,9 +309,15 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
             ),
         ],
       ),
+      if (chipWhy != null)
+        Text(
+          chipWhy,
+          key: const ValueKey('fw-chip-why'),
+          style: OmniText.captionOf(context),
+        ),
       const SizedBox(height: OmniSpace.sm),
     ];
-    if (_isPico) return _picoSheet(context, chips);
+    if (_isPico) return _picoSheet(context, chips, chipWhy);
     return SheetTemplate(
       title: 'Put the Omni Den program on a board',
       subtitle:
@@ -315,8 +328,12 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
           ? (progress == null ? 'Write the program' : 'Writing…')
           : null,
       primaryKey: const ValueKey('fw-write'),
-      onPrimary: progress != null || _port == null ? null : _flash,
-      missing: progress == null ? 'Tap the board to write to first.' : null,
+      onPrimary: progress != null || _port == null || chipWhy != null
+          ? null
+          : _flash,
+      missing: progress == null
+          ? chipWhy ?? 'Tap the board to write to first.'
+          : null,
       banners: [
         if (_error case final e?)
           OmniBanner.error(key: const ValueKey('fw-error'), e),
@@ -403,7 +420,7 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
     );
   }
 
-  Widget _picoSheet(BuildContext context, List<Widget> chips) {
+  Widget _picoSheet(BuildContext context, List<Widget> chips, String? why) {
     final step = _picoStep;
     final busy = const {
       PicoStep.looking,
@@ -431,7 +448,10 @@ class _FirmwareSheetState extends ConsumerState<_FirmwareSheet> {
           ? null
           : step == PicoStep.done
           ? _setUpPico
+          : why != null
+          ? null
           : _findDrive,
+      missing: step == PicoStep.done ? null : why,
       secondaryLabel: step == PicoStep.notFound ? 'Choose it myself' : null,
       onSecondary: step == PicoStep.notFound ? _pickDrive : null,
       banners: [

@@ -1,7 +1,8 @@
 /// Build: put the lesson on the real board through the engine's flasher,
 /// the same port list, warning and progress the sample programs use, then
-/// run the lesson's check on the board. Not shown on iOS, which has no USB
-/// serial.
+/// run the lesson's check on the board. Whether it can, and why not, is the
+/// engine's answer in the lesson (`install`): the board, the device running
+/// the engine, and the lesson's own built program.
 library;
 
 import 'dart:async';
@@ -18,10 +19,6 @@ import 'learn_data.dart';
 import 'lesson_page.dart';
 import 'lesson_text.dart';
 
-/// Whether the engine's flasher can write a lesson for [board]: the Uno and
-/// the Nano, as `learn.flash` takes.
-bool lessonFlashes(String board) => board == 'uno' || board == 'nano';
-
 class LessonBuildSection extends StatelessWidget {
   const LessonBuildSection({super.key, required this.lesson});
 
@@ -33,19 +30,20 @@ class LessonBuildSection extends StatelessWidget {
     return OmniFlow(
       children: [
         LessonCard(children: [LessonMarkdown(l.sections['Build'] ?? '')]),
-        if (lessonFlashes(l.board))
-          OmniButton(
-            key: const ValueKey('lesson-install'),
-            label: 'Install on board',
-            icon: OmniIcons.upload,
-            onPressed: () => showLessonBuildSheet(context, lesson: l),
-          )
-        else
-          OmniBanner.info(
-            'The app writes programs to the Uno and Nano only. Upload this '
-            'sketch to the ${lessonBoardName(l.board)} from a computer, as the '
-            'steps above say.',
-            key: const ValueKey('lesson-install-elsewhere'),
+        OmniButton(
+          key: const ValueKey('lesson-install'),
+          label: 'Install on board',
+          icon: OmniIcons.upload,
+          why: l.install.whyNot,
+          onPressed: l.install.ok
+              ? () => showLessonBuildSheet(context, lesson: l)
+              : null,
+        ),
+        if (l.install.whyNot case final why?)
+          Text(
+            why,
+            key: const ValueKey('lesson-install-why'),
+            style: OmniText.captionOf(context),
           ),
         if (l.boardPassed)
           Text(
@@ -199,7 +197,7 @@ class _LessonBuildSheetState extends ConsumerState<LessonBuildSheet> {
     final ports = _ports;
     final written = _step.index >= _Step.written.index && _step != _Step.failed;
     final prompt = _l.check['prompt'] as String?;
-    final boardKind = _l.board == 'nano' ? 'Nano' : 'Uno';
+    final boardKind = lessonBoardName(_l.board);
     final noBoard = ports != null && ports.isEmpty;
     final passed = _result?.passed == true;
     // A pin or manual check asks what the learner saw, until it passes:

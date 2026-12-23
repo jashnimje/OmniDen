@@ -22,7 +22,6 @@ import '../workbench/workbench_list_page.dart' show OpenOnWorkbench;
 import '../simulator/circuit_view.dart';
 import '../simulator/sim_controller.dart';
 import '../simulator/simulator_block.dart';
-import '../tools/tool_providers.dart';
 import 'illustrations/lesson_scene.dart';
 import 'learn_data.dart';
 import 'lesson_build.dart';
@@ -280,11 +279,9 @@ class _LessonBodyState extends ConsumerState<_LessonBody> {
   @override
   Widget build(BuildContext context) {
     final l = _l;
-    final canBuild = ref.watch(flashRouteProvider) != FlashRoute.none;
-    final sections = [
-      for (final s in LessonSection.values)
-        if (s != LessonSection.build || canBuild) s,
-    ];
+    // The Build step always shows. Whether it can install here is the
+    // engine's answer, shown on its button.
+    const sections = LessonSection.values;
     _shown = sections;
     return LessonSceneScope(
       lesson: l.id,
@@ -331,9 +328,7 @@ class _LessonBodyState extends ConsumerState<_LessonBody> {
                       edited: _edited,
                       checkAtOnce: widget.go && widget.section == s,
                       sim: _sim,
-                      onBuild: canBuild
-                          ? () => _jump(LessonSection.build)
-                          : null,
+                      onBuild: () => _jump(LessonSection.build),
                     ),
                     LessonSection.build => LessonBuildSection(lesson: l),
                     LessonSection.tryIt => LessonTrySection(lesson: l),
@@ -577,16 +572,17 @@ class _LearnSection extends ConsumerWidget {
   final LessonView lesson;
 
   Future<void> _toggle(WidgetRef ref, LessonPartView p) async {
+    final container = containerOf(ref);
     final kind = p.kind;
     if (kind == null) return;
-    final r = await callEngine(
-      ref,
+    final r = await callEngineIn(
+      container,
       LearnCalls.kit,
       p.have == true
           ? LearnCalls.kitArgs(missing: [kind])
           : LearnCalls.kitArgs(have: [kind]),
     );
-    if (r['ok'] == true) ref.invalidate(lessonProvider(lesson.id));
+    if (r['ok'] == true) container.invalidate(lessonProvider(lesson.id));
   }
 
   @override

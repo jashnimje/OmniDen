@@ -263,12 +263,12 @@ class _SimulatorPageState extends State<SimulatorPage> {
           'Meter',
           key: ValueKey('sim-tool-meter'),
         ),
-        if (_c.hasNetwork)
-          const OmniSegment(
-            SimTool.network,
-            'Network',
-            key: ValueKey('sim-tool-network'),
-          ),
+        OmniSegment(
+          SimTool.network,
+          'Network',
+          key: const ValueKey('sim-tool-network'),
+          why: _c.networkWhyNot,
+        ),
       ],
       selected: _tool,
       onChanged: (t) => setState(() {

@@ -115,6 +115,7 @@ Each cell of the matrix is one of five paths:
 | Flashing a board on USB | Native. USB host | Hub. The board on the hub, the image sent with board.write | Native. Native serial | Hub. The board on a hub. No COM ports in the app yet | Native. Native serial |
 | Serial terminal and board setup over USB | Native. USB host and Bluetooth serial | Hub. The board on the hub | Native. Native serial | Hub. The board on a hub. No COM ports in the app yet | Native. Native serial |
 | Flashing a Pico by its drive | Native. USB mass storage | Gap. Hidden | Gap. Copy the .uf2 by hand | Gap. Copy the .uf2 by hand | Gap. Copy the .uf2 by hand |
+| Debugging a board through a probe | Gap. Debugging a board comes with probe targets | Gap. Debugging a board comes with probe targets | Gap. Debugging a board comes with probe targets | Gap. Debugging a board comes with probe targets | Gap. Debugging a board comes with probe targets |
 | Boards on Wi-Fi: hellos, peripherals, updates | Native. Engine sockets | Hub. Hellos are broadcasts, so the hub hears them | Native. Engine sockets | Native. Engine sockets | Native. Engine sockets |
 
 ### Maker tools
@@ -241,6 +242,11 @@ Each cell of the matrix is one of five paths:
 | Flashing a Pico by its drive | macOS | Gap | Plan: Find the mounted RPI-RP2 volume and copy the image onto it. Shows: Copy the .uf2 by hand |
 | Flashing a Pico by its drive | Windows | Gap | Plan: Find the RPI-RP2 drive letter and copy the image onto it. Shows: Copy the .uf2 by hand |
 | Flashing a Pico by its drive | Linux | Gap | Plan: Find the mounted RPI-RP2 volume and copy the image onto it. Shows: Copy the .uf2 by hand |
+| Debugging a board through a probe | Android | Gap | Plan: Probe targets on a computer or the hub, with this device as the hub's screen, phase 9 of the maker engine design. Shows: Debugging a board comes with probe targets |
+| Debugging a board through a probe | iOS | Gap | Plan: Probe targets on a computer or the hub, with this device as the hub's screen, phase 9 of the maker engine design. Shows: Debugging a board comes with probe targets |
+| Debugging a board through a probe | macOS | Gap | Plan: Probe targets through OpenOCD and SWD or JTAG, phase 9 of the maker engine design. Shows: Debugging a board comes with probe targets |
+| Debugging a board through a probe | Windows | Gap | Plan: Probe targets through OpenOCD and SWD or JTAG, phase 9 of the maker engine design. Shows: Debugging a board comes with probe targets |
+| Debugging a board through a probe | Linux | Gap | Plan: Probe targets through OpenOCD and SWD or JTAG, phase 9 of the maker engine design. Shows: Debugging a board comes with probe targets |
 | Boards on Wi-Fi: hellos, peripherals, updates | iOS | Hub | Hellos are broadcasts, so the hub hears them |
 | Wi-Fi networks and channels | iOS | Blocked | Rule: iOS gives apps no list of nearby networks: the hotspot helper that can see them is reserved for hotspot apps. Shows: Says iOS has no Wi-Fi list |
 | Compiling edited code exactly | Android | Gap | Plan: A compile command on the hub that runs arduino-cli there and returns the image, phase 6 of the learn design. Shows: The interpreter runs it |
