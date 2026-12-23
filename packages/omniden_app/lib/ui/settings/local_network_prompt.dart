@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../state/providers.dart' show containerOf;
 import '../design/design.dart';
 import 'phone_access.dart';
 
@@ -65,13 +66,14 @@ class _LocalNetworkPromptState extends ConsumerState<LocalNetworkPrompt> {
       _askedOnce || access?.localNetworkNeeded == false;
 
   Future<void> _allow() async {
-    final access = ref.read(phoneAccessProvider);
-    if (_toSettings(ref.read(phoneAccessStateProvider).value)) {
+    final container = containerOf(ref);
+    final access = container.read(phoneAccessProvider);
+    if (_toSettings(container.read(phoneAccessStateProvider).value)) {
       await access.openAppSettings();
       return;
     }
     final ok = await access.askLocalNetwork();
-    ref.invalidate(phoneAccessStateProvider);
+    container.invalidate(phoneAccessStateProvider);
     if (!mounted) return;
     if (ok) {
       _grant();

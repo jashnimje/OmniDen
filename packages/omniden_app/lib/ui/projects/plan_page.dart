@@ -44,6 +44,7 @@ class PlanPage extends ConsumerWidget {
   final String id;
 
   Future<void> _goal(BuildContext context, WidgetRef ref, String now) async {
+    final container = containerOf(ref);
     final goal = await showPromptSheet(
       context,
       title: 'What it is for',
@@ -55,7 +56,7 @@ class PlanPage extends ConsumerWidget {
       allowEmpty: true,
     );
     if (goal == null) return;
-    await projectCall(ref, id, ProjectCalls.update, {'goal': goal});
+    await projectCallIn(container, id, ProjectCalls.update, {'goal': goal});
   }
 
   Future<void> _licence(
@@ -63,6 +64,7 @@ class PlanPage extends ConsumerWidget {
     WidgetRef ref,
     String? now,
   ) async {
+    final container = containerOf(ref);
     final picked = await showPickerSheet<String>(
       context,
       title: 'Licence',
@@ -81,7 +83,7 @@ class PlanPage extends ConsumerWidget {
       ],
     );
     if (picked == null) return;
-    await projectCall(ref, id, ProjectCalls.update, {
+    await projectCallIn(container, id, ProjectCalls.update, {
       'licence': picked == 'none' ? null : picked,
     });
   }

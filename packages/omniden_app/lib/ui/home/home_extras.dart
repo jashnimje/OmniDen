@@ -115,15 +115,16 @@ class KindPage extends ConsumerWidget {
   };
 
   Future<void> _allOff(WidgetRef ref) async {
-    final r = await ref.read(homeViewProvider).allLightsOff();
+    final container = containerOf(ref);
+    final r = await container.read(homeViewProvider).allLightsOff();
     if (r['ok'] != true) {
       showMessage(errorMessage(r));
       return;
     }
     final off = r['off'] as int? ?? 0;
     showMessage(off == 0 ? 'Every light was off' : 'Turned $off off');
-    ref.invalidate(homeKindsProvider);
-    await ref.read(devicesProvider.notifier).refresh();
+    container.invalidate(homeKindsProvider);
+    await container.read(devicesProvider.notifier).refresh();
   }
 
   @override
@@ -337,17 +338,19 @@ class FavouriteSuggestionCard extends ConsumerWidget {
   const FavouriteSuggestionCard({super.key});
 
   Future<void> _add(WidgetRef ref, FavouriteSuggestion s) async {
+    final container = containerOf(ref);
     final done = await ref
         .read(engineApiProvider)
         .organizeDevice(s.id, favourite: true);
-    if (done.ok) await ref.read(devicesProvider.notifier).refresh();
-    ref.invalidate(favouriteSuggestionProvider);
+    if (done.ok) await container.read(devicesProvider.notifier).refresh();
+    container.invalidate(favouriteSuggestionProvider);
   }
 
   Future<void> _notNow(WidgetRef ref, FavouriteSuggestion s) async {
-    final r = await ref.read(homeViewProvider).dismissSuggestion(s.id);
+    final container = containerOf(ref);
+    final r = await container.read(homeViewProvider).dismissSuggestion(s.id);
     if (r['ok'] != true) showMessage(errorMessage(r));
-    ref.invalidate(favouriteSuggestionProvider);
+    container.invalidate(favouriteSuggestionProvider);
   }
 
   @override
@@ -405,20 +408,21 @@ final foundNearbyProvider = FutureProvider<List<Json>>((ref) async {
 /// Look for them all again: Find it on the network for every device that
 /// is not answering, then which came back.
 Future<void> lookForThemAll(WidgetRef ref) async {
+  final container = containerOf(ref);
   showMessage('Looking for every device that is not answering');
-  final r = await ref.read(homeViewProvider).findAll();
+  final r = await container.read(homeViewProvider).findAll();
   if (r['ok'] != true) {
     showMessage(errorMessage(r));
     return;
   }
   showMessage('${r['message']}');
-  await ref.read(devicesProvider.notifier).refresh();
+  await container.read(devicesProvider.notifier).refresh();
 }
 
 /// "Movie time ran" with Undo, which puts back each device the scene
 /// changed to how it was just before (Decision 9).
 void sceneRanWithUndo(
-  WidgetRef ref,
+  ProviderContainer container,
   String id,
   String text, {
   bool canUndo = true,
@@ -429,8 +433,8 @@ void sceneRanWithUndo(
     return;
   }
   // Read now: the screen that ran it may be gone by the time Undo is tapped.
-  final calls = ref.read(homeViewProvider);
-  final devices = ref.read(devicesProvider.notifier);
+  final calls = container.read(homeViewProvider);
+  final devices = container.read(devicesProvider.notifier);
   showMessage(
     text,
     action: 'Undo',

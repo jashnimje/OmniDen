@@ -137,8 +137,9 @@ class _PhoneHub extends ConsumerWidget {
             key: const ValueKey('hub-start'),
             label: 'Start the hub',
             onPressed: () async {
+              final container = containerOf(ref);
               if ((await api.startHub()).ok) {
-                ref.invalidate(engineStatusProvider);
+                container.invalidate(engineStatusProvider);
               }
             },
           ),
@@ -147,6 +148,7 @@ class _PhoneHub extends ConsumerWidget {
             key: const ValueKey('hub-stop'),
             label: 'Stop the hub',
             onPressed: () async {
+              final container = containerOf(ref);
               final ok = await confirm(
                 context,
                 title: 'Stop the hub?',
@@ -158,7 +160,7 @@ class _PhoneHub extends ConsumerWidget {
               );
               if (!ok) return;
               if ((await api.stopHub()).ok) {
-                ref.invalidate(engineStatusProvider);
+                container.invalidate(engineStatusProvider);
               }
             },
           ),
@@ -281,8 +283,9 @@ class _HubStatus extends ConsumerWidget {
           label: 'Reconnect',
           icon: OmniIcons.retry,
           onPressed: () async {
-            await ref.read(hubLinkProvider.notifier).reconnect();
-            ref.invalidate(hubClientsProvider);
+            final container = containerOf(ref);
+            await container.read(hubLinkProvider.notifier).reconnect();
+            container.invalidate(hubClientsProvider);
           },
         ),
         const SizedBox(height: OmniSpace.md),
@@ -319,6 +322,7 @@ class _HubStatus extends ConsumerWidget {
     WidgetRef ref,
     bool connected,
   ) async {
+    final container = containerOf(ref);
     final ok = await confirm(
       context,
       title: 'Run the home on this phone?',
@@ -333,7 +337,7 @@ class _HubStatus extends ConsumerWidget {
       action: 'Switch',
     );
     if (!ok) return;
-    final brought = await switchToPhone(ref);
+    final brought = await switchToPhone(container);
     showMessage(
       brought
           ? 'Switching to this phone with the hub\'s home'
@@ -447,8 +451,9 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
       _problem = null;
     });
     final saved = settings.withHostKey(offered);
+    final container = containerOf(ref);
     try {
-      await ref.read(hubSetupToolsProvider).tryConnect(saved);
+      await container.read(hubSetupToolsProvider).tryConnect(saved);
     } on HubConnectException catch (e) {
       if (mounted) {
         setState(() {
@@ -472,7 +477,7 @@ class _HubSetupState extends ConsumerState<_HubSetup> {
       }
       return;
     }
-    await switchToHub(ref, settings, hostKey: offered);
+    await switchToHub(container, settings, hostKey: offered);
     showMessage('Switching to your hub');
     if (!mounted) return;
     setState(() => _busy = false);

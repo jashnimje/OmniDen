@@ -151,7 +151,8 @@ class _Drivers extends ConsumerWidget {
   final EdgeInsets padding;
 
   Future<void> _register(WidgetRef ref) async {
-    final files = ref.read(phoneFilesProvider);
+    final container = containerOf(ref);
+    final files = container.read(phoneFilesProvider);
     final picked = await files.pick(extensions: const ['json']);
     if (picked.isEmpty) return;
     Object? manifest;
@@ -166,11 +167,11 @@ class _Drivers extends ConsumerWidget {
       showMessage('${picked.first.name} is not a driver file (JSON).');
       return;
     }
-    final added = await ref
+    final added = await container
         .read(engineApiProvider)
         .registerDriver(Map<String, Object?>.from(manifest));
     if (added.ok) {
-      ref.invalidate(driversProvider);
+      container.invalidate(driversProvider);
       showMessage('Added the driver ${added.value ?? picked.first.name}');
     }
   }

@@ -71,7 +71,8 @@ class ShakeSceneRow extends ConsumerWidget {
     WidgetRef ref,
     String? current,
   ) async {
-    final client = ref.read(engineClientProvider);
+    final container = containerOf(ref);
+    final client = container.read(engineClientProvider);
     final api = EngineApi(client);
     final scenes = (await api.scenes()).or(const <Scene>[]);
     if (!context.mounted) return;
@@ -108,12 +109,12 @@ class ShakeSceneRow extends ConsumerWidget {
       ],
     );
     if (picked == null) return;
-    final phone = await ref.read(thisPhoneIdProvider.future);
+    final phone = await container.read(thisPhoneIdProvider.future);
     final reply = await api.configureThing(phone, {'shake_scene': picked});
     if (!reply.ok) {
       showMessage('Could not save it. ${reply.failure?.message ?? ''}'.trim());
     }
-    ref.invalidate(shakeSceneProvider);
+    container.invalidate(shakeSceneProvider);
   }
 }
 

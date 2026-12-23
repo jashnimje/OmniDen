@@ -42,8 +42,9 @@ Widget? _stoppedBanner(WidgetRef ref) {
     key: const ValueKey('hub-stopped'),
     actionLabel: 'Start',
     onAction: () async {
-      if ((await ref.read(engineApiProvider).startHub()).ok) {
-        ref.invalidate(engineStatusProvider);
+      final container = containerOf(ref);
+      if ((await container.read(engineApiProvider).startHub()).ok) {
+        container.invalidate(engineStatusProvider);
       }
     },
   );

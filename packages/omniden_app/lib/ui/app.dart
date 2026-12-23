@@ -156,14 +156,13 @@ class _HomeState extends ConsumerState<Home> {
         action: SnackBarAction(
           label: 'Add',
           onPressed: () async {
+            final devices = ref.read(devicesProvider.notifier);
             final added = await callEngine(
               ref,
               'device.add',
               Map<String, Object?>.from(e['add'] as Map? ?? const {}),
             );
-            if (added['ok'] == true) {
-              await ref.read(devicesProvider.notifier).refresh();
-            }
+            if (added['ok'] == true) await devices.refresh();
           },
         ),
       ),

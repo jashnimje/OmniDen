@@ -68,12 +68,13 @@ class AwayLightingPage extends ConsumerWidget {
   const AwayLightingPage({super.key});
 
   Future<void> _set(WidgetRef ref, {List<String>? lights, bool? on}) async {
-    final r = await callEngine(
-      ref,
+    final container = containerOf(ref);
+    final r = await callEngineIn(
+      container,
       SmartHomeCalls.awaylightSet,
       SmartHomeCalls.awaylightSetArgs(lights: lights, enabled: on),
     );
-    if (r['ok'] == true) ref.invalidate(awayLightProvider);
+    if (r['ok'] == true) container.invalidate(awayLightProvider);
   }
 
   @override

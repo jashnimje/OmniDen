@@ -105,9 +105,10 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
     WidgetRef ref,
     Future<Map<String, Object?>> Function(SecurityApi api) call,
   ) async {
-    final r = await call(ref.read(securityApiProvider));
+    final container = containerOf(ref);
+    final r = await call(container.read(securityApiProvider));
     if (r['ok'] != true) showMessage(errorMessage(r));
-    await ref.read(securityProvider.notifier).refresh();
+    await container.read(securityProvider.notifier).refresh();
   }
 
   @override

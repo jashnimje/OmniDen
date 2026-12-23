@@ -28,12 +28,13 @@ Future<void> _setFollow(
   bool on, {
   SunCurveView? curve,
 }) async {
+  final container = containerOf(ref);
   final r = await callEngine(
     ref,
     SmartHomeCalls.sunlightSet,
     SmartHomeCalls.sunlightSetArgs(targets, enabled: on, curve: curve),
   );
-  if (r['ok'] == true) ref.invalidate(sunlightProvider);
+  if (r['ok'] == true) container.invalidate(sunlightProvider);
 }
 
 void openSunLighting(BuildContext context) =>

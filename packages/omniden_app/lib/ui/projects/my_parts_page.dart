@@ -21,12 +21,15 @@ const myPartsTitle = 'My parts';
 class MyPartsPage extends ConsumerWidget {
   const MyPartsPage({super.key});
 
-  Future<void> _set(WidgetRef ref, Json args) async {
-    await callEngine(ref, PartsCalls.set, args);
-    ref.invalidate(myPartsProvider);
+  /// Takes the [container]: the sheet that asked has closed by now, and
+  /// the page may have too.
+  Future<void> _set(ProviderContainer container, Json args) async {
+    await callEngineIn(container, PartsCalls.set, args);
+    container.invalidate(myPartsProvider);
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final which = await pickPartKind(context, ref);
     if (which == null || !context.mounted) return;
     final fields = await showPartSheet(
@@ -35,7 +38,7 @@ class MyPartsPage extends ConsumerWidget {
       countLabel: 'How many you have',
     );
     if (fields == null) return;
-    await _set(ref, {...which, ...fields});
+    await _set(container, {...which, ...fields});
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, StockView s) async {
@@ -52,10 +55,11 @@ class MyPartsPage extends ConsumerWidget {
     );
     if (fields == null || !context.mounted) return;
     if (fields == removePart) return _remove(context, ref, s);
-    await _set(ref, {'kind': s.kind, ...fields});
+    await _set(containerOf(ref), {'kind': s.kind, ...fields});
   }
 
   Future<void> _remove(BuildContext context, WidgetRef ref, StockView s) async {
+    final container = containerOf(ref);
     final yes = await confirm(
       context,
       title: 'Take ${s.name} off My parts?',
@@ -64,8 +68,8 @@ class MyPartsPage extends ConsumerWidget {
       destructive: true,
     );
     if (!yes) return;
-    await callEngine(ref, PartsCalls.remove, {'kind': s.kind});
-    ref.invalidate(myPartsProvider);
+    await callEngineIn(container, PartsCalls.remove, {'kind': s.kind});
+    container.invalidate(myPartsProvider);
   }
 
   @override
@@ -126,15 +130,19 @@ class MyPartsPage extends ConsumerWidget {
                       onPressed: s.count == 0
                           ? null
                           : () => unawaited(
-                              _set(ref, {'kind': s.kind, 'add': -1}),
+                              _set(containerOf(ref), {
+                                'kind': s.kind,
+                                'add': -1,
+                              }),
                             ),
                     ),
                     OmniIconAction(
                       key: ValueKey('my-part-more-${s.kind}'),
                       icon: OmniIcons.add,
                       label: 'One more ${s.name}',
-                      onPressed: () =>
-                          unawaited(_set(ref, {'kind': s.kind, 'add': 1})),
+                      onPressed: () => unawaited(
+                        _set(containerOf(ref), {'kind': s.kind, 'add': 1}),
+                      ),
                     ),
                   ],
                 ),

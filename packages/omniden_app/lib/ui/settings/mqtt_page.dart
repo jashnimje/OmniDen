@@ -64,7 +64,7 @@ class _MqttBrokersPageState extends ConsumerState<MqttBrokersPage> {
 
   Future<void> _add() async {
     final saved = await editBroker(context, ref);
-    if (saved) await _load();
+    if (saved && mounted) await _load();
   }
 
   static String _status(BrokerView b) {
@@ -137,7 +137,7 @@ class _MqttBrokersPageState extends ConsumerState<MqttBrokersPage> {
                       builder: (_) => MqttBrowserPage(broker: b),
                     ),
                   );
-                  await _load();
+                  if (mounted) await _load();
                 },
               ),
           ],

@@ -35,6 +35,7 @@ class LogPage extends ConsumerWidget {
   final String id;
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final text = await showPromptSheet(
       context,
       title: 'New log entry',
@@ -42,24 +43,25 @@ class LogPage extends ConsumerWidget {
       action: 'Add',
     );
     if (text == null || text.isEmpty) return;
-    await projectCall(ref, id, ProjectCalls.logAdd, {'text': text});
+    await projectCallIn(container, id, ProjectCalls.logAdd, {'text': text});
   }
 
   Future<void> _photo(WidgetRef ref, LogEntryView e) async {
-    final picked = await ref.read(projectPhotoPickerProvider)();
+    final container = containerOf(ref);
+    final picked = await container.read(projectPhotoPickerProvider)();
     if (picked == null) return;
     // A HEIC photo from a phone is JPEG before it goes to the engine.
     final Uint8List bytes;
     try {
       bytes = await photoForEngine(
-        ref.read(photoConverterProvider),
+        container.read(photoConverterProvider),
         picked.bytes,
       );
     } on PhotoConvertException catch (err) {
       showMessage(err.message);
       return;
     }
-    await projectCall(ref, id, ProjectCalls.photoAdd, {
+    await projectCallIn(container, id, ProjectCalls.photoAdd, {
       'entry': e.id,
       'data': base64Encode(bytes),
     });
@@ -71,6 +73,7 @@ class LogPage extends ConsumerWidget {
     LogEntryView e,
     String choice,
   ) async {
+    final container = containerOf(ref);
     if (choice == 'photo') return _photo(ref, e);
     if (choice == 'edit') {
       final text = await showPromptSheet(
@@ -80,7 +83,7 @@ class LogPage extends ConsumerWidget {
         initial: e.text,
       );
       if (text == null || text.isEmpty) return;
-      await projectCall(ref, id, ProjectCalls.logSet, {
+      await projectCallIn(container, id, ProjectCalls.logSet, {
         'entry': e.id,
         'text': text,
       });
@@ -96,7 +99,9 @@ class LogPage extends ConsumerWidget {
       destructive: true,
     );
     if (yes) {
-      await projectCall(ref, id, ProjectCalls.logRemove, {'entry': e.id});
+      await projectCallIn(container, id, ProjectCalls.logRemove, {
+        'entry': e.id,
+      });
     }
   }
 
@@ -239,6 +244,7 @@ class PhotoPage extends ConsumerWidget {
           icon: OmniIcons.delete,
           label: 'Remove the photo',
           onPressed: () async {
+            final container = containerOf(ref);
             final yes = await confirm(
               context,
               title: 'Remove this photo?',
@@ -247,9 +253,12 @@ class PhotoPage extends ConsumerWidget {
               destructive: true,
             );
             if (!yes) return;
-            await projectCall(ref, projectId, ProjectCalls.photoRemove, {
-              'photo': pid,
-            });
+            await projectCallIn(
+              container,
+              projectId,
+              ProjectCalls.photoRemove,
+              {'photo': pid},
+            );
             if (context.mounted) Navigator.of(context).pop();
           },
         ),

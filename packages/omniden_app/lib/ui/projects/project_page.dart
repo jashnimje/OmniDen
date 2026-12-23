@@ -47,10 +47,11 @@ Future<void> openProjectPart(
   ProjectPart part, {
   String? circuit,
 }) async {
+  final container = containerOf(ref);
   if (part == ProjectPart.circuit) {
     if (circuit == null) return;
     await ToolPage.open<void>(context, (_) => WorkbenchPage(id: circuit));
-    refreshProject(ref, id);
+    refreshProjectIn(container, id);
     return;
   }
   final page = switch (part) {
@@ -72,6 +73,7 @@ class ProjectPage extends ConsumerWidget {
   final String id;
 
   Future<void> _rename(BuildContext context, WidgetRef ref, String now) async {
+    final container = containerOf(ref);
     final name = await showPromptSheet(
       context,
       title: 'Rename the project',
@@ -79,7 +81,7 @@ class ProjectPage extends ConsumerWidget {
       initial: now,
     );
     if (name == null || name.isEmpty) return;
-    await projectCall(ref, id, ProjectCalls.update, {'name': name});
+    await projectCallIn(container, id, ProjectCalls.update, {'name': name});
   }
 
   /// Shares the project as a zip. The first share asks once which licence
@@ -134,6 +136,7 @@ class ProjectPage extends ConsumerWidget {
   }
 
   Future<void> _remove(BuildContext context, WidgetRef ref, String name) async {
+    final container = containerOf(ref);
     final yes = await confirm(
       context,
       title: 'Delete $name?',
@@ -144,7 +147,6 @@ class ProjectPage extends ConsumerWidget {
       destructive: true,
     );
     if (!yes) return;
-    final container = containerOf(ref);
     final r = await callClient(
       container.read(engineClientProvider),
       ProjectCalls.remove,

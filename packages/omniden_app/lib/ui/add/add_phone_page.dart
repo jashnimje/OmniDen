@@ -228,6 +228,7 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
     });
     final navigator = Navigator.of(context);
     final api = ref.read(engineApiProvider);
+    final devices = ref.read(devicesProvider.notifier);
     final found = _picked?.name;
     final name = found != null && found != _picked?.guid
         ? found
@@ -250,7 +251,7 @@ class _AddPhonePageState extends ConsumerState<AddPhonePage> {
       final next = await api.nextStep(added.id!, paired: true);
       added = Added(id: added.id, next: next.value ?? added.next);
     }
-    await ref.read(devicesProvider.notifier).refresh();
+    await devices.refresh();
     if (!mounted) return;
     setState(() => _busy = false);
     // Always on to the steps page, so the phone gets its name and room.

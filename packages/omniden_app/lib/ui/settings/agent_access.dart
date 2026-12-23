@@ -52,6 +52,7 @@ class AgentAccessRow extends ConsumerWidget {
     WidgetRef ref,
     String? current,
   ) async {
+    final container = containerOf(ref);
     final picked = await SheetTemplate.show<String>(
       context,
       builder: (sheet) => SheetTemplate(
@@ -86,11 +87,11 @@ class AgentAccessRow extends ConsumerWidget {
       ),
     );
     if (picked == null || picked == current || !context.mounted) return;
-    final reply = await ref.read(engineClientProvider).call(
+    final reply = await container.read(engineClientProvider).call(
       AgentCalls.setAccess,
       {'access': picked},
     );
     if (reply['ok'] != true) showMessage(errorMessage(reply));
-    ref.invalidate(agentAccessProvider);
+    container.invalidate(agentAccessProvider);
   }
 }

@@ -69,6 +69,9 @@ abstract final class SessionCalls {
 
   static Json stepArgs() => {'by': 'ms', 'count': stepDuration.inMilliseconds};
 
+  /// One instruction of the compiled program, on the chip model.
+  static Json stepInstructionArgs() => {'by': 'instruction', 'count': 1};
+
   /// A control as the screen works it: a button's `pressed` is a press or
   /// a release, anything else is set.
   static Json inputArgs(String part, String name, Object? value) =>

@@ -13,25 +13,29 @@ import '../home/home_data.dart';
 class RoomsPage extends ConsumerWidget {
   const RoomsPage({super.key});
 
-  Future<void> _reload(WidgetRef ref) async {
-    ref.invalidate(roomsProvider);
-    await ref.read(devicesProvider.notifier).refresh();
+  /// Takes the [container]: each caller has awaited the engine first, and
+  /// the page may be gone.
+  Future<void> _reload(ProviderContainer container) async {
+    container.invalidate(roomsProvider);
+    await container.read(devicesProvider.notifier).refresh();
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final name = await askRoomName(context);
     if (name == null) return;
-    final saved = await ref.read(engineApiProvider).saveRoom(name: name);
-    if (saved.ok) await _reload(ref);
+    final saved = await container.read(engineApiProvider).saveRoom(name: name);
+    if (saved.ok) await _reload(container);
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref, Room r) async {
+    final container = containerOf(ref);
     final name = await askRoomName(context, initial: r.name);
     if (name == null || name == r.name) return;
-    final saved = await ref
+    final saved = await container
         .read(engineApiProvider)
         .saveRoom(id: r.id, name: name, order: r.order);
-    if (saved.ok) await _reload(ref);
+    if (saved.ok) await _reload(container);
   }
 
   /// Removes [r] at once. Its devices stay, in no room, and Undo puts the
@@ -57,11 +61,12 @@ class RoomsPage extends ConsumerWidget {
     int from,
     int to,
   ) async {
+    final container = containerOf(ref);
     final ids = [for (final r in rooms) r.id];
     final moved = ids.removeAt(from);
     ids.insert(to, moved);
-    final done = await ref.read(engineApiProvider).orderRooms(ids);
-    if (done.ok) await _reload(ref);
+    final done = await container.read(engineApiProvider).orderRooms(ids);
+    if (done.ok) await _reload(container);
   }
 
   @override

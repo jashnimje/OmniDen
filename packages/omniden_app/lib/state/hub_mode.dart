@@ -139,27 +139,31 @@ final hubSetupToolsProvider = Provider<HubSetupTools>(
 
 /// Turns hub mode on once the user matched the host key and the hub let
 /// this phone in, then restarts the service so it opens no local engine.
+/// It takes the [container], not a widget's ref: the page that asked may
+/// close while the store saves.
 Future<void> switchToHub(
-  WidgetRef ref,
+  ProviderContainer container,
   HubSettings settings, {
   required String hostKey,
 }) async {
-  final store = ref.read(hubSettingsStoreProvider);
+  final store = container.read(hubSettingsStoreProvider);
   await store.save(settings.withHostKey(hostKey));
   await store.setMode(HomeMode.hub);
-  ref.invalidate(homeModeProvider);
-  ref.invalidate(hubSettingsProvider);
-  await ref.read(hubSetupToolsProvider).restartService();
+  container
+    ..invalidate(homeModeProvider)
+    ..invalidate(hubSettingsProvider);
+  await container.read(hubSetupToolsProvider).restartService();
 }
 
 /// Back to running the home on this phone. When the hub answers, its home
 /// comes along: the phone engine imports it as it opens.
-Future<bool> switchToPhone(WidgetRef ref) async {
-  final tools = ref.read(hubSetupToolsProvider);
-  final backup = await HubCalls(ref.read(engineClientProvider)).export();
+Future<bool> switchToPhone(ProviderContainer container) async {
+  final tools = container.read(hubSetupToolsProvider);
+  final store = container.read(hubSettingsStoreProvider);
+  final backup = await HubCalls(container.read(engineClientProvider)).export();
   if (backup != null) await tools.keepHubHome(backup);
-  await ref.read(hubSettingsStoreProvider).setMode(HomeMode.phone);
-  ref.invalidate(homeModeProvider);
+  await store.setMode(HomeMode.phone);
+  container.invalidate(homeModeProvider);
   await tools.restartService();
   return backup != null;
 }

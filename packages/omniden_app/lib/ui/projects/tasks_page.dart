@@ -19,6 +19,7 @@ class TasksPage extends ConsumerWidget {
   final String id;
 
   Future<void> _add(BuildContext context, WidgetRef ref, ProjectView p) async {
+    final container = containerOf(ref);
     final text = await showPromptSheet(
       context,
       title: 'New task',
@@ -42,7 +43,7 @@ class TasksPage extends ConsumerWidget {
       ],
     );
     if (stage == null) return;
-    await projectCall(ref, id, ProjectCalls.taskAdd, {
+    await projectCallIn(container, id, ProjectCalls.taskAdd, {
       'text': text,
       'stage': stage,
     });
@@ -54,6 +55,7 @@ class TasksPage extends ConsumerWidget {
     TaskView t,
     String choice,
   ) async {
+    final container = containerOf(ref);
     if (choice == 'rename') {
       final text = await showPromptSheet(
         context,
@@ -62,8 +64,8 @@ class TasksPage extends ConsumerWidget {
         initial: t.text,
       );
       if (text == null || text.isEmpty) return;
-      await projectCall(
-        ref,
+      await projectCallIn(
+        container,
         id,
         ProjectCalls.taskSet,
         ProjectCalls.taskArgs(id, t.id, text: text),
@@ -78,7 +80,9 @@ class TasksPage extends ConsumerWidget {
       destructive: true,
     );
     if (yes) {
-      await projectCall(ref, id, ProjectCalls.taskRemove, {'task': t.id});
+      await projectCallIn(container, id, ProjectCalls.taskRemove, {
+        'task': t.id,
+      });
     }
   }
 

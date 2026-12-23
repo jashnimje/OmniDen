@@ -118,14 +118,15 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       });
       return null;
     }
-    final downloads = await ref.read(phoneFilesProvider).downloadsDir();
+    final files = ref.read(phoneFilesProvider);
+    final downloads = await files.downloadsDir();
     final dir = downloads ?? (await getApplicationDocumentsDirectory()).path;
     final file = File('$dir/${backupFileName(DateTime.now())}');
     try {
       await file.writeAsString(
         const JsonEncoder.withIndent('  ').convert(r['backup']),
       );
-      await ref.read(phoneFilesProvider).announce(file.path);
+      await files.announce(file.path);
     } on FileSystemException catch (e) {
       if (!mounted) return null;
       setState(() {

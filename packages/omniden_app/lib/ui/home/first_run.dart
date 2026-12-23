@@ -131,7 +131,8 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
 
   Future<void> _start() async {
     setState(() => _busy = true);
-    final access = ref.read(phoneAccessProvider);
+    final container = containerOf(ref);
+    final access = container.read(phoneAccessProvider);
     if (_find) await access.askLocalNetwork();
     if (_home && await access.askLocation()) await access.askLocationAlways();
     if (_background) {
@@ -139,7 +140,7 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
       await _backInFront();
       await access.fixBattery();
     }
-    ref.invalidate(phoneAccessStateProvider);
+    container.invalidate(phoneAccessStateProvider);
     await widget.onDone(_covered);
     if (mounted) setState(() => _busy = false);
   }

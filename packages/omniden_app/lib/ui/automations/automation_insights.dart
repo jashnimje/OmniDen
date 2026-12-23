@@ -115,12 +115,11 @@ class _AutomationInsightsState extends ConsumerState<AutomationInsights> {
 
   Future<void> _load() async {
     final client = ref.read(engineClientProvider);
+    final api = ref.read(engineApiProvider);
     final args = RulesCoreCalls.idArgs(widget.id);
     final skips = await client.call(RulesCoreCalls.skips, args);
     final versions = await client.call(RulesCoreCalls.versions, args);
-    final runs = await ref
-        .read(engineApiProvider)
-        .runLog(id: widget.id, limit: 20);
+    final runs = await api.runLog(id: widget.id, limit: 20);
     if (!mounted) return;
     setState(() {
       // A failed read keeps the plain "nothing was stopped" words.
@@ -178,6 +177,7 @@ class _AutomationInsightsState extends ConsumerState<AutomationInsights> {
       );
     }
     await automations.refresh();
+    if (!mounted) return;
     await _load();
     widget.onRestored?.call();
   }

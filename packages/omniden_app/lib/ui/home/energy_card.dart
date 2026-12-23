@@ -259,6 +259,7 @@ Future<void> editEnergyPrice(
   WidgetRef ref,
   EnergySummary? summary,
 ) async {
+  final container = containerOf(ref);
   final price = TextEditingController(
     text: summary?.perKwh == null ? '' : '${summary!.perKwh}',
   );
@@ -299,12 +300,12 @@ Future<void> editEnergyPrice(
   );
   if (saved == null) return;
   final (:value, :money) = saved;
-  final r = await callEngine(
-    ref,
+  final r = await callEngineIn(
+    container,
     SmartHomeCalls.energyPriceSet,
     SmartHomeCalls.priceArgs(value, money),
   );
-  if (r['ok'] == true) ref.invalidate(energySummaryProvider);
+  if (r['ok'] == true) container.invalidate(energySummaryProvider);
 }
 
 /// Whether [d]'s driver reports power.

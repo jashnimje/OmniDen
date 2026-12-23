@@ -100,7 +100,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage> {
         ]),
       ],
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     final at = picked == 'off' ? null : picked;
     final r = await callEngine(ref, NetworkCalls.setSchedule, {'at': ?at});
     if (r['ok'] == true && mounted) setState(() => _schedule = at);

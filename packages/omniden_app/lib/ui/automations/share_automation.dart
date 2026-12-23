@@ -113,6 +113,7 @@ Future<void> _shareOut(
   ({String fileName, String text}) file,
   String name,
 ) async {
+  final shareOut = ref.read(shareOutProvider);
   final how = await showPickerSheet<_ShareAs>(
     context,
     title: 'Share $name',
@@ -137,7 +138,7 @@ Future<void> _shareOut(
     ],
   );
   if (how == null) return;
-  await ref.read(shareOutProvider)(
+  await shareOut(
     fileName: file.fileName,
     text: file.text,
     asFile: how == _ShareAs.file,

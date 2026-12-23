@@ -233,6 +233,19 @@ Future<Json> callEngine(
   Json args = const {},
 ]) => callClient(ref.read(engineClientProvider), command, args);
 
+/// The provider container behind [ref]. Take it before an await: after one
+/// the widget may be gone, and [ref] with it, but the container stays, so a
+/// list read again after the engine answers is read again even then.
+ProviderContainer containerOf(WidgetRef ref) =>
+    ProviderScope.containerOf(ref.context, listen: false);
+
+/// [callEngine] for a caller that took its container before an await.
+Future<Json> callEngineIn(
+  ProviderContainer container,
+  String command, [
+  Json args = const {},
+]) => callClient(container.read(engineClientProvider), command, args);
+
 Future<Json> callClient(
   EngineClient client,
   String command, [

@@ -111,7 +111,7 @@ class _NetworkScannerPageState extends ConsumerState<NetworkScannerPage> {
       action: 'Forget',
       destructive: true,
     );
-    if (!yes) return;
+    if (!yes || !mounted) return;
     await callEngine(ref, NetworkCalls.forget, {'all': true});
     if (!mounted) return;
     setState(() => _found = null);

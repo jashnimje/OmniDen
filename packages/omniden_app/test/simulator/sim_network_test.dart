@@ -77,7 +77,9 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('an Uno has no Network tool', (tester) async {
+  testWidgets('an Uno\'s Network tool is greyed with the engine\'s reason', (
+    tester,
+  ) async {
     final c = SimController(
       SimSource(
         circuit: File('assets/samples/blink/circuit.yaml').readAsStringSync(),
@@ -85,10 +87,23 @@ void main() {
       ),
       host: LocalSimHost.new,
     );
-    expect(c.hasNetwork, isFalse);
     await _page(tester, c);
+    await _run(tester, 50);
+    expect(c.hasNetwork, isFalse);
+    expect(c.networkWhyNot, 'The Uno has no Wi-Fi.');
     expect(find.byKey(const ValueKey('sim-tool-serial')), findsOneWidget);
-    expect(find.byKey(const ValueKey('sim-tool-network')), findsNothing);
+    final network = find.byKey(const ValueKey('sim-tool-network'));
+    expect(network, findsOneWidget);
+    expect(find.byTooltip('The Uno has no Wi-Fi.'), findsOneWidget);
+    await tester.ensureVisible(network);
+    await tester.pumpAndSettle();
+    await tester.tap(network);
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('omni-why-not'))).data,
+      'The Uno has no Wi-Fi.',
+    );
+    expect(find.byKey(const ValueKey('sim-network')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });

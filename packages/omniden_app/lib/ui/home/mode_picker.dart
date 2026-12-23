@@ -39,7 +39,8 @@ class ModeChip extends ConsumerWidget {
 
 /// Picks the house mode: every mode, the one now ticked.
 Future<void> showModePicker(BuildContext context, WidgetRef ref) async {
-  final modes = ref.read(houseModeProvider).value;
+  final container = containerOf(ref);
+  final modes = container.read(houseModeProvider).value;
   if (modes == null) return;
   final picked = await showPickerSheet<String>(
     context,
@@ -65,10 +66,10 @@ Future<void> showModePicker(BuildContext context, WidgetRef ref) async {
     ],
   );
   if (picked == null || picked == modes.mode) return;
-  final r = await ref.read(houseApiProvider).setMode(picked);
+  final r = await container.read(houseApiProvider).setMode(picked);
   if (r['ok'] != true) {
     showMessage(errorMessage(r));
     return;
   }
-  await ref.read(houseModeProvider.notifier).refresh();
+  await container.read(houseModeProvider.notifier).refresh();
 }

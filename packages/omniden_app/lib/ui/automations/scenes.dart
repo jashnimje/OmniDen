@@ -108,12 +108,13 @@ Future<void> openSceneEditor(BuildContext context, {String? id}) =>
 /// Runs a scene and says how it went. When a step failed, Undo still puts
 /// back what the steps that ran changed.
 Future<void> runScene(WidgetRef ref, String id, String name) async {
-  final reply = await ref.read(engineApiProvider).runSceneWithUndo(id);
+  final container = containerOf(ref);
+  final reply = await container.read(engineApiProvider).runSceneWithUndo(id);
   final run = reply.value?.runs.firstOrNull;
   if (run == null) return;
   final failed = run.steps.where((n) => n.error != null).firstOrNull;
   sceneRanWithUndo(
-    ref,
+    container,
     id,
     run.ok
         ? '$name ran'

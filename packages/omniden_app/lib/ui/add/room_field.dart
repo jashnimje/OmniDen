@@ -50,11 +50,15 @@ class _RoomFieldState extends ConsumerState<RoomField> {
       ],
     );
     if (name == null || !mounted) return;
-    final saved = await ref.read(engineApiProvider).saveRoom(name: name.trim());
+    final container = containerOf(ref);
+    final saved = await container
+        .read(engineApiProvider)
+        .saveRoom(name: name.trim());
     if (saved.value case final id?) {
-      ref.invalidate(roomsProvider);
+      container.invalidate(roomsProvider);
+      if (!mounted) return;
       await _load();
-      widget.onChanged(id);
+      if (mounted) widget.onChanged(id);
     }
   }
 

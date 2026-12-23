@@ -61,6 +61,7 @@ class _AddedNext extends ConsumerWidget {
 
   Future<void> _standIn(BuildContext context, WidgetRef ref, Json o) async {
     final from = '${o['from']}';
+    final automations = ref.read(automationsProvider.notifier);
     final r = await ref.read(homeViewProvider).replaceDevice(from, id);
     if (r['ok'] != true) {
       showMessage(errorMessage(r));
@@ -72,7 +73,7 @@ class _AddedNext extends ConsumerWidget {
           ? '${r['message']}'
           : '${r['message']}. Not moved: ${_named(failed)}',
     );
-    await ref.read(automationsProvider.notifier).refresh();
+    await automations.refresh();
     if (context.mounted) Navigator.of(context).pop();
   }
 
@@ -198,6 +199,7 @@ Future<bool> pickStandIn(
   );
   if (to == null || !context.mounted) return false;
   final calls = ref.read(homeViewProvider);
+  final automations = ref.read(automationsProvider.notifier);
   final preview = await calls.replaceDevice(d.id, to, dryRun: true);
   if (preview['ok'] != true) {
     showMessage(errorMessage(preview));
@@ -238,11 +240,11 @@ Future<bool> pickStandIn(
   final failed = HomeViewCalls.rows(r['cannot']);
   if (failed.isNotEmpty) {
     showMessage('${r['message']}. Not moved: ${_named(failed)}');
-    await ref.read(automationsProvider.notifier).refresh();
+    await automations.refresh();
     return true;
   }
   showMessage('${r['message']}');
-  await ref.read(automationsProvider.notifier).refresh();
+  await automations.refresh();
   return true;
 }
 

@@ -60,7 +60,7 @@ class _MovingScenesPageState extends ConsumerState<MovingScenesPage> {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => MovingSceneEditor(effect: effect)),
     );
-    if (saved == true) await _load();
+    if (saved == true && mounted) await _load();
   }
 
   Future<void> _play(EffectView e) async {
@@ -69,7 +69,7 @@ class _MovingScenesPageState extends ConsumerState<MovingScenesPage> {
       e.isPlaying ? LightCalls.effectStop : LightCalls.effectStart,
       {'id': e.id},
     );
-    await _load();
+    if (mounted) await _load();
   }
 
   static String _about(EffectView e) => [

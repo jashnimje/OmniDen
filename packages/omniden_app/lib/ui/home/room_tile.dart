@@ -112,6 +112,7 @@ class RoomTile extends ConsumerWidget {
   final RoomLights room;
 
   Future<void> _send(WidgetRef ref, String capability, Json params) async {
+    final container = containerOf(ref);
     final r = await ref
         .read(houseApiProvider)
         .roomLights(room.id, capability, params);
@@ -121,7 +122,7 @@ class RoomTile extends ConsumerWidget {
         when results.any((e) => e is Map && e['ok'] != true)) {
       showMessage('Some lights in ${room.name} did not answer');
     }
-    await ref.read(roomLightsProvider.notifier).refresh();
+    await container.read(roomLightsProvider.notifier).refresh();
   }
 
   void _open(BuildContext context, WidgetRef ref) {

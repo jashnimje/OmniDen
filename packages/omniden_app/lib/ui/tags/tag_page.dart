@@ -131,24 +131,28 @@ class _TagPageState extends ConsumerState<TagPage> {
       .firstOrNull;
 
   Future<void> _write(Json device) async {
+    final devices = ref.read(devicesProvider.notifier);
     final wrote = await writeTag(context, ref, device);
-    if (wrote) await ref.read(devicesProvider.notifier).refresh();
+    if (wrote) await devices.refresh();
   }
 
-  Future<void> _newAutomation(Json device) => openRuleEditor(
-    context,
-    spec: {
-      'name': 'When ${device['name'] ?? widget.id} is scanned',
-      'when': [
-        OnTrigger(
-          thing: widget.id,
-          key: 'scanned',
-          mode: OnMode.event,
-        ).toJson(),
-      ],
-      'then': const <Object?>[],
-    },
-  ).then((_) => _load());
+  Future<void> _newAutomation(Json device) =>
+      openRuleEditor(
+        context,
+        spec: {
+          'name': 'When ${device['name'] ?? widget.id} is scanned',
+          'when': [
+            OnTrigger(
+              thing: widget.id,
+              key: 'scanned',
+              mode: OnMode.event,
+            ).toJson(),
+          ],
+          'then': const <Object?>[],
+        },
+      ).then((_) async {
+        if (mounted) await _load();
+      });
 
   Future<void> _more(Json device) async {
     final choice = await showPickerSheet<String>(

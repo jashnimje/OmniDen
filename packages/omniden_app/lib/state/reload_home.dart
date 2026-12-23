@@ -10,14 +10,17 @@ import 'providers.dart';
 /// than one list: a rename or a removal changes the sentences automations
 /// show, and a restore changes every list. The engine sends events for
 /// device state only.
-Future<void> reloadHome(WidgetRef ref) async {
-  ref
+Future<void> reloadHome(WidgetRef ref) => reloadHomeIn(containerOf(ref));
+
+/// [reloadHome] for a caller that took its container before an await.
+Future<void> reloadHomeIn(ProviderContainer container) async {
+  container
     ..invalidate(roomsProvider)
     ..invalidate(scenesProvider)
     ..invalidate(zonesProvider)
     ..invalidate(draftsProvider);
   await Future.wait([
-    ref.read(devicesProvider.notifier).refresh(),
-    ref.read(automationsProvider.notifier).refresh(),
+    container.read(devicesProvider.notifier).refresh(),
+    container.read(automationsProvider.notifier).refresh(),
   ]);
 }

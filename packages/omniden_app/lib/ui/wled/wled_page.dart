@@ -111,7 +111,7 @@ class _WledPageState extends ConsumerState<WledPage> {
           label: 'Read the strip again',
           onPressed: () async {
             await _api.refreshDevice(widget.id);
-            await _loadInfo();
+            if (mounted) await _loadInfo();
           },
         ),
       ],

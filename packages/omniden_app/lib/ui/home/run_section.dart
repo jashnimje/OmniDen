@@ -237,7 +237,7 @@ class _RunTileState extends ConsumerState<RunTile> {
     // how the steps that ran found it.
     if (target.isScene && scene?.value != null) {
       sceneRanWithUndo(
-        ref,
+        containerOf(ref),
         target.id,
         error == null ? '${target.name} ran' : 'Ran ${target.name}, but $error',
         canUndo: scene!.value!.canUndo,

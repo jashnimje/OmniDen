@@ -122,10 +122,11 @@ class QuickSheet extends ConsumerWidget {
   /// The same favourite, room, rename and remove its page offers.
   Widget _organize(BuildContext context, WidgetRef ref, DeviceView d) {
     Future<void> organize({bool? favourite, String? name}) async {
+      final container = containerOf(ref);
       final done = await ref
           .read(engineApiProvider)
           .organizeDevice(d.id, favourite: favourite, name: name);
-      if (done.ok) await ref.read(devicesProvider.notifier).refresh();
+      if (done.ok) await container.read(devicesProvider.notifier).refresh();
     }
 
     return OmniListGroup(

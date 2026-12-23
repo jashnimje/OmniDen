@@ -15,6 +15,8 @@ import '../../state/providers.dart';
 import 'project_data.dart';
 import 'project_page.dart';
 
+export '../../state/providers.dart' show containerOf;
+
 /// Sends [command] for project [id] and reads everything it can change
 /// again. A failure has already shown as a message. The container is taken
 /// before the call, so a page that closes while the engine answers is fine.
@@ -39,11 +41,6 @@ Future<Json> projectCallIn(
   refreshProjectIn(container, id);
   return r;
 }
-
-/// The provider container behind [ref]. Take it before an await: after one
-/// the widget may be gone, and [ref] with it.
-ProviderContainer containerOf(WidgetRef ref) =>
-    ProviderScope.containerOf(ref.context, listen: false);
 
 /// Opens project [id]'s page.
 Future<void> openProject(BuildContext context, String id) =>

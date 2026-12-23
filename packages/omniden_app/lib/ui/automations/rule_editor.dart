@@ -294,11 +294,12 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       return;
     }
     draft.dirty = false;
+    final container = containerOf(ref);
     if (widget.draftId case final id?) {
-      await ref.read(homeViewProvider).removeDraft(id);
-      ref.invalidate(draftsProvider);
+      await container.read(homeViewProvider).removeDraft(id);
+      container.invalidate(draftsProvider);
     }
-    await ref.read(automationsProvider.notifier).refresh();
+    await container.read(automationsProvider.notifier).refresh();
     if (!mounted) return;
     final saved = reply.value!;
     // Saved, but kept off until what it needs is set up (gap 24).
@@ -318,10 +319,10 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       return;
     }
     if (widget.startOff && _id == null && saved['id'] is String) {
-      await ref
+      await container
           .read(engineApiProvider)
           .enableAutomation(saved['id'] as String, false);
-      await ref.read(automationsProvider.notifier).refresh();
+      await container.read(automationsProvider.notifier).refresh();
       showMessage('Saved $_name. It stays off until you turn it on');
     } else {
       showMessage('Saved $_name');
@@ -331,7 +332,8 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
 
   /// Keeps what is here as a draft that never runs (Decision 12).
   Future<bool> _saveDraft() async {
-    final reply = await ref
+    final container = containerOf(ref);
+    final reply = await container
         .read(homeViewProvider)
         .saveDraft(
           {..._draft!.spec.toJson(), 'name': ?(_name.isEmpty ? null : _name)},
@@ -342,7 +344,7 @@ class _RuleEditorPageState extends ConsumerState<RuleEditorPage> {
       showMessage(errorMessage(reply));
       return false;
     }
-    ref.invalidate(draftsProvider);
+    container.invalidate(draftsProvider);
     showMessage('Kept as a draft. It does not run');
     return true;
   }

@@ -39,14 +39,15 @@ List<PopupMenuEntry<String>> diagramMenuItems() => const [
 /// Asks for a circuit file, imports it as a new circuit, shows what the
 /// import could not carry over, and opens the circuit.
 Future<void> importCircuit(BuildContext context, WidgetRef ref) async {
+  final container = containerOf(ref);
   final id = await SheetTemplate.show<String>(
     context,
     builder: (_) => const ImportCircuitSheet(),
   );
   if (id == null || !context.mounted) return;
-  ref.invalidate(workbenchListProvider);
+  container.invalidate(workbenchListProvider);
   await ToolPage.open<void>(context, (_) => WorkbenchPage(id: id));
-  ref.invalidate(workbenchListProvider);
+  container.invalidate(workbenchListProvider);
 }
 
 /// Writes circuit [id] as diagram.json and shares or saves the file,

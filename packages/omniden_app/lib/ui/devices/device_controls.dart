@@ -33,14 +33,19 @@ bool powerPending(WidgetRef ref, DeviceView d) =>
 /// Switches [d] on or off through its first toggle capability. The tile
 /// flips at once and shimmers until the engine answers. When the call
 /// fails it flips back and says why, with Try again.
-Future<void> togglePower(WidgetRef ref, DeviceView d) async {
+Future<void> togglePower(WidgetRef ref, DeviceView d) =>
+    togglePowerIn(containerOf(ref), d);
+
+/// [togglePower] through [container], which Try again reuses: the tile
+/// that was tapped may be gone by then.
+Future<void> togglePowerIn(ProviderContainer container, DeviceView d) async {
   final cap = d.capabilityOf('toggle');
   if (cap == null) return;
-  final pending = ref.read(pendingPowerProvider.notifier);
-  final want = !(ref.read(pendingPowerProvider)[d.id]?.on ?? isLit(d));
+  final pending = container.read(pendingPowerProvider.notifier);
+  final want = !(container.read(pendingPowerProvider)[d.id]?.on ?? isLit(d));
   unawaited(HapticFeedback.lightImpact());
   pending.sending(d.id, want);
-  final reply = await EngineApi(ref.read(engineClientProvider))
+  final reply = await EngineApi(container.read(engineClientProvider))
       .invoke(d.id, '${cap['id']}', {'value': want});
   if (reply.ok) {
     pending.accepted(d.id);
@@ -53,7 +58,7 @@ Future<void> togglePower(WidgetRef ref, DeviceView d) async {
             '${reply.failure?.message ?? ''}'
         .trim(),
     action: 'Try again',
-    onAction: () => togglePower(ref, d),
+    onAction: () => togglePowerIn(container, d),
   );
 }
 

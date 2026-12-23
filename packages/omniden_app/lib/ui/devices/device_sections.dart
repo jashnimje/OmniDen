@@ -62,7 +62,10 @@ DeviceView? liveDevice(WidgetRef ref, String id) {
   return json == null ? null : DeviceView(json);
 }
 
-Future<void> _reloadDevices(WidgetRef ref) => reloadHome(ref);
+/// Takes the [container], since each caller has awaited the engine first
+/// and its widget may be gone.
+Future<void> _reloadDevices(ProviderContainer container) =>
+    reloadHomeIn(container);
 
 class FavouriteStar extends ConsumerWidget {
   const FavouriteStar({super.key, required this.device});
@@ -76,10 +79,11 @@ class FavouriteStar extends ConsumerWidget {
     label: device.favourite ? 'Remove from favourites' : 'Add to favourites',
     selected: device.favourite,
     onPressed: () async {
-      final done = await ref
+      final container = containerOf(ref);
+      final done = await container
           .read(engineApiProvider)
           .organizeDevice(device.id, favourite: !device.favourite);
-      if (done.ok) await _reloadDevices(ref);
+      if (done.ok) await _reloadDevices(container);
     },
   );
 }
@@ -156,7 +160,8 @@ Future<void> removeDevice(
   DeviceView d,
 ) async {
   final navigator = Navigator.of(context);
-  final api = ref.read(engineApiProvider);
+  final container = containerOf(ref);
+  final api = container.read(engineApiProvider);
   // Its automations can move to another device first (gap 5).
   final choice = await askRemoveDevice(context, d);
   if (choice == RemoveChoice.cancel || !context.mounted) return;
@@ -167,8 +172,8 @@ Future<void> removeDevice(
   if (!removed.ok) return;
   // Its history went with it, so a device added again under the same id
   // starts with none.
-  ref.invalidate(deviceHistoryProvider(d.id));
-  await _reloadDevices(ref);
+  container.invalidate(deviceHistoryProvider(d.id));
+  await _reloadDevices(container);
   if (navigator.mounted && navigator.canPop()) navigator.pop();
 }
 
@@ -837,6 +842,7 @@ class DeviceSection extends ConsumerWidget {
     DeviceView d,
   ) async {
     final name = ReplaceableText(d.name);
+    final container = containerOf(ref);
     final settings = await SheetTemplate.show<bool>(
       context,
       builder: (sheet) => Owning(
@@ -851,10 +857,10 @@ class DeviceSection extends ConsumerWidget {
               Navigator.of(sheet).pop(false);
               return;
             }
-            final saved = await ref
+            final saved = await container
                 .read(engineApiProvider)
                 .organizeDevice(d.id, name: text);
-            if (saved.ok) await _reloadDevices(ref);
+            if (saved.ok) await _reloadDevices(container);
             if (sheet.mounted) Navigator.of(sheet).pop(false);
           },
           children: (context) => [
@@ -894,11 +900,12 @@ Future<void> pickRoom(BuildContext context, WidgetRef ref, DeviceView d) async {
   final List<Room> rooms =
       ref.read(roomsProvider).value ?? await ref.read(roomsProvider.future);
   if (!context.mounted) return;
-  final api = ref.read(engineApiProvider);
+  final container = containerOf(ref);
+  final api = container.read(engineApiProvider);
   Future<void> move(String room) async {
     if (room == (d.roomId ?? '')) return;
     final moved = await api.organizeDevice(d.id, room: room);
-    if (moved.ok) await _reloadDevices(ref);
+    if (moved.ok) await _reloadDevices(container);
   }
 
   final picked = await showPickerSheet<String>(

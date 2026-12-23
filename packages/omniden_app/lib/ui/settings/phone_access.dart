@@ -322,8 +322,9 @@ class _PhoneAccessPageState extends ConsumerState<PhoneAccessPage> {
     Future<bool> Function(PhoneAccess) ask,
     String refused,
   ) async {
-    final ok = await ask(ref.read(phoneAccessProvider));
-    ref.invalidate(phoneAccessStateProvider);
+    final container = containerOf(ref);
+    final ok = await ask(container.read(phoneAccessProvider));
+    container.invalidate(phoneAccessStateProvider);
     if (!ok) showMessage(refused);
   }
 
@@ -331,8 +332,9 @@ class _PhoneAccessPageState extends ConsumerState<PhoneAccessPage> {
     Future<bool> Function(TriggerAccess) ask,
     String refused,
   ) async {
-    final ok = await ask(ref.read(triggerAccessProvider));
-    ref.invalidate(phoneAccessStateProvider);
+    final container = containerOf(ref);
+    final ok = await ask(container.read(triggerAccessProvider));
+    container.invalidate(phoneAccessStateProvider);
     if (!ok) showMessage(refused);
   }
 

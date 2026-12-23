@@ -105,8 +105,9 @@ class _RemovedPageState extends ConsumerState<RemovedPage> {
     if (reply['ok'] != true) return;
     showMessage('$name is back, as it was.');
     ref.invalidate(removedAutomationsProvider);
+    final devices = ref.read(devicesProvider.notifier);
     await ref.read(automationsProvider.notifier).refresh();
-    await ref.read(devicesProvider.notifier).refresh();
+    await devices.refresh();
   }
 
   @override

@@ -144,19 +144,23 @@ Json _said(Json reply) {
 
 /// Adds a house, shows it, then goes through where it is and its Wi-Fi.
 Future<void> _add(BuildContext sheet, WidgetRef ref) async {
+  final container = containerOf(ref);
   final name = await askHouseName(sheet, title: 'Add a house', action: 'Add');
   if (name == null) return;
-  final r = _said(await ref.read(housesApiProvider).add(name));
+  final r = _said(await container.read(housesApiProvider).add(name));
   if (r['ok'] != true) return;
   final added = r['house'] is Map ? (r['house'] as Map)['id'] : r['id'];
-  await ref.read(housesProvider.notifier).refresh();
-  if (added is String) await ref.read(houseInViewProvider.notifier).show(added);
+  await container.read(housesProvider.notifier).refresh();
+  if (added is String) {
+    await container.read(houseInViewProvider.notifier).show(added);
+  }
   if (!sheet.mounted) return;
   Navigator.of(sheet).pop();
   await openHomeSetup(sheet, steps: newHouseSteps);
 }
 
 Future<void> _rename(BuildContext sheet, WidgetRef ref, House h) async {
+  final container = containerOf(ref);
   final name = await askHouseName(
     sheet,
     title: 'Rename ${h.name}',
@@ -164,13 +168,14 @@ Future<void> _rename(BuildContext sheet, WidgetRef ref, House h) async {
     action: 'Rename',
   );
   if (name == null || name == h.name) return;
-  final r = _said(await ref.read(housesApiProvider).rename(h.id, name));
-  if (r['ok'] == true) await ref.read(housesProvider.notifier).refresh();
+  final r = _said(await container.read(housesApiProvider).rename(h.id, name));
+  if (r['ok'] == true) await container.read(housesProvider.notifier).refresh();
 }
 
 /// Removes a house. The engine refuses while it still has things in it,
 /// and its words say what to do.
 Future<void> _remove(BuildContext sheet, WidgetRef ref, House h) async {
+  final container = containerOf(ref);
   final sure = await confirm(
     sheet,
     title: 'Remove ${h.name}?',
@@ -181,6 +186,6 @@ Future<void> _remove(BuildContext sheet, WidgetRef ref, House h) async {
     destructive: true,
   );
   if (!sure) return;
-  final r = _said(await ref.read(housesApiProvider).remove(h.id));
-  if (r['ok'] == true) await ref.read(housesProvider.notifier).refresh();
+  final r = _said(await container.read(housesApiProvider).remove(h.id));
+  if (r['ok'] == true) await container.read(housesProvider.notifier).refresh();
 }

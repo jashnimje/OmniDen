@@ -224,8 +224,9 @@ class _GeoPlacePageState extends ConsumerState<GeoPlacePage> {
             'when it may use location all the time.',
             actionLabel: 'Allow',
             onAction: () async {
-              await ref.read(phoneAccessProvider).askLocationAlways();
-              ref.invalidate(phoneAccessStateProvider);
+              final container = containerOf(ref);
+              await container.read(phoneAccessProvider).askLocationAlways();
+              container.invalidate(phoneAccessStateProvider);
             },
           ),
         if (_problem case final p?)

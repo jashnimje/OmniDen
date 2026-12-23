@@ -176,10 +176,11 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
   /// Adds the person and makes this phone theirs, so arriving and leaving
   /// home follow this phone.
   Future<void> _addPerson() => _run(() async {
+    final container = containerOf(ref);
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    final api = ref.read(engineApiProvider);
-    final devices = ref.read(devicesProvider.notifier);
+    final api = container.read(engineApiProvider);
+    final devices = container.read(devicesProvider.notifier);
     final id = thingIdFor(name);
     final added = await api.addDevice({
       'id': id,
@@ -187,7 +188,7 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
       'driver': 'person',
     });
     if (!added.ok) return;
-    final phone = (ref.read(devicesProvider).value ?? const <Json>[])
+    final phone = (container.read(devicesProvider).value ?? const <Json>[])
         .where((d) => d['driver'] == 'phone')
         .firstOrNull;
     if (phone != null) {
@@ -199,12 +200,14 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
 
   /// Makes [ssid] the home place's Wi-Fi.
   Future<void> _useWifi(String ssid) => _run(() async {
-    final zones = ref.read(zonesProvider).value ?? const <Json>[];
-    final zone = homeZone(zones) ?? newHomePlace(ref.read(houseShownProvider));
+    final container = containerOf(ref);
+    final zones = container.read(zonesProvider).value ?? const <Json>[];
+    final zone =
+        homeZone(zones) ?? newHomePlace(container.read(houseShownProvider));
     final wifi = zone['wifi'] is Map
         ? Map<String, Object?>.from(zone['wifi'] as Map)
         : <String, Object?>{};
-    final saved = await ref.read(engineApiProvider).saveZone({
+    final saved = await container.read(engineApiProvider).saveZone({
       ...zone,
       'wifi': {
         ...wifi,
@@ -217,27 +220,29 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
       },
     });
     if (!saved.ok) return;
-    ref.invalidate(zonesProvider);
-    await ref.read(devicesProvider.notifier).refresh();
+    container.invalidate(zonesProvider);
+    await container.read(devicesProvider.notifier).refresh();
     if (mounted) _go(SetupStep.presence);
   });
 
   /// Makes the place this phone is in home's location.
   Future<void> _useHere(({double latitude, double longitude}) here) =>
       _run(() async {
+        final container = containerOf(ref);
         final near = nearestCity(here.latitude, here.longitude);
-        final r = await HomeLocationApi(ref.read(engineClientProvider))
+        final r = await HomeLocationApi(container.read(engineClientProvider))
             .set(here.latitude, here.longitude, name: near?.label);
         if (r['ok'] != true) {
           showMessage(errorMessage(r));
           return;
         }
-        ref.invalidate(homeLocationProvider);
+        container.invalidate(homeLocationProvider);
         if (mounted) _go(SetupStep.home);
       });
 
   /// Adds [found] and follows its steps, as Add does.
   Future<void> _addFound(FoundThing found) => _run(() async {
+    final container = containerOf(ref);
     await addAndFollow(
       context,
       ref,
@@ -245,7 +250,7 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
       name: _foundName(found),
       always: true,
     );
-    ref.invalidate(setupFoundProvider);
+    container.invalidate(setupFoundProvider);
   });
 
   static String _foundName(FoundThing f) =>
@@ -260,9 +265,10 @@ class _HomeSetupPageState extends ConsumerState<HomeSetupPage> {
 
   Future<void> _ask(Future<bool> Function(PhoneAccess access) ask) =>
       _run(() async {
-        await ask(ref.read(phoneAccessProvider));
-        ref.invalidate(phoneAccessStateProvider);
-        await ref.read(devicesProvider.notifier).refresh();
+        final container = containerOf(ref);
+        await ask(container.read(phoneAccessProvider));
+        container.invalidate(phoneAccessStateProvider);
+        await container.read(devicesProvider.notifier).refresh();
       });
 
   @override

@@ -74,11 +74,17 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
   Future<void> _call(
     WidgetRef ref,
     Future<Map<String, Object?>> Function(HouseApi api) call,
+  ) => _callIn(containerOf(ref), call);
+
+  /// [_call] through [container], taken before an await.
+  Future<void> _callIn(
+    ProviderContainer container,
+    Future<Map<String, Object?>> Function(HouseApi api) call,
   ) async {
-    final r = await call(ref.read(houseApiProvider));
+    final r = await call(container.read(houseApiProvider));
     if (r['ok'] != true) showMessage(errorMessage(r));
-    ref.invalidate(houseAlertsProvider);
-    await ref.read(houseModeProvider.notifier).refresh();
+    container.invalidate(houseAlertsProvider);
+    await container.read(houseModeProvider.notifier).refresh();
   }
 
   @override
@@ -98,8 +104,9 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
             key: const ValueKey('alerts-blocked'),
             actionLabel: 'Turn on',
             onAction: () async {
+              final container = containerOf(ref);
               await const Permissions().call('notificationSettings');
-              ref.invalidate(phoneSwitchStatusProvider);
+              container.invalidate(phoneSwitchStatusProvider);
             },
           ),
       ],
@@ -202,6 +209,7 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
     WidgetRef ref,
     HouseModes modes,
   ) async {
+    final container = containerOf(ref);
     final added = await showPromptSheet(
       context,
       title: 'Add a mode',
@@ -211,6 +219,6 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
       maxLength: 40,
     );
     if (added == null) return;
-    await _call(ref, (api) => api.setModes([...modes.custom, added]));
+    await _callIn(container, (api) => api.setModes([...modes.custom, added]));
   }
 }

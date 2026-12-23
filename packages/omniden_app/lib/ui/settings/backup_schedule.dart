@@ -119,16 +119,17 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
         ? Map<String, Object?>.from(current['target'] as Map)
         : const <String, Object?>{};
     final oldUri = target['uri'];
+    final folders = ref.read(backupFolderProvider);
     switch (kind) {
       case 'device_folder':
-        final picked = await ref.read(backupFolderProvider).pick();
+        final picked = await folders.pick();
         if (picked == null || !mounted) return;
         await _set({
           'target': {'kind': kind, 'uri': picked.uri, 'label': picked.label},
           'now': true,
         });
         if (oldUri is String && oldUri != picked.uri) {
-          await ref.read(backupFolderProvider).release(oldUri);
+          await folders.release(oldUri);
         }
         return;
       case 'folder':
@@ -144,7 +145,7 @@ class _AutoBackupSectionState extends ConsumerState<AutoBackupSection> {
           'target': {'kind': kind},
         });
     }
-    if (oldUri is String) await ref.read(backupFolderProvider).release(oldUri);
+    if (oldUri is String) await folders.release(oldUri);
   }
 
   @override

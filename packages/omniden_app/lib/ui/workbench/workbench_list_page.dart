@@ -42,12 +42,13 @@ Future<void> openNewOnWorkbench(
   WidgetRef ref,
   Json args,
 ) async {
-  final r = await callEngine(ref, SimCalls.create, args);
+  final container = containerOf(ref);
+  final r = await callEngineIn(container, SimCalls.create, args);
   if (r['ok'] != true || !context.mounted) return;
   final id = '${(r['circuit'] as Map)['id']}';
-  ref.invalidate(workbenchListProvider);
+  container.invalidate(workbenchListProvider);
   await ToolPage.open<void>(context, (_) => WorkbenchPage(id: id));
-  ref.invalidate(workbenchListProvider);
+  container.invalidate(workbenchListProvider);
 }
 
 /// "Open in the workbench", under a lesson's or a sample's simulator.
@@ -79,6 +80,7 @@ class WorkbenchListPage extends ConsumerWidget {
       openNewOnWorkbench(context, ref, const {});
 
   Future<void> _remove(BuildContext context, WidgetRef ref, Json c) async {
+    final container = containerOf(ref);
     final yes = await confirm(
       context,
       title: 'Delete ${c['name']}?',
@@ -89,11 +91,12 @@ class WorkbenchListPage extends ConsumerWidget {
       destructive: true,
     );
     if (!yes) return;
-    await callEngine(ref, SimCalls.remove, {'id': c['id']});
-    ref.invalidate(workbenchListProvider);
+    await callEngineIn(container, SimCalls.remove, {'id': c['id']});
+    container.invalidate(workbenchListProvider);
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref, Json c) async {
+    final container = containerOf(ref);
     final name = await showPromptSheet(
       context,
       title: 'Rename the circuit',
@@ -101,8 +104,11 @@ class WorkbenchListPage extends ConsumerWidget {
       initial: '${c['name']}',
     );
     if (name == null || name.isEmpty) return;
-    await callEngine(ref, SimCalls.rename, {'id': c['id'], 'name': name});
-    ref.invalidate(workbenchListProvider);
+    await callEngineIn(container, SimCalls.rename, {
+      'id': c['id'],
+      'name': name,
+    });
+    container.invalidate(workbenchListProvider);
   }
 
   @override
@@ -182,11 +188,12 @@ class WorkbenchListPage extends ConsumerWidget {
             ),
             divider: i < circuits.length - 1,
             onTap: () async {
+              final container = containerOf(ref);
               await ToolPage.open<void>(
                 context,
                 (_) => WorkbenchPage(id: '${c['id']}'),
               );
-              ref.invalidate(workbenchListProvider);
+              container.invalidate(workbenchListProvider);
             },
             onLongPress: () => unawaited(_remove(context, ref, c)),
           ),

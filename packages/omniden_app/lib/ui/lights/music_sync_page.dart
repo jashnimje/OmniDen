@@ -98,6 +98,8 @@ class _MusicSyncPageState extends ConsumerState<MusicSyncPage>
         return;
       }
     }
+    // Music sync runs only while this page is open.
+    if (!mounted) return;
     final picked = _picked ?? {for (final t in lights) t.id};
     final r = await callEngine(
       ref,

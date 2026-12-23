@@ -50,7 +50,7 @@ class _WakePageState extends ConsumerState<WakePage> {
       context,
       builder: (_) => _ThingSheet(thing: t, onWake: () => _wake(t)),
     );
-    await _load();
+    if (mounted) await _load();
   }
 
   @override
@@ -165,7 +165,7 @@ class _ThingSheetState extends ConsumerState<_ThingSheet> {
           ? null
           : 'Six pairs of 0 to 9 and A to F, split by colons.',
     );
-    if (text == null) return;
+    if (text == null || !mounted) return;
     final r = await callEngine(ref, NetworkCalls.setMac, {
       'id': widget.thing.id,
       if (text.isNotEmpty) 'mac': text,

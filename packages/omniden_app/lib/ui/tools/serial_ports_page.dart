@@ -49,16 +49,20 @@ class _SerialPortsPageState extends ConsumerState<SerialPortsPage> {
   }
 
   Future<void> _look() async {
+    final container = containerOf(ref);
     setState(() {
       _ports = null;
       _error = null;
     });
     // On a phone, Bluetooth serial boards are listed only once Nearby
     // devices is allowed. The scanner's radio asks for it.
-    if (_withBluetooth && ref.read(flashRouteProvider) == FlashRoute.phone) {
-      await ref.read(bleRadioProvider).prepare();
+    if (_withBluetooth &&
+        container.read(flashRouteProvider) == FlashRoute.phone) {
+      await container.read(bleRadioProvider).prepare();
     }
-    final r = await ref.read(engineClientProvider).call(SerialCalls.ports);
+    final r = await container
+        .read(engineClientProvider)
+        .call(SerialCalls.ports);
     if (!mounted) return;
     setState(() {
       if (r['ok'] != true) {

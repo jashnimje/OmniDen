@@ -179,13 +179,24 @@ Finder byKey(String key) => find.byKey(ValueKey(key));
 /// Scrolls the nearest list down until [f] is built and in view.
 Future<void> reach(WidgetTester tester, Finder f, {Finder? scrollable}) async {
   if (f.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      f,
-      300,
-      maxScrolls: 300,
-      // The list of the page on top: the one a finger in its middle hits.
-      scrollable: scrollable ?? find.byType(Scrollable).hitTestable().first,
-    );
+    // The list of the page on top: the one a finger in its middle hits. A
+    // page still sliding in or loading has none yet, so wait for one.
+    final list = scrollable ?? find.byType(Scrollable).hitTestable();
+    for (
+      var i = 0;
+      i < 200 && f.evaluate().isEmpty && list.evaluate().isEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    if (f.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        f,
+        300,
+        maxScrolls: 300,
+        scrollable: list.first,
+      );
+    }
   }
   await tester.ensureVisible(f.first);
   await settle(tester, rounds: 2);

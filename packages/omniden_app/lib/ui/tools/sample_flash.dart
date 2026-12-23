@@ -79,8 +79,9 @@ class _SampleFlashSheetState extends ConsumerState<SampleFlashSheet> {
 
   Future<void> _look() async {
     setState(() => _ports = null);
+    final engine = ref.read(engineClientProvider);
     final cli = _computer ? await ref.read(sketchBuilderProvider).find() : null;
-    final r = await ref.read(engineClientProvider).call(BoardCalls.ports);
+    final r = await engine.call(BoardCalls.ports);
     if (!mounted) return;
     final ports = [for (final p in (r['ports'] as List? ?? const [])) '$p'];
     setState(() {
@@ -163,16 +164,15 @@ class _SampleFlashSheetState extends ConsumerState<SampleFlashSheet> {
       _stage = 'Building and writing with arduino-cli';
       _progress = null;
     });
+    final builder = ref.read(sketchBuilderProvider);
     final source = await ref.read(sampleBundleProvider).loadString(_s.asset);
-    final out = await ref
-        .read(sketchBuilderProvider)
-        .buildAndUpload(
-          id: _s.id,
-          source: source,
-          fqbn: _s.fqbn(widget.board),
-          port: _port!,
-          libraries: [for (final l in _s.librariesFor(widget.board)) l.spec],
-        );
+    final out = await builder.buildAndUpload(
+      id: _s.id,
+      source: source,
+      fqbn: _s.fqbn(widget.board),
+      port: _port!,
+      libraries: [for (final l in _s.librariesFor(widget.board)) l.spec],
+    );
     if (mounted) setState(() => _detail = out);
   }
 

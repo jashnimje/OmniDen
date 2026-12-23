@@ -30,16 +30,21 @@ Future<void> makeProjectOf(
   WidgetRef ref,
   String circuit,
 ) async {
-  final list = await ref.read(engineClientProvider).call(ProjectCalls.list);
+  final container = containerOf(ref);
+  final list = await container
+      .read(engineClientProvider)
+      .call(ProjectCalls.list);
   var id = ProjectList(list).projects
       .where((p) => p.circuit == circuit)
       .firstOrNull
       ?.id;
   if (id == null) {
-    final r = await callEngine(ref, ProjectCalls.create, {'circuit': circuit});
+    final r = await callEngineIn(container, ProjectCalls.create, {
+      'circuit': circuit,
+    });
     if (r['ok'] != true) return;
     id = '${(r['project'] as Map)['id']}';
-    ref.invalidate(projectListProvider);
+    container.invalidate(projectListProvider);
   }
   if (!context.mounted) return;
   final project = id;

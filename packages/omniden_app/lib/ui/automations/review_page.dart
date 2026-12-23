@@ -39,8 +39,9 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
   Future<void> _load() async {
     setState(() => _failure = null);
     final api = ref.read(engineApiProvider);
+    final automations = ref.read(automationsProvider.notifier);
     final got = await api.automation(widget.id);
-    await ref.read(automationsProvider.notifier).refresh();
+    await automations.refresh();
     if (!mounted) return;
     setState(() {
       _automation = got.value;

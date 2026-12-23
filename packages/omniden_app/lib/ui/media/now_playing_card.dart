@@ -99,7 +99,7 @@ class _NowPlayingCardState extends ConsumerState<NowPlayingCard> {
         player: widget.player,
       ),
     );
-    await _load();
+    if (mounted) await _load();
   }
 
   Future<void> _volume({int? level, bool? muted}) async {
@@ -113,7 +113,7 @@ class _NowPlayingCardState extends ConsumerState<NowPlayingCard> {
         player: widget.player,
       ),
     );
-    await _load();
+    if (mounted) await _load();
   }
 
   @override

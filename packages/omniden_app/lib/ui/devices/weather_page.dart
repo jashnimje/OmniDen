@@ -187,17 +187,22 @@ class AddWeatherRow extends ConsumerWidget {
       chevron: existing == null,
       onTap: existing == null
           ? () async {
-              final home = await HomeLocationApi(ref.read(engineClientProvider))
-                  .read();
+              final container = containerOf(ref);
+              final home = await HomeLocationApi(
+                container.read(engineClientProvider),
+              ).read();
               if (home != null && !home.isSet) {
                 if (!context.mounted) return;
                 showMessage('The weather needs to know where home is first');
                 openHomeLocation(context);
                 return;
               }
-              final r = await callEngine(ref, SmartHomeCalls.weatherAdd);
+              final r = await callEngineIn(
+                container,
+                SmartHomeCalls.weatherAdd,
+              );
               if (r['ok'] != true) return;
-              ref.invalidate(devicesProvider);
+              container.invalidate(devicesProvider);
               showMessage('Added the weather at home');
             }
           : () => openWeather(context, existing.id),

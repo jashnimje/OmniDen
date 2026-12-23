@@ -97,9 +97,10 @@ class HomeScreen extends ConsumerWidget {
     if (homeShowsFirstRun(ref)) {
       return FirstRunScreen(
         onDone: (covered) async {
-          await ref.read(firstRunStoreProvider).markDone();
-          ref.invalidate(firstRunDoneProvider);
-          ref.read(firstRunRestoredProvider.notifier).set(false);
+          final container = containerOf(ref);
+          await container.read(firstRunStoreProvider).markDone();
+          container.invalidate(firstRunDoneProvider);
+          container.read(firstRunRestoredProvider.notifier).set(false);
           // A restored home skips the setup steps its backup answers.
           final steps = [
             for (final s in SetupStep.values)
@@ -766,14 +767,15 @@ class RoomDevicesPage extends ConsumerWidget {
   final List<String> ids;
 
   Future<void> _rename(BuildContext context, WidgetRef ref, Room room) async {
+    final container = containerOf(ref);
     final name = await askRoomName(context, initial: room.name);
     if (name == null || name == room.name) return;
-    final saved = await ref
+    final saved = await container
         .read(engineApiProvider)
         .saveRoom(id: room.id, name: name, order: room.order);
     if (!saved.ok) return;
-    ref.invalidate(roomsProvider);
-    await ref.read(devicesProvider.notifier).refresh();
+    container.invalidate(roomsProvider);
+    await container.read(devicesProvider.notifier).refresh();
   }
 
   @override
@@ -844,13 +846,14 @@ class RoomDevicesPage extends ConsumerWidget {
             title: lights.anyOn ? 'Turn all lights off' : 'Turn all lights on',
             subtitle: lights.summary,
             onTap: () async {
-              final r = await ref.read(houseApiProvider).roomLights(
+              final container = containerOf(ref);
+              final r = await container.read(houseApiProvider).roomLights(
                 lights.id,
                 'power',
                 {'value': !lights.anyOn},
               );
               if (r['ok'] != true) showMessage(errorMessage(r));
-              await ref.read(roomLightsProvider.notifier).refresh();
+              await container.read(roomLightsProvider.notifier).refresh();
             },
           ),
           RoomFollowSunSwitch(ids: ids),

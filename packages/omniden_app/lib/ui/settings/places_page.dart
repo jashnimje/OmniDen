@@ -57,10 +57,11 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
   Json? _offBeacon;
 
   Future<void> _save(Json zone) async {
-    final saved = await ref.read(engineApiProvider).saveZone(zone);
+    final container = containerOf(ref);
+    final saved = await container.read(engineApiProvider).saveZone(zone);
     if (saved.ok) {
-      ref.invalidate(zonesProvider);
-      await ref.read(devicesProvider.notifier).refresh();
+      container.invalidate(zonesProvider);
+      await container.read(devicesProvider.notifier).refresh();
     }
   }
 
@@ -124,7 +125,7 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
       return;
     }
     final ble = _offBeacon ?? await _askBeacon();
-    if (ble == null) return;
+    if (ble == null || !mounted) return;
     _offBeacon = null;
     await _save(_zoneJson(zone, ble: ble));
   }
@@ -174,10 +175,13 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
             tooltip: 'Say where you are',
             icon: Icon(OmniIcons.more, color: OmniPalette.of(context).muted),
             onSelected: (home) async {
-              final done = await ref
+              final container = containerOf(ref);
+              final done = await container
                   .read(engineApiProvider)
                   .setPresence(home, person: person.id);
-              if (done.ok) await ref.read(devicesProvider.notifier).refresh();
+              if (done.ok) {
+                await container.read(devicesProvider.notifier).refresh();
+              }
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: true, child: Text('I am home now')),
@@ -220,8 +224,9 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
             'Allow location all the time to fix it.',
             actionLabel: 'Allow',
             onAction: () async {
-              await ref.read(phoneAccessProvider).askLocationAlways();
-              ref.invalidate(phoneAccessStateProvider);
+              final container = containerOf(ref);
+              await container.read(phoneAccessProvider).askLocationAlways();
+              container.invalidate(phoneAccessStateProvider);
             },
           ),
         OmniSection(
@@ -279,12 +284,13 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
                     value: area == null ? 'Set up' : null,
                     chevron: true,
                     onTap: () async {
+                      final container = containerOf(ref);
                       final saved = await Navigator.of(context).push<bool>(
                         MaterialPageRoute(
                           builder: (_) => GeoPlacePage(zone: zone),
                         ),
                       );
-                      if (saved == true) ref.invalidate(zonesProvider);
+                      if (saved == true) container.invalidate(zonesProvider);
                     },
                   ),
                   OmniListRow(
@@ -377,7 +383,7 @@ class _PlacesPageState extends ConsumerState<PlacesPage> {
         ),
       ],
     );
-    if (picked == null || picked == current) return;
+    if (picked == null || picked == current || !mounted) return;
     await _save(_zoneJson(zone, awayAfterMs: picked));
   }
 

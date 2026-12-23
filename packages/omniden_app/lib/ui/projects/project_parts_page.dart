@@ -25,12 +25,14 @@ class ProjectPartsPage extends ConsumerWidget {
   final String id;
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final which = await pickPartKind(context, ref);
     if (which == null) return;
-    await projectCall(ref, id, ProjectCalls.partSet, which);
+    await projectCallIn(container, id, ProjectCalls.partSet, which);
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Json row) async {
+    final container = containerOf(ref);
     final fields = await showPartSheet(
       context,
       title: '${row['name']}',
@@ -43,7 +45,7 @@ class ProjectPartsPage extends ConsumerWidget {
     );
     if (fields == null) return;
     final count = fields['count'] as int;
-    await projectCall(ref, id, ProjectCalls.partSet, {
+    await projectCallIn(container, id, ProjectCalls.partSet, {
       'kind': row['kind'],
       ...fields,
       'count': count < 1 ? 1 : count,
@@ -51,6 +53,7 @@ class ProjectPartsPage extends ConsumerWidget {
   }
 
   Future<void> _remove(BuildContext context, WidgetRef ref, Json row) async {
+    final container = containerOf(ref);
     final yes = await confirm(
       context,
       title: 'Take ${row['name']} off the list?',
@@ -61,7 +64,7 @@ class ProjectPartsPage extends ConsumerWidget {
       destructive: true,
     );
     if (yes) {
-      await projectCall(ref, id, ProjectCalls.partRemove, {
+      await projectCallIn(container, id, ProjectCalls.partRemove, {
         'kind': row['kind'],
       });
     }

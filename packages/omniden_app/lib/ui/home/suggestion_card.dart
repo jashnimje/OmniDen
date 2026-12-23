@@ -18,20 +18,22 @@ Future<void> makeSuggestion(
   WidgetRef ref,
   Suggestion s,
 ) async {
+  final container = containerOf(ref);
   await openRuleEditor(context, spec: s.spec);
-  ref.invalidate(suggestionsProvider);
+  container.invalidate(suggestionsProvider);
 }
 
 /// Not now tells the engine, which stops offering it.
 Future<void> dismissSuggestion(WidgetRef ref, Suggestion s) async {
+  final container = containerOf(ref);
   final done = await SuggestionCalls.notNow(
-    ref.read(engineClientProvider),
+    container.read(engineClientProvider),
     s.id,
   );
   if (!done) {
     showMessage('That suggestion could not be put away. Try again.');
   }
-  ref.invalidate(suggestionsProvider);
+  container.invalidate(suggestionsProvider);
 }
 
 /// Home's "Make it automatic?" card: the best suggestion in plain words,

@@ -42,25 +42,25 @@ class _BleScannerPageState extends ConsumerState<BleScannerPage> {
       _ready = null;
       _error = null;
     });
-    final ready = await ref.read(bleRadioProvider).prepare();
+    final radio = ref.read(bleRadioProvider);
+    final ready = await radio.prepare();
     if (!mounted) return;
     setState(() => _ready = ready);
     if (ready != BleReady.ready) return;
     await _scan?.cancel();
-    _scan = ref
-        .read(bleRadioProvider)
-        .scan()
-        .listen(
-          (a) => _seen[a.id] = (
-            advert: _merge(_seen[a.id]?.advert, a),
-            at: DateTime.now(),
-          ),
-          onError: (Object _) {
-            if (mounted) {
-              setState(() => _error = 'Scanning stopped. Is Bluetooth on?');
-            }
-          },
-        );
+    // A scan started after the page closed would never be stopped.
+    if (!mounted) return;
+    _scan = radio.scan().listen(
+      (a) => _seen[a.id] = (
+        advert: _merge(_seen[a.id]?.advert, a),
+        at: DateTime.now(),
+      ),
+      onError: (Object _) {
+        if (mounted) {
+          setState(() => _error = 'Scanning stopped. Is Bluetooth on?');
+        }
+      },
+    );
     // Adverts arrive many times a second: the list redraws twice a second
     // and drops devices not heard for half a minute.
     _tick ??= Timer.periodic(const Duration(milliseconds: 500), (_) {

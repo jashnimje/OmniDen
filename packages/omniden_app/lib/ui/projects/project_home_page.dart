@@ -43,6 +43,7 @@ class ProjectHomePage extends ConsumerWidget {
   }
 
   Future<void> _apply(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final device = await _pickBoard(context, ref);
     if (device == null || !context.mounted) return;
     final yes = await confirm(
@@ -54,13 +55,18 @@ class ProjectHomePage extends ConsumerWidget {
       action: 'Set it up',
     );
     if (!yes) return;
-    await projectCall(ref, id, ProjectCalls.homeApply, {'device': device});
+    await projectCallIn(container, id, ProjectCalls.homeApply, {
+      'device': device,
+    });
   }
 
   Future<void> _link(BuildContext context, WidgetRef ref) async {
+    final container = containerOf(ref);
     final device = await _pickBoard(context, ref);
     if (device == null) return;
-    await projectCall(ref, id, ProjectCalls.homeLink, {'device': device});
+    await projectCallIn(container, id, ProjectCalls.homeLink, {
+      'device': device,
+    });
   }
 
   @override
@@ -232,8 +238,9 @@ class _OfferedRule extends ConsumerWidget {
                 icon: OmniIcons.add,
                 expand: false,
                 onPressed: () async {
+                  final container = containerOf(ref);
                   await openRuleEditor(context, spec: s.spec);
-                  refreshProject(ref, projectId);
+                  refreshProjectIn(container, projectId);
                 },
               ),
               OmniButton.ghost(
@@ -241,11 +248,12 @@ class _OfferedRule extends ConsumerWidget {
                 label: 'Not now',
                 expand: false,
                 onPressed: () async {
+                  final container = containerOf(ref);
                   await SuggestionCalls.notNow(
-                    ref.read(engineClientProvider),
+                    container.read(engineClientProvider),
                     s.id,
                   );
-                  refreshProject(ref, projectId);
+                  refreshProjectIn(container, projectId);
                 },
               ),
             ],

@@ -62,6 +62,11 @@ abstract class SimHost {
 
 typedef SimHostFactory = SimHost Function(SimSource source);
 
+/// The kind of the one event a host adds itself: the session opened, with
+/// the engine's `session.open` answer as its data (its target, how exact
+/// it is, and what its controls can do).
+const simHostOpened = 'opened';
+
 /// A session in the engine [client] reaches: the engine in the app, in the
 /// Android service or on the hub.
 class SessionSimHost implements SimHost {
@@ -139,6 +144,7 @@ class SessionSimHost implements SimHost {
       return;
     }
     final id = _id = '${session['id']}';
+    _add({'kind': simHostOpened, 'session': id, 'data': session});
     for (final e in _early) {
       if (e['session'] == id) _add(e);
     }

@@ -177,10 +177,12 @@ class _TvScreenTabState extends ConsumerState<TvScreenTab> {
       return;
     }
     if (!mounted) return;
+    // Read now: the screen may be gone by the time Share is tapped.
+    final share = ref.read(shareFileProvider);
     showMessage(
       'Saved to ${file.path}',
       action: 'Share',
-      onAction: () => ref.read(shareFileProvider)(file.path),
+      onAction: () => share(file.path),
     );
   }
 

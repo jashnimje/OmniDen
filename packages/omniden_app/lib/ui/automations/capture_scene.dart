@@ -37,9 +37,10 @@ class CaptureSceneAction extends ConsumerWidget {
 }
 
 Future<void> showCaptureScene(BuildContext context, WidgetRef ref) async {
+  final container = containerOf(ref);
   final devices =
       captureDevices(
-        await ref
+        await container
             .read(devicesProvider.future)
             .catchError((Object _) => <Json>[]),
       )..sort(
@@ -48,7 +49,7 @@ Future<void> showCaptureScene(BuildContext context, WidgetRef ref) async {
             ? a.name.compareTo(b.name)
             : (a.online ? -1 : 1),
       );
-  final drivers = await ref
+  final drivers = await container
       .read(driversProvider.future)
       .catchError((Object _) => <String, Json>{});
   if (!context.mounted) return;
@@ -63,7 +64,7 @@ Future<void> showCaptureScene(BuildContext context, WidgetRef ref) async {
       child: StatefulBuilder(
         builder: (context, setState) {
           Future<void> save() async {
-            final r = await ref
+            final r = await container
                 .read(houseApiProvider)
                 .captureScene(name.text.trim(), picked.toList());
             if (!context.mounted) return;
@@ -161,7 +162,7 @@ Future<void> showCaptureScene(BuildContext context, WidgetRef ref) async {
         : 'Scene saved. ${stale.join(', ')} had not answered for a while, '
               'so the saved state may be old.',
   );
-  await ref.read(automationsProvider.notifier).refresh();
+  await container.read(automationsProvider.notifier).refresh();
 }
 
 /// "Last known 8 Nov, so it may have changed" for a device whose state is

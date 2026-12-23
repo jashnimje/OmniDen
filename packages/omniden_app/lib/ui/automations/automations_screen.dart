@@ -516,20 +516,20 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
     );
   }
 
-  Future<void> _setEnabled(
-    AutomationSummary a,
-    bool on, {
-    bool undo = true,
-  }) async {
+  Future<void> _setEnabled(AutomationSummary a, bool on) async {
     final api = ref.read(engineApiProvider);
     final automations = ref.read(automationsProvider.notifier);
     final reply = await api.enableAutomation(a.id, on);
     await automations.refresh();
-    if (!reply.ok || !undo) return;
+    if (!reply.ok) return;
+    // Undo uses what was read here: this screen may be gone by then.
     showMessage(
       'Turned ${a.name} ${on ? 'on' : 'off'}',
       action: 'Undo',
-      onAction: () => _setEnabled(a, !on, undo: false),
+      onAction: () async {
+        await api.enableAutomation(a.id, !on);
+        await automations.refresh();
+      },
     );
   }
 

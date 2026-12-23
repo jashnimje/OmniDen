@@ -125,13 +125,13 @@ class _SonosPageState extends ConsumerState<SonosPage> {
       subtitle: '$_name joins the group you pick',
       sections: [PickerSection(choices)],
     );
-    if (to == null) return;
+    if (to == null || !mounted) return;
     final r = await callEngine(
       ref,
       SonosCalls.join,
       SonosCalls.joinArgs(widget.id, to),
     );
-    if (r['ok'] == true) await _loadGroups();
+    if (r['ok'] == true && mounted) await _loadGroups();
   }
 
   Future<void> _leave() async {
@@ -140,7 +140,7 @@ class _SonosPageState extends ConsumerState<SonosPage> {
       SonosCalls.leave,
       SonosCalls.idArgs(widget.id),
     );
-    if (r['ok'] == true) await _loadGroups();
+    if (r['ok'] == true && mounted) await _loadGroups();
   }
 
   Future<void> _play(MediaItemView item) =>
@@ -165,7 +165,7 @@ class _SonosPageState extends ConsumerState<SonosPage> {
 
   Future<void> _announceFile() async {
     final path = await widget.hands.pickFile(CastKind.music);
-    if (path != null) await _announce(path: path);
+    if (path != null && mounted) await _announce(path: path);
   }
 
   @override

@@ -169,13 +169,14 @@ class _NewProjectPageState extends ConsumerState<NewProjectPage> {
   }
 
   Future<void> _create() async {
+    final container = containerOf(ref);
     setState(() => _busy = true);
     final Json reply;
     final zip =
         _start == ProjectStart.file &&
         _file!.name.toLowerCase().endsWith('.zip');
     if (zip) {
-      reply = await callEngine(ref, ProjectCalls.import, {
+      reply = await callEngineIn(container, ProjectCalls.import, {
         'data': base64Encode(_file!.bytes),
       });
     } else {
@@ -185,11 +186,11 @@ class _NewProjectPageState extends ConsumerState<NewProjectPage> {
         showMessage('That sample has no circuit to start from.');
         return;
       }
-      reply = await callEngine(ref, ProjectCalls.create, args);
+      reply = await callEngineIn(container, ProjectCalls.create, args);
     }
+    container.invalidate(projectListProvider);
     if (!mounted) return;
     setState(() => _busy = false);
-    ref.invalidate(projectListProvider);
     if (reply['ok'] != true) return;
     final id = '${(reply['project'] as Map)['id']}';
     // The new project takes this page's place, so back goes to Make.

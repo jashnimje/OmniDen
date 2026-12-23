@@ -68,6 +68,7 @@ class DeviceAlertRow extends ConsumerWidget {
     bool houseOn,
   ) async {
     final d = device;
+    final container = containerOf(ref);
     final picked = await showPickerSheet<AlertChoice>(
       context,
       title: 'Tell me when ${d.name} stops answering',
@@ -105,11 +106,13 @@ class DeviceAlertRow extends ConsumerWidget {
       ],
     );
     if (picked == null || picked == now) return;
-    final r = await callEngine(ref, RemovedCalls.alertsDevice, {
+    final r = await callEngineIn(container, RemovedCalls.alertsDevice, {
       'id': d.id,
       'offline': picked.offline,
       'minutes': picked.minutes,
     });
-    if (r['ok'] == true) await ref.read(devicesProvider.notifier).refresh();
+    if (r['ok'] == true) {
+      await container.read(devicesProvider.notifier).refresh();
+    }
   }
 }
